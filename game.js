@@ -493,10 +493,11 @@ function stepAI(dt) {
     const want = racing ? AI_PACE[k] * 49 * f * (1 - Math.min(0.35, cur * 0.5)) : 0;
     a.speed += (want - a.speed) * Math.min(1, 1.5 * dt);
     a.prog += a.speed * dt / spacing;
-    const fr = a.prog - Math.floor(a.prog);
-    const px = pts[i].x * (1 - fr) + pts[j].x * fr, pz = pts[i].z * (1 - fr) + pts[j].z * fr;
-    const nx = nors[i].x * (1 - fr) + nors[j].x * fr, nz = nors[i].z * (1 - fr) + nors[j].z * fr;
-    const tx = tans[i].x * (1 - fr) + tans[j].x * fr, tz = tans[i].z * (1 - fr) + tans[j].z * fr;
+    // segment indices must come from the UPDATED progress, otherwise the car jumps back one segment each time it crosses a sample
+    const fr = a.prog - Math.floor(a.prog), s0 = ((Math.floor(a.prog) % N) + N) % N, s1 = (s0 + 1) % N;
+    const px = pts[s0].x * (1 - fr) + pts[s1].x * fr, pz = pts[s0].z * (1 - fr) + pts[s1].z * fr;
+    const nx = nors[s0].x * (1 - fr) + nors[s1].x * fr, nz = nors[s0].z * (1 - fr) + nors[s1].z * fr;
+    const tx = tans[s0].x * (1 - fr) + tans[s1].x * fr, tz = tans[s0].z * (1 - fr) + tans[s1].z * fr;
     a.x = px + nx * a.lat; a.z = pz + nz * a.lat;
     // nose points slightly into the lane change
     a.h = Math.atan2(-tz, tx) - Math.atan2((a.lat - prevLat) / Math.max(dt, 1e-3), Math.max(8, a.speed)) * 0.5;
