@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=7';
-import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=7';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=8';
+import { startAudio, toggleMute, beep, crash, updateAudio, ENGINES, setEngine, getEngine, previewEngine } from './audio.js?v=8';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -210,6 +210,8 @@ const $tracks = document.getElementById('tracks');
   $tracks.appendChild(b);
 });
 const nextTrack = () => (track.idx + 1) % THEMES.length;
+
+setEngine(store.get('engine', 'v6'));   // engine sound (garage option)
 
 // ---------- input ----------
 const keys = {};
@@ -612,7 +614,7 @@ function updateHud(dt) {
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}</span>`;
-  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, build.boost > 0.03 ? player.spool * (0.3 + 0.7 * build.boost) : 0, Math.min(1, Math.abs(player.vf) / NITRO_MAX));
+  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, (ENGINES[getEngine()].turbo ? Math.max(ENGINES[getEngine()].turbo, 0.3 + 0.7 * build.boost) : (build.boost > 0.03 ? 0.3 + 0.7 * build.boost : 0)) * player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX));
 }
 
 // ---------- main loop (with adaptive resolution for slow phones) ----------
@@ -658,6 +660,7 @@ const SLIDERS = [
   { key: 'diff', title: 'Rear differential', lo: 'open', hi: 'locked', tip: 'Locked: the rear steps out under power, long easy drifts — but the car pushes wide in clean corners. Open: stable and grippy, hard to drift.' },
   { key: 'boost', title: 'Turbo boost', lo: 'off', hi: 'max', tip: 'More boost = up to +45% power once spooled, but more turbo lag, and the engine heats up much faster when you use nitro.' },
 ];
+const ENGINE_TIPS = { v6: 'Smooth, higher-pitched wail. Sound only - no effect on handling.', v8: 'Deep cross-plane burble and rumble. Sound only.', i4t: 'Raspy four-cylinder with an always-audible turbo whistle, flutter and blow-off. Sound only.' };
 const $garage = document.getElementById('garage'), $gopts = document.getElementById('gopts'), $gstats = document.getElementById('gstats');
 function saveBuild() { store.set('build2', build); document.body.classList.toggle('manual', build.gearbox === 'manual'); applyBuildVisuals(); }
 // quick numeric run of the same longitudinal model, so the garage shows honest numbers
@@ -681,6 +684,11 @@ function buildGarageUI() {
   const wrap0 = document.createElement('div'); wrap0.className = 'gbtns';
   for (const [val, label] of GEARBOXES) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label; bt.className = 'opt' + (build.gearbox === val ? ' on' : ''); bt.onclick = () => { build.gearbox = val; player.gear = 1; saveBuild(); buildGarageUI(); }; wrap0.appendChild(bt); }
   row0.appendChild(wrap0); const p0 = document.createElement('p'); p0.textContent = GEARBOXES.find(o => o[0] === build.gearbox)[2]; row0.appendChild(p0); $gopts.appendChild(row0);
+  const erow = document.createElement('div'); erow.className = 'grow'; erow.innerHTML = '<h3>Engine sound</h3>';
+  const ew = document.createElement('div'); ew.className = 'gbtns';
+  for (const [key, E] of Object.entries(ENGINES)) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = E.label; bt.className = 'opt' + (getEngine() === key ? ' on' : '');
+    bt.onclick = () => { setEngine(key); store.set('engine', key); startAudio(); previewEngine(); ew.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); ep.textContent = ENGINE_TIPS[key]; }; ew.appendChild(bt); }
+  erow.appendChild(ew); const ep = document.createElement('p'); ep.textContent = ENGINE_TIPS[getEngine()]; erow.appendChild(ep); $gopts.appendChild(erow);
   for (const s of SLIDERS) {
     const row = document.createElement('div'); row.className = 'grow';
     row.innerHTML = `<h3>${s.title} <em>${Math.round(build[s.key] * 100)}%</em></h3><div class="sl"><span>${s.lo}</span><input type="range" min="0" max="100" value="${Math.round(build[s.key] * 100)}"><span>${s.hi}</span></div><p>${s.tip}</p>`;

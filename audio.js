@@ -2,6 +2,72 @@
 // exhaust/intake resonances, plus intake roar, wind, tyre squeal, turbo whistle + blow-off, exhaust pops, nitro, crash.
 let ac = null, master, A = {}, noiseBuf, muted = false;
 let rpm = 0.16, prevThr = 0, popT = 0, prevSpool = 0;
+let wk = null, wkReady = false, engineType = 'v6', previewT = 0;
+
+// Engine characters. cyl = firing pulses per 4-stroke cycle, bank = alternate-pulse imbalance (cross-plane V8 burble),
+// pipeHz = exhaust pipe resonance, formants = [centre Hz, Q, weight] body/muffler resonances, idle/span = rpm range.
+export const ENGINES = {
+  v6:  { label: 'V6',        cyl: 6, bank: 0.10, jit: 0.05, pipeHz: 175, fb: 0.55, noise: 0.45, gain: 1.0, idle: 950,  span: 6200, turbo: 0,
+         formants: [[210, 3.0, 1.0], [480, 3.5, 0.8], [1050, 4.0, 0.45]] },
+  v8:  { label: 'V8',        cyl: 8, bank: 0.38, jit: 0.07, pipeHz: 118, fb: 0.62, noise: 0.55, gain: 1.1, idle: 800,  span: 6400, turbo: 0,
+         formants: [[130, 3.0, 1.2], [310, 3.0, 1.0], [700, 3.5, 0.6]] },
+  i4t: { label: '4-cyl Turbo', cyl: 4, bank: 0.06, jit: 0.04, pipeHz: 230, fb: 0.5, noise: 0.7, gain: 1.0, idle: 1000, span: 6000, turbo: 0.55,
+         formants: [[260, 3.0, 0.9], [620, 4.0, 0.9], [1500, 4.0, 0.6]] },
+};
+export const getEngine = () => engineType;
+export function setEngine(t) { if (!ENGINES[t]) return; engineType = t; if (wk) wk.port.postMessage(ENGINES[t]); }
+export function previewEngine() { previewT = 2.2; }   // short automatic rev sweep, used by the garage while the race is paused
+
+// Per-sample engine model running in an AudioWorklet: each cylinder fires a pressure pulse into an exhaust pipe (delay-line
+// comb) and a few body resonances. This gives rev-dependent pulse texture that plain oscillators can't.
+const WK_SRC = `
+class Eng extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return [
+    { name: 'rpm', defaultValue: 900, minValue: 0, maxValue: 14000, automationRate: 'k-rate' },
+    { name: 'thr', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
+    { name: 'vol', defaultValue: 0, minValue: 0, maxValue: 2, automationRate: 'k-rate' }]; }
+  constructor() {
+    super(); this.ph = 0; this.k = 0; this.bi = 0; this.pl = 0; this.env = 0; this.pulse = 0; this.lpE = 0; this.nl = 0; this.buf = new Float32Array(4096);
+    this.set({ cyl: 6, bank: 0.1, jit: 0.05, pipeHz: 175, fb: 0.55, noise: 0.45, gain: 1, formants: [[210, 3, 1], [480, 3.5, 0.8], [1050, 4, 0.45]] });
+    this.port.onmessage = e => this.set(e.data);
+  }
+  set(c) {
+    this.c = c; this.L = Math.max(8, Math.min(4000, Math.round(sampleRate / c.pipeHz))); this.buf.fill(0);
+    this.F = c.formants.map(([fc, q, g]) => ({ f: 2 * Math.sin(Math.PI * fc / sampleRate), q: 1 / q, g, lp: 0, bp: 0 }));
+  }
+  process(inputs, outputs, params) {
+    const out = outputs[0][0], c = this.c, rpm = params.rpm[0], thr = params.thr[0], vol = params.vol[0];
+    const dph = rpm / 120 / sampleRate, cyl = c.cyl, rn = Math.min(1, Math.max(0, (rpm - 800) / 6500));
+    const lpA = 1 - Math.exp(-2 * Math.PI * (700 + thr * 1500 + rn * 1400) / sampleRate), nd = Math.exp(-1 / (0.0035 * sampleRate)), a0 = 0.3 + 0.9 * thr;
+    for (let i = 0; i < out.length; i++) {
+      this.ph += dph; if (this.ph >= 1) this.ph -= 1;
+      const k = Math.floor(this.ph * cyl);
+      if (k !== this.k) { this.k = k; this.pulse = (1 + (k % 2 ? c.bank : -c.bank)) * (0.86 + 0.28 * Math.random()) * a0; this.env = 1; this.ph += (Math.random() - 0.5) * c.jit / cyl; }
+      let x = this.pulse; this.pulse = 0;
+      const w = Math.random() * 2 - 1;
+      x += w * this.env * c.noise * (0.35 + thr); this.env *= nd;
+      this.lpE += lpA * (x - this.lpE);
+      const d = this.buf[(this.bi - this.L + 4096) & 4095]; this.pl += 0.45 * (d - this.pl);
+      const y = this.lpE * 5 + c.fb * this.pl; this.buf[this.bi] = y; this.bi = (this.bi + 1) & 4095;
+      let s = y * 0.35;
+      for (const F of this.F) { const hp = y - F.lp - F.q * F.bp; F.bp += F.f * hp; F.lp += F.f * F.bp; s += F.bp * F.g * 0.9; }
+      this.nl += 0.25 * (w - this.nl); s += this.nl * thr * rn * 0.35;   // intake roar
+      out[i] = Math.tanh(s * c.gain * 0.9) * vol;
+    }
+    return true;
+  }
+}
+registerProcessor('eng', Eng);
+`;
+async function initWorklet() {
+  try {
+    if (!ac.audioWorklet) return;
+    const url = URL.createObjectURL(new Blob([WK_SRC], { type: 'application/javascript' }));
+    await ac.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+    wk = new AudioWorkletNode(ac, 'eng', { numberOfInputs: 0, outputChannelCount: [1] });
+    wk.port.postMessage(ENGINES[engineType]); wk.connect(master); wkReady = true;
+  } catch { wk = null; wkReady = false; }
+}
 
 function wave(harm, evenBoost = 1.0, tilt = 0.85) {   // pulse-like spectrum: strong low harmonics, slowly decaying
   const re = new Float32Array(harm + 1), im = new Float32Array(harm + 1);
@@ -62,6 +128,9 @@ export function startAudio() {
     // ----- turbo whistle -----
     A.tw = ac.createOscillator(); A.tw.type = 'sine'; A.tw.frequency.value = 1800; A.tw2 = ac.createOscillator(); A.tw2.type = 'sine'; A.tw2.frequency.value = 3600;
     A.twg = ac.createGain(); A.twg.gain.value = 0; A.tw.connect(A.twg); A.tw2.connect(A.twg); A.twg.connect(master); A.tw.start(); A.tw2.start();
+    A.tbp = ac.createBiquadFilter(); A.tbp.type = 'bandpass'; A.tbp.Q.value = 2.5; A.tbp.frequency.value = 4500; A.tng = ac.createGain(); A.tng.gain.value = 0;   // compressor "whoosh"
+    noiseSrc().connect(A.tbp).connect(A.tng).connect(master);
+    initWorklet();
   } catch { ac = null; }
 }
 export function toggleMute() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ac.currentTime, 0.05); }
@@ -93,6 +162,7 @@ export function crash(power = 1) {   // body thump + crunch + metallic rattle
 // rpmIn: engine speed 0..1 from the game's gearbox model, spool: turbo spool 0..1 (0 = no turbo), wind: road speed 0..1
 export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, wind = 0) {
   if (!ac) return;
+  if (previewT > 0) { previewT -= dt; const u = 1 - previewT / 2.2; rpmIn = 0.16 + 0.84 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.5) * (u > 0.8 ? 1 - (u - 0.8) * 3 : 1); throttle = u < 0.8 ? 1 : 0.1; active = true; spool = Math.max(spool, ENGINES[engineType].turbo ? Math.min(1, u * 1.4) : 0); }
   rpm += (rpmIn - rpm) * Math.min(1, 10 * dt);
   const t = ac.currentTime, tc = 0.035, f = 36 + rpm * 270, load = throttle;
   A.o1.frequency.setTargetAtTime(f, t, tc); A.o2.frequency.setTargetAtTime(f * 1.004, t, tc); A.o3.frequency.setTargetAtTime(f * 0.5, t, tc);
@@ -101,7 +171,11 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, w
   A.f1.frequency.setTargetAtTime(160 + rpm * 420, t, 0.06); A.f2.frequency.setTargetAtTime(520 + rpm * 1100, t, 0.06);
   A.dry.gain.setTargetAtTime(0.25 + 0.35 * load, t, 0.05);
   A.lp.frequency.setTargetAtTime(500 + rpm * 2600 + load * 1900, t, 0.05);
-  A.eg.gain.setTargetAtTime(active ? 0.16 + 0.1 * load + 0.04 * rpm : 0, t, 0.07);
+  if (wkReady) {   // worklet engine replaces the oscillator fallback
+    const E = ENGINES[engineType], P = wk.parameters;
+    P.get('rpm').setTargetAtTime(E.idle + rpm * E.span, t, 0.02); P.get('thr').setTargetAtTime(load, t, 0.03);
+    P.get('vol').setTargetAtTime(active ? 0.2 + 0.05 * load : 0, t, 0.06); A.eg.gain.setTargetAtTime(0, t, 0.05);
+  } else A.eg.gain.setTargetAtTime(active ? 0.16 + 0.1 * load + 0.04 * rpm : 0, t, 0.07);
   A.ibp.frequency.setTargetAtTime(500 + rpm * 1700, t, 0.08);
   A.ig.gain.setTargetAtTime(active ? load * (0.012 + 0.05 * rpm * rpm) : 0, t, 0.06);
   A.wlp.frequency.setTargetAtTime(300 + wind * 1800, t, 0.12);
@@ -111,11 +185,12 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, w
   A.sg.gain.setTargetAtTime(active ? sq * 0.12 : 0, t, 0.05);
   A.ng.gain.setTargetAtTime(nos && active ? 0.08 : 0, t, 0.08);
   A.tw.frequency.setTargetAtTime(1700 + spool * 2600, t, 0.1); A.tw2.frequency.setTargetAtTime(3400 + spool * 5200, t, 0.1);
-  A.twg.gain.setTargetAtTime(active ? spool * Math.max(0.2, load) * 0.012 : 0, t, 0.1);
+  A.twg.gain.setTargetAtTime(active ? spool * Math.max(0.25, load) * 0.045 : 0, t, 0.1);
+  A.tbp.frequency.setTargetAtTime(3000 + spool * 3500, t, 0.1); A.tng.gain.setTargetAtTime(active ? spool * spool * Math.max(0.2, load) * 0.05 : 0, t, 0.12);
 
   // lifting off at high revs: exhaust pops / crackle; closing the throttle on a spooled turbo: blow-off hiss
   popT -= dt;
   if (active && popT <= 0 && prevThr > 0.6 && throttle < 0.2 && rpm > 0.55) { const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) burst('bandpass', 180 + Math.random() * 500, 1.5, 0.07, 0.22, i * (0.05 + Math.random() * 0.09)); popT = 0.6; }
-  if (active && spool > 0.45 && prevSpool - spool > 0.0 && prevThr > 0.6 && throttle < 0.2) burst('highpass', 3200, 0.6, 0.45, 0.07);
+  if (active && spool > 0.45 && prevSpool - spool > 0.0 && prevThr > 0.6 && throttle < 0.2) burst('highpass', 3000, 0.6, 0.55, 0.14);
   prevThr = throttle; prevSpool = spool;
 }
