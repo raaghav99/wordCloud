@@ -35,3 +35,21 @@ test('AI car positions advance smoothly frame to frame on every track (no backwa
   }
   noErrors(g, assert);
 });
+
+test('shadow light follows the player in whole shadow-map texels (no shimmering car shadows)', async () => {
+  await g.reset({ track: 0 }); await g.race();
+  const r = await g.ev(sr => {
+    const seen = new Set(); let moves = 0;
+    const o = sr.track.sunOffset, n = Math.hypot(o.x, o.y, o.z), L = [o.x / n, o.y / n, o.z / n];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nrm = v => { const m = Math.hypot(...v); return v.map(x => x / m); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const R = nrm(cross([0, 1, 0], L)), U = nrm(cross(L, R));   // light-space axes: the shadow map only cares about these two coordinates
+    for (let k = 0; k < 400; k++) {
+      sr.player.x += 0.01; sr.player.vx = 0; sr.player.vz = 0; sr.player.vf = 0; window.__tick(1, 16); moves++;
+      const p = sr.sun.target.position, v = [p.x, p.y, p.z]; seen.add(dot(v, R).toFixed(3) + ',' + dot(v, U).toFixed(3));
+    }
+    return { moves, distinct: seen.size, texel: (sr.sun.shadow.camera.right - sr.sun.shadow.camera.left) / sr.sun.shadow.mapSize.x, bias: sr.sun.shadow.bias };
+  });
+  assert.ok(r.distinct < r.moves / 3, `light target moved smoothly (${r.distinct} distinct of ${r.moves}) - it must snap to texels (${r.texel.toFixed(3)})`);
+  assert.ok(r.bias < 0, 'shadow bias should be set');
+  noErrors(g, assert);
+});

@@ -60,6 +60,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;   // no shadow acne stripes on the road
 scene.add(hemi, sun, sun.target);
 const headSpot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.6, 1.1);
 scene.add(headSpot, headSpot.target);
@@ -588,7 +589,19 @@ function updateCamera(dt) {
   camera.rotateZ(-(player.steer * 0.035 + (player.drifting ? Math.sign(player.steer) * 0.03 : 0)) * Math.min(1, sp / 30));
   camera.fov += ((62 + sp * 0.35 + (player.nitroOn ? 14 : 0)) - camera.fov) * Math.min(1, 4 * dt);
   camera.updateProjectionMatrix();
-  sun.position.set(player.x + track.sunOffset.x, track.sunOffset.y, player.z + track.sunOffset.z); sun.target.position.set(player.x, 0, player.z);
+  followSun(player.x, player.z);
+}
+// Move the shadow light with the player in whole shadow-map texels (in light space). Without this the shadow map re-samples every
+// frame and every car shadow shimmers / crawls, which looks like the car flickering.
+const _L = new THREE.Vector3(), _R = new THREE.Vector3(), _U = new THREE.Vector3(), _P = new THREE.Vector3();
+function followSun(px, pz) {
+  _L.copy(track.sunOffset).normalize(); _R.set(0, 1, 0).cross(_L).normalize(); _U.copy(_L).cross(_R).normalize();
+  const texel = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x;
+  _P.set(px, 0, pz);
+  const a = _P.dot(_R), b = _P.dot(_U), sa = Math.round(a / texel) * texel, sb = Math.round(b / texel) * texel;
+  _P.addScaledVector(_R, sa - a).addScaledVector(_U, sb - b);
+  sun.target.position.copy(_P); sun.position.set(_P.x + track.sunOffset.x, track.sunOffset.y, _P.z + track.sunOffset.z);
+  sun.target.updateMatrixWorld();
 }
 
 function updateHud(dt) {
@@ -749,4 +762,4 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   resetRace(q >= 1 && q <= THEMES.length ? q - 1 : 0);
 }, undefined, err => { msg('Failed to load car model', String(err && err.message || err)); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf };
+if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf };
