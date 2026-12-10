@@ -19,6 +19,30 @@ const store = {
   set(k, v) { try { localStorage.setItem('sr:' + k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
 
+// ---------- garage: car build + physics spec ----------
+const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
+const GEAR_MUL = [0, 1.55, 1.3, 1.12, 1.0, 0.92, 0.85]; // torque multiplier of each gear (short gears pull harder)
+const PAINTS = [0xd91414, 0x1e6bff, 0xffc400, 0x22b14c, 0xf2f2f2, 0x9c27b0, 0x111111];
+const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0 };
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const build = Object.assign({}, DEFAULT_BUILD, store.get('build2', {}));
+for (const k of ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost']) build[k] = clamp01(+build[k]);
+const specOf = b => {
+  const Cl = (0.15 + 1.6 * b.wing) * (1.15 - 0.45 * b.ride);        // downforce coefficient: wing angle + ground effect (low ride)
+  const Cd = 0.9 + 1.7 * b.wing * b.wing + 0.25 * b.ride;          // drag grows with the SQUARE of wing angle, and with ride height
+  return {
+    Cl, Cd,
+    top: Math.pow(1.178 / Cd, 0.4) * (1 - 0.06 * (b.tyre - 0.5)) * (1 + 0.03 * b.boost),   // drag + soft-tyre rolling resistance set the top speed
+    gearScale: 0.45 + 1.1 * b.gearing, gearTq: 1.55 - 1.1 * b.gearing,                     // short gearing: pull hard, hit the limiter early; long: the opposite
+    grip: (5.5 + 4.5 * b.tyre) * (1 - 0.18 * b.diff),                                      // soft tyres grip more; a locked diff understeers a little
+    driftK: (1.3 - 0.9 * b.diff) * (1.25 - 0.5 * b.tyre),                                  // locked diff + hard tyres = long, easy slides
+    roll: 0.12 * (b.tyre - 0.5), boost: b.boost, lag: 0.6 + 1.4 * b.boost,                 // bigger turbo = more power but more lag and heat
+    porp: clamp01((0.2 - b.ride) / 0.2),                                                   // very low ride: scraping + porpoising
+    accel: (b.gearbox === 'cvt' ? 0.97 : 1) * (b.gearbox === 'manual' ? 1.04 : 1),
+  };
+};
+const torque = r => r >= 1 ? 0 : Math.min(1, 0.7 + r * 2.2) * (1 - 0.35 * Math.max(0, r - 0.7) / 0.3); // engine torque curve; 0 at the limiter
+
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -27,6 +51,8 @@ let pr = basePR;
 renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, 1, 0.5, 2000);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x4a6b3a, 1.1);
@@ -37,7 +63,7 @@ Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, n
 scene.add(hemi, sun, sun.target);
 const headSpot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.6, 1.1);
 scene.add(headSpot, headSpot.target);
-initWorld({ scene, sun, hemi, mobile });
+initWorld({ scene, sun, hemi, mobile, renderer });
 
 function resize() {
   renderer.setPixelRatio(pr);
@@ -124,27 +150,28 @@ function prepWheels(model) {
 
 function makeCar(model, color) {
   const g = model.clone(true);
-  const tails = [], heads = [];
+  const tails = [], heads = [], paint = [];
   g.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true;
     o.material = o.material.clone();
     if (o.name === 'tl') tails.push(o.material);
     else if (o.name === 'hl1' || o.name === 'hl2') heads.push(o.material);
-    else { const c = o.material.color; if (color != null && c.r > 0.5 && c.g < 0.3 && c.b < 0.3) c.set(color); }
+    else { const c = o.material.color; if (c.r > 0.5 && c.g < 0.3 && c.b < 0.3) { paint.push(o.material); if (color != null) c.set(color); } }
   });
   const root = new THREE.Group(); root.add(g); scene.add(root);
-  root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads;
+  root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
   root.roll = 0; root.pitch = 0; root.spin = 0;
   return root;
 }
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
-  nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, rec: [], recT: 0, newRecord: false, hitT: 0 };
+  nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, rec: [], recT: 0, newRecord: false, hitT: 0,
+  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0 };
 const ais = [];
 const ghost = { mesh: null, data: null };
-const state = { mode: 'loading', countdown: 0, raceTime: 0, finishAt: 0 };
+const state = { mode: 'loading', countdown: 0, raceTime: 0, finishAt: 0, paused: false };
 let bounds = { a: 0, b: 1, c: 0, d: 1 };
 
 function gridSlot(k) { // k = 0 pole .. AI_COUNT
@@ -168,9 +195,10 @@ function resetRace(idx = track.idx) {
   if (idx !== track.idx || !track.pts.length) loadTrack(idx);
   const s = gridSlot(AI_COUNT);
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
-    nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0 });
+    nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
+    heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0 }); });
-  state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0;
+  state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false;
   msg('');
 }
 const $tracks = document.getElementById('tracks');
@@ -184,9 +212,20 @@ const nextTrack = () => (track.idx + 1) % THEMES.length;
 
 // ---------- input ----------
 const keys = {};
+let shiftReq = 0, lastGasTap = 0;
+function gasTap() { const n = performance.now(); if (n - lastGasTap < 350) tryBurst(); lastGasTap = n; }
+function tryBurst() {   // double-tap gas = 5 s nitro burst, then a 5 s gap
+  if (state.mode !== 'racing' || player.burstT > 0 || player.burstGap > 0 || player.overheated || player.nitro < 0.12) return;
+  player.burstT = 5; flashWarn('⚡ NITRO BURST', 900, false);
+}
 addEventListener('keydown', e => {
   keys[e.code] = true; startAudio();
   if (e.code === 'KeyM') toggleMute();
+  if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) gasTap();
+  if (e.code === 'KeyE') shiftReq = 1;
+  if (e.code === 'KeyQ') shiftReq = -1;
+  if (e.code === 'KeyG') toggleGarage(!state.paused);
+  if (e.code === 'Escape' && state.paused) toggleGarage(false);
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') resetRace(+e.code.slice(-1) - 1);
   if (state.mode === 'finished') { if (e.code === 'Enter') resetRace(nextTrack()); if (e.code === 'KeyR') resetRace(track.idx); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -195,7 +234,7 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 const touch = {};
 document.querySelectorAll('#touch button[data-k]').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); b.setPointerCapture(e.pointerId); if (k === 'gas') gasTap(); if (k === 'shiftup') shiftReq = 1; if (k === 'shiftdn') shiftReq = -1; });
   const up = () => { touch[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
 });
@@ -243,6 +282,9 @@ addEventListener('pointerdown', () => { if (state.mode === 'finished' && perform
 
 // ---------- HUD ----------
 const $info = document.getElementById('info'), $speed = document.getElementById('speed'), $msg = document.getElementById('msg');
+const $nlbl = document.getElementById('nitrolbl'), $heat = document.getElementById('heat'), $warn = document.getElementById('warn');
+let warnUntil = 0, warnBad = false, warnTxt = '';
+function flashWarn(t, ms, bad) { warnTxt = t; warnUntil = performance.now() + ms; warnBad = bad; }
 const $fx = document.getElementById('fx'), $nitro = document.getElementById('nitro'), $drift = document.getElementById('drift');
 const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 function msg(big, small = '', button = '') {
@@ -273,30 +315,75 @@ const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI;
 
 function stepPlayer(dt) {
   const c = state.mode === 'racing' || state.mode === 'finished' ? inp() : {};
+  const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale);
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
   let vf = player.vx * fx + player.vz * fz, vl = player.vx * sx + player.vz * sz;
-  const prevVf = vf;
+  const prevVf = vf, racing = state.mode === 'racing';
   if (state.mode === 'finished') { c.gas = false; c.brake = true; c.nitro = false; c.hand = false; }
-  const wantNos = !!c.nitro && player.nitro > 0.01 && vf > -1;
+
+  // --- nitro: hold NOS, or double-tap gas for a 5 s burst (then a 5 s gap). Long use heats the engine up. ---
+  if (player.heat >= 1) player.overheated = true; else if (player.overheated && player.heat < 0.45) player.overheated = false;
+  const nosOk = !player.overheated && racing;
+  if (player.burstGap > 0) player.burstGap -= dt;
+  const manualNos = !!c.nitro && nosOk && player.nitro > 0.01 && vf > -1;
+  let burst = false;
+  if (player.burstT > 0) {
+    if (!nosOk || player.nitro <= 0.01) { player.burstT = 0; player.burstGap = 5; }
+    else { player.burstT -= dt; burst = true; if (player.burstT <= 0) { player.burstT = 0; player.burstGap = 5; burst = false; } }
+  }
+  const wantNos = manualNos || burst;
   if (wantNos && !player.nitroOn) { beep(660, 0.25); if (navigator.vibrate) navigator.vibrate(40); }
   player.nitroOn = wantNos;
-  if (wantNos) player.nitro = Math.max(0, player.nitro - 0.28 * dt);
-  const maxV = player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED);
-  const accel = wantNos ? 62 : 30;
-  if (c.gas || wantNos) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
-  if (c.brake) vf += (vf > 0 ? -55 : -14) * dt;
-  vf -= vf * 0.12 * dt;
+  if (manualNos) player.nitro = Math.max(0, player.nitro - 0.28 * dt); else if (burst) player.nitro = Math.max(0, player.nitro - 0.1 * dt);
+  player.heat = Math.max(0, Math.min(1.05, player.heat + (wantNos ? (manualNos ? 0.2 : 0.16) * (1 + 0.8 * S.boost) : -(Math.abs(vf) > 5 ? 0.1 : 0.06)) * dt));
+
+  // --- gearbox ---
+  const gb = build.gearbox, sp0 = Math.abs(vf);
+  let gf = 1, rpm;
+  if (gb === 'cvt') {
+    const tgt = 0.5 + 0.42 * Math.min(1, sp0 / 60) + (c.gas ? 0.06 : 0);
+    player.rpm += (tgt - player.rpm) * Math.min(1, 4 * dt); rpm = player.rpm;
+    gf = 1.12 * (1 - Math.max(0, sp0 - 40) / 200);
+  } else {
+    if (shiftReq && gb === 'manual') { player.gear = Math.max(1, Math.min(6, player.gear + shiftReq)); player.shiftT = 0.12; }
+    shiftReq = 0;
+    let r = sp0 / GT[player.gear];
+    if (gb === 'auto') {
+      if (r > 0.93 && player.gear < 6) { player.gear++; player.shiftT = 0.22; }
+      else if (player.gear > 1 && sp0 < GT[player.gear - 1] * 0.62) { player.gear--; player.shiftT = 0.15; }
+      r = sp0 / GT[player.gear];
+    }
+    player.shiftT = Math.max(0, player.shiftT - dt);
+    gf = GEAR_MUL[player.gear] * S.gearTq * torque(r) * (player.shiftT > 0 ? 0 : 1);
+    if (r > 1) vf -= Math.sign(vf) * (r - 1) * 45 * dt;           // engine braking when over-revving
+    rpm = sp0 < 2 ? 0.16 + (c.gas ? 0.45 : 0) : Math.min(1.05, Math.max(0.14, r));
+    player.rpm = rpm;
+  }
+  const thr = (c.gas || wantNos) ? 1 : 0;
+  player.spool += (thr - player.spool) * Math.min(1, (thr ? 1 / S.lag : 3) * dt);   // turbo spool-up / lag
+
+  const maxV = (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1);
+  const accel = (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1);
+  if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
+  // gas + brake together = handbrake-style drift (no separate button needed)
+  const driftBrake = !!c.gas && !!c.brake && sp0 > 14 && !player.off;
+  if (c.brake) vf += (vf > 0 ? (driftBrake ? -8 : -55) : -14) * dt;
+  vf -= vf * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
   if (!c.gas && !c.brake && !wantNos) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
   if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 2.5) * dt);
   if (player.off) vf -= vf * 0.8 * dt;
-  player.braking = !!c.brake && vf > 1; player.throttle = (c.gas || wantNos) ? 1 : 0;
+  player.braking = !!c.brake && vf > 1; player.throttle = thr;
   const target = tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0);
   player.steer += (target - player.steer) * Math.min(1, (tilt.on ? 12 : 8) * dt);
   const sp = Math.abs(vf);
-  const drift = !!c.hand && sp > 14 && !player.off;
-  const yaw = player.steer * 1.9 * Math.min(1, sp / 9) / (1 + sp / 70) * (vf >= 0 ? 1 : -1) * (drift ? 1.55 : 1);
+  const drift = (!!c.hand || driftBrake) && sp > 14 && !player.off;
+  // downforce grows with speed squared; very low ride at speed makes it flutter (porpoising)
+  const porp = S.porp * clamp01((sp - 40) / 16), ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
+  const scrape = (player.off || player.onKerb) ? S.porp : 0;   // low car bottoms out on the kerb / grass
+  if (scrape > 0 && sp > 6) { vf -= vf * 3.5 * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
+  const yaw = player.steer * 1.9 * Math.min(1, sp / 9) / (1 + sp / (70 * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (drift ? 1.55 : 1);
   player.h += yaw * dt;
-  vl *= Math.exp(-(drift ? 1.6 : (c.hand ? 3 : 7)) * dt);
+  vl *= Math.exp(-(drift ? 1.6 * S.driftK : (c.hand ? 3 : S.grip * (1 + ClEff * 0.55 * Math.min(2.2, (sp / 56) ** 2)))) * dt);
   const nfx = Math.cos(player.h), nfz = -Math.sin(player.h), nsx = Math.sin(player.h), nsz = Math.cos(player.h);
   player.vx = nfx * vf + nsx * vl; player.vz = nfz * vf + nsz * vl;
   player.x += player.vx * dt; player.z += player.vz * dt;
@@ -323,7 +410,7 @@ function stepPlayer(dt) {
   const [i, d] = nearestIdx(player.x, player.z, player.idx);
   let di = i - player.idx; if (di < -N / 2) di += N; if (di > N / 2) di -= N;
   player.idx = i; player.prog += di;
-  player.off = d > HALF_W + 1.4;
+  player.off = d > HALF_W + 1.4; player.onKerb = d > HALF_W - 0.4 && !player.off;
   player.lat = (player.x - pts[i].x) * nors[i].x + (player.z - pts[i].z) * nors[i].z;
 
   // guard rail collision
@@ -447,8 +534,8 @@ function animatePlayer(dt) {
   const pitch = Math.max(-0.05, Math.min(0.05, player.accel * 0.0016)) + (player.nitroOn ? 0.03 : 0);
   car.roll += (roll - car.roll) * Math.min(1, 7 * dt); car.pitch += (pitch - car.pitch) * Math.min(1, 7 * dt);
   car.inner.rotation.x = car.roll; car.inner.rotation.z = car.pitch;
-  const rumble = (player.off ? 0.07 : 0.012) * Math.min(1, sp / 25);
-  car.inner.position.y = Math.sin(simT * 38) * rumble + Math.sin(simT * 11) * rumble * 0.6;
+  const rumble = (player.off ? 0.07 : 0.012) * Math.min(1, sp / 25) + specOf(build).porp * Math.min(1, Math.max(0, sp - 40) / 16) * 0.05;
+  car.inner.position.y = (build.ride - 0.5) * 0.12 + Math.sin(simT * 38) * rumble + Math.sin(simT * 11) * rumble * 0.6;
   // lights: brake lights glow when braking, headlights stronger at night
   const night = track.theme.night;
   for (const m of car.tails) m.emissiveIntensity = 1 + (player.braking ? 3 : 0);
@@ -457,6 +544,7 @@ function animatePlayer(dt) {
   headSpot.intensity = night ? 140 : 0;
   headSpot.position.set(player.x + fx * 2.2, 0.8, player.z + fz * 2.2);
   headSpot.target.position.set(player.x + fx * 30, 0, player.z + fz * 30);
+  if (player.heat > 0.8 && Math.random() < 0.6) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
   // nitro flames
   if (player.nitroOn) for (let k = 0; k < 2; k++) {
     const side = (Math.random() < 0.5 ? -0.45 : 0.45);
@@ -498,7 +586,17 @@ function updateCamera(dt) {
 function updateHud(dt) {
   for (const b of $tracks.children) b.classList.toggle('on', +b.dataset.i === track.idx);
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
-  $speed.innerHTML = `${kmh} <small>km/h</small>`;
+  const gl = build.gearbox === 'cvt' ? 'CVT' : (build.gearbox === 'manual' ? 'M' : 'D') + player.gear;
+  $speed.innerHTML = `${kmh} <small>km/h</small><br><small>⚙ ${gl}</small>`;
+  $nlbl.textContent = player.burstT > 0 ? `NITRO BURST ${player.burstT.toFixed(1)}s` : player.burstGap > 0 ? `NITRO COOLDOWN ${Math.ceil(player.burstGap)}s` : 'NITRO · double-tap ▲';
+  $heat.firstElementChild.style.width = Math.min(100, player.heat * 100).toFixed(0) + '%';
+  $heat.classList.toggle('hot', player.heat > 0.7);
+  const nowT = performance.now();
+  let wt = '', wbad = false;
+  if (player.overheated) { wt = '🔥 OVERHEATED — nitro off, power down'; wbad = true; }
+  else if (player.heat > 0.72 && player.nitroOn) { wt = '⚠ ENGINE TOO HOT'; wbad = true; }
+  else if (nowT < warnUntil) { wt = warnTxt; wbad = warnBad; }
+  $warn.textContent = wt; $warn.style.opacity = wt ? 1 : 0; $warn.classList.toggle('bad', wbad);
   $nitro.firstElementChild.style.width = (player.nitro * 100).toFixed(0) + '%';
   $nitro.classList.toggle('low', player.nitro < 0.15);
   if (player.drifting && player.driftScore > 20) { $drift.style.opacity = 1; $drift.innerHTML = `DRIFT ${Math.round(player.driftScore)}<small>x${player.driftCombo.toFixed(1)} combo</small>`; }
@@ -507,7 +605,7 @@ function updateHud(dt) {
   const lap = Math.min(player.lap + 1, LAPS), cur = state.mode === 'racing' && player.started ? state.raceTime - player.lapStart : 0;
   const saved = store.get('best:' + track.idx, null), best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}</span>`;
-  updateAudio(Math.abs(player.vf || 0), player.throttle, player.slip, player.nitroOn, state.mode !== 'loading', dt);
+  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, build.boost > 0.03 ? player.spool * (0.3 + 0.7 * build.boost) : 0);
 }
 
 // ---------- main loop (with adaptive resolution for slow phones) ----------
@@ -515,7 +613,7 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-  if (state.mode === 'loading') { renderer.render(scene, camera); return; }
+  if (state.mode === 'loading' || state.paused) { if (state.paused) updateAudio(0.14, 0, 0, false, false, dt, 0); renderer.render(scene, camera); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
@@ -540,12 +638,95 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 
+// ---------- garage UI ----------
+const GEARBOXES = [
+  ['manual', 'Manual 6-speed', 'You shift (Q / E, or ⬇ ⬆ on phone). Hit the rev limiter and power cuts; shift too early and the engine bogs. +4% punch in skilled hands.'],
+  ['auto', 'Automatic', 'Shifts for you, with a short loss of power on every shift. Easy and balanced.'],
+  ['cvt', 'CVT', 'No gears: smooth, steady power, engine droning at constant rpm. About 3% less peak acceleration.']];
+const SLIDERS = [
+  { key: 'wing', title: 'Wing angle', lo: 'flat', hi: 'steep', tip: 'More angle = more downforce (grip in fast corners) — but drag grows with the SQUARE of the angle. Too flat: the car floats and slides. Too steep: you are dragging a parachute and top speed collapses.' },
+  { key: 'ride', title: 'Ride height', lo: 'slammed', hi: 'tall', tip: 'Low: ground effect adds downforce and cuts drag, but the floor scrapes on kerbs and grass and, very low, the car porpoises (flutters) at speed. High: safe and stable, but less downforce and more drag.' },
+  { key: 'gearing', title: 'Final drive (gearing)', lo: 'short', hi: 'long', tip: 'Short: ferocious acceleration but you hit the rev limiter early and run out of gears. Long: high top speed on paper, but the car barely pulls away from a corner.' },
+  { key: 'tyre', title: 'Tyre compound', lo: 'hard', hi: 'soft', tip: 'Soft: lots of grip, but more rolling resistance (lower top speed) and drifts are short. Hard: slides easily and lasts, but slow in corners.' },
+  { key: 'diff', title: 'Rear differential', lo: 'open', hi: 'locked', tip: 'Locked: the rear steps out under power, long easy drifts — but the car pushes wide in clean corners. Open: stable and grippy, hard to drift.' },
+  { key: 'boost', title: 'Turbo boost', lo: 'off', hi: 'max', tip: 'More boost = up to +45% power once spooled, but more turbo lag, and the engine heats up much faster when you use nitro.' },
+];
+const $garage = document.getElementById('garage'), $gopts = document.getElementById('gopts'), $gstats = document.getElementById('gstats');
+function saveBuild() { store.set('build2', build); document.body.classList.toggle('manual', build.gearbox === 'manual'); applyBuildVisuals(); }
+// quick numeric run of the same longitudinal model, so the garage shows honest numbers
+function estimate(b) {
+  const S = specOf(b), GT = GEAR_TOP.map(x => x * S.gearScale), maxV = MAX_SPEED * S.top;
+  let v = 0, t = 0, gear = 1, sh = 0, spool = 0, t100 = null;
+  while (t < 25) {
+    const dt = 0.02; let r = v / GT[gear];
+    if (b.gearbox !== 'cvt' && r > (b.gearbox === 'manual' ? 0.97 : 0.93) && gear < 6) { gear++; sh = b.gearbox === 'manual' ? 0.12 : 0.22; }
+    r = v / GT[gear]; sh = Math.max(0, sh - dt);
+    const gf = b.gearbox === 'cvt' ? 1.12 : GEAR_MUL[gear] * S.gearTq * torque(r) * (sh > 0 ? 0 : 1);
+    spool += (1 - spool) * Math.min(1, dt / S.lag);
+    v += 30 * gf * S.accel * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
+    t += dt; if (t100 == null && v * 3.6 >= 100) t100 = t;
+  }
+  return { t100, top: Math.min(v, GT[6]) * 3.6 };
+}
+function buildGarageUI() {
+  $gopts.innerHTML = '';
+  const row0 = document.createElement('div'); row0.className = 'grow'; row0.innerHTML = '<h3>Gearbox</h3>';
+  const wrap0 = document.createElement('div'); wrap0.className = 'gbtns';
+  for (const [val, label] of GEARBOXES) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label; bt.className = 'opt' + (build.gearbox === val ? ' on' : ''); bt.onclick = () => { build.gearbox = val; player.gear = 1; saveBuild(); buildGarageUI(); }; wrap0.appendChild(bt); }
+  row0.appendChild(wrap0); const p0 = document.createElement('p'); p0.textContent = GEARBOXES.find(o => o[0] === build.gearbox)[2]; row0.appendChild(p0); $gopts.appendChild(row0);
+  for (const s of SLIDERS) {
+    const row = document.createElement('div'); row.className = 'grow';
+    row.innerHTML = `<h3>${s.title} <em>${Math.round(build[s.key] * 100)}%</em></h3><div class="sl"><span>${s.lo}</span><input type="range" min="0" max="100" value="${Math.round(build[s.key] * 100)}"><span>${s.hi}</span></div><p>${s.tip}</p>`;
+    const inp = row.querySelector('input'), em = row.querySelector('em');
+    inp.addEventListener('input', () => { build[s.key] = inp.value / 100; em.textContent = inp.value + '%'; saveBuild(); renderStats(); });
+    $gopts.appendChild(row);
+  }
+  const prow = document.createElement('div'); prow.className = 'grow'; prow.innerHTML = '<h3>Paint</h3>';
+  const sw = document.createElement('div'); sw.className = 'gbtns';
+  PAINTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sw' + (build.paint === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.paint = i; saveBuild(); buildGarageUI(); }; sw.appendChild(bt); });
+  const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'opt'; reset.textContent = '↺ Reset all'; reset.onclick = () => { Object.assign(build, DEFAULT_BUILD); saveBuild(); buildGarageUI(); };
+  sw.appendChild(reset); prow.appendChild(sw); $gopts.appendChild(prow);
+  renderStats();
+}
+function renderStats() {
+  const S = specOf(build), e = estimate(build), gripAt = v => S.grip * (1 + S.Cl * 0.55 * Math.min(2.2, (v / 3.6 / 56) ** 2)) / 7.33;
+  const rows = [
+    ['Top speed', `${Math.round(e.top)} km/h`], ['0–100 km/h', e.t100 == null ? 'never (too long a gearing)' : e.t100.toFixed(1) + ' s'],
+    ['Downforce', `${Math.round(S.Cl * 100)}`], ['Drag', `${Math.round(S.Cd * 100)}`],
+    ['Grip at 100 km/h', `${Math.round(gripAt(100) * 100)}%`], ['Grip at 200 km/h', `${Math.round(gripAt(200) * 100)}%`],
+  ];
+  $gstats.innerHTML = rows.map(([n, v]) => `<div class="srow"><span>${n}</span><b>${v}</b></div>`).join('');
+}
+function applyBuildVisuals() {
+  if (!player.mesh) return;
+  for (const m of player.mesh.paint) m.color.setHex(PAINTS[build.paint]);
+  player.mesh.inner.traverse(o => { if (o.name === 'wing' || o.name === 'wing_s1' || o.name === 'wing_s2') o.visible = build.wing > 0.1; });
+  if (player.mesh.kit2) player.mesh.kit2.visible = build.wing > 0.65;
+}
+function toggleGarage(open) {
+  if (state.mode === 'loading') return;
+  if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; }
+  else if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); resetRace(track.idx); }
+}
+const garageBtn = document.createElement('button'); garageBtn.textContent = '🔧 Garage'; garageBtn.dataset.garage = 1;
+garageBtn.addEventListener('pointerdown', e => e.stopPropagation()); garageBtn.addEventListener('click', () => { startAudio(); toggleGarage(true); garageBtn.blur(); });
+document.getElementById('tracks').appendChild(garageBtn);
+document.getElementById('gdone').addEventListener('click', () => toggleGarage(false));
+$garage.addEventListener('pointerdown', e => e.stopPropagation());
+document.body.classList.toggle('manual', build.gearbox === 'manual');
+
 // ---------- boot ----------
 new GLTFLoader().load('./assets/car.glb', gltf => {
   const model = gltf.scene;
   prepWheels(model);
   player.mesh = makeCar(model, null);
   for (let k = 0; k < AI_COUNT; k++) ais.push({ mesh: makeCar(model, AI_COLORS[k]), x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 });
+  // race-kit extras: front splitter + wing end-plates (shown with the "Race wing + splitter" option)
+  { const k = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.5 });
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 1.75), dark); sp.position.set(2.2, 0.26, 0); k.add(sp);
+    for (const z of [-0.87, 0.87]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.035), dark); e.position.set(-2.0, 1.2, z); k.add(e); }
+    k.traverse(o => { if (o.isMesh) o.castShadow = true; }); k.visible = false; player.mesh.inner.add(k); player.mesh.kit2 = k; }
+  applyBuildVisuals();
   ghost.mesh = makeCar(model, 0x7fdcff);
   ghost.mesh.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material.transparent = true; o.material.opacity = 0.32; o.material.depthWrite = false; } });
   ghost.mesh.visible = false;
@@ -554,4 +735,4 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   requestAnimationFrame(frame);
 }, undefined, err => { msg('Failed to load car model', String(err && err.message || err)); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { player, state, track, THEMES, ais, resetRace, buildWorld, store, N };
+if (location.hash === '#debug') window.__sr = { player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf };

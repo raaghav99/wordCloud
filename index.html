@@ -55,6 +55,32 @@
   #tracks button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.55); border-radius: 16px; padding: 4px 12px; cursor: pointer; touch-action: manipulation; }
   #tracks button.on { background: #e53935; border-color: #fff; }
   @media (max-height: 520px) { #tracks { top: 40px; } #tracks button { font-size: 11px; padding: 3px 9px; } }
+  #nitrolbl { white-space: nowrap; }
+  #heat { left: 50%; transform: translateX(-50%); top: 50px; width: min(34vw, 300px); height: 7px; border-radius: 6px; background: rgba(0,0,0,.45); overflow: hidden; border: 1px solid rgba(255,255,255,.5); }
+  #heat i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffca28, #ff7043 60%, #e53935); }
+  #heat.hot { box-shadow: 0 0 10px #ff5252; }
+  #warn { left: 50%; transform: translateX(-50%); top: 31%; font-size: 26px; font-weight: 800; color: #ffd54f; opacity: 0; white-space: nowrap; }
+  #warn.bad { color: #ff5252; animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  #tracks { top: 66px; }
+  #touch button.shf { display: none; width: 54px; height: 54px; font-size: 22px; align-self: flex-end; }
+  body.manual #touch button.shf { display: block; }
+  #garage { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6,12,24,.86); z-index: 30; }
+  .gbox { width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; background: #151d2c; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .gbox h2 { margin: 0 0 10px; font-size: 22px; } .gbox h2 small { display: block; font-size: 12px; font-weight: 400; opacity: .7; margin-top: 2px; }
+  .grow { margin-bottom: 10px; } .grow h3 { margin: 0 0 5px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; }
+  .grow p { margin: 5px 0 0; font-size: 12px; line-height: 1.4; opacity: .8; min-height: 2.8em; }
+  .gbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opt { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: #26324a; border: 2px solid transparent; border-radius: 9px; padding: 7px 11px; cursor: pointer; }
+  .opt.on { border-color: #ff5252; background: #3a2230; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); cursor: pointer; } .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #ff5252; }
+  #gstats { margin: 12px 0; } .srow { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 3px 0; } .srow span { width: 170px; opacity: .85; } .srow i { flex: 1; height: 8px; background: #26324a; border-radius: 5px; overflow: hidden; } .srow b { display: block; height: 100%; background: linear-gradient(90deg, #29b6f6, #80d8ff); }
+  #gdone { width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #fff; background: #e53935; border: 0; border-radius: 10px; padding: 11px; cursor: pointer; }
+  @media (max-height: 520px) { #heat { top: 38px; height: 6px; } #tracks { top: 50px; } #warn { font-size: 18px; top: 28%; } .gbox { padding: 10px 14px; } .grow p { min-height: 0; } }
+  .grow h3 em { font-style: normal; color: #80d8ff; margin-left: 6px; }
+  .sl { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .9; } .sl input { flex: 1; accent-color: #ff5252; height: 26px; }
+  .srow b { width: 150px; text-align: right; font-weight: 700; } .srow { border-bottom: 1px solid rgba(255,255,255,.08); padding: 2px 0; } .srow span { flex: 1; width: auto; }
+  #gstats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; } @media (max-width: 560px) { #gstats { grid-template-columns: 1fr; } .srow b { width: 120px; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -68,14 +94,17 @@
 <div id="fx"></div>
 <div id="drift" class="hud"></div>
 <div id="nitrolbl" class="hud">NITRO</div>
+<div id="heat" class="hud"><i></i></div>
+<div id="warn" class="hud"></div>
 <div id="nitro" class="hud"><i></i></div>
 <div id="wheel" class="hud"></div>
 <div id="tracks"></div>
+<div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div></div>
 <div id="msg"></div>
 <div id="rotate">Rotate your phone to landscape to play 📱↻</div>
 <div id="touch">
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
-  <div class="grp"><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
+  <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
 <script type="module" src="./game.js?v=6"></script>
 </body>

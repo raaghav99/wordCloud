@@ -10,18 +10,18 @@ export const THEMES = [
   { name: 'Green Valley', scale: 1.6, deco: 'forest', night: false, rain: false, clouds: true,
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
     sky: [0x3f86d8, 0xbcdcf6], fog: 0xa9cdf0, fogNear: 220, fogFar: 900, ground: '#4c8f3a', speck: [40, 110, 50],
-    hemi: [0xffffff, 0x4a6b3a, 1.1], sun: [0xffffff, 2.2, [80, 140, 60]], mount: 0x5f7f9a, road: 0x3a3d42, rough: 0.95 },
+    hemi: [0xffffff, 0x4a6b3a, 0.9], sun: [0xffffff, 2.2, [80, 140, 60]], mount: 0x5f7f9a, road: 0x3a3d42, rough: 0.95 },
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
-    hemi: [0xffd9b0, 0x8a5a2a, 0.95], sun: [0xffa05a, 2.0, [-140, 60, 90]], mount: 0x8a4f3a, road: 0x4a4642, rough: 0.9 },
+    hemi: [0xffd9b0, 0x8a5a2a, 0.8], sun: [0xffa05a, 2.0, [-140, 60, 90]], mount: 0x8a4f3a, road: 0x4a4642, rough: 0.9 },
   { name: 'Neon Night', scale: 1.7, deco: 'city', night: true, rain: true, clouds: false,
     ctrl: [[0,-100],[120,-100],[180,-20],[120,40],[60,10],[0,50],[60,110],[-20,130],[-120,100],[-170,30],[-120,-30],[-170,-90]],
     sky: [0x01030a, 0x15203c], fog: 0x0c1424, fogNear: 60, fogFar: 520, ground: '#0e131a', speck: [20, 28, 40],
     hemi: [0x6f8fd0, 0x161a28, 0.95], sun: [0x8fb0ee, 0.9, [60, 140, 40]], mount: 0x0b1220, road: 0x23262b, rough: 0.3 },
 ];
 
-let ctx = null, group = null, sky = null, cloudGroup = null, rain = null;
+let envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, rain = null;
 export function initWorld(c) { ctx = c; }
 
 function disposeGroup(g) {
@@ -68,6 +68,15 @@ export function build(idx) {
   }));
   sky.renderOrder = -10; group.add(sky);
 
+  // image-based lighting: reflect the sky (and sun) in the car paint, rims and wet road
+  { if (envRT) envRT.dispose();
+    const es = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material); es.add(dome);
+    const sd = th.sun[2], sl = Math.hypot(...sd), sc = new THREE.Color(th.sun[0]).multiplyScalar(th.night ? 2.5 : 14);
+    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
+    sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
+    const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose();
+    scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
+
   if (th.night) { // stars
     const n = 600, p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.acos(Math.random() * 0.95), r = 1100; p[i*3] = Math.sin(e)*Math.cos(a)*r; p[i*3+1] = Math.cos(e)*r; p[i*3+2] = Math.sin(e)*Math.sin(a)*r; }
@@ -110,8 +119,11 @@ export function build(idx) {
     pos.push(p.x + n.x * HALF_W, 0.03, p.z + n.z * HALF_W, p.x - n.x * HALF_W, 0.03, p.z - n.z * HALF_W);
     const a = i * 2, b = ((i + 1) % N) * 2; index.push(a, a + 1, b, b, a + 1, b + 1);
   }
-  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setIndex(index); rg.computeVertexNormals();
-  const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: th.road, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
+  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * 0.12, pos[i + 2] * 0.12); // world-space mapping, no seams
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
+  const asphalt = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v},${v},${0.35 + Math.random() * 0.4})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6); } }, false);
+  asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.anisotropy = 8;
+  const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
   road.receiveShadow = true; group.add(road);
 
   // kerbs

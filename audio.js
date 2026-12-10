@@ -1,7 +1,6 @@
 // Procedural sound: gearbox-style engine, tyre squeal, nitro whoosh, crashes. No audio files needed.
 let ac = null, master, e1, e2, eLP, eGain, sqGain, sqBP, nosGain, noiseBuf, muted = false;
-let rpm = 0.2, gear = 1;
-const GEAR_TOP = [0, 16, 28, 40, 52, 66, 100]; // speed (units/s) at the top of gears 1..6
+let rpm = 0.2, tw = null, twGain = null;
 
 export function startAudio() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -14,6 +13,8 @@ export function startAudio() {
     eGain = ac.createGain(); eGain.gain.value = 0;
     const g2 = ac.createGain(); g2.gain.value = 0.5;
     e1.connect(eLP); e2.connect(g2).connect(eLP); eLP.connect(eGain).connect(master); e1.start(); e2.start();
+    // turbo whistle
+    tw = ac.createOscillator(); tw.type = 'sine'; tw.frequency.value = 2000; twGain = ac.createGain(); twGain.gain.value = 0; tw.connect(twGain).connect(master); tw.start();
     // shared noise
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -38,16 +39,10 @@ export function crash(power = 1) {
   const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
   og.gain.setValueAtTime(0.3 * power, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(og).connect(master); o.start(t); o.stop(t + 0.32);
 }
-export function currentGear() { return gear; }
-
-// speed: |forward speed|, throttle 0..1, slip: lateral speed, nos: boolean, active: race running
-export function updateAudio(speed, throttle, slip, nos, active, dt) {
+// rpmIn: engine speed 0..1 from the game's gearbox model, spool: turbo spool 0..1 (0 = no turbo)
+export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0) {
   if (!ac) return;
-  let g = 1; while (g < 6 && speed > GEAR_TOP[g]) g++;
-  gear = g;
-  const lo = GEAR_TOP[g - 1], hi = GEAR_TOP[g], r = Math.max(0, Math.min(1, (speed - lo) / (hi - lo)));
-  const target = 0.16 + 0.84 * r * (0.55 + 0.45 * throttle);
-  rpm += (target - rpm) * Math.min(1, 9 * dt);
+  rpm += (rpmIn - rpm) * Math.min(1, 9 * dt);
   const t = ac.currentTime, f = 42 + rpm * 160;
   e1.frequency.setTargetAtTime(f, t, 0.04); e2.frequency.setTargetAtTime(f * 0.5, t, 0.04);
   eLP.frequency.setTargetAtTime(380 + rpm * 1500 + throttle * 300, t, 0.05);
@@ -55,4 +50,6 @@ export function updateAudio(speed, throttle, slip, nos, active, dt) {
   sqGain.gain.setTargetAtTime(Math.max(0, Math.min(1, (slip - 3.5) / 8)) * 0.1, t, 0.05);
   sqBP.frequency.setTargetAtTime(1500 + slip * 55, t, 0.1);
   nosGain.gain.setTargetAtTime(nos ? 0.07 : 0, t, 0.08);
+  tw.frequency.setTargetAtTime(1800 + spool * 2200, t, 0.1);
+  twGain.gain.setTargetAtTime(active ? spool * throttle * 0.014 : 0, t, 0.1);
 }
