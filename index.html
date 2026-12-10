@@ -51,6 +51,10 @@
   #touch .col { display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; }
   #touch .col .pill { margin: 0; }
   #touch button.pill { align-self: auto; }
+  #tracks { position: fixed; left: 50%; transform: translateX(-50%); top: 52px; display: flex; gap: 6px; z-index: 5; }
+  #tracks button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.55); border-radius: 16px; padding: 4px 12px; cursor: pointer; touch-action: manipulation; }
+  #tracks button.on { background: #e53935; border-color: #fff; }
+  @media (max-height: 520px) { #tracks { top: 40px; } #tracks button { font-size: 11px; padding: 3px 9px; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -66,12 +70,13 @@
 <div id="nitrolbl" class="hud">NITRO</div>
 <div id="nitro" class="hud"><i></i></div>
 <div id="wheel" class="hud"></div>
+<div id="tracks"></div>
 <div id="msg"></div>
 <div id="rotate">Rotate your phone to landscape to play 📱↻</div>
 <div id="touch">
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js"></script>
+<script type="module" src="./game.js?v=6"></script>
 </body>
 </html>

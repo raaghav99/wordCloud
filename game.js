@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js';
-import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=6';
+import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=6';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -173,6 +173,13 @@ function resetRace(idx = track.idx) {
   state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0;
   msg('');
 }
+const $tracks = document.getElementById('tracks');
+['☀️ Valley', '🌅 Desert', '🌃 Night'].forEach((label, i) => {
+  const b = document.createElement('button'); b.textContent = label; b.dataset.i = i;
+  b.addEventListener('pointerdown', e => e.stopPropagation());
+  b.addEventListener('click', () => { startAudio(); resetRace(i); b.blur(); });
+  $tracks.appendChild(b);
+});
 const nextTrack = () => (track.idx + 1) % THEMES.length;
 
 // ---------- input ----------
@@ -180,6 +187,7 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true; startAudio();
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') resetRace(+e.code.slice(-1) - 1);
   if (state.mode === 'finished') { if (e.code === 'Enter') resetRace(nextTrack()); if (e.code === 'KeyR') resetRace(track.idx); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
@@ -488,6 +496,7 @@ function updateCamera(dt) {
 }
 
 function updateHud(dt) {
+  for (const b of $tracks.children) b.classList.toggle('on', +b.dataset.i === track.idx);
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
   $speed.innerHTML = `${kmh} <small>km/h</small>`;
   $nitro.firstElementChild.style.width = (player.nitro * 100).toFixed(0) + '%';
