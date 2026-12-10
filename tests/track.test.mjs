@@ -56,7 +56,7 @@ describe('track geometry', () => {
 describe('track curvature', () => {
   // The road is a ribbon of half-width HALF_W around the centre line: if the corner radius is smaller than HALF_W the inner edge folds over itself.
   for (const t of [0, 1, 2]) {
-    const opts = t === 2 ? { todo: 'KNOWN BUG: theme 2 (Neon Night) has a hairpin around sample ~328 with centre-line radius ~8.7 < HALF_W (10): the inner road edge / barrier fold over. Loosen the control points near [-120,100],[-170,30] or lower the scale.' } : {};
+    const opts = {};
     test(`theme ${t}: tightest corner radius is at least HALF_W (${HALF_W}) so the road ribbon does not fold`, opts, async () => {
       const r = await g.ev((sr, t) => {
         sr.buildWorld(t);

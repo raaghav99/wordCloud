@@ -64,7 +64,7 @@ test('after finishing, HUD keeps showing lap 3/3 and the car slows down', async 
   assert.ok(r.vf < 30, 'braking after the flag: vf=' + r.vf);
 });
 
-test('after finishing, the car stays stopped instead of reversing away', { todo: 'KNOWN BUG: finished mode forces brake=true; stepPlayer applies brake as reverse thrust (-14/s^2) once vf<=0, so the car keeps rolling backwards (~100 km/h) until it hits the wall. Fix: when state.mode===finished clamp vf to >=0 / apply friction instead of reverse.' }, async () => {
+test('after finishing, the car stays stopped instead of reversing away', async () => {
   await g.race(); await g.sim(0.5);
   await crossLine(0); await crossLine(1); await crossLine(2);
   await g.sim(10);
@@ -72,7 +72,7 @@ test('after finishing, the car stays stopped instead of reversing away', { todo:
   assert.ok(vf > -1, 'car is reversing after the finish, vf=' + vf);
 });
 
-test('reverse speed is capped to something sane (< 90 km/h)', { todo: 'KNOWN BUG: holding brake from standstill accelerates in reverse with no cap (reaches ~-35 units/s = 126 km/h within 3 s, only drag limits it). Fix: cap reverse speed at e.g. -12 units/s.' }, async () => {
+test('reverse speed is capped to something sane (< 90 km/h)', async () => {
   await g.race(); await g.place(100, { speed: 0 });
   await g.down('ArrowDown');
   const minVf = await g.ev(sr => { let m = 0; for (let k = 0; k < 80; k++) { window.__tick(1, 50); m = Math.min(m, sr.player.vf); } return m; });

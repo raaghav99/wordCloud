@@ -27,12 +27,23 @@ test('engine sound: finite, below clipping, audible, louder at full throttle', a
   } finally { await g.close(); }
 });
 
-test('sampled engine asset exists, decodes, and is a ~4 s mono clip', async () => {
-  const fs = await import('node:fs'), path = await import('node:path'), { ROOT } = await import('./helpers.mjs');
-  const f = path.join(ROOT, 'assets/engine_auto.mp3'); assert.ok(fs.existsSync(f), 'assets/engine_auto.mp3 missing');
+test('engine pitch follows rpm (firing frequency rises with revs)', async () => {
   const g = await openGame(env, { track: 1 });
   try {
-    const dur = await g.page.evaluate(async () => { const b = await (await fetch('/assets/engine_auto.mp3')).arrayBuffer(); const a = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(b); return a.duration; });
-    assert.ok(dur > 3.5 && dur < 5, 'unexpected clip length ' + dur);
+    const res = await g.page.evaluate(async () => {
+      const out = [];
+      for (const rpm of [0.2, 0.9]) {
+        let inst; window.AudioContext = function () { inst = new OfflineAudioContext(1, 44100 * 2, 44100); return inst; };
+        const m = await import('/audio.js?t=' + Math.random());
+        m.startAudio(); for (let k = 0; k < 40; k++) m.updateAudio(rpm, 1, 0, false, true, 0.05, 0, 0);
+        const d = (await inst.startRendering()).getChannelData(0);
+        // autocorrelation peak over 40..1000 Hz lags, on the second second
+        const x = d.subarray(44100, 44100 + 8192); let best = 0, lag = 0;
+        for (let L = 44; L < 1100; L++) { let s = 0; for (let i = 0; i + L < x.length; i++) s += x[i] * x[i + L]; if (s > best) { best = s; lag = L; } }
+        out.push(lag);
+      }
+      return out;
+    });
+    assert.ok(res[1] < res[0], `period at high rpm (${res[1]} samples) should be shorter than at low rpm (${res[0]})`);
   } finally { await g.close(); }
 });

@@ -149,11 +149,11 @@ describe('garage', () => {
     const g2 = await openGame(env, { track: 1, seed: { 'sr:build2': { wing: 7, ride: -3, tyre: 0.4 } } });
     try { const b = await g2.ev(sr => ({ ...sr.build })); assert.equal(b.wing, 1); assert.equal(b.ride, 0); assert.equal(b.tyre, 0.4); } finally { await g2.close(); }
   });
-  test('corrupt stored build (non-numeric slider) falls back to a finite value', { todo: 'KNOWN BUG: build[k] = clamp01(+build[k]) yields NaN for non-numeric strings (e.g. {"wing":"abc"}) and Math.min/max propagate it, so specOf and the whole physics become NaN. Fix: clamp01(Number.isFinite(+v) ? +v : DEFAULT_BUILD[k]).' }, async () => {
+  test('corrupt stored build (non-numeric slider) falls back to a finite value', async () => {
     const g2 = await openGame(env, { track: 1, seed: { 'sr:build2': { wing: 'abc' } } });
     try { const w = await g2.ev(sr => sr.build.wing); assert.ok(Number.isFinite(w), 'wing=' + w); } finally { await g2.close(); }
   });
-  test('unknown stored gearbox value falls back to a valid gearbox', { todo: 'KNOWN BUG: build.gearbox is not validated; {"gearbox":"bogus"} breaks the garage (GEARBOXES.find(...)[2] throws) and gives a car that never shifts. Fix: validate against [manual, auto, cvt].' }, async () => {
+  test('unknown stored gearbox value falls back to a valid gearbox', async () => {
     const g2 = await openGame(env, { track: 1, seed: { 'sr:build2': { gearbox: 'bogus' } } });
     try { const ok = await g2.ev(sr => { try { sr.toggleGarage(true); } catch { return false; } return ['manual', 'auto', 'cvt'].includes(sr.build.gearbox); }); assert.ok(ok); } finally { await g2.close(); }
   });

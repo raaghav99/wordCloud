@@ -257,7 +257,7 @@ describe('drifting', () => {
     const end = await P(['driftScore', 'driftTotal', 'driftCombo', 'drifting']);
     assert.ok(end.driftTotal > 0 && end.driftScore === 0 && end.driftCombo === 1 && end.drifting === false, JSON.stringify(end));
   });
-  test('steering at speed (with or without Space) builds lateral slip so the car can actually drift', { todo: 'KNOWN BUG: stepPlayer measures vl before rotating the heading and then rebuilds the velocity from the NEW heading, so steering never creates lateral velocity (slip stays 0). Drifting/drift score/nitro-from-drift only trigger after wall or car bumps. Fix: keep world velocity when the heading changes (recompute vf/vl after h += yaw*dt) so the sideways component builds up.' }, async () => {
+  test('steering at speed (with or without Space) builds lateral slip so the car can actually drift', async () => {
     await g.race(); await g.place(40, { speed: 35 });
     await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.down('Space');
     const slip = await g.ev(sr => { let m = 0; for (let k = 0; k < 10; k++) { window.__tick(1, 50); m = Math.max(m, sr.player.slip); } return m; });

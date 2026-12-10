@@ -15,7 +15,7 @@ export const THEMES = [
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
     hemi: [0xffd9b0, 0x8a5a2a, 0.8], sun: [0xffa05a, 2.0, [-140, 60, 90]], mount: 0x8a4f3a, road: 0x4a4642, rough: 0.9 },
-  { name: 'Neon Night', scale: 1.7, deco: 'city', night: true, rain: true, clouds: false,
+  { name: 'Neon Night', scale: 2.0, deco: 'city', night: true, rain: true, clouds: false,
     ctrl: [[0,-100],[120,-100],[180,-20],[120,40],[60,10],[0,50],[60,110],[-20,130],[-120,100],[-170,30],[-120,-30],[-170,-90]],
     sky: [0x01030a, 0x15203c], fog: 0x0c1424, fogNear: 60, fogFar: 520, ground: '#0e131a', speck: [20, 28, 40],
     hemi: [0x6f8fd0, 0x161a28, 0.95], sun: [0x8fb0ee, 0.9, [60, 140, 40]], mount: 0x0b1220, road: 0x23262b, rough: 0.3 },

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=14';
-import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=14';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=15';
+import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=15';
 
 // ---------- constants ----------
 const LAPS = 3;
+const REVERSE_MAX = 12;     // units / s (~43 km/h)
 const MAX_SPEED = 56;        // units / s (x3.6 = km/h shown)
 const OFFROAD_MAX = 26;
 const NITRO_MAX = 82;
@@ -26,7 +27,8 @@ const PAINTS = [0xd91414, 0x1e6bff, 0xffc400, 0x22b14c, 0xf2f2f2, 0x9c27b0, 0x11
 const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0 };
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const build = Object.assign({}, DEFAULT_BUILD, store.get('build2', {}));
-for (const k of ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost']) build[k] = clamp01(+build[k]);
+for (const k of ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost']) build[k] = clamp01(Number.isFinite(+build[k]) ? +build[k] : DEFAULT_BUILD[k]);
+if (!['manual', 'auto', 'cvt'].includes(build.gearbox)) build.gearbox = DEFAULT_BUILD.gearbox;
 const specOf = b => {
   const Cl = (0.15 + 1.6 * b.wing) * (1.15 - 0.45 * b.ride);        // downforce coefficient: wing angle + ground effect (low ride)
   const Cd = 0.9 + 1.7 * b.wing * b.wing + 0.25 * b.ride;          // drag grows with the SQUARE of wing angle, and with ride height
@@ -373,7 +375,9 @@ function stepPlayer(dt) {
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
   const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
-  if (c.brake) vf += (vf > 0 ? (driftBrake ? -8 : -55) : -14) * dt;
+  if (state.mode === 'finished') vf = vf > 0 ? Math.max(0, vf - 55 * dt) : Math.min(0, vf + 20 * dt);   // after the flag: come to a stop, never reverse away
+  else if (c.brake) vf += (vf > 0 ? (driftBrake ? -8 : -55) : -14) * dt;
+  if (vf < -REVERSE_MAX) vf = -REVERSE_MAX;
   vf -= vf * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
   if (!c.gas && !c.brake && !wantNos) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
   if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 2.5) * dt);
@@ -389,6 +393,9 @@ function stepPlayer(dt) {
   if (scrape > 0 && sp > 6) { vf -= vf * 3.5 * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
   const yaw = player.steer * 1.9 * Math.min(1, sp / 9) / (1 + sp / (70 * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (drift ? 1.55 : 1);
   player.h += yaw * dt;
+  // part of the velocity stays in the old direction when the nose turns (all of it would be ice, none of it = no drifting)
+  { const a = yaw * dt, k = drift ? 0.6 : (c.hand ? 0.4 : 0.1), vl2 = vl * Math.cos(a) + vf * Math.sin(a), vf2 = vf * Math.cos(a) - vl * Math.sin(a);
+    vl += k * (vl2 - vl); vf += k * (vf2 - vf); }
   vl *= Math.exp(-(drift ? 1.6 * S.driftK : (c.hand ? 3 : S.grip * (1 + ClEff * 0.55 * Math.min(2.2, (sp / 56) ** 2)))) * dt);
   const nfx = Math.cos(player.h), nfz = -Math.sin(player.h), nsx = Math.sin(player.h), nsz = Math.cos(player.h);
   player.vx = nfx * vf + nsx * vl; player.vz = nfz * vf + nsz * vl;
