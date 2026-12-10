@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=12';
-import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=12';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=13';
+import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=13';
 
 // ---------- constants ----------
 const LAPS = 3;

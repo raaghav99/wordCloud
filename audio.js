@@ -2,6 +2,23 @@
 // two slightly detuned "bank" saws for the rough V6 beat, mild saturation + a metallic exhaust formant, idle lope, faint transaxle whine,
 // twin turbo whistles + spool whoosh, and the turbo flutter when you lift off. Plus tyre squeal, nitro whoosh, crash.
 let ac = null, master, eA, eB, eSub, eLP, eFm, fmG, dryG, eGain, lope, lopeG, whine, whineG, intakeG, sqGain, sqBP, nosGain, noiseBuf, muted = false;
+// Sampled engine: a clean 2.3 s full-throttle rev pull (assets/engine_pull.mp3, cut from the supplied recording). It is played as overlapping
+// short grains whose start position follows the game's rpm, so one pull covers the whole rev range. Until it loads the synth engine plays.
+const PULL_URL = new URL('./assets/engine_pull.mp3', import.meta.url).href;
+const PULL_F0 = t => 96 + 107 * t;            // measured pitch (Hz) of the pull at time t (s) - near-linear climb 96 -> 342 Hz
+const PULL_T = f => (f - 96) / 107;           // inverse
+let pull = null, sBus = null, sLP = null, useSample = false, nextGrain = 0;
+const GRAIN = 0.28, HOP = 0.14, HANN = (() => { const n = 64, c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); return c; })();
+async function loadPull() {
+  try { const r = await fetch(PULL_URL); if (!r.ok) return; pull = await ac.decodeAudioData(await r.arrayBuffer()); useSample = true; nextGrain = ac.currentTime; } catch { pull = null; useSample = false; }
+}
+function grain(when, F, level) {
+  const dur = pull.duration, tp = Math.min(dur - 0.02, Math.max(0.02, PULL_T(F))), f0 = PULL_F0(tp), rate = Math.min(1.25, Math.max(0.6, F / f0));
+  const off = Math.min(dur - GRAIN, Math.max(0, tp - GRAIN / 2 + (Math.random() - 0.5) * 0.05)), real = GRAIN / rate;
+  const src = ac.createBufferSource(); src.buffer = pull; src.playbackRate.value = rate;
+  const g = ac.createGain(); g.gain.setValueAtTime(0, when); g.gain.setValueCurveAtTime(HANN, when, real);
+  src.connect(g).connect(sBus); src.start(when, off, GRAIN); src.stop(when + real + 0.02);
+}
 let rpm = 0.2, t1 = null, t2 = null, tGain = null, tBP = null, tNoise = null, prevThr = 0, prevSpool = 0, flutterCool = 0;
 
 export function startAudio() {
@@ -42,6 +59,10 @@ export function startAudio() {
     t1.connect(tGain); t2.connect(tGain); tGain.connect(master); t1.start(); t2.start();
     tBP = ac.createBiquadFilter(); tBP.type = 'bandpass'; tBP.frequency.value = 3500; tBP.Q.value = 2; tNoise = ac.createGain(); tNoise.gain.value = 0; loop().connect(tBP).connect(tNoise).connect(master);
 
+    sLP = ac.createBiquadFilter(); sLP.type = 'lowpass'; sLP.frequency.value = 6000; sLP.Q.value = 0.5; sBus = ac.createGain(); sBus.gain.value = 0;
+    sBus.connect(sLP).connect(master);
+    loadPull();
+
     // ---- tyres / nitro ----
     sqBP = ac.createBiquadFilter(); sqBP.type = 'bandpass'; sqBP.frequency.value = 1800; sqBP.Q.value = 6;
     sqGain = ac.createGain(); sqGain.gain.value = 0; loop().connect(sqBP).connect(sqGain).connect(master);
@@ -78,17 +99,23 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0) {
   rpm += (rpmIn - rpm) * Math.min(1, 9 * dt);
   const t = ac.currentTime, f = 58 + rpm * 200;   // main tone ~100-260 Hz: audible on phone speakers
   eA.frequency.setTargetAtTime(f, t, 0.04); eB.frequency.setTargetAtTime(f, t, 0.04); eSub.frequency.setTargetAtTime(f * 0.5, t, 0.04);
-  lope.frequency.setTargetAtTime(f / 3, t, 0.1); lopeG.gain.setTargetAtTime(active ? 0.018 * Math.max(0, 1 - rpm * 2.2) : 0, t, 0.1);
+  lope.frequency.setTargetAtTime(f / 3, t, 0.1); lopeG.gain.setTargetAtTime(active && !useSample ? 0.018 * Math.max(0, 1 - rpm * 2.2) : 0, t, 0.1);
   eLP.frequency.setTargetAtTime(560 + rpm * 1700 + throttle * 600, t, 0.05); eFm.frequency.setTargetAtTime(800 + rpm * 900, t, 0.06);
-  eGain.gain.setTargetAtTime(active ? 0.05 + 0.065 * throttle + 0.02 * rpm : 0, t, 0.08);
-  whine.frequency.setTargetAtTime(700 + rpm * 1500, t, 0.08); whineG.gain.setTargetAtTime(active ? 0.004 + 0.008 * rpm : 0, t, 0.1);
+  eGain.gain.setTargetAtTime(active && !useSample ? 0.05 + 0.065 * throttle + 0.02 * rpm : 0, t, 0.08);
+  if (useSample) {   // sampled engine: overlapped grains following the rpm
+    const F = 70 + rpm * 275;
+    sBus.gain.setTargetAtTime(active ? 0.35 + 0.55 * throttle : 0, t, 0.08); sLP.frequency.setTargetAtTime(1800 + throttle * 5000 + rpm * 1500, t, 0.08);
+    if (nextGrain < t) nextGrain = t;
+    for (let n = 0; nextGrain < t + 0.12 && n < 4; n++, nextGrain += HOP) if (active) grain(nextGrain, F);
+  }
+  whine.frequency.setTargetAtTime(700 + rpm * 1500, t, 0.08); whineG.gain.setTargetAtTime(active && !useSample ? 0.004 + 0.008 * rpm : 0, t, 0.1);
   intakeG.gain.setTargetAtTime(active ? throttle * rpm * 0.012 : 0, t, 0.08);
   sqGain.gain.setTargetAtTime(Math.max(0, Math.min(1, (slip - 3.5) / 8)) * 0.1, t, 0.05);
   sqBP.frequency.setTargetAtTime(1500 + slip * 55, t, 0.1);
   nosGain.gain.setTargetAtTime(nos ? 0.07 : 0, t, 0.08);
   // twin turbos
   t1.frequency.setTargetAtTime(1900 + spool * 3000, t, 0.1); t2.frequency.setTargetAtTime((1900 + spool * 3000) * 1.13, t, 0.1);
-  tGain.gain.setTargetAtTime(active ? spool * Math.max(0.25, throttle) * 0.02 : 0, t, 0.1);
+  tGain.gain.setTargetAtTime(active ? spool * Math.max(0.25, throttle) * (useSample ? 0.01 : 0.02) : 0, t, 0.1);
   tBP.frequency.setTargetAtTime(2800 + spool * 2800, t, 0.1); tNoise.gain.setTargetAtTime(active ? spool * spool * Math.max(0.2, throttle) * 0.03 : 0, t, 0.12);
   flutterCool -= dt;
   if (active && flutterCool <= 0 && prevThr > 0.7 && throttle < 0.2 && prevSpool > 0.55 && rpm > 0.35) { flutter(); flutterCool = 1.2; }

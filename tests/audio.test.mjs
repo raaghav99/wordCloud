@@ -26,3 +26,13 @@ test('engine sound: finite, below clipping, audible, louder at full throttle', a
     assert.ok(res.high.rms > res.idle.rms, 'louder at full throttle');
   } finally { await g.close(); }
 });
+
+test('sampled engine asset exists, decodes, and is a ~2 s mono clip', async () => {
+  const fs = await import('node:fs'), path = await import('node:path'), { ROOT } = await import('./helpers.mjs');
+  const f = path.join(ROOT, 'assets/engine_pull.mp3'); assert.ok(fs.existsSync(f), 'assets/engine_pull.mp3 missing');
+  const g = await openGame(env, { track: 1 });
+  try {
+    const dur = await g.page.evaluate(async () => { const b = await (await fetch('/assets/engine_pull.mp3')).arrayBuffer(); const a = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(b); return a.duration; });
+    assert.ok(dur > 1.8 && dur < 3, 'unexpected clip length ' + dur);
+  } finally { await g.close(); }
+});
