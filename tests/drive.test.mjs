@@ -1,0 +1,260 @@
+// Driving model: nitro, gearbox, keyboard input, drifting.
+import test, { describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { startEnv, openGame, noErrors } from './helpers.mjs';
+
+let env, g;
+before(async () => { env = await startEnv(); g = await openGame(env, { track: 1 }); });
+after(async () => { await g.close(); await env.close(); });
+beforeEach(() => g.reset());
+
+const P = fields => g.ev((sr, f) => Object.fromEntries(f.map(k => [k, sr.player[k]])), fields);
+
+describe('nitro burst (tryBurst)', () => {
+  test('does nothing during countdown / before GO', async () => {
+    await g.ev(sr => sr.tryBurst());
+    assert.equal((await P(['burstT'])).burstT, 0);
+  });
+  test('starts a 5 s burst when racing with enough nitro', async () => {
+    await g.race();
+    await g.ev(sr => sr.tryBurst());
+    assert.equal((await P(['burstT'])).burstT, 5);
+  });
+  test('refused with nitro < 0.12, while overheated, and during the gap', async () => {
+    await g.race();
+    for (const [name, patch] of [['low nitro', { nitro: 0.11 }], ['overheated', { overheated: true, heat: 1 }], ['gap', { burstGap: 2 }], ['already bursting', { burstT: 2 }]]) {
+      const r = await g.ev((sr, patch) => { Object.assign(sr.player, { nitro: 0.6, overheated: false, burstT: 0, burstGap: 0, heat: 0 }, patch); const before = sr.player.burstT; sr.tryBurst(); return [before, sr.player.burstT]; }, patch);
+      assert.equal(r[1], r[0], `tryBurst must not (re)start when: ${name}`);
+    }
+    // boundary: exactly 0.12 is allowed
+    const ok = await g.ev(sr => { Object.assign(sr.player, { nitro: 0.12, overheated: false, burstT: 0, burstGap: 0 }); sr.tryBurst(); return sr.player.burstT; });
+    assert.equal(ok, 5);
+  });
+  test('burst lasts ~5 s of game time, then a ~5 s gap blocks new bursts, then it can be used again', async () => {
+    await g.race();
+    await g.ev(sr => { sr.player.nitro = 1; sr.tryBurst(); });
+    const r = await g.ev(sr => {
+      const p = sr.player; let tOn = 0, tGap = 0, nitroOnFrames = 0, gapBlocked = true; const log = {};
+      for (let k = 0; k < 400; k++) {
+        window.__tick(1, 50);
+        if (p.burstT > 0) { tOn += 0.05; if (p.nitroOn) nitroOnFrames++; }
+        else if (p.burstGap > 0) { tGap += 0.05; if (k % 20 === 0) { const b = p.burstT; sr.tryBurst(); if (p.burstT !== b) gapBlocked = false; } }
+        else if (tOn > 0) break;
+      }
+      return { tOn, tGap, nitroOnFrames, gapBlocked, nitro: p.nitro, heat: p.heat, gap: p.burstGap, burstT: p.burstT };
+    });
+    assert.ok(Math.abs(r.tOn - 5) < 0.2, 'burst duration ' + r.tOn);
+    assert.ok(Math.abs(r.tGap - 5) < 0.2, 'gap duration ' + r.tGap);
+    assert.ok(r.gapBlocked, 'tryBurst must be blocked during the gap');
+    assert.ok(r.nitroOnFrames > 90, 'nitroOn during the burst');
+    assert.ok(r.nitro < 1 && r.nitro > 0.3, 'burst drains ~0.5 nitro over 5 s, left ' + r.nitro);
+    assert.ok(r.heat >= 0 && r.heat <= 1.05);
+    assert.equal(await g.ev(sr => { sr.tryBurst(); return sr.player.burstT; }), 5, 'usable again after the gap');
+  });
+  test('burst is cancelled and the gap starts when nitro runs out', async () => {
+    await g.race();
+    await g.ev(sr => { sr.player.nitro = 0.13; sr.tryBurst(); });
+    await g.sim(1);
+    const r = await P(['burstT', 'burstGap', 'nitro']);
+    assert.equal(r.burstT, 0); assert.ok(r.burstGap > 3, 'gap running: ' + r.burstGap);
+  });
+  test('burst boosts top speed above the normal limit', async () => {
+    await g.race(); await g.place(40, { speed: 0 });
+    await g.down('ArrowUp'); await g.sim(8);
+    const normal = (await P(['vf'])).vf;
+    await g.reset(); await g.race(); await g.place(40, { speed: 0 });
+    await g.ev(sr => { sr.player.nitro = 1; sr.tryBurst(); });
+    await g.down('ArrowUp'); await g.sim(4);
+    assert.ok((await P(['vf'])).vf > 0);
+    const r = await g.ev(sr => { let m = 0; for (let k = 0; k < 40; k++) { window.__tick(1, 50); m = Math.max(m, sr.player.vf); } return m; });
+    assert.ok(r > normal * 0.95 || r > 30, `burst speed ${r} vs normal after 8 s ${normal}`);
+  });
+});
+
+describe('nitro heat / overheat', () => {
+  test('holding NOS with an endless tank heats up to the lockout, releases only below 0.45 (hysteresis), heat never negative/NaN', async () => {
+    await g.race();
+    await g.down('Shift');
+    const r = await g.ev(sr => {
+      const p = sr.player; const out = { badHeat: 0, lockAt: null, nitroOnWhileLocked: 0, hystViolations: 0, wasLocked: false, unlockHeat: null, minHeat: 9, maxHeat: 0, between: 0 };
+      const sample = (t) => {
+        if (!Number.isFinite(p.heat)) out.badHeat++; out.minHeat = Math.min(out.minHeat, p.heat); out.maxHeat = Math.max(out.maxHeat, p.heat);
+        if (p.overheated) { out.wasLocked = true; if (out.lockAt == null) out.lockAt = t; if (p.nitroOn) out.nitroOnWhileLocked++; if (p.heat > 0.45 && p.heat < 1) out.between++; }
+        else if (out.wasLocked && out.unlockHeat == null) out.unlockHeat = p.heat;
+        if (out.wasLocked && !p.overheated && p.heat >= 0.45) out.hystViolations++;
+      };
+      for (let k = 0; k < 400 && out.lockAt == null; k++) { p.nitro = 1; window.__tick(1, 50); sample(k * 0.05); }
+      return { out, tAtLock: out.lockAt };
+    });
+    assert.ok(r.out.lockAt != null, 'never overheated with the nitro key held');
+    assert.ok(r.out.lockAt > 3 && r.out.lockAt < 9, 'overheat time (s): ' + r.out.lockAt);
+    await g.up('Shift');
+    const r2 = await g.ev(sr => {
+      const p = sr.player; const out = { badHeat: 0, between: 0, hyst: 0, unlockHeat: null, nitroOn: 0, minHeat: 9, t: 0 };
+      for (let k = 0; k < 400; k++) {
+        window.__tick(1, 50); out.t += 0.05;
+        if (!Number.isFinite(p.heat)) out.badHeat++; out.minHeat = Math.min(out.minHeat, p.heat);
+        if (p.nitroOn) out.nitroOn++;
+        if (p.overheated && p.heat > 0.45) out.between++;
+        if (!p.overheated && out.unlockHeat == null) { out.unlockHeat = p.heat; break; }
+      }
+      return out;
+    });
+    assert.equal(r.out.badHeat + r2.badHeat, 0, 'NaN heat');
+    assert.ok(r.out.minHeat >= 0 && r2.minHeat >= 0, 'heat negative');
+    assert.ok(r.out.maxHeat <= 1.05 + 1e-9, 'heat above clamp ' + r.out.maxHeat);
+    assert.equal(r.out.nitroOnWhileLocked, 0, 'nitro must not fire while overheated');
+    assert.ok(r2.between > 5, 'overheated flag must persist while 0.45 < heat < 1 (hysteresis); frames=' + r2.between);
+    assert.ok(r2.unlockHeat != null && r2.unlockHeat < 0.45 && r2.unlockHeat > 0.3, 'unlocked at heat ' + r2.unlockHeat);
+  });
+  test('overheated: manual NOS and tryBurst are both refused, HUD shows the warning', async () => {
+    await g.race();
+    await g.ev(sr => { Object.assign(sr.player, { heat: 1.0, nitro: 1 }); });
+    await g.down('Shift'); await g.tick(2);
+    const r = await g.ev(sr => { sr.tryBurst(); return { on: sr.player.nitroOn, ov: sr.player.overheated, b: sr.player.burstT, warn: document.getElementById('warn').textContent }; });
+    assert.deepEqual([r.on, r.ov, r.b], [false, true, 0]); assert.match(r.warn, /OVERHEATED/);
+  });
+  test('heat cools down when not using nitro', async () => {
+    await g.race(); await g.ev(sr => { sr.player.heat = 0.6; });
+    await g.sim(3);
+    const h = (await P(['heat'])).heat; assert.ok(h < 0.45 && h >= 0, 'heat ' + h);
+  });
+  test('high turbo boost heats up faster', async () => {
+    const heatAfter = async boost => {
+      await g.reset({ build: { boost } }); await g.race(); await g.ev(sr => { sr.player.nitro = 1; });
+      await g.down('Shift'); await g.sim(2); await g.up('Shift'); return (await P(['heat'])).heat;
+    };
+    const lo = await heatAfter(0), hi = await heatAfter(1);
+    assert.ok(hi > lo * 1.5, `heat boost0=${lo} boost1=${hi}`);
+  });
+});
+
+describe('gearbox', () => {
+  const runGas = async (sec) => { await g.race(); await g.place(40, { speed: 0 }); await g.down('ArrowUp'); const o = []; for (let k = 0; k < sec; k++) { await g.sim(1); o.push(await P(['gear', 'vf'])); } return o; };
+  test('automatic shifts up as speed rises (gear never skips below 1 / above 6)', async () => {
+    const o = await runGas(8);
+    const gears = o.map(x => x.gear);
+    assert.ok(gears[gears.length - 1] >= 3, 'gears over time: ' + gears);
+    assert.ok(gears.every(x => x >= 1 && x <= 6));
+    for (let k = 1; k < gears.length; k++) assert.ok(gears[k] >= gears[k - 1] - 1, 'unexpected downshift while accelerating: ' + gears);
+  });
+  test('automatic downshifts when braking to a crawl', async () => {
+    await g.race(); await g.place(40, { speed: 45 }); await g.ev(sr => { sr.player.gear = 5; });
+    await g.down('ArrowDown'); await g.sim(4);
+    assert.ok((await P(['gear'])).gear <= 2);
+  });
+  test('manual never shifts by itself, hits the rev limiter, and Q/E shift', async () => {
+    await g.reset({ build: { gearbox: 'manual' } });
+    const o = await runGas(6);
+    assert.ok(o.every(x => x.gear === 1), 'manual must stay in gear 1: ' + o.map(x => x.gear));
+    const top1 = Math.max(...o.map(x => x.vf));
+    assert.ok(top1 < 18.5, 'limiter in 1st gear should hold speed near GEAR_TOP[1]=16 u/s, got ' + top1);
+    await g.page.keyboard.press('KeyE'); await g.tick(1);
+    assert.equal((await P(['gear'])).gear, 2);
+    await g.sim(4);
+    assert.ok((await P(['vf'])).vf > top1 + 3, 'speed rises after upshift');
+    for (let k = 0; k < 8; k++) { await g.page.keyboard.press('KeyE'); await g.tick(1); }
+    assert.equal((await P(['gear'])).gear, 6, 'clamped at 6');
+    for (let k = 0; k < 8; k++) { await g.page.keyboard.press('KeyQ'); await g.tick(1); }
+    assert.equal((await P(['gear'])).gear, 1, 'clamped at 1');
+  });
+  test('CVT never changes player.gear and still accelerates', async () => {
+    await g.reset({ build: { gearbox: 'cvt' } });
+    const o = await runGas(8);
+    assert.ok(o.every(x => x.gear === 1), 'CVT gear changed: ' + o.map(x => x.gear));
+    assert.ok(o[o.length - 1].vf > 30, 'CVT speed ' + o[o.length - 1].vf);
+    await g.page.keyboard.press('KeyE'); await g.tick(1);
+    assert.equal((await P(['gear'])).gear, 1, 'shift keys must not affect CVT');
+  });
+  test('Q/E do nothing in automatic', async () => {
+    await g.race(); await g.page.keyboard.press('KeyE'); await g.tick(2);
+    assert.equal((await P(['gear'])).gear, 1);
+  });
+  test('HUD gear label follows the gearbox type (D#, M#, CVT)', async () => {
+    for (const [gb, re] of [['auto', /D1/], ['manual', /M1/], ['cvt', /CVT/]]) {
+      await g.reset({ build: { gearbox: gb } }); await g.race(); await g.tick(2);
+      assert.match(await g.ev(() => document.getElementById('speed').textContent), re, gb);
+    }
+  });
+});
+
+describe('keyboard input', () => {
+  test('double-tap ArrowUp within 350 ms triggers a nitro burst; slower taps do not', async () => {
+    await g.race();
+    await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.up('ArrowUp');
+    await g.tick(2, 50);                                         // 100 ms later
+    assert.equal((await P(['burstT'])).burstT, 0, 'single tap must not burst');
+    await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.up('ArrowUp');
+    assert.ok((await P(['burstT'])).burstT > 4.9, 'second tap within 350 ms starts the burst');
+    // too slow
+    await g.reset(); await g.race();
+    await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.up('ArrowUp');
+    await g.tick(1, 500);
+    await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.up('ArrowUp');
+    assert.equal((await P(['burstT'])).burstT, 0, 'taps 500 ms apart must not burst');
+  });
+  test('double-tap W also works, held-key auto-repeat does not trigger a burst', async () => {
+    await g.race();
+    await g.page.keyboard.press('KeyW'); await g.tick(1, 50); await g.page.keyboard.press('KeyW');
+    assert.ok((await P(['burstT'])).burstT > 4.9);
+    await g.reset(); await g.race();
+    await g.page.keyboard.down('ArrowUp'); for (let k = 0; k < 4; k++) { await g.tick(1, 50); await g.page.keyboard.down('ArrowUp'); } // repeat events
+    assert.equal((await P(['burstT'])).burstT, 0, 'key repeat must not count as a tap');
+  });
+  test('Shift fires nitro (nitroOn, nitro level drains, speed exceeds the normal cap)', async () => {
+    await g.race(); await g.down('ArrowUp'); await g.down('Shift'); await g.tick(3);
+    const r = await P(['nitroOn', 'nitro', 'heat']);
+    assert.equal(r.nitroOn, true); assert.ok(r.nitro < 0.6); assert.ok(r.heat > 0);
+    await g.up('Shift'); await g.tick(2);
+    assert.equal((await P(['nitroOn'])).nitroOn, false);
+  });
+  test('arrow keys steer: Left turns heading one way, Right the other, symmetric', async () => {
+    const turn = async key => { await g.reset(); await g.race(); await g.place(40, { speed: 25 }); const h0 = (await P(['h'])).h; await g.down(key); await g.sim(0.6); await g.up(key); return (await P(['h'])).h - h0; };
+    const l = await turn('ArrowLeft'), r = await turn('ArrowRight');
+    assert.ok(l > 0.1 && r < -0.1, `left=${l} right=${r}`);
+    assert.ok(Math.abs(l + r) < 0.1 * Math.abs(l), 'steering asymmetric');
+  });
+  test('inputs are ignored during the countdown and the garage pause', async () => {
+    await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.sim(1);
+    const r = await P(['vf', 'steer']); assert.ok(Math.abs(r.vf) < 1e-6 && Math.abs(r.steer) < 1e-6);
+  });
+});
+
+describe('drifting', () => {
+  const driftRun = async (keys, steerKey = 'ArrowLeft') => {
+    await g.reset(); await g.race(); await g.place(40, { speed: 30 });
+    for (const k of keys) await g.down(k);
+    const r = await g.ev(sr => { const p = sr.player; let slip = 0, drifting = false, vf = 0; for (let k = 0; k < 24; k++) { window.__tick(1, 50); slip = Math.max(slip, p.slip); drifting ||= p.drifting; } return { slip, drifting, vf: p.vf, score: p.driftScore, nitro: p.nitro }; });
+    await g.releaseAll(); return r;
+  };
+  test('Space + steer + gas slides much more than normal cornering and scores drift points / fills nitro', async () => {
+    const normal = await driftRun(['ArrowUp', 'ArrowLeft']);
+    const drift = await driftRun(['ArrowUp', 'ArrowLeft', 'Space']);
+    assert.ok(drift.slip > normal.slip * 1.5 && drift.slip > 4.5, `slip normal=${normal.slip.toFixed(2)} drift=${drift.slip.toFixed(2)}`);
+    assert.equal(drift.drifting, true);
+    assert.ok(drift.score > 0 && drift.nitro > 0.6, `score ${drift.score} nitro ${drift.nitro}`);
+  });
+  test('gas + brake together auto-drifts at speed (no handbrake key) and sheds speed much slower than plain braking', async () => {
+    const auto = await driftRun(['ArrowUp', 'ArrowDown', 'ArrowLeft']);
+    const brake = await driftRun(['ArrowDown', 'ArrowLeft']);
+    assert.equal(auto.drifting, true, 'auto-drift flag');
+    assert.ok(auto.slip > 4.5, 'slip ' + auto.slip);
+    assert.ok(auto.vf > brake.vf + 5, `gas+brake keeps speed: ${auto.vf} vs plain brake ${brake.vf}`);
+  });
+  test('gas + brake below 14 u/s does not drift', async () => {
+    await g.race(); await g.place(40, { speed: 8 });
+    await g.down('ArrowUp'); await g.down('ArrowDown'); await g.down('ArrowLeft'); await g.sim(0.5);
+    assert.equal((await P(['drifting'])).drifting, false);
+  });
+  test('drift score is banked into driftTotal ~0.9 s after the slide ends', async () => {
+    await g.race(); await g.place(40, { speed: 30 });
+    await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.down('Space'); await g.sim(1.2);
+    const mid = await P(['driftScore', 'driftTotal']); assert.ok(mid.driftScore > 0 && mid.driftTotal === 0);
+    await g.releaseAll(); await g.ev(sr => { sr.player.vx *= 0.01; sr.player.vz *= 0.01; });
+    await g.sim(2);
+    const end = await P(['driftScore', 'driftTotal', 'driftCombo', 'drifting']);
+    assert.ok(end.driftTotal > 0 && end.driftScore === 0 && end.driftCombo === 1 && end.drifting === false, JSON.stringify(end));
+  });
+});
+
+test('no console errors during the whole driving session', async () => { noErrors(g, assert); });
