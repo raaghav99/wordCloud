@@ -213,8 +213,7 @@ function prepWheels(model) {
   model.traverse(o => {
     if (!o.isMesh) return;
     o.geometry.computeBoundingBox();
-    const sz = new THREE.Vector3(); o.geometry.boundingBox.getSize(sz);
-    if (sz.x > 0.5 && Math.abs(sz.x - sz.y) < 0.05 && sz.z < 0.4) found.push(o);
+    if (/^[wr][1-4]$/.test(o.name)) found.push(o);   // w1..w4 = tyres, r1..r4 = rims (see car.sculta)
   });
   for (const m of found) {
     const c = new THREE.Vector3(); m.geometry.boundingBox.getCenter(c);
