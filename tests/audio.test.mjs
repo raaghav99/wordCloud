@@ -34,9 +34,9 @@ test('garage engine-sound selector saves the choice', async () => {
   try {
     await g.reset();
     await g.ev(sr => sr.toggleGarage(true));
-    const labels = await g.page.$$eval('#gopts .grow:nth-child(2) button', bs => bs.map(b => b.textContent));
+    const labels = await g.page.$$eval('#gopts .grow:nth-last-child(2) .gbtns button', bs => bs.map(b => b.textContent));
     assert.deepEqual(labels, ['V6', 'V8', '4-cyl Turbo']);
-    await g.page.click('#gopts .grow:nth-child(2) button:nth-child(2)');
+    await g.page.click('#gopts .grow:nth-last-child(2) .gbtns button:nth-child(2)');
     assert.equal(await g.ev(sr => sr.store.get('engine', null)), 'v8');
     noErrors(g, assert);
   } finally { await g.close(); }

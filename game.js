@@ -684,11 +684,6 @@ function buildGarageUI() {
   const wrap0 = document.createElement('div'); wrap0.className = 'gbtns';
   for (const [val, label] of GEARBOXES) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label; bt.className = 'opt' + (build.gearbox === val ? ' on' : ''); bt.onclick = () => { build.gearbox = val; player.gear = 1; saveBuild(); buildGarageUI(); }; wrap0.appendChild(bt); }
   row0.appendChild(wrap0); const p0 = document.createElement('p'); p0.textContent = GEARBOXES.find(o => o[0] === build.gearbox)[2]; row0.appendChild(p0); $gopts.appendChild(row0);
-  const erow = document.createElement('div'); erow.className = 'grow'; erow.innerHTML = '<h3>Engine sound</h3>';
-  const ew = document.createElement('div'); ew.className = 'gbtns';
-  for (const [key, E] of Object.entries(ENGINES)) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = E.label; bt.className = 'opt' + (getEngine() === key ? ' on' : '');
-    bt.onclick = () => { setEngine(key); store.set('engine', key); startAudio(); previewEngine(); ew.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); ep.textContent = ENGINE_TIPS[key]; }; ew.appendChild(bt); }
-  erow.appendChild(ew); const ep = document.createElement('p'); ep.textContent = ENGINE_TIPS[getEngine()]; erow.appendChild(ep); $gopts.appendChild(erow);
   for (const s of SLIDERS) {
     const row = document.createElement('div'); row.className = 'grow';
     row.innerHTML = `<h3>${s.title} <em>${Math.round(build[s.key] * 100)}%</em></h3><div class="sl"><span>${s.lo}</span><input type="range" min="0" max="100" value="${Math.round(build[s.key] * 100)}"><span>${s.hi}</span></div><p>${s.tip}</p>`;
@@ -696,6 +691,11 @@ function buildGarageUI() {
     inp.addEventListener('input', () => { build[s.key] = inp.value / 100; em.textContent = inp.value + '%'; saveBuild(); renderStats(); });
     $gopts.appendChild(row);
   }
+  const erow = document.createElement('div'); erow.className = 'grow'; erow.innerHTML = '<h3>Engine sound</h3>';
+  const ew = document.createElement('div'); ew.className = 'gbtns';
+  for (const [key, E] of Object.entries(ENGINES)) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = E.label; bt.className = 'opt' + (getEngine() === key ? ' on' : '');
+    bt.onclick = () => { setEngine(key); store.set('engine', key); startAudio(); previewEngine(); ew.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); ep.textContent = ENGINE_TIPS[key]; }; ew.appendChild(bt); }
+  erow.appendChild(ew); const ep = document.createElement('p'); ep.textContent = ENGINE_TIPS[getEngine()]; erow.appendChild(ep); $gopts.appendChild(erow);
   const prow = document.createElement('div'); prow.className = 'grow'; prow.innerHTML = '<h3>Paint</h3>';
   const sw = document.createElement('div'); sw.className = 'gbtns';
   PAINTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sw' + (build.paint === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.paint = i; saveBuild(); buildGarageUI(); }; sw.appendChild(bt); });
