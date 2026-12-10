@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=11';
-import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=11';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=12';
+import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=12';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -625,7 +625,7 @@ function updateHud(dt) {
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}</span>`;
-  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, build.boost > 0.03 ? player.spool * (0.3 + 0.7 * build.boost) : 0, Math.min(1, Math.abs(player.vf) / NITRO_MAX));
+  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX));
 }
 
 // ---------- main loop (with adaptive resolution for slow phones) ----------
