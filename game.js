@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=19';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio } from './audio.js?v=19';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=20';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio } from './audio.js?v=20';
+import { mp, initMP, mpSend, showPanel, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=20';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -197,20 +198,21 @@ function loadTrack(idx) {
 
 function resetRace(idx = track.idx) {
   if (idx !== track.idx || !track.pts.length) loadTrack(idx);
-  const s = gridSlot(AI_COUNT);
+  const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
     hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0 }); });
   skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = okGhost(store.get('ghost:' + track.idx, null)); if (ghost.mesh) ghost.mesh.visible = false;
   state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false;
+  for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
 }
 const $tracks = document.getElementById('tracks');
 ['☀️ Valley', '🌅 Desert', '🌃 Night'].forEach((label, i) => {
   const b = document.createElement('button'); b.textContent = label; b.dataset.i = i;
   b.addEventListener('pointerdown', e => e.stopPropagation());
-  b.addEventListener('click', () => { startAudio(); resetRace(i); b.blur(); });
+  b.addEventListener('click', () => { startAudio(); if (!mp.on) resetRace(i); b.blur(); });
   $tracks.appendChild(b);
 });
 const nextTrack = () => (track.idx + 1) % THEMES.length;
@@ -230,8 +232,9 @@ addEventListener('keydown', e => {
   if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) gasTap();
   if (e.code === 'KeyE') shiftReq = 1;
   if (e.code === 'KeyQ') shiftReq = -1;
-  if (e.code === 'KeyG') toggleGarage(!state.paused);
+  if (e.code === 'KeyG' && !(mp.on && mp.inRace)) toggleGarage(!state.paused);
   if (e.code === 'Escape' && state.paused) toggleGarage(false);
+  if (mp.on) return;   // online: the room decides track and start
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') resetRace(+e.code.slice(-1) - 1);
   if (state.mode === 'finished') { if (e.code === 'Enter') resetRace(nextTrack()); if (e.code === 'KeyR') resetRace(track.idx); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -287,7 +290,7 @@ async function setTilt(on) {
 tiltBtn.addEventListener('click', () => { startAudio(); setTilt(!tilt.on); });
 tiltBtn.addEventListener('pointerdown', e => e.stopPropagation());
 
-addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#touch, button')) return; if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
+addEventListener('pointerdown', e => { if (mp.on || (e.target.closest && e.target.closest('#touch, button'))) return; if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
 
 // ---------- HUD ----------
 const $info = document.getElementById('info'), $speed = document.getElementById('speed'), $msg = document.getElementById('msg');
@@ -309,13 +312,15 @@ function drawMini() {
   mctx.lineWidth = 8; mctx.strokeStyle = '#ddd'; mctx.lineJoin = 'round'; mctx.beginPath();
   pts.forEach((p, i) => i ? mctx.lineTo(X(p.x), Y(p.z)) : mctx.moveTo(X(p.x), Y(p.z))); mctx.closePath(); mctx.stroke();
   const dot = (x, z, c, r) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(X(x), Y(z), r, 0, 7); mctx.fill(); };
-  ais.forEach((a, k) => dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7));
+  if (mp.on) { for (const r of remotes.values()) if (r.mesh.visible) dot(r.mesh.position.x, r.mesh.position.z, '#' + PAINTS[r.paint].toString(16).padStart(6, '0'), 7); }
+  else ais.forEach((a, k) => dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7));
   if (ghost.mesh && ghost.mesh.visible) dot(ghost.mesh.position.x, ghost.mesh.position.z, '#7fdcff', 6);
   dot(player.x, player.z, '#ff3030', 9);
 }
 
 // ---------- gameplay ----------
 function rank() {
+  if (mp.on) return 1 + [...remotes.values()].filter(r => r.racing && (r.finished ? (!player.finished || r.pos < myPos) : (!player.finished && r.prog > player.prog))).length;
   const all = [{ p: player.prog, me: true }, ...ais.map(a => ({ p: a.prog }))];
   all.sort((a, b) => b.p - a.p);
   return all.findIndex(a => a.me) + 1;
@@ -490,6 +495,7 @@ function stepPlayer(dt) {
 
 function finish() {
   state.mode = 'finished'; player.finished = true; state.finishAt = performance.now();
+  if (mp.on && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap }); msg('🏁 Finished!', `Time ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Waiting for the others…`); beep(1200, 0.4); return; }
   const pos = rank(), prev = store.get('race:' + track.idx, null);
   let rec = player.newRecord;
   if (prev == null || state.raceTime < prev) { store.set('race:' + track.idx, state.raceTime); rec = true; }
@@ -550,7 +556,7 @@ function stepAI(dt) {
 function updateGhost() {
   if (!ghost.mesh) return;
   const d = ghost.data;
-  const show = !!d && player.started && (state.mode === 'racing' || state.mode === 'finished');
+  const show = !mp.on && !!d && player.started && (state.mode === 'racing' || state.mode === 'finished');
   ghost.mesh.visible = show;
   if (!show) return;
   const f = d.f, k = Math.max(0, Math.min(f.length / 3 - 1, Math.floor((state.raceTime - player.lapStart) / 0.05))) * 3;
@@ -654,9 +660,101 @@ function updateHud(dt) {
   const lap = Math.min(player.lap + 1, LAPS), cur = state.mode === 'racing' && player.started ? state.raceTime - player.lapStart : 0;
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
-  $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
+  $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
   updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX), player.gear, build.gearbox);
 }
+
+// ---------- online multiplayer: remote cars + room callbacks (lobby UI + socket live in mp.js) ----------
+let carModel = null, sendAcc = 0, myPos = 99;
+const remotes = new Map();   // id -> { mesh, label, buf: [snapshots], paint, name, prog, lap, racing, finished }
+function nameTag(text) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = 'bold 34px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(0,0,0,.55)'; const w = Math.min(250, x.measureText(text).width + 28); x.fillRect(128 - w / 2, 8, w, 48);
+  x.fillStyle = '#fff'; x.fillText(text, 128, 33);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(4.4, 1.1, 1); sp.position.y = 2.7; sp.renderOrder = 5;
+  return sp;
+}
+function getRemote(r) {
+  let o = remotes.get(r.id);
+  if (!o && carModel) {
+    const mesh = makeCar(carModel, PAINTS[r.paint] ?? PAINTS[1]), label = nameTag(r.name);
+    mesh.add(label); o = { mesh, label, buf: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false };
+    remotes.set(r.id, o);
+  }
+  return o;
+}
+function dropRemote(id) {
+  const o = remotes.get(id); if (!o) return;
+  scene.remove(o.mesh); o.label.material.map.dispose(); o.label.material.dispose(); remotes.delete(id);
+}
+function sendState(force) {
+  if (!force && state.mode !== 'racing' && state.mode !== 'finished') return;
+  mpSend({ t: 'state', x: player.x, z: player.z, h: player.h, vf: player.vf, st: player.steer, pg: player.prog, lap: player.lap, n: player.nitroOn });
+}
+const lerpAng = (a, b, f) => a + angDiff(b, a) * f;
+// draw every remote car ~120 ms in the past, interpolated between the two snapshots around that time (smooth at 10 updates/s)
+function stepRemotes(dt) {
+  const now = performance.now(), rt = now - 120;
+  for (const o of remotes.values()) {
+    const b = o.buf; if (!b.length) { o.mesh.visible = false; continue; }
+    while (b.length > 2 && b[1].t <= rt) b.shift();
+    let x, z, h, vf, st;
+    if (b.length >= 2 && b[0].t <= rt) { const f = Math.min(1, (rt - b[0].t) / Math.max(1, b[1].t - b[0].t)); x = b[0].x + (b[1].x - b[0].x) * f; z = b[0].z + (b[1].z - b[0].z) * f; h = lerpAng(b[0].h, b[1].h, f); vf = b[1].vf; st = b[1].st; }
+    else { const s0 = b[b.length - 1]; x = s0.x; z = s0.z; h = s0.h; vf = s0.vf; st = s0.st; }
+    o.mesh.visible = o.racing; o.mesh.position.set(x, 0, z); o.mesh.rotation.y = h;
+    spinCar(o.mesh, vf, st, dt);
+    for (const m of o.mesh.heads) m.emissiveIntensity = track.theme.night ? 4 : 1.2;
+    if (b[b.length - 1].n && Math.random() < 0.7) { const fx = Math.cos(h), fz = -Math.sin(h); emit(flame, x - fx * 2.35, 0.32, z - fz * 2.35, -fx * 12, Math.random(), -fz * 12, 0.25, 1.3, 1.2); }
+    // bump: you are pushed out of another car (each player resolves their own car, like with the AI cars)
+    if (o.racing && (state.mode === 'racing' || state.mode === 'finished')) {
+      const dx = player.x - x, dz = player.z - z, dist = Math.hypot(dx, dz);
+      if (dist < 3.6 && dist > 0.01) { const push = (3.6 - dist) / dist; player.x += dx * push * 0.6; player.z += dz * push * 0.6; player.vx *= 0.97; player.vz *= 0.97; if (player.hitT <= 0) { player.hitT = 0.3; crash(0.4); camera.userData.hit = 0.35; } }
+    }
+  }
+}
+const mpApi = {
+  paint: () => build.paint, paintHex: i => PAINTS[i].toString(16).padStart(6, '0'),
+  joined() {   // in the room: park on the grid and wait
+    for (const id of [...remotes.keys()]) dropRemote(id);
+    resetRace(mp.lobby ? mp.lobby.track : track.idx); state.mode = 'lobby'; msg('');
+  },
+  lobby(L) {
+    if (mp.inRace) return;
+    for (const p of L.players) if (p.id !== mp.id) { const o = getRemote(p); if (o) o.racing = false; }
+    for (const id of [...remotes.keys()]) if (!L.players.some(p => p.id === id)) dropRemote(id);
+    if (state.mode === 'lobby' && track.idx !== L.track) { resetRace(L.track); state.mode = 'lobby'; }
+  },
+  start(m) {
+    if (state.paused) toggleGarage(false);
+    for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
+    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) { o.buf = []; o.racing = true; o.finished = false; o.prog = 0; o.lap = 0; } }
+    resetRace(m.track); state.countdown = m.in / 1000; sendAcc = 0; myPos = 99;
+    for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.buf = [{ t: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, st: 0, n: 0 }]; o.prog = g.prog; } }
+  },
+  states(list) {
+    const t = performance.now();
+    for (const [id, x, z, h, vf, st, pg, lap, n] of list) {
+      if (id === mp.id) continue; const o = remotes.get(id); if (!o) continue;
+      o.buf.push({ t, x, z, h, vf, st, n }); if (o.buf.length > 12) o.buf.shift(); o.prog = pg; o.lap = lap;
+    }
+  },
+  finished(m) {
+    if (m.id === mp.id) { myPos = m.pos; msg(`🏁 ${mpOrd(m.pos)} place!`, `Time ${mpTime(m.time)} · Best lap ${fmt(player.best)}<br>Waiting for the others…`); return; }
+    const o = remotes.get(m.id); if (o) { o.finished = true; o.pos = m.pos; }
+    flashWarn(`🏁 ${racerName(m.id)} finished ${mpOrd(m.pos)}`, 2200, false);
+  },
+  results(list) {
+    const rows = list.map((r, i) => `<tr class="${r.id === mp.id ? 'me' : ''}"><td>${r.dnf ? '—' : mpOrd(i + 1)}</td><td>${mpEsc(r.name)}</td><td>${mpTime(r.time)}${r.left ? ' (left)' : ''}</td></tr>`).join('');
+    msg('🏆 Results', `<table class="rtable">${rows}</table>${isHost() ? '<br>Pick the next track and start from the 🌐 Online panel' : '<br>Waiting for the host to start the next race'}`);
+    if (state.mode !== 'finished') state.mode = 'lobby';
+    for (const o of remotes.values()) o.racing = false;
+    setTimeout(() => { if (mp.on && !mp.inRace) { showPanel(true); msg(''); state.mode = 'lobby'; } }, 4000);
+  },
+  gone(id) { dropRemote(id); },
+  left() { for (const id of [...remotes.keys()]) dropRemote(id); resetRace(track.idx); },   // back to a normal race vs the AI
+};
 
 // ---------- main loop (with adaptive resolution for slow phones) ----------
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
@@ -669,16 +767,17 @@ function frame(now) {
     if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
     else if (avg < 0.0185 && pr < basePR) { pr = Math.min(basePR, pr + 0.1); resize(); }
   }
-  if (state.mode === 'countdown') {
+  if (state.mode === 'lobby') { /* online, waiting in the room: the car just sits on the grid */ }
+  else if (state.mode === 'countdown') {
     const prev = Math.ceil(state.countdown);
     state.countdown -= dt;
     const c = Math.ceil(state.countdown);
     if (c !== prev) beep(c > 0 ? 440 : 880);
     if (state.countdown <= 0) { state.mode = 'racing'; msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900); }
-    else msg(String(c), (mobile ? 'Hold ▲ to go · DRIFT to slide · NOS = nitro · tap 🎮 Tilt to steer with your phone' : 'Arrows / WASD drive · Space = drift · Shift = nitro · M = mute') + `<br>${track.theme.name}`);
+    else if (state.mode === 'countdown') msg(String(c), (mobile ? 'Hold ▲ to go · DRIFT to slide · NOS = nitro · tap 🎮 Tilt to steer with your phone' : 'Arrows / WASD drive · Space = drift · Shift = nitro · M = mute') + `<br>${track.theme.name}`);
   } else if (state.mode === 'racing') state.raceTime += dt;
   stepPlayer(dt);
-  stepAI(dt);
+  if (mp.on) { stepRemotes(dt); if (mp.inRace) { sendAcc += dt; if (sendAcc >= 0.1) { sendAcc = 0; sendState(); } } } else stepAI(dt);
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(dt);
@@ -756,11 +855,14 @@ function applyBuildVisuals() {
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
   if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; }
-  else if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); resetRace(track.idx); }
+  else if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); if (!mp.on) resetRace(track.idx); }
 }
 const garageBtn = document.createElement('button'); garageBtn.textContent = '🔧 Garage'; garageBtn.dataset.garage = 1;
 garageBtn.addEventListener('pointerdown', e => e.stopPropagation()); garageBtn.addEventListener('click', () => { startAudio(); toggleGarage(true); garageBtn.blur(); });
 document.getElementById('tracks').appendChild(garageBtn);
+const onlineBtn = document.createElement('button'); onlineBtn.textContent = '🌐 Online'; onlineBtn.id = 'onlinebtn';
+onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
+document.getElementById('tracks').appendChild(onlineBtn);
 document.getElementById('gdone').addEventListener('click', () => toggleGarage(false));
 $garage.addEventListener('pointerdown', e => e.stopPropagation());
 document.body.classList.toggle('manual', build.gearbox === 'manual');
@@ -768,7 +870,7 @@ document.body.classList.toggle('manual', build.gearbox === 'manual');
 // ---------- boot ----------
 new GLTFLoader().load('./assets/car.glb', gltf => {
   const model = gltf.scene;
-  prepWheels(model);
+  prepWheels(model); carModel = model;
   player.mesh = makeCar(model, null);
   for (let k = 0; k < AI_COUNT; k++) ais.push({ mesh: makeCar(model, AI_COLORS[k]), x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 });
   // race-kit extras: front splitter + wing end-plates (shown with the "Race wing + splitter" option)
@@ -782,6 +884,7 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   ghost.mesh.visible = false;
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(q >= 1 && q <= THEMES.length ? q - 1 : 0);
+  initMP(mpApi);
 }, undefined, err => { msg('Failed to load car model', String(err && err.message || err)); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf };
+if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes };

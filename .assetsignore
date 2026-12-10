@@ -1,0 +1,16 @@
+node_modules
+.git
+.github
+.githooks
+.wrangler
+server
+tests
+test-results
+package.json
+package-lock.json
+wrangler.jsonc
+car.sculta
+README.md
+.gitignore
+.assetsignore
+.nojekyll

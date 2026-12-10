@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 describe('index.html (static)', () => {
   test('required element ids exist exactly once', () => {
-    const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx'];
+    const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers'];
     for (const id of ids) {
       const n = [...html.matchAll(new RegExp(`\\bid="${id}"`, 'g'))].length;
       assert.equal(n, 1, `#${id} should appear exactly once in index.html (found ${n})`);
@@ -33,7 +33,7 @@ describe('HUD at runtime', () => {
   test('all HUD elements are in the DOM and populated after a few frames', async () => {
     await g.race(); await g.tick(3);
     const r = await g.ev(() => {
-      const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx'];
+      const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers'];
       const keys = [...document.querySelectorAll('#touch button[data-k]')].map(b => b.dataset.k).sort();
       return { missing: ids.filter(i => !document.getElementById(i)), keys, speed: document.getElementById('speed').textContent, info: document.getElementById('info').textContent, nitroW: document.querySelector('#nitro i').style.width, heatW: document.querySelector('#heat i').style.width, lbl: document.getElementById('nitrolbl').textContent, trackBtns: document.querySelectorAll('#tracks button').length };
     });
@@ -41,7 +41,7 @@ describe('HUD at runtime', () => {
     assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
     assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '60%'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
-    assert.equal(r.trackBtns, 4, '3 track buttons + garage button');
+    assert.equal(r.trackBtns, 5, '3 track buttons + garage + online button');
   });
   test('speed readout, nitro bar and burst label follow the game state', async () => {
     await g.race(); await g.place(40, { speed: 20 }); await g.ev(sr => { sr.player.nitro = 0.3; sr.tryBurst(); });

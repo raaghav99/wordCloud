@@ -51,8 +51,12 @@ test('finish() fires after exactly 3 laps: mode finished, race record + best lap
   assert.ok(Math.abs(s.race - s.rt) < 1e-9, 'race:0 equals total race time'); assert.ok(s.best > 0 && s.ghost);
   assert.match(s.msg, /place/); assert.match(s.msg, /personal record/); assert.ok(s.again, 'next-track button present');
   // a slower later race must not overwrite the record
-  await g.ev(sr => sr.store.set('race:0', 1)); await g.sim(0.1);
-  assert.equal(await g.ev(sr => sr.store.get('race:0')), 1);
+  await g.ev(sr => { sr.store.set('race:0', 1); sr.resetRace(); });
+  await g.race(); await g.sim(0.5);
+  await crossLine(0); await crossLine(1); const again = await crossLine(2);
+  assert.equal(again.mode, 'finished');
+  const s2 = await g.ev(sr => ({ race: sr.store.get('race:0'), msg: document.getElementById('msg').textContent }));
+  assert.equal(s2.race, 1, 'slower race kept the old record'); assert.doesNotMatch(s2.msg, /personal record/);
 });
 
 test('after finishing, HUD keeps showing lap 3/3 and the car slows down', async () => {
@@ -128,16 +132,16 @@ test('resetRace fully resets heat, burst, nitro, gear, drift score, lap and posi
   await g.race(); await g.sim(1);
   const r = await g.ev(sr => {
     const p = sr.player;
-    Object.assign(p, { heat: 0.97, overheated: true, burstT: 3.3, burstGap: 4, nitro: 0.02, nitroOn: true, gear: 5, shiftT: 0.2, rpm: 0.9, spool: 0.8, driftScore: 123, driftTotal: 456, driftCombo: 4, drifting: true,
+    Object.assign(p, { heat: 0.97, overheated: true, burstT: 3.3, burstGap: 4, nitro: 0.02, nitroOn: true, gear: 5, shiftT: 0.2, rpm: 0.9, spool: 0.8, damage: 0.9, lockT: 0.5, driftScore: 123, driftTotal: 456, driftCombo: 4, drifting: true,
       lap: 2, best: 31, started: true, finished: true, newRecord: true, vx: 20, vz: 5, vf: 20, steer: 0.7, rec: [1, 2, 3], x: 999, z: 999, prog: 1500, hitT: 1 });
     sr.resetRace();
     const grid = sr.track.pts[sr.N - 8 - 3 * 9 + sr.N * 0];
-    return { ...Object.fromEntries(['heat', 'overheated', 'burstT', 'burstGap', 'nitro', 'nitroOn', 'gear', 'shiftT', 'rpm', 'spool', 'driftScore', 'driftTotal', 'driftCombo', 'drifting', 'lap', 'best', 'started', 'finished', 'newRecord', 'vx', 'vz', 'vf', 'steer'].map(k => [k, p[k]])),
+    return { ...Object.fromEntries(['heat', 'overheated', 'burstT', 'burstGap', 'nitro', 'nitroOn', 'gear', 'shiftT', 'rpm', 'spool', 'damage', 'lockT', 'driftScore', 'driftTotal', 'driftCombo', 'drifting', 'lap', 'best', 'started', 'finished', 'newRecord', 'vx', 'vz', 'vf', 'steer'].map(k => [k, p[k]])),
       rec: p.rec.length, prog: p.prog, mode: sr.state.mode, countdown: sr.state.countdown, raceTime: sr.state.raceTime, paused: sr.state.paused,
       distToGrid: Math.hypot(p.x - grid.x, p.z - grid.z), ai: sr.ais.map(a => a.speed) };
   });
-  assert.deepEqual({ heat: r.heat, overheated: r.overheated, burstT: r.burstT, burstGap: r.burstGap, nitro: r.nitro, nitroOn: r.nitroOn, gear: r.gear, shiftT: r.shiftT, spool: r.spool, driftScore: r.driftScore, driftTotal: r.driftTotal, driftCombo: r.driftCombo, drifting: r.drifting, lap: r.lap, best: r.best, started: r.started, finished: r.finished, newRecord: r.newRecord, vx: r.vx, vz: r.vz, vf: r.vf, steer: r.steer, rec: r.rec },
-    { heat: 0, overheated: false, burstT: 0, burstGap: 0, nitro: 0.6, nitroOn: false, gear: 1, shiftT: 0, spool: 0, driftScore: 0, driftTotal: 0, driftCombo: 1, drifting: false, lap: 0, best: null, started: false, finished: false, newRecord: false, vx: 0, vz: 0, vf: 0, steer: 0, rec: 0 });
+  assert.deepEqual({ heat: r.heat, overheated: r.overheated, burstT: r.burstT, burstGap: r.burstGap, nitro: r.nitro, nitroOn: r.nitroOn, gear: r.gear, shiftT: r.shiftT, spool: r.spool, damage: r.damage, lockT: r.lockT, rpm: r.rpm, driftScore: r.driftScore, driftTotal: r.driftTotal, driftCombo: r.driftCombo, drifting: r.drifting, lap: r.lap, best: r.best, started: r.started, finished: r.finished, newRecord: r.newRecord, vx: r.vx, vz: r.vz, vf: r.vf, steer: r.steer, rec: r.rec },
+    { heat: 0, overheated: false, burstT: 0, burstGap: 0, nitro: 0.6, nitroOn: false, gear: 1, shiftT: 0, spool: 0, damage: 0, lockT: 0, rpm: 0.16, driftScore: 0, driftTotal: 0, driftCombo: 1, drifting: false, lap: 0, best: null, started: false, finished: false, newRecord: false, vx: 0, vz: 0, vf: 0, steer: 0, rec: 0 });
   assert.ok(r.prog < 0, 'starts behind the line (prog < 0): ' + r.prog);
   assert.equal(r.mode, 'countdown'); assert.equal(r.countdown, 3); assert.equal(r.raceTime, 0); assert.equal(r.paused, false);
   assert.ok(r.distToGrid < 6, 'back on the grid, dist=' + r.distToGrid);

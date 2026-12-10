@@ -81,6 +81,15 @@
   .sl { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .9; } .sl input { flex: 1; accent-color: #ff5252; height: 26px; }
   .srow b { width: 150px; text-align: right; font-weight: 700; } .srow { border-bottom: 1px solid rgba(255,255,255,.08); padding: 2px 0; } .srow span { flex: 1; width: auto; }
   #gstats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; } @media (max-width: 560px) { #gstats { grid-template-columns: 1fr; } .srow b { width: 120px; } }
+  #mp { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6,12,24,.82); z-index: 31; }
+  #mp .gbox { width: min(460px, 94vw); position: relative; } #mp input, #mp select { font: inherit; font-size: 16px; color: #fff; background: #26324a; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 8px 10px; width: 100%; box-sizing: border-box; margin: 4px 0 10px; user-select: text; -webkit-user-select: text; }
+  #mp label { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; } #mp .row { display: flex; gap: 8px; } #mp .row > * { flex: 1; }
+  #mp .big { width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #fff; background: #e53935; border: 0; border-radius: 10px; padding: 11px; cursor: pointer; margin-top: 6px; }
+  #mp .big.alt { background: #26324a; } #mpclose { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; }
+  #mproomcode { font-size: 34px; font-weight: 900; letter-spacing: 6px; color: #ffd54f; } #mpplayers { list-style: none; padding: 0; margin: 8px 0; } #mpplayers li { padding: 4px 0; font-size: 15px; }
+  #mpplayers li i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; border: 1px solid #fff; } #mpplayers em { opacity: .6; font-style: normal; }
+  #mpmsg { color: #ff8a80; font-size: 13px; min-height: 1em; margin: 6px 0 0; } #mpwait { font-size: 13px; opacity: .8; margin: 4px 0; } #mpresults ol { margin: 4px 0; padding-left: 22px; font-size: 14px; } #mpresults h3 { margin: 10px 0 0; font-size: 13px; text-transform: uppercase; opacity: .75; }
+  .rtable { margin: 8px auto 0; font-size: 18px; text-align: left; } .rtable td { padding: 2px 10px; } .rtable tr.me { color: #ffd54f; font-weight: 800; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -100,12 +109,21 @@
 <div id="wheel" class="hud"></div>
 <div id="tracks"></div>
 <div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div></div>
+<div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
+  <div id="mpjoin"><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
+    <button id="mpcreate" class="big" type="button">Create a room</button>
+    <p style="text-align:center;opacity:.6;margin:10px 0 4px">or join one</p>
+    <div class="row"><input id="mpcode" maxlength="12" placeholder="ROOM CODE" autocapitalize="characters"><button id="mpjoinbtn" class="big alt" type="button" style="margin:4px 0 10px">Join</button></div></div>
+  <div id="mproom" style="display:none"><label>Room code</label><div class="row" style="align-items:center"><div id="mproomcode"></div><button id="mpcopy" class="big alt" type="button" style="margin:0">🔗 Copy link</button></div>
+    <ul id="mpplayers"></ul><label for="mptrack">Track</label><select id="mptrack"><option value="0">☀️ Green Valley</option><option value="1">🌅 Desert Dusk</option><option value="2">🌃 Neon Night</option></select>
+    <p id="mpwait"></p><button id="mpstart" class="big" type="button">🏁 Start race</button><div id="mpresults"></div><button id="mpleave" class="big alt" type="button">Leave room</button></div>
+  <p id="mpmsg"></p></div></div>
 <div id="msg"></div>
 <div id="rotate">Rotate your phone to landscape to play 📱↻</div>
 <div id="touch">
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=19"></script>
+<script type="module" src="./game.js?v=20"></script>
 </body>
 </html>

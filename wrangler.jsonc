@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sculta-racer",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-08-01",
+  // the game itself is plain static files at the repo root (see .assetsignore for what is NOT uploaded)
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "RACE_ROOM", "class_name": "RaceRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RaceRoom"] }],
+  "observability": { "enabled": true }
+}

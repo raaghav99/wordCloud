@@ -36,6 +36,14 @@ test('AI car positions advance smoothly frame to frame on every track (no backwa
   noErrors(g, assert);
 });
 
+test('AI cars really drive: after GO every one of them covers ground', async () => {
+  await g.reset({ track: 0 }); await g.race();
+  const p0 = await g.ev(sr => sr.ais.map(a => a.prog));
+  await g.sim(5);
+  const p1 = await g.ev(sr => sr.ais.map(a => a.prog));
+  p1.forEach((p, k) => assert.ok(p - p0[k] > 20, `AI ${k} only moved ${(p - p0[k]).toFixed(1)} samples in 5 s`));
+});
+
 test('shadow light follows the player in whole shadow-map texels (no shimmering car shadows)', async () => {
   await g.reset({ track: 0 }); await g.race();
   const r = await g.ev(sr => {

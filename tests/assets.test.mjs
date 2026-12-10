@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, parseGlb } from './helpers.mjs';
+import { ROOT, parseGlb, DEFAULT_BUILD } from './helpers.mjs';
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
@@ -59,8 +59,8 @@ test('every module imported by index.html / game.js / world.js / audio.js / vend
 test('cache-bust ?v= query is identical on every game module import (stale-module guard)', () => {
   // A mismatch (e.g. game.js?v=7 importing world.js?v=6) makes the browser load two copies of a module -> two separate `track` objects.
   const versions = new Map();
-  for (const f of ['index.html', 'game.js', 'world.js', 'audio.js']) {
-    for (const m of read(f).matchAll(/['"]\.\/(game|world|audio)\.js\?v=([\w.-]+)['"]/g)) {
+  for (const f of ['index.html', 'game.js', 'world.js', 'audio.js', 'mp.js']) {
+    for (const m of read(f).matchAll(/['"]\.\/(game|world|audio|mp)\.js\?v=([\w.-]+)['"]/g)) {
       if (!versions.has(m[2])) versions.set(m[2], []);
       versions.get(m[2]).push(`${f}->${m[1]}.js`);
     }
@@ -71,4 +71,10 @@ test('cache-bust ?v= query is identical on every game module import (stale-modul
 
 test('project files referenced by the docs exist (car.sculta, assets, vendor licence)', () => {
   for (const f of ['car.sculta', 'assets/car.glb', 'vendor/LICENSE-three', 'index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f + ' missing');
+});
+
+test('helpers DEFAULT_BUILD mirrors the one in game.js', () => {
+  const m = read('game.js').match(/const DEFAULT_BUILD = (\{[^}]*\});/);
+  assert.ok(m, 'DEFAULT_BUILD not found in game.js');
+  assert.deepEqual(Function('return ' + m[1])(), DEFAULT_BUILD);
 });

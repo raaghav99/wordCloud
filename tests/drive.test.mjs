@@ -133,7 +133,7 @@ describe('gearbox', () => {
     const gears = o.map(x => x.gear);
     assert.ok(gears[gears.length - 1] >= 3, 'gears over time: ' + gears);
     assert.ok(gears.every(x => x >= 1 && x <= 6));
-    for (let k = 1; k < gears.length; k++) assert.ok(gears[k] >= gears[k - 1] - 1, 'unexpected downshift while accelerating: ' + gears);
+    for (let k = 1; k < gears.length; k++) assert.ok(gears[k] >= gears[k - 1], 'unexpected downshift while accelerating: ' + gears);
   });
   test('automatic downshifts when braking to a crawl', async () => {
     await g.race(); await g.place(40, { speed: 45 }); await g.ev(sr => { sr.player.gear = 5; });
@@ -215,6 +215,11 @@ describe('keyboard input', () => {
   test('inputs are ignored during the countdown and the garage pause', async () => {
     await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.sim(1);
     const r = await P(['vf', 'steer']); assert.ok(Math.abs(r.vf) < 1e-6 && Math.abs(r.steer) < 1e-6);
+    await g.releaseAll(); await g.race(); await g.place(40, { speed: 0 });
+    await g.ev(sr => sr.toggleGarage(true));
+    await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.sim(1);
+    const q = await P(['vf', 'steer', 'x', 'z']); await g.releaseAll(); await g.ev(sr => sr.toggleGarage(false));
+    assert.ok(Math.abs(q.vf) < 1e-6 && Math.abs(q.steer) < 1e-6, 'garage pause must swallow input: ' + JSON.stringify(q));
   });
 });
 
@@ -258,7 +263,7 @@ describe('drifting', () => {
     const end = await P(['driftScore', 'driftTotal', 'driftCombo', 'drifting']);
     assert.ok(end.driftTotal > 0 && end.driftScore === 0 && end.driftCombo === 1 && end.drifting === false, JSON.stringify(end));
   });
-  test('steering at speed (with or without Space) builds lateral slip so the car can actually drift', async () => {
+  test('steering at speed with Space builds lateral slip so the car can actually drift', async () => {
     await g.race(); await g.place(40, { speed: 35 });
     await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.down('Space');
     const slip = await g.ev(sr => { let m = 0; for (let k = 0; k < 10; k++) { window.__tick(1, 50); m = Math.max(m, sr.player.slip); } return m; });
@@ -289,3 +294,10 @@ test('manual: MONEY SHIFT (4th -> 1st at ~160 km/h) over-revs, locks the rear, d
 });
 
 test('no console errors during the whole driving session', async () => { noErrors(g, assert); });
+
+test('off the road (grass) the car is flagged off and is held to a much lower speed than on tarmac', async () => {
+  const run = async lat => { await g.reset(); await g.race(); await g.place(40, { speed: 40, lat }); await g.down('ArrowUp'); await g.tick(20); const r = await P(['off', 'vf']); await g.releaseAll(); return r; };
+  const road = await run(0), grass = await run(13);
+  assert.equal(road.off, false); assert.equal(grass.off, true, 'lat 13 (> HALF_W + 1.4) is off-road');
+  assert.ok(grass.vf < road.vf - 6, `grass slows the car: grass ${grass.vf} vs road ${road.vf}`);
+});
