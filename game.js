@@ -13,7 +13,8 @@ const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const mobile = matchMedia('(pointer: coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
@@ -24,7 +25,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x4a6b3a, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.position.set(80, 140, 60);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
 scene.add(sun, sun.target);
 
@@ -35,6 +36,9 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 200));
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 resize();
 
 // ---------- track ----------
@@ -129,7 +133,7 @@ function buildTrack() {
   const trunks = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), 260);
   const leaves = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), 260);
   let count = 0;
-  for (let tries = 0; tries < 4000 && count < 260; tries++) {
+  for (let tries = 0; tries < 4000 && count < (mobile ? 120 : 260); tries++) {
     const x = (rnd() - 0.5) * 900, z = (rnd() - 0.5) * 700;
     let min = 1e9;
     for (let i = 0; i < N; i += 3) { const dx = pts[i].x - x, dz = pts[i].z - z; min = Math.min(min, dx * dx + dz * dz); }
@@ -205,8 +209,8 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 const touch = {};
 document.querySelectorAll('#touch button').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { touch[k] = true; startAudio(); b.setPointerCapture(e.pointerId); });
-  const up = () => { touch[k] = false; };
+  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); b.setPointerCapture(e.pointerId); });
+  const up = () => { touch[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
 });
 const inp = () => ({
@@ -217,10 +221,11 @@ const inp = () => ({
   hand: keys.Space,
 });
 
+addEventListener('pointerdown', () => { if (state.mode === 'finished' && state.raceTime > 0 && performance.now() - (state.finishAt || 0) > 1500) resetRace(); });
 // ---------- audio ----------
 let actx, osc, gain, muted = false;
 function startAudio() {
-  if (actx) return;
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
   try {
     actx = new (window.AudioContext || window.webkitAudioContext)();
     osc = actx.createOscillator(); osc.type = 'sawtooth';
@@ -310,9 +315,9 @@ function stepPlayer(dt) {
 }
 
 function finish() {
-  state.mode = 'finished'; player.finished = true;
+  state.mode = 'finished'; player.finished = true; state.finishAt = performance.now();
   const pos = rank();
-  msg(`${ord(pos)} place`, `Total ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Press Enter / R to race again`, true);
+  msg(`${ord(pos)} place`, `Total ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Press Enter / R or tap to race again`, true);
   beep(1200, 0.4);
 }
 
@@ -379,7 +384,7 @@ function frame(now) {
     const c = Math.ceil(state.countdown);
     if (c !== prev) beep(c > 0 ? 440 : 880);
     if (state.countdown <= 0) { state.mode = 'racing'; msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900); }
-    else msg(String(c), 'Arrows / WASD to drive · Space = handbrake · M = mute');
+    else msg(String(c), mobile ? 'Hold ▲ to accelerate · ◀ ▶ to steer · ■ to brake' : 'Arrows / WASD to drive · Space = handbrake · M = mute');
   } else if (state.mode === 'racing') state.raceTime += dt;
   stepPlayer(dt);
   stepAI(dt);

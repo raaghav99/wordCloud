@@ -20,7 +20,18 @@
   #touch { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; padding: 14px; box-sizing: border-box; pointer-events: none; }
   #touch .grp { display: flex; gap: 12px; pointer-events: auto; }
   #touch button { width: 74px; height: 74px; font-size: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(0,0,0,.35); color: #fff; touch-action: none; }
-  @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: 110px; } }
+  #touch button { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  #touch button:active, #touch button.on { background: rgba(255,255,255,.35); }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; background: rgba(10,20,40,.92); font-size: 22px; font-weight: 700; z-index: 10; padding: 30px; }
+  @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: auto; top: auto; right: 16px; bottom: 100px; font-size: 40px; } }
+  @media (max-height: 520px) {
+    #info { font-size: 16px; left: 12px; top: 8px; } #info span { font-size: 12px; }
+    #mini { width: 100px; height: 100px; right: 8px; top: 8px; }
+    #speed { font-size: 32px; right: 12px; bottom: 96px; } #speed small { font-size: 13px; }
+    #msg .big { font-size: 56px; } #msg .small { font-size: 15px; }
+    #touch { padding: 10px 16px; } #touch button { width: 68px; height: 68px; }
+  }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -32,6 +43,7 @@
 <div id="speed" class="hud">0 <small>km/h</small></div>
 <canvas id="mini" width="300" height="300"></canvas>
 <div id="msg"></div>
+<div id="rotate">Rotate your phone to landscape to play 📱↻</div>
 <div id="touch">
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button></div>
   <div class="grp"><button data-k="brake">■</button><button data-k="gas">▲</button></div>
