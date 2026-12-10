@@ -79,6 +79,15 @@ test('reverse speed is capped to something sane (< 90 km/h)', async () => {
   assert.ok(minVf > -25, 'reverse speed reached ' + (-minVf * 3.6).toFixed(0) + ' km/h');
 });
 
+test('pressing an on-screen control (gas, drift…) after finish does NOT skip to the next track; tapping the screen does', async () => {
+  await g.race(); await g.sim(0.3); await crossLine(0); await crossLine(1); await crossLine(2);
+  await g.tick(1, 1600);
+  await g.ev(() => document.querySelector('#touch button[data-k="gas"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })));
+  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'finished'], 'gas button press skipped the results screen');
+  await g.page.mouse.click(160, 100);
+  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [1, 'countdown']);
+});
+
 test('Enter after finish starts the NEXT track (cycles 1->2->3->1); R retries the same one', async () => {
   const finishRace = async () => { await g.race(); await g.sim(0.3); await crossLine(0); await crossLine(1); await crossLine(2); assert.equal(await g.ev(sr => sr.state.mode), 'finished'); };
   const seq = [];

@@ -152,6 +152,7 @@ describe('gearbox', () => {
     assert.ok((await P(['vf'])).vf > top1 + 3, 'speed rises after upshift');
     for (let k = 0; k < 8; k++) { await g.page.keyboard.press('KeyE'); await g.tick(1); }
     assert.equal((await P(['gear'])).gear, 6, 'clamped at 6');
+    await g.releaseAll(); await g.ev(sr => { sr.player.vx = 0; sr.player.vz = 0; });   // stopped: every downshift is allowed
     for (let k = 0; k < 8; k++) { await g.page.keyboard.press('KeyQ'); await g.tick(1); }
     assert.equal((await P(['gear'])).gear, 1, 'clamped at 1');
   });
@@ -263,6 +264,28 @@ describe('drifting', () => {
     const slip = await g.ev(sr => { let m = 0; for (let k = 0; k < 10; k++) { window.__tick(1, 50); m = Math.max(m, sr.player.slip); } return m; });
     assert.ok(slip > 4.5, 'max lateral slip while hand-braking into a corner: ' + slip);
   });
+});
+
+test('manual: MONEY SHIFT (4th -> 1st at ~160 km/h) over-revs, locks the rear, damages the engine; a mild over-rev does not', async () => {
+  await g.reset({ build: { gearbox: 'manual' } }); await g.race(); await g.place(40, { speed: 45 });
+  await g.ev(sr => { sr.player.gear = 4; }); await g.tick(1);
+  for (let k = 0; k < 3; k++) { await g.page.keyboard.press('KeyQ'); await g.tick(1); }
+  const r = await g.ev(sr => ({ gear: sr.player.gear, dmg: sr.player.damage, lock: sr.player.lockT, rpm: sr.player.rpm, warn: document.getElementById('warn').textContent }));
+  assert.equal(r.gear, 1);
+  assert.ok(r.dmg > 0.5, 'engine damage after a big money shift: ' + r.dmg);
+  assert.ok(r.lock > 0 && r.rpm > 1.05, 'rear lock-up and over-rev scream: ' + JSON.stringify(r));
+  assert.match(r.warn, /MONEY SHIFT/);
+  // damaged engine: less acceleration than a healthy one from the same start
+  const pull = async dmg => { await g.place(100, { speed: 18 }); await g.ev((sr, d) => { sr.player.gear = 3; sr.player.damage = d; sr.player.heat = 0; }, dmg); await g.down('ArrowUp'); await g.tick(30); const v = await g.ev(sr => sr.player.vf) - 18; await g.releaseAll(); return v; };
+  const healthy = await pull(0), broken = await pull(0.8);
+  assert.ok(broken < healthy * 0.85, `damaged engine pulls less: ${broken.toFixed(1)} vs ${healthy.toFixed(1)}`);
+  // mild: 3rd -> 2nd just above the 2nd-gear redline = no damage
+  await g.reset({ build: { gearbox: 'manual' } }); await g.race(); await g.place(40, { speed: 29.5 });
+  await g.ev(sr => { sr.player.gear = 3; }); await g.tick(1); await g.page.keyboard.press('KeyQ'); await g.tick(1);
+  assert.deepEqual(await g.ev(sr => [sr.player.gear, sr.player.damage]), [2, 0]);
+  // a new race repairs the engine
+  await g.ev(sr => { sr.player.damage = 0.7; sr.resetRace(); }); assert.equal(await g.ev(sr => sr.player.damage), 0);
+  await g.reset();
 });
 
 test('no console errors during the whole driving session', async () => { noErrors(g, assert); });

@@ -157,5 +157,11 @@ describe('garage', () => {
     const g2 = await openGame(env, { track: 1, seed: { 'sr:build2': { gearbox: 'bogus' } } });
     try { const ok = await g2.ev(sr => { try { sr.toggleGarage(true); } catch { return false; } return ['manual', 'auto', 'cvt'].includes(sr.build.gearbox); }); assert.ok(ok); } finally { await g2.close(); }
   });
+  test('old / corrupt saved ghost does not crash the game once the lap starts', async () => {
+    for (const gh of [{ t: 50 }, { t: 50, f: [] }, { t: 50, f: [1, 'x', 2] }]) {
+      const g2 = await openGame(env, { track: 1, seed: { 'sr:ghost:0': gh } });
+      try { await g2.race(); await g2.ev(sr => { sr.player.started = true; }); await g2.sim(0.5); noErrors(g2, assert); } finally { await g2.close(); }
+    }
+  });
   test('no console errors from the garage', () => { noErrors(g, assert); });
 });

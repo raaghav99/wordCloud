@@ -107,6 +107,7 @@ export function startAudio() {
     nosGain = ac.createGain(); nosGain.gain.value = 0; loop().connect(nhp).connect(nosGain).connect(master);
   } catch { ac = null; }
 }
+export function pauseAudio(on) { if (!ac) return; if (on) ac.suspend(); else ac.resume(); }
 export function toggleMute() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : 0.95, ac.currentTime, 0.05); }
 export function beep(f, d = 0.15) {
   if (!ac || muted) return;

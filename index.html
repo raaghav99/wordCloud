@@ -66,7 +66,7 @@
   #touch button.shf { display: none; width: 54px; height: 54px; font-size: 22px; align-self: flex-end; }
   body.manual #touch button.shf { display: block; }
   #garage { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6,12,24,.86); z-index: 30; }
-  .gbox { width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; background: #151d2c; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .gbox { width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; background: #151d2c; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
   .gbox h2 { margin: 0 0 10px; font-size: 22px; } .gbox h2 small { display: block; font-size: 12px; font-weight: 400; opacity: .7; margin-top: 2px; }
   .grow { margin-bottom: 10px; } .grow h3 { margin: 0 0 5px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; }
   .grow p { margin: 5px 0 0; font-size: 12px; line-height: 1.4; opacity: .8; min-height: 2.8em; }
@@ -106,6 +106,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=18"></script>
+<script type="module" src="./game.js?v=19"></script>
 </body>
 </html>

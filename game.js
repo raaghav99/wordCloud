@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=18';
-import { startAudio, toggleMute, beep, crash, updateAudio } from './audio.js?v=18';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=19';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio } from './audio.js?v=19';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -15,6 +15,7 @@ const AI_PACE = [0.94, 0.9, 0.86];
 const mobile = matchMedia('(pointer: coarse)').matches;
 
 // ---------- tiny persistence (best times + ghost, stored in the browser) ----------
+const okGhost = d => d && Array.isArray(d.f) && d.f.length >= 3 && d.f.length % 3 === 0 && d.f.every(Number.isFinite) ? d : null;   // old/corrupt saves would crash the loop
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sr:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sr:' + k, JSON.stringify(v)); } catch { /* ignore */ } },
@@ -77,7 +78,7 @@ function resize() {
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.gbox'))) e.preventDefault(); }, { passive: false });   // the garage list must still scroll
 resize();
 
 // ---------- effects: particles + skid marks ----------
@@ -171,7 +172,7 @@ function makeCar(model, color) {
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
   nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, rec: [], recT: 0, newRecord: false, hitT: 0,
-  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0 };
+  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 };
 const ais = [];
 const ghost = { mesh: null, data: null };
 const state = { mode: 'loading', countdown: 0, raceTime: 0, finishAt: 0, paused: false };
@@ -190,7 +191,7 @@ function loadTrack(idx) {
   for (const p of pts) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); }
   bounds = { a, b, c, d };
   skids.count = 0; skidHead = 0;
-  ghost.data = store.get('ghost:' + idx, null);
+  ghost.data = okGhost(store.get('ghost:' + idx, null));
   if (ghost.mesh) ghost.mesh.visible = false;
 }
 
@@ -199,9 +200,9 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(AI_COUNT);
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0 });
+    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0 }); });
-  skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = store.get('ghost:' + track.idx, null); if (ghost.mesh) ghost.mesh.visible = false;
+  skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = okGhost(store.get('ghost:' + track.idx, null)); if (ghost.mesh) ghost.mesh.visible = false;
   state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false;
   msg('');
 }
@@ -238,7 +239,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 const clearInput = () => { for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = false; document.querySelectorAll('#touch button.on').forEach(b => b.classList.remove('on')); };
 addEventListener('blur', () => clearInput());
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); pauseAudio(document.hidden); });   // the frame loop stops in a hidden tab, so the engine would drone on
 const touch = {};
 document.querySelectorAll('#touch button[data-k]').forEach(b => {
   const k = b.dataset.k;
@@ -286,7 +287,7 @@ async function setTilt(on) {
 tiltBtn.addEventListener('click', () => { startAudio(); setTilt(!tilt.on); });
 tiltBtn.addEventListener('pointerdown', e => e.stopPropagation());
 
-addEventListener('pointerdown', () => { if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
+addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#touch, button')) return; if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
 
 // ---------- HUD ----------
 const $info = document.getElementById('info'), $speed = document.getElementById('speed'), $msg = document.getElementById('msg');
@@ -321,6 +322,20 @@ function rank() {
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
+// MONEY SHIFT: downshifting far too fast. The engine is spun past the redline: it screams, the rear wheels lock and slide,
+// and the engine is damaged for the rest of the race (less power, lower top speed, smoke). Small over-revs are harmless.
+function moneyShift(over) {
+  const sev = Math.min(1, over);
+  player.damage = Math.min(1, player.damage + 0.25 + 0.6 * sev);
+  player.heat = Math.min(1.05, player.heat + 0.35 * sev);
+  player.lockT = 0.35 + 0.4 * sev;
+  crash(0.35 + 0.4 * sev); if (navigator.vibrate) navigator.vibrate([80, 40, 120]);
+  camera.userData.hit = Math.max(camera.userData.hit || 0, 0.4);
+  flashWarn(`💸 MONEY SHIFT! Engine ${Math.round((1 - player.damage) * 100)}%`, 2200, true);
+  const fx = Math.cos(player.h), fz = -Math.sin(player.h);
+  for (let k = 0; k < 14; k++) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3, 1.2, 1, 3);
+}
+
 function stepPlayer(dt) {
   const c = state.mode === 'racing' || state.mode === 'finished' ? inp() : {};
   const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale);
@@ -353,7 +368,14 @@ function stepPlayer(dt) {
     player.rpm += (tgt - player.rpm) * Math.min(1, 4 * dt); rpm = player.rpm;
     gf = 1.12 * (1 - Math.max(0, sp0 - 40) / 200);
   } else {
-    if (shiftReq && gb === 'manual') { player.gear = Math.max(1, Math.min(6, player.gear + shiftReq)); player.shiftT = 0.12; }
+    if (shiftReq && gb === 'manual') {
+      const ng = Math.max(1, Math.min(6, player.gear + shiftReq));
+      if (ng !== player.gear) {
+        const over = sp0 / GT[ng] - 1;   // > 0: the lower gear forces the engine past its redline
+        if (ng < player.gear && over > 0.15) moneyShift(over);
+        player.gear = ng; player.shiftT = 0.12;
+      }
+    }
     shiftReq = 0;
     let r = sp0 / GT[player.gear];
     if (gb === 'auto') {
@@ -363,15 +385,15 @@ function stepPlayer(dt) {
     }
     player.shiftT = Math.max(0, player.shiftT - dt);
     gf = GEAR_MUL[player.gear] * S.gearTq * torque(r) * (player.shiftT > 0 ? 0 : 1);
-    if (r > 1) vf -= Math.sign(vf) * (r - 1) * 45 * dt;           // engine braking when over-revving
-    rpm = sp0 < 2 ? 0.16 + (c.gas ? 0.45 : 0) : Math.min(1.05, Math.max(0.14, r));
+    if (r > 1) vf -= Math.sign(vf) * Math.min(1, r - 1) * 45 * dt;  // engine braking when over-revving
+    rpm = sp0 < 2 ? 0.16 + (c.gas ? 0.45 : 0) : Math.min(1.35, Math.max(0.14, r));   // > 1.05 only after a money shift
     player.rpm = rpm;
   }
   const thr = (c.gas || wantNos) ? 1 : 0;
   player.spool += (thr - player.spool) * Math.min(1, (thr ? 1 / S.lag : 3) * dt);   // turbo spool-up / lag
 
-  const maxV = (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1);
-  const accel = (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1);
+  const maxV = (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage);
+  const accel = (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage);
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
   const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
@@ -386,7 +408,8 @@ function stepPlayer(dt) {
   const target = tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0);
   player.steer += (target - player.steer) * Math.min(1, (tilt.on ? 12 : 8) * dt);
   const sp = Math.abs(vf);
-  const drift = (!!c.hand || driftBrake) && sp > 14 && !player.off;
+  player.lockT = Math.max(0, player.lockT - dt);
+  const drift = (!!c.hand || driftBrake || player.lockT > 0) && sp > 14 && !player.off;
   // downforce grows with speed squared; very low ride at speed makes it flutter (porpoising)
   const porp = S.porp * clamp01((sp - 40) / 16), ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
   const scrape = (player.off || player.onKerb) ? S.porp : 0;   // low car bottoms out on the kerb / grass
@@ -558,7 +581,7 @@ function animatePlayer(dt) {
   headSpot.intensity = night ? 140 : 0;
   headSpot.position.set(player.x + fx * 2.2, 0.8, player.z + fz * 2.2);
   headSpot.target.position.set(player.x + fx * 30, 0, player.z + fz * 30);
-  if (player.heat > 0.8 && Math.random() < 0.6) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
+  if ((player.heat > 0.8 && Math.random() < 0.6) || (player.damage > 0.3 && Math.random() < player.damage * 0.25)) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
   // nitro flames
   if (player.nitroOn) for (let k = 0; k < 2; k++) {
     const side = (Math.random() < 0.5 ? -0.45 : 0.45);
@@ -631,7 +654,7 @@ function updateHud(dt) {
   const lap = Math.min(player.lap + 1, LAPS), cur = state.mode === 'racing' && player.started ? state.raceTime - player.lapStart : 0;
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
-  $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}</span>`;
+  $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
   updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX), player.gear, build.gearbox);
 }
 
@@ -667,7 +690,7 @@ function frame(now) {
 
 // ---------- garage UI ----------
 const GEARBOXES = [
-  ['manual', 'Manual 6-speed', 'You shift (Q / E, or ⬇ ⬆ on phone). Hit the rev limiter and power cuts; shift too early and the engine bogs. +4% punch in skilled hands.'],
+  ['manual', 'Manual 6-speed', 'You shift (Q / E, or ⬇ ⬆ on phone). Hit the rev limiter and power cuts; shift too early and the engine bogs. Shift down at too high a speed and you money-shift: the rear locks up and the engine is damaged for the rest of the race. +4% punch in skilled hands.'],
   ['auto', 'Automatic', 'Shifts for you, with a short loss of power on every shift. Easy and balanced.'],
   ['cvt', 'CVT', 'No gears: smooth, steady power, engine droning at constant rpm. About 3% less peak acceleration.']];
 const SLIDERS = [
