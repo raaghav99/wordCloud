@@ -1,9 +1,13 @@
 # Sculta Racer
 
-A browser 3D racing game (3 laps vs 3 AI cars). The car model is generated with
-[Sculta](https://github.com/wrong-nebula/sculta) (`car.sculta` → `assets/car.glb`) and rendered with three.js (vendored in `vendor/`, no build step).
+A browser 3D racing game (3 laps vs 3 AI cars, 3 tracks). The car is modelled with
+[Sculta](https://github.com/wrong-nebula/sculta) (`car.sculta` → `assets/car.glb`) and rendered with three.js (vendored in `vendor/`, no build step). Plain website, no install.
 
-**Controls:** Arrows / WASD drive, **Space = drift**, **Shift = nitro**, M mute, Enter/R restart. On phones (landscape): on-screen buttons, plus **🎮 Tilt** to steer with the gyroscope.
+**Controls:** Arrows / WASD drive, **Space = drift**, **Shift = nitro**, M mute. After a race: Enter / tap = next track, R = retry.
+On phones (landscape): on-screen buttons, **🎮 Tilt** to steer with the gyroscope, **⚡ Auto** to accelerate automatically.
+
+**Tracks** (rotate after each race; `?track=1..3` to pick one): Green Valley, Desert Dusk, Neon Night (rain + headlights).
+Best lap, best race and a ghost car of your best lap are saved in the browser (localStorage).
 
 **Rebuild the car:** `npx -y sculta-3d eval --strict --scene --out assets/car.glb < car.sculta`
 
