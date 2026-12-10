@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sculta Racer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #87b9e8; font-family: system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#game { display: block; width: 100%; height: 100%; }
+  .hud { position: fixed; text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; font-weight: 700; }
+  #speed { right: 20px; bottom: 18px; font-size: 54px; text-align: right; line-height: 1; }
+  #speed small { font-size: 18px; opacity: .85; }
+  #info { left: 20px; top: 16px; font-size: 22px; line-height: 1.5; }
+  #info span { opacity: .8; font-weight: 500; font-size: 15px; }
+  #mini { position: fixed; right: 14px; top: 14px; width: 150px; height: 150px; background: rgba(0,0,0,.35); border-radius: 10px; }
+  #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; text-shadow: 0 4px 12px rgba(0,0,0,.7); }
+  #msg .big { font-size: 96px; font-weight: 800; }
+  #msg .small { font-size: 20px; margin-top: 8px; line-height: 1.5; }
+  #msg button { pointer-events: auto; margin-top: 18px; font-size: 22px; padding: 10px 28px; border: 0; border-radius: 10px; background: #e53935; color: #fff; font-weight: 700; cursor: pointer; }
+  #touch { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; padding: 14px; box-sizing: border-box; pointer-events: none; }
+  #touch .grp { display: flex; gap: 12px; pointer-events: auto; }
+  #touch button { width: 74px; height: 74px; font-size: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(0,0,0,.35); color: #fff; touch-action: none; }
+  @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: 110px; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="info" class="hud"></div>
+<div id="speed" class="hud">0 <small>km/h</small></div>
+<canvas id="mini" width="300" height="300"></canvas>
+<div id="msg"></div>
+<div id="touch">
+  <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button></div>
+  <div class="grp"><button data-k="brake">■</button><button data-k="gas">▲</button></div>
+</div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
