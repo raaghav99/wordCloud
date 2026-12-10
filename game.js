@@ -196,8 +196,9 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(AI_COUNT);
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
-    heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0 });
+    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0 }); });
+  skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = store.get('ghost:' + track.idx, null); if (ghost.mesh) ghost.mesh.visible = false;
   state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false;
   msg('');
 }
@@ -212,13 +213,14 @@ const nextTrack = () => (track.idx + 1) % THEMES.length;
 
 // ---------- input ----------
 const keys = {};
-let shiftReq = 0, lastGasTap = 0;
+let shiftReq = 0, lastGasTap = 0, savedBest = null, savedBestIdx = -1, savedBestStale = true;
 function gasTap() { const n = performance.now(); if (n - lastGasTap < 350) tryBurst(); lastGasTap = n; }
 function tryBurst() {   // double-tap gas = 5 s nitro burst, then a 5 s gap
   if (state.mode !== 'racing' || player.burstT > 0 || player.burstGap > 0 || player.overheated || player.nitro < 0.12) return;
   player.burstT = 5; flashWarn('⚡ NITRO BURST', 900, false);
 }
 addEventListener('keydown', e => {
+  if (state.paused && e.code !== 'KeyG' && e.code !== 'Escape' && e.code !== 'KeyM') return;   // garage open: only close/mute
   keys[e.code] = true; startAudio();
   if (e.code === 'KeyM') toggleMute();
   if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) gasTap();
@@ -231,6 +233,9 @@ addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+const clearInput = () => { for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = false; document.querySelectorAll('#touch button.on').forEach(b => b.classList.remove('on')); };
+addEventListener('blur', () => clearInput());
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); });
 const touch = {};
 document.querySelectorAll('#touch button[data-k]').forEach(b => {
   const k = b.dataset.k;
@@ -366,7 +371,7 @@ function stepPlayer(dt) {
   const accel = (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1);
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
-  const driftBrake = !!c.gas && !!c.brake && sp0 > 14 && !player.off;
+  const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
   if (c.brake) vf += (vf > 0 ? (driftBrake ? -8 : -55) : -14) * dt;
   vf -= vf * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
   if (!c.gas && !c.brake && !wantNos) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
@@ -444,7 +449,7 @@ function stepPlayer(dt) {
       const lt = state.raceTime - player.lapStart; player.lapStart = state.raceTime;
       if (player.best == null || lt < player.best) player.best = lt;
       const saved = store.get('best:' + track.idx, null);
-      if (saved == null || lt < saved) { store.set('best:' + track.idx, lt); store.set('ghost:' + track.idx, { t: lt, f: player.rec }); player.newRecord = true; }
+      if (saved == null || lt < saved) { store.set('best:' + track.idx, lt); store.set('ghost:' + track.idx, { t: lt, f: player.rec }); player.newRecord = true; savedBestStale = true; }
       player.rec = []; player.recT = 0;
       player.lap++; beep(880);
       if (player.lap >= LAPS) finish();
@@ -603,7 +608,8 @@ function updateHud(dt) {
   else $drift.style.opacity = 0;
   $wheel.style.transform = `rotate(${(-player.steer * 95).toFixed(0)}deg)`;
   const lap = Math.min(player.lap + 1, LAPS), cur = state.mode === 'racing' && player.started ? state.raceTime - player.lapStart : 0;
-  const saved = store.get('best:' + track.idx, null), best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
+  if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
+  const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${AI_COUNT + 1}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}</span>`;
   updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, build.boost > 0.03 ? player.spool * (0.3 + 0.7 * build.boost) : 0);
 }
@@ -732,7 +738,6 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   ghost.mesh.visible = false;
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(q >= 1 && q <= THEMES.length ? q - 1 : 0);
-  requestAnimationFrame(frame);
 }, undefined, err => { msg('Failed to load car model', String(err && err.message || err)); });
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf };

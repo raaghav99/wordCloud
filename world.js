@@ -26,6 +26,7 @@ export function initWorld(c) { ctx = c; }
 
 function disposeGroup(g) {
   g.traverse(o => {
+    if (o.isInstancedMesh) o.dispose();
     if (o.geometry) o.geometry.dispose();
     const m = o.material; if (!m) return;
     for (const mm of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) if (mm[k]) mm[k].dispose(); mm.dispose(); }
@@ -74,7 +75,7 @@ export function build(idx) {
     const sd = th.sun[2], sl = Math.hypot(...sd), sc = new THREE.Color(th.sun[0]).multiplyScalar(th.night ? 2.5 : 14);
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
-    const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose();
+    const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
 
   if (th.night) { // stars
