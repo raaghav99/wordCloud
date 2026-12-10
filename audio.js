@@ -13,6 +13,8 @@ let rpm = 0.2, load = 0, prevThr = 0, prevSpool = 0, flutterCool = 0, popCool = 
 const CYL = 6;
 const CFG = {"exLP": 0.75, "rasp": 3, "comb": 0.7, "bass": 7, "intake": 1.5, "whine": 0.006, "whistle": 0.016, "whoosh": 0.035, "flutter": 0.1, "brap": 0.1, "pops": 0};
 let whineO, whineG2;
+// 'cruise' rises when the throttle is held but the revs stop climbing (top speed): the engine then sounds settled, not floored
+let cruise = 0, lastIn = 0.2, rise = 0, limNext = 0;
 // game rpm (0.14 idle .. ~1.05 limiter) -> crankshaft rpm
 const crank = r => 400 + r * 6700;   // ~1450 rpm idle .. 7100 rpm redline
 
@@ -140,32 +142,39 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, w
   if (!ac) return;
   const t = ac.currentTime;
   rpm += (rpmIn - rpm) * Math.min(1, 10 * dt);
+  // --- steady top speed: the car is no longer pulling, so the engine stops sounding like it is straining ---
+  rise += ((rpmIn - lastIn) / Math.max(dt, 1e-3) - rise) * Math.min(1, 3 * dt); lastIn = rpmIn;
+  const steady = throttle > 0.5 && rpm > 0.45 && Math.abs(rise) < 0.03;
+  cruise = Math.max(0, Math.min(1, cruise + (steady ? dt / 2.5 : -dt / 0.4)));
+  // rev limiter (manual gearbox stuck at the redline): bounce off it instead of holding one note
+  if (active && throttle > 0.5 && rpmIn >= 0.99 && t >= limNext) { cutUntil = t + 0.05; limNext = t + 0.1 + Math.random() * 0.04; }
   // gear change: the gearbox briefly cuts the throttle
   if (gearbox !== 'cvt' && gear !== prevGear && active) { cutUntil = t + (gear > prevGear ? 0.09 : 0.07); if (gear > prevGear && CFG.brap > 0 && throttle > 0.5) brap(); }
   prevGear = gear;
   const thr = t < cutUntil ? 0 : throttle;
-  load += (thr - load) * Math.min(1, 12 * dt);
+  load += (thr - load) * Math.min(1, (t < cutUntil ? 25 : 12) * dt);
+  const ld = load * (1 - 0.65 * cruise);                         // perceived load: lighter once the car is no longer pulling
 
   const cam = crank(rpm) / 120;             // one engine cycle (2 crank turns) per second
   eng.frequency.setTargetAtTime(cam, t, 0.03);
   combMod.frequency.setTargetAtTime(cam * CYL, t, 0.03);
-  combGain.gain.setTargetAtTime((0.03 + 0.12 * load) * CFG.comb, t, 0.05);
-  drive.gain.setTargetAtTime(0.8 + 1.6 * load + 0.4 * rpm, t, 0.05);      // more load = harder, raspier
-  satG.gain.setTargetAtTime(0.75 - 0.25 * load, t, 0.05);
+  combGain.gain.setTargetAtTime((0.03 + 0.12 * ld) * CFG.comb, t, 0.05);
+  drive.gain.setTargetAtTime(0.8 + 1.6 * ld + 0.4 * rpm, t, 0.05);      // more load = harder, raspier
+  satG.gain.setTargetAtTime(0.75 - 0.25 * ld, t, 0.05);
   rough.gain.setTargetAtTime(0.06 + 0.2 * Math.max(0, 1 - rpm * 3), t, 0.2);   // idle is lumpier
-  eLP.frequency.setTargetAtTime((700 + rpm * 2600 + load * 2200) * CFG.exLP, t, 0.05);
-  rasp.gain.setTargetAtTime(1 + CFG.rasp * load * rpm, t, 0.08);
-  eGain.gain.setTargetAtTime(active ? 0.16 + 0.16 * load + 0.08 * rpm : 0, t, 0.06);
-  intakeG.gain.setTargetAtTime(active ? load * rpm * 0.02 * CFG.intake : 0, t, 0.08);
-  whineO.frequency.setTargetAtTime(380 + rpm * 1500, t, 0.05); whineG2.gain.setTargetAtTime(active ? CFG.whine * (0.3 + rpm) * (0.5 + 0.5 * load) : 0, t, 0.08);
+  eLP.frequency.setTargetAtTime((700 + rpm * 2600 + ld * 2200) * CFG.exLP, t, 0.05);
+  rasp.gain.setTargetAtTime(1 + CFG.rasp * ld * rpm, t, 0.08);
+  eGain.gain.setTargetAtTime(active ? (0.16 + 0.16 * ld + 0.08 * rpm) * (1 - 0.15 * cruise) : 0, t, 0.06);
+  intakeG.gain.setTargetAtTime(active ? ld * rpm * 0.02 * CFG.intake : 0, t, 0.08);
+  whineO.frequency.setTargetAtTime(380 + rpm * 1500, t, 0.05); whineG2.gain.setTargetAtTime(active ? CFG.whine * (0.3 + rpm) * (0.5 + 0.5 * ld) : 0, t, 0.08);
 
   sqGain.gain.setTargetAtTime(Math.max(0, Math.min(1, (slip - 3.5) / 8)) * 0.1, t, 0.05);
   sqBP.frequency.setTargetAtTime(1500 + slip * 55, t, 0.1);
   nosGain.gain.setTargetAtTime(nos ? 0.07 : 0, t, 0.08);
   // turbo
   const tf = 1500 + spool * (2500 + 1500 * rpm); t1.frequency.setTargetAtTime(tf, t, 0.12); t2.frequency.setTargetAtTime(tf * 1.07, t, 0.12);
-  tGain.gain.setTargetAtTime(active ? spool * spool * Math.max(0.2, throttle) * CFG.whistle : 0, t, 0.1);
-  tBP.frequency.setTargetAtTime(2800 + spool * 2800, t, 0.1); tNoise.gain.setTargetAtTime(active ? spool * spool * Math.max(0.15, throttle) * CFG.whoosh : 0, t, 0.12);
+  tGain.gain.setTargetAtTime(active ? spool * spool * Math.max(0.2, throttle) * CFG.whistle * (1 - 0.6 * cruise) : 0, t, 0.1);
+  tBP.frequency.setTargetAtTime(2800 + spool * 2800, t, 0.1); tNoise.gain.setTargetAtTime(active ? spool * spool * Math.max(0.15, throttle) * CFG.whoosh * (1 - 0.4 * cruise) : 0, t, 0.12);
 
   flutterCool -= dt; popCool -= dt;
   if (active && !muted && prevThr > 0.7 && throttle < 0.2) {
