@@ -2,22 +2,34 @@
 // two slightly detuned "bank" saws for the rough V6 beat, mild saturation + a metallic exhaust formant, idle lope, faint transaxle whine,
 // twin turbo whistles + spool whoosh, and the turbo flutter when you lift off. Plus tyre squeal, nitro whoosh, crash.
 let ac = null, master, eA, eB, eSub, eLP, eFm, fmG, dryG, eGain, lope, lopeG, whine, whineG, intakeG, sqGain, sqBP, nosGain, noiseBuf, muted = false;
-// Sampled engine: a clean 2.3 s full-throttle rev pull (assets/engine_pull.mp3, cut from the supplied recording). It is played as overlapping
-// short grains whose start position follows the game's rpm, so one pull covers the whole rev range. Until it loads the synth engine plays.
-const PULL_URL = new URL('./assets/engine_pull.mp3', import.meta.url).href;
-const PULL_F0 = t => 96 + 107 * t;            // measured pitch (Hz) of the pull at time t (s) - near-linear climb 96 -> 342 Hz
-const PULL_T = f => (f - 96) / 107;           // inverse
-let pull = null, sBus = null, sLP = null, useSample = false, nextGrain = 0;
+// Sampled engine, cut from the supplied recording (assets/engine_auto.mp3 = 9.9 s - 14.0 s of it). It contains a full-throttle pull (A), a gear
+// change (S) and a second, high-rpm pull after the shift (B). It is played as short overlapping grains whose start position follows the game's rpm.
+// Automatic gearbox: gear 1 uses pull A, gears 2+ use pull B, and every gear change plays the real shift sound S. Manual / CVT use pull A only.
+// Until the file loads, the synth engine plays.
+const PULL_URL = new URL('./assets/engine_auto.mp3', import.meta.url).href;
+const SEG = {   // file times in seconds, and the measured pitch (Hz) of each pull at file time t
+  A: { t0: 0.6, t1: 2.8, f0: t => 96 + 107 * (t - 0.55) },
+  B: { t0: 3.25, t1: 4.05, f0: t => 267 + 71 * (t - 3.2) },
+  S: { t0: 2.85, t1: 3.25 },
+};
+let pull = null, sBus = null, sLP = null, useSample = false, nextGrain = 0, prevGear = 1, duckUntil = 0;
 const GRAIN = 0.28, HOP = 0.14, HANN = (() => { const n = 64, c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1)); return c; })();
 async function loadPull() {
   try { const r = await fetch(PULL_URL); if (!r.ok) return; pull = await ac.decodeAudioData(await r.arrayBuffer()); useSample = true; nextGrain = ac.currentTime; } catch { pull = null; useSample = false; }
 }
-function grain(when, F, level) {
-  const dur = pull.duration, tp = Math.min(dur - 0.02, Math.max(0.02, PULL_T(F))), f0 = PULL_F0(tp), rate = Math.min(1.25, Math.max(0.6, F / f0));
-  const off = Math.min(dur - GRAIN, Math.max(0, tp - GRAIN / 2 + (Math.random() - 0.5) * 0.05)), real = GRAIN / rate;
+function grain(when, F, seg) {
+  const S = SEG[seg], f0lo = S.f0(S.t0), f0hi = S.f0(S.t1);
+  const tp = S.t0 + Math.min(1, Math.max(0, (F - f0lo) / (f0hi - f0lo))) * (S.t1 - S.t0), rate = Math.min(1.3, Math.max(0.55, F / S.f0(tp)));
+  const off = Math.min(S.t1 - GRAIN * 0.5, Math.max(S.t0 - GRAIN * 0.3, tp - GRAIN / 2 + (Math.random() - 0.5) * 0.05)), real = GRAIN / rate;
   const src = ac.createBufferSource(); src.buffer = pull; src.playbackRate.value = rate;
   const g = ac.createGain(); g.gain.setValueAtTime(0, when); g.gain.setValueCurveAtTime(HANN, when, real);
-  src.connect(g).connect(sBus); src.start(when, off, GRAIN); src.stop(when + real + 0.02);
+  src.connect(g).connect(sBus); src.start(when, Math.max(0, off), GRAIN); src.stop(when + real + 0.02);
+}
+function shiftSound(up) {   // the recording's own gear-change sound
+  const S = SEG.S, src = ac.createBufferSource(); src.buffer = pull; src.playbackRate.value = up ? 1 : 1.15;
+  const g = ac.createGain(), t = ac.currentTime, len = (S.t1 - S.t0) / src.playbackRate.value;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.02); g.gain.setValueAtTime(0.55, t + len - 0.06); g.gain.linearRampToValueAtTime(0.0001, t + len);
+  src.connect(g).connect(master); src.start(t, S.t0, S.t1 - S.t0); src.stop(t + len + 0.02); duckUntil = t + len;
 }
 let rpm = 0.2, t1 = null, t2 = null, tGain = null, tBP = null, tNoise = null, prevThr = 0, prevSpool = 0, flutterCool = 0;
 
@@ -94,7 +106,7 @@ function flutter() {   // the GT-R "tu-tu-tu" turbo chatter when the throttle cl
     src.connect(f).connect(g).connect(master); src.start(t, Math.random() * 1.5); src.stop(t + 0.1);
   }
 }
-export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0) {
+export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, wind = 0, gear = 1, gearbox = 'auto') {
   if (!ac) return;
   rpm += (rpmIn - rpm) * Math.min(1, 9 * dt);
   const t = ac.currentTime, f = 58 + rpm * 200;   // main tone ~100-260 Hz: audible on phone speakers
@@ -105,8 +117,11 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0) {
   if (useSample) {   // sampled engine: overlapped grains following the rpm
     const F = 70 + rpm * 275;
     sBus.gain.setTargetAtTime(active ? 0.35 + 0.55 * throttle : 0, t, 0.08); sLP.frequency.setTargetAtTime(1800 + throttle * 5000 + rpm * 1500, t, 0.08);
+    const auto = gearbox === 'auto';
+    if (auto && active && gear !== prevGear && t > duckUntil) shiftSound(gear > prevGear);
+    prevGear = gear;
     if (nextGrain < t) nextGrain = t;
-    for (let n = 0; nextGrain < t + 0.12 && n < 4; n++, nextGrain += HOP) if (active) grain(nextGrain, F);
+    for (let n = 0; nextGrain < t + 0.12 && n < 4; n++, nextGrain += HOP) if (active && nextGrain > duckUntil) grain(nextGrain, F, auto && gear >= 2 ? 'B' : 'A');
   }
   whine.frequency.setTargetAtTime(700 + rpm * 1500, t, 0.08); whineG.gain.setTargetAtTime(active && !useSample ? 0.004 + 0.008 * rpm : 0, t, 0.1);
   intakeG.gain.setTargetAtTime(active ? throttle * rpm * 0.012 : 0, t, 0.08);
