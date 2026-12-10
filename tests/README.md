@@ -1,0 +1,58 @@
+# Regression tests
+
+Browser-level tests for the game, using Node's built-in `node:test` and the globally installed Playwright + Chromium.
+No installs, no network, no build step.
+
+## Run
+
+```sh
+npm test                                   # whole suite, ~40 s
+node --test tests/race.test.mjs            # one file
+node --test --test-name-pattern="nitro" tests/*.test.mjs   # by name
+```
+
+If Playwright is not found, run with `NODE_PATH=$(npm root -g)`. The runner starts its own static server on a free port
+and its own headless Chromium (software GL), and shuts both down afterwards.
+
+## Files
+
+| file | covers |
+| --- | --- |
+| `assets.test.mjs` | `car.glb` parses and has the required node names; every import reachable from `index.html` exists; `?v=` cache-bust versions agree (no browser) |
+| `smoke.test.mjs` | boot on tracks 1-3 with no console/page errors, car model + tyres/rims, 3 AIs, countdown -> racing, real-rAF boot, single render loop |
+| `track.test.mjs` | geometry of every theme (N samples, closed, spacing, no self-overlap, corner radius), guard rails |
+| `race.test.mjs` | lap counting, finish after 3 laps, records + ghost in localStorage, Enter / R / tap / 1-2-3 keys, `resetRace`, countdown, AI sanity |
+| `drive.test.mjs` | nitro burst + overheat hysteresis, gearbox (auto / manual / CVT), keyboard input, drifting |
+| `physics.test.mjs` | `specOf` / `estimate` invariants (wing, gearing, tyres, boost, ride height) and a finite-output grid over all sliders |
+| `ui.test.mjs` | required DOM ids and touch `data-k` set, HUD updates, garage UI + `sr:build2` persistence |
+| `helpers.mjs` | server, browser launcher, deterministic game driver |
+
+## How the tests stay fast and deterministic
+
+`openGame()` injects a **manual clock** before the game loads: `requestAnimationFrame` and `performance.now` are fake, and
+`g.tick(n, ms)` / `g.sim(seconds)` run exactly that many 50 ms frames (the game caps dt at 0.05). `Math.random` is seeded.
+GPU draw calls are stubbed (pass `draw: true` to `openGame` to really render, as `smoke.test.mjs` does) because software GL
+is slow; scene graph, game logic and shader compilation still run. The page is booted once per file and `g.reset()`
+returns it to a known state between tests (keys released, `localStorage.clear()`, default build, fresh race).
+
+Driver cheat-sheet (`g = await openGame(env, { track: 1 })`):
+
+- `g.ev((sr, arg) => ..., arg)`: run code in the page with `window.__sr` (the function is serialised: no closures).
+- `g.race()`: advance through the countdown. `g.sim(sec)`, `g.tick(n, ms)`: advance game time.
+- `g.place(i, { speed, lat })`: teleport the player onto track sample `i`, AIs moved away.
+- `g.rail(sec, fields)`: run with the car kept on the centre line (straight-line tests); returns one sample per second.
+- `g.down(key)`, `g.up(key)`, `g.page.keyboard.press(...)`: real keyboard events (`'ArrowUp'`, `'Space'`, `'Shift'`, `'KeyE'`).
+- `g.reset({ track, build })`, `g.errors` / `noErrors(g, assert)`: state reset, collected console/page errors.
+- `await g.page.waitForFunction(fn, null, { polling: 100 })`: with the fake clock never use the default `raf` polling.
+
+## Adding a test
+
+1. Add a `test(...)` to the file that matches the area (or a new `tests/<name>.test.mjs`; `npm test` picks up `*.test.mjs`).
+2. Use the `before` / `beforeEach(() => g.reset())` pattern from `race.test.mjs`; do not depend on a previous test's state.
+3. Prefer `g.ev` + `g.sim` over real waiting. Assertion messages should say what was measured.
+
+## Known-bug tests
+
+Tests for genuine game bugs are kept but flagged with `{ todo: 'KNOWN BUG: ...' }`: they still run and print their failure,
+but do not fail the suite. When the bug is fixed the test starts passing; delete the `todo` option to turn it into a real
+regression test. Grep for `KNOWN BUG` to list them.

@@ -118,6 +118,20 @@ export async function openGame(env, opts = {}) {
       player.vx = t.x * sp; player.vz = t.z * sp; player.vf = sp; player.idx = i; player.prog = o.prog != null ? o.prog : i;
       ais.forEach((a, k) => { a.prog = (i + 300 + k * 20) % N; });
     }, { i, ...o }),
+    /**
+     * Run `sec` seconds of game time with the car kept on the centre line, pointing along the road (so walls/corners don't spoil
+     * straight-line tests). Returns one sample of `fields` of player per second.
+     */
+    rail: (sec, fields = ['vf', 'gear']) => g.ev((sr, a) => {
+      const { player: p, track } = sr, out = [];
+      for (let k = 1; k <= Math.round(a.sec / 0.05); k++) {
+        window.__tick(1, 50);
+        const i = p.idx, t = track.tans[i], c = track.pts[i], vf = p.vf;
+        p.x = c.x; p.z = c.z; p.h = Math.atan2(-t.z, t.x); p.vx = t.x * vf; p.vz = t.z * vf;
+        if (k % 20 === 0) out.push(Object.fromEntries(a.fields.map(f => [f, p[f]])));
+      }
+      return out;
+    }, { sec, fields }),
     async close() { await g.releaseAll().catch(() => {}); await ctx.close(); },
   };
   return g;

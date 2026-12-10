@@ -1,0 +1,3 @@
+#!/bin/sh
+# run regression tests before every push
+npm test || { echo "tests failed - push aborted"; exit 1; }

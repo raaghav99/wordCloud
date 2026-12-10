@@ -1,0 +1,9 @@
+{
+  "name": "sculta-racer",
+  "private": true,
+  "type": "module",
+  "description": "Static browser racing game. No build step; `npm test` runs the Playwright/node:test regression suite in tests/.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  }
+}
