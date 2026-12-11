@@ -70,6 +70,7 @@ const INIT = (stubDraw) => {
  *   opts.seed   function(localStorage-ish) run BEFORE the game loads: { 'sr:build2': {...} } object of keys -> JSON values
  *   opts.draw  true: really issue GPU draw calls (default: stubbed for speed)
  *   opts.realRaf  true: keep the browser's real requestAnimationFrame / clock
+ *   opts.initScripts  [[fn, arg], ...]: extra init scripts, run before the game loads (mp-helpers.mjs uses this)
  *   opts.size   viewport {width,height} (default tiny for speed)
  *   opts.menu   stay on the start menu (default: click Local race → Play)
  *   opts.mobile emulate a phone (touch, coarse pointer)
@@ -84,6 +85,7 @@ export async function openGame(env, opts = {}) {
   page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`); });
   if (!opts.realRaf) await page.addInitScript(INIT, !opts.draw);
   if (opts.seed) await page.addInitScript(seed => { for (const [k, v] of Object.entries(seed)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, opts.seed);
+  for (const [fn, arg] of opts.initScripts || []) await page.addInitScript(fn, arg);
   await page.goto(`${env.base}/index.html?track=${opts.track || 1}${opts.query ? '&' + opts.query : ''}#debug`);
   await page.waitForFunction(() => window.__sr && window.__sr.state.mode !== 'loading', null, { polling: 100, timeout: 30000 });
   // the game opens on the start menu: Local race → Settings → Play (opts.menu: stay on the menu)

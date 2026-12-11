@@ -26,6 +26,10 @@ and its own headless Chromium (software GL), and shuts both down afterwards.
 | `physics.test.mjs` | `specOf` / `estimate` invariants (wing, gearing, tyres, boost, ride height) and a finite-output grid over all sliders |
 | `ui.test.mjs` | required DOM ids and touch `data-k` set, HUD updates, garage UI + `sr:build2` persistence |
 | `helpers.mjs` | server, browser launcher, deterministic game driver |
+| `mp-client.test.mjs` | online multiplayer in the browser, with a fake server: KNOWN BUG tests MP-01 to MP-17 (see the root README) |
+| `mp-server.test.mjs` | the multiplayer server (`server/room.js`) in Node, with a fake Durable Object and mocked timers: KNOWN BUG tests MP-03, MP-06, MP-09, MP-14, MP-18 |
+| `mp-helpers.mjs` | fake server and clock for the multiplayer tests: `openRoom`, `runFrames`, `snapshots`, measurements on the drawn opponent |
+| `fixtures/` | `cloudflare:workers` stub and the Node loader hook that maps it (used by `mp-server.test.mjs`) |
 
 ## How the tests stay fast and deterministic
 
@@ -43,6 +47,7 @@ Driver cheat-sheet (`g = await openGame(env, { track: 1 })`):
 - `g.rail(sec, fields)`: run with the car kept on the centre line (straight-line tests); returns one sample per second.
 - `g.down(key)`, `g.up(key)`, `g.page.keyboard.press(...)`: real keyboard events (`'ArrowUp'`, `'Space'`, `'Shift'`, `'KeyE'`).
 - `g.reset({ track, build })`, `g.errors` / `noErrors(g, assert)`: state reset, collected console/page errors.
+- `openGame(env, { initScripts: [[fn, arg]] })`: extra init scripts, run before the game loads (the multiplayer tests install their fake WebSocket this way).
 - `await g.page.waitForFunction(fn, null, { polling: 100 })`: with the fake clock never use the default `raf` polling.
 
 ## Adding a test
@@ -55,4 +60,20 @@ Driver cheat-sheet (`g = await openGame(env, { track: 1 })`):
 
 Tests for genuine game bugs are kept but flagged with `{ todo: 'KNOWN BUG: ...' }`: they still run and print their failure,
 but do not fail the suite. When the bug is fixed the test starts passing; delete the `todo` option to turn it into a real
-regression test. Grep for `KNOWN BUG` to list them.
+regression test. Grep for `KNOWN BUG` to list them. The multiplayer bugs (`MP-xx`) are described in the root README.
+
+## Multiplayer tests
+
+The `mp-*.test.mjs` files test online play without a network. In the browser (`mp-client.test.mjs`) the game runs unchanged with
+a fake WebSocket: the test is the server. `openRoom(env)` creates a room as its host and starts a race against one scripted
+opponent (id `op`). Then:
+
+- `deliver(msg)` (in `window.__fakeServer`) sends a server message at the current fake time; `runFrames(g, { events })` delivers
+  `[{ at, msg }]` at the fake times it lists, so the test decides the latency and jitter of every snapshot.
+- `g.ev(() => window.__fakeServer.sent('state'))` reads what the car reported, with the fake time of each report.
+- Page timers run on the fake clock: `g.tick(n, ms)` advances them with the frames, and `window.__timers(ms)` advances only
+  them, as in a background tab (animation frames stop, timers keep running).
+- Playwright's `waitForFunction` polls with page timers, so these tests poll from Node (`waitInPage`) instead.
+
+`mp-server.test.mjs` runs `server/room.js` in Node: a fake Durable Object context and fake sockets, mocked timers
+(`mock.timers`), and `fixtures/cf-loader.mjs` maps `cloudflare:workers` to a stub. Nothing needs wrangler or a browser.
