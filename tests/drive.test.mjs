@@ -18,7 +18,7 @@ describe('nitro burst (tryBurst)', () => {
   test('starts a 5 s burst when racing with enough nitro', async () => {
     await g.race();
     await g.ev(sr => sr.tryBurst());
-    assert.equal((await P(['burstT'])).burstT, 5);
+    assert.equal((await P(['burstT'])).burstT, 3);
   });
   test('refused with nitro < 0.12, while overheated, and during the gap', async () => {
     await g.race();
@@ -28,9 +28,9 @@ describe('nitro burst (tryBurst)', () => {
     }
     // boundary: exactly 0.12 is allowed
     const ok = await g.ev(sr => { Object.assign(sr.player, { nitro: 0.12, overheated: false, burstT: 0, burstGap: 0 }); sr.tryBurst(); return sr.player.burstT; });
-    assert.equal(ok, 5);
+    assert.equal(ok, 3);
   });
-  test('burst lasts ~5 s of game time, then a ~5 s gap blocks new bursts, then it can be used again', async () => {
+  test('burst lasts ~3 s of game time, then a ~3 s gap blocks new bursts, then it can be used again', async () => {
     await g.race();
     await g.ev(sr => { sr.player.nitro = 1; sr.tryBurst(); });
     const r = await g.ev(sr => {
@@ -43,20 +43,20 @@ describe('nitro burst (tryBurst)', () => {
       }
       return { tOn, tGap, nitroOnFrames, gapBlocked, nitro: p.nitro, heat: p.heat, gap: p.burstGap, burstT: p.burstT };
     });
-    assert.ok(Math.abs(r.tOn - 5) < 0.2, 'burst duration ' + r.tOn);
-    assert.ok(Math.abs(r.tGap - 5) < 0.2, 'gap duration ' + r.tGap);
+    assert.ok(Math.abs(r.tOn - 3) < 0.2, 'burst duration ' + r.tOn);
+    assert.ok(Math.abs(r.tGap - 3) < 0.2, 'gap duration ' + r.tGap);
     assert.ok(r.gapBlocked, 'tryBurst must be blocked during the gap');
-    assert.ok(r.nitroOnFrames > 90, 'nitroOn during the burst');
-    assert.ok(r.nitro < 1 && r.nitro > 0.3, 'burst drains ~0.5 nitro over 5 s, left ' + r.nitro);
+    assert.ok(r.nitroOnFrames > 54, 'nitroOn during the burst');
+    assert.ok(r.nitro < 0.7 && r.nitro > 0.45, 'burst drains ~0.45 nitro over 3 s (+ a little refill in the gap), left ' + r.nitro);
     assert.ok(r.heat >= 0 && r.heat <= 1.05);
-    assert.equal(await g.ev(sr => { sr.tryBurst(); return sr.player.burstT; }), 5, 'usable again after the gap');
+    assert.equal(await g.ev(sr => { sr.tryBurst(); return sr.player.burstT; }), 3, 'usable again after the gap');
   });
   test('burst is cancelled and the gap starts when nitro runs out', async () => {
     await g.race();
     await g.ev(sr => { sr.player.nitro = 0.13; sr.tryBurst(); });
     await g.sim(1.6);
     const r = await P(['burstT', 'burstGap', 'nitro']);
-    assert.equal(r.burstT, 0); assert.ok(r.burstGap > 3, 'gap running: ' + r.burstGap);
+    assert.equal(r.burstT, 0); assert.ok(r.burstGap > 1.5, 'gap running: ' + r.burstGap);
   });
   test('a burst accelerates harder: after 4 s from standstill it is clearly faster than without nitro', async () => {
     await g.race(); await g.place(40, { speed: 0 }); await g.down('ArrowUp');
@@ -69,16 +69,16 @@ describe('nitro burst (tryBurst)', () => {
 });
 
 describe('nitro heat / overheat', () => {
-  test('holding NOS with an endless tank heats up to the lockout, releases only below 0.45 (hysteresis), heat never negative/NaN', async () => {
+  test('holding NOS with an endless tank heats up to the lockout, releases only below 0.7 (hysteresis) within ~2-3 s, heat never negative/NaN', async () => {
     await g.race();
     await g.down('Shift');
     const r = await g.ev(sr => {
       const p = sr.player; const out = { badHeat: 0, lockAt: null, nitroOnWhileLocked: 0, hystViolations: 0, wasLocked: false, unlockHeat: null, minHeat: 9, maxHeat: 0, between: 0 };
       const sample = (t) => {
         if (!Number.isFinite(p.heat)) out.badHeat++; out.minHeat = Math.min(out.minHeat, p.heat); out.maxHeat = Math.max(out.maxHeat, p.heat);
-        if (p.overheated) { out.wasLocked = true; if (out.lockAt == null) out.lockAt = t; if (p.nitroOn) out.nitroOnWhileLocked++; if (p.heat > 0.45 && p.heat < 1) out.between++; }
+        if (p.overheated) { out.wasLocked = true; if (out.lockAt == null) out.lockAt = t; if (p.nitroOn) out.nitroOnWhileLocked++; if (p.heat > 0.7 && p.heat < 1) out.between++; }
         else if (out.wasLocked && out.unlockHeat == null) out.unlockHeat = p.heat;
-        if (out.wasLocked && !p.overheated && p.heat >= 0.45) out.hystViolations++;
+        if (out.wasLocked && !p.overheated && p.heat >= 0.7) out.hystViolations++;
       };
       for (let k = 0; k < 400 && out.lockAt == null; k++) { p.nitro = 1; window.__tick(1, 50); sample(k * 0.05); }
       return { out, tAtLock: out.lockAt };
@@ -92,7 +92,7 @@ describe('nitro heat / overheat', () => {
         window.__tick(1, 50); out.t += 0.05;
         if (!Number.isFinite(p.heat)) out.badHeat++; out.minHeat = Math.min(out.minHeat, p.heat);
         if (p.nitroOn) out.nitroOn++;
-        if (p.overheated && p.heat > 0.45) out.between++;
+        if (p.overheated && p.heat > 0.7) out.between++;
         if (!p.overheated && out.unlockHeat == null) { out.unlockHeat = p.heat; break; }
       }
       return out;
@@ -101,8 +101,9 @@ describe('nitro heat / overheat', () => {
     assert.ok(r.out.minHeat >= 0 && r2.minHeat >= 0, 'heat negative');
     assert.ok(r.out.maxHeat <= 1.05 + 1e-9, 'heat above clamp ' + r.out.maxHeat);
     assert.equal(r.out.nitroOnWhileLocked, 0, 'nitro must not fire while overheated');
-    assert.ok(r2.between > 5, 'overheated flag must persist while 0.45 < heat < 1 (hysteresis); frames=' + r2.between);
-    assert.ok(r2.unlockHeat != null && r2.unlockHeat < 0.45 && r2.unlockHeat > 0.3, 'unlocked at heat ' + r2.unlockHeat);
+    assert.ok(r2.between > 5, 'overheated flag must persist while 0.7 < heat < 1 (hysteresis); frames=' + r2.between);
+    assert.ok(r2.unlockHeat != null && r2.unlockHeat < 0.7 && r2.unlockHeat > 0.6, 'unlocked at heat ' + r2.unlockHeat);
+    assert.ok(r2.t <= 3, 'overheat lock-out is short (~2-3 s), got ' + r2.t.toFixed(2) + ' s');
   });
   test('overheated: manual NOS and tryBurst are both refused, HUD shows the warning', async () => {
     await g.race();
@@ -110,6 +111,12 @@ describe('nitro heat / overheat', () => {
     await g.down('Shift'); await g.tick(2);
     const r = await g.ev(sr => { sr.tryBurst(); return { on: sr.player.nitroOn, ov: sr.player.overheated, b: sr.player.burstT, warn: document.getElementById('warn').textContent }; });
     assert.deepEqual([r.on, r.ov, r.b], [false, true, 0]); assert.match(r.warn, /OVERHEATED/);
+  });
+  test('nitro refills slowly on its own (about 2% a second) and never above full', async () => {
+    await g.race(); await g.place(40, { speed: 0 }); await g.ev(sr => { sr.player.nitro = 0.2; });
+    await g.sim(5);
+    const n = (await P(['nitro'])).nitro; assert.ok(n > 0.27 && n < 0.33, 'after 5 s: ' + n);
+    await g.ev(sr => { sr.player.nitro = 0.99; }); await g.sim(3); assert.equal((await P(['nitro'])).nitro, 1);
   });
   test('heat cools down when not using nitro', async () => {
     await g.race(); await g.ev(sr => { sr.player.heat = 0.6; });
@@ -183,7 +190,7 @@ describe('keyboard input', () => {
     await g.tick(2, 50);                                         // 100 ms later
     assert.equal((await P(['burstT'])).burstT, 0, 'single tap must not burst');
     await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.up('ArrowUp');
-    assert.ok((await P(['burstT'])).burstT > 4.9, 'second tap within 350 ms starts the burst');
+    assert.ok((await P(['burstT'])).burstT > 2.9, 'second tap within 350 ms starts the burst');
     // too slow
     await g.reset(); await g.race();
     await g.page.keyboard.down('ArrowUp'); await g.page.keyboard.up('ArrowUp');
@@ -194,7 +201,7 @@ describe('keyboard input', () => {
   test('double-tap W also works, held-key auto-repeat does not trigger a burst', async () => {
     await g.race();
     await g.page.keyboard.press('KeyW'); await g.tick(1, 50); await g.page.keyboard.press('KeyW');
-    assert.ok((await P(['burstT'])).burstT > 4.9);
+    assert.ok((await P(['burstT'])).burstT > 2.9);
     await g.reset(); await g.race();
     await g.page.keyboard.down('ArrowUp'); for (let k = 0; k < 4; k++) { await g.tick(1, 50); await g.page.keyboard.down('ArrowUp'); } // repeat events
     assert.equal((await P(['burstT'])).burstT, 0, 'key repeat must not count as a tap');
@@ -202,7 +209,7 @@ describe('keyboard input', () => {
   test('Shift fires nitro (nitroOn, nitro level drains, heat rises) and releasing stops it', async () => {
     await g.race(); await g.down('ArrowUp'); await g.down('Shift'); await g.tick(3);
     const r = await P(['nitroOn', 'nitro', 'heat']);
-    assert.equal(r.nitroOn, true); assert.ok(r.nitro < 0.6); assert.ok(r.heat > 0);
+    assert.equal(r.nitroOn, true); assert.ok(r.nitro < 1, 'drains from a full tank: ' + r.nitro); assert.ok(r.heat > 0);
     await g.up('Shift'); await g.tick(2);
     assert.equal((await P(['nitroOn'])).nitroOn, false);
   });

@@ -96,7 +96,23 @@
   #menu .tog { flex: none; min-width: 64px; font: inherit; font-weight: 800; color: #fff; background: #3a4660; border: 0; border-radius: 16px; padding: 7px 12px; cursor: pointer; }
   #menu .tog.on { background: #43a047; } #menu .tog:disabled { opacity: .45; cursor: default; }
   #mloading { opacity: .75; font-size: 14px; min-height: 18px; margin: 6px 0 0; }
-  body.menu #tracks, body.menu #touch, body.menu .hud, body.menu #mini { display: none !important; }
+  body.menu #tracks, body.menu #touch, body.menu .hud, body.menu #mini, body.menu #hamb { display: none !important; }
+  /* ☰ menu (top-left) instead of a button bar across the top; small nitro / heat gauges so the road stays clear */
+  #hamb { position: fixed; left: 12px; top: 12px; z-index: 6; width: 42px; height: 42px; font-size: 22px; line-height: 1; color: #fff; background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.55); border-radius: 10px; cursor: pointer; padding: 0; }
+  #hamb.on { background: #e53935; border-color: #fff; }
+  #tracks { left: 12px; top: 60px; transform: none; display: none; flex-direction: column; gap: 6px; padding: 8px; background: rgba(10,16,28,.88); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; z-index: 6; }
+  #tracks.open { display: flex; }
+  #tracks button { text-align: left; font-size: 15px; padding: 7px 14px; min-width: 150px; }
+  #info { top: 60px; }
+  #nitro { top: 10px; width: min(22vw, 170px); height: 7px; border-width: 1px; }
+  #nitrolbl { top: 19px; font-size: 9px; letter-spacing: 1px; opacity: .75; }
+  #heat { top: 31px; width: min(22vw, 170px); height: 4px; }
+  @media (max-height: 520px) {
+    #hamb { left: 8px; top: 8px; width: 36px; height: 36px; font-size: 19px; }
+    #tracks { left: 8px; top: 50px; max-height: calc(100vh - 60px); overflow-y: auto; } #tracks button { font-size: 13px; padding: 5px 12px; }
+    #info { top: 48px; }
+    #nitro { top: 6px; height: 6px; } #nitrolbl { top: 14px; font-size: 8px; } #heat { top: 25px; height: 3px; }
+  }
   #mppaint { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; } #mppaint .sw:disabled { opacity: .2; cursor: default; }
   #mp .big.alt { background: #26324a; } #mpclose { position: absolute; right: 10px; top: 8px; background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; }
   #mproomcode { font-size: 34px; font-weight: 900; letter-spacing: 6px; color: #ffd54f; } #mpplayers { list-style: none; padding: 0; margin: 8px 0; } #mpplayers li { padding: 4px 0; font-size: 15px; }
@@ -120,6 +136,7 @@
 <div id="warn" class="hud"></div>
 <div id="nitro" class="hud"><i></i></div>
 <div id="wheel" class="hud"></div>
+<button id="hamb" type="button" aria-label="Menu: tracks, garage, online">☰</button>
 <div id="tracks"></div>
 <div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div></div>
 <div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
@@ -148,6 +165,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=23"></script>
+<script type="module" src="./game.js?v=24"></script>
 </body>
 </html>

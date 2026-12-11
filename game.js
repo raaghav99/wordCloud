@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=23';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=23';
-import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=23';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=24';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=24';
+import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=24';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -182,7 +182,7 @@ function makeCar(model, color) {
 }
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
-  nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, rec: [], recT: 0, newRecord: false, hitT: 0,
+  nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, rec: [], recT: 0, newRecord: false, hitT: 0,
   heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 };
 const ais = [];
 const ghost = { mesh: null, data: null };
@@ -210,7 +210,7 @@ function resetRace(idx = track.idx) {
   if (idx !== track.idx || !track.pts.length) loadTrack(idx);
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
-    nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
+    nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
     hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0;
@@ -219,7 +219,13 @@ function resetRace(idx = track.idx) {
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
 }
-const $tracks = document.getElementById('tracks');
+const $tracks = document.getElementById('tracks'), $hamb = document.getElementById('hamb');
+// ☰ button (top-left): tracks, garage, online and menu live in one small drop-down instead of a bar across the screen
+const setHamb = open => { $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); };
+$hamb.addEventListener('pointerdown', e => e.stopPropagation());
+$hamb.addEventListener('click', () => { setHamb(!$tracks.classList.contains('open')); $hamb.blur(); });
+$tracks.addEventListener('click', e => { if (e.target.closest('button')) setHamb(false); });
+addEventListener('pointerdown', e => { if ($tracks.classList.contains('open') && !e.target.closest('#tracks, #hamb')) setHamb(false); }, { capture: true });
 ['☀️ Valley', '🌅 Desert', '🌃 Night'].forEach((label, i) => {
   const b = document.createElement('button'); b.textContent = label; b.dataset.i = i;
   b.addEventListener('pointerdown', e => e.stopPropagation());
@@ -232,9 +238,11 @@ const nextTrack = () => (track.idx + 1) % THEMES.length;
 const keys = {};
 let shiftReq = 0, lastGasTap = 0, savedBest = null, savedBestIdx = -1, savedBestStale = true;
 function gasTap() { const n = performance.now(); if (n - lastGasTap < 350) tryBurst(); lastGasTap = n; }
-function tryBurst() {   // double-tap gas = 5 s nitro burst, then a 5 s gap
+// nitro tuning: a full tank at the start, a slow refill on its own (drifting refills much faster), short bursts
+const BURST_S = 3, BURST_GAP_S = 3, NITRO_REGEN = 0.02, OVERHEAT_RELEASE = 0.7, OVERHEAT_COOL = 0.15;
+function tryBurst() {   // double-tap gas = 3 s nitro burst, then a 3 s gap
   if (state.mode !== 'racing' || player.burstT > 0 || player.burstGap > 0 || player.overheated || player.nitro < 0.12) return;
-  player.burstT = 5; flashWarn('⚡ NITRO BURST', 900, false);
+  player.burstT = BURST_S; flashWarn('⚡ NITRO BURST', 900, false);
 }
 addEventListener('keydown', e => {
   if (state.paused && e.code !== 'KeyG' && e.code !== 'Escape' && e.code !== 'KeyM') return;   // garage open: only close/mute
@@ -367,21 +375,24 @@ function stepPlayer(dt) {
   const prevVf = vf, racing = state.mode === 'racing';
   if (state.mode === 'finished') { c.gas = false; c.brake = true; c.nitro = false; c.hand = false; }
 
-  // --- nitro: hold NOS, or double-tap gas for a 5 s burst (then a 5 s gap). Long use heats the engine up. ---
-  if (player.heat >= 1) player.overheated = true; else if (player.overheated && player.heat < 0.45) player.overheated = false;
+  // --- nitro: hold NOS, or double-tap gas for a 3 s burst (then a 3 s gap). Long use heats the engine up; an overheat locks
+  // nitro out for ~2-3 s (until the heat is back under OVERHEAT_RELEASE). ---
+  if (player.heat >= 1) player.overheated = true; else if (player.overheated && player.heat < OVERHEAT_RELEASE) player.overheated = false;
   const nosOk = !player.overheated && racing;
   if (player.burstGap > 0) player.burstGap -= dt;
   const manualNos = !!c.nitro && nosOk && player.nitro > 0.01 && vf > -1;
   let burst = false;
   if (player.burstT > 0) {
-    if (!nosOk || player.nitro <= 0.01) { player.burstT = 0; player.burstGap = 5; }
-    else { player.burstT -= dt; burst = true; if (player.burstT <= 0) { player.burstT = 0; player.burstGap = 5; burst = false; } }
+    if (!nosOk || player.nitro <= 0.01) { player.burstT = 0; player.burstGap = BURST_GAP_S; }
+    else { player.burstT -= dt; burst = true; if (player.burstT <= 0) { player.burstT = 0; player.burstGap = BURST_GAP_S; burst = false; } }
   }
   const wantNos = manualNos || burst;
   if (wantNos && !player.nitroOn) { beep(660, 0.25); if (navigator.vibrate) navigator.vibrate(40); }
   player.nitroOn = wantNos;
-  if (manualNos) player.nitro = Math.max(0, player.nitro - 0.28 * dt); else if (burst) player.nitro = Math.max(0, player.nitro - 0.1 * dt);
-  player.heat = Math.max(0, Math.min(1.05, player.heat + (wantNos ? (manualNos ? 0.2 : 0.16) * (1 + 0.8 * S.boost) : -(Math.abs(vf) > 5 ? 0.1 : 0.06)) * dt));
+  if (manualNos) player.nitro = Math.max(0, player.nitro - 0.28 * dt); else if (burst) player.nitro = Math.max(0, player.nitro - 0.15 * dt);
+  else if (racing) player.nitro = Math.min(1, player.nitro + NITRO_REGEN * dt);   // slow refill on its own
+  const cool = player.overheated ? OVERHEAT_COOL : (Math.abs(vf) > 5 ? 0.1 : 0.06);
+  player.heat = Math.max(0, Math.min(1.05, player.heat + (wantNos ? (manualNos ? 0.2 : 0.16) * (1 + 0.8 * S.boost) : -cool) * dt));
 
   // --- gearbox ---
   const gb = build.gearbox, sp0 = Math.abs(vf);
@@ -1046,7 +1057,7 @@ document.getElementById('tracks').appendChild(garageBtn);
 const onlineBtn = document.createElement('button'); onlineBtn.textContent = '🌐 Online'; onlineBtn.id = 'onlinebtn';
 onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { if (staticHost) return goOfficial(); startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
 document.getElementById('tracks').appendChild(onlineBtn);
-const menuBtn = document.createElement('button'); menuBtn.textContent = '☰ Menu'; menuBtn.id = 'menubtn';
+const menuBtn = document.createElement('button'); menuBtn.textContent = '🏠 Main menu'; menuBtn.id = 'menubtn';
 menuBtn.addEventListener('pointerdown', e => e.stopPropagation()); menuBtn.addEventListener('click', () => { menuBtn.blur(); if (mp.on && mp.inRace) return; if (mp.on) mpLeave(); openMenu(); });
 document.getElementById('tracks').appendChild(menuBtn);
 
@@ -1066,7 +1077,7 @@ function menuPage(p) {
 function openMenu(page = 'home') {
   if (state.mode === 'loading') return;
   if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); }
-  showPanel(false); resetRace(track.idx); state.mode = 'menu'; msg('');
+  showPanel(false); setHamb(false); resetRace(track.idx); state.mode = 'menu'; msg('');
   document.body.classList.add('menu'); $menu.style.display = 'flex'; menuPage(page);
 }
 function closeMenu() { document.body.classList.remove('menu'); $menu.style.display = 'none'; }

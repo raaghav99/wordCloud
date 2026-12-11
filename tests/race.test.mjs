@@ -121,7 +121,7 @@ test('keys 1/2/3 and the track buttons switch tracks and restart', async () => {
   await g.race();
   await g.page.keyboard.press('Digit3');
   assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode, sr.track.theme.name]), [2, 'countdown', 'Neon Night']);
-  await g.page.click('#tracks button:nth-child(2)');
+  await g.page.click('#hamb'); await g.page.click('#tracks button:nth-child(2)');
   assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [1, 'countdown']);
   await g.tick(1);
   const on = await g.ev(() => [...document.querySelectorAll('#tracks button[data-i]')].map(b => b.classList.contains('on')));
@@ -141,7 +141,7 @@ test('resetRace fully resets heat, burst, nitro, gear, drift score, lap and posi
       distToGrid: Math.hypot(p.x - grid.x, p.z - grid.z), ai: sr.ais.map(a => a.speed) };
   });
   assert.deepEqual({ heat: r.heat, overheated: r.overheated, burstT: r.burstT, burstGap: r.burstGap, nitro: r.nitro, nitroOn: r.nitroOn, gear: r.gear, shiftT: r.shiftT, spool: r.spool, damage: r.damage, lockT: r.lockT, rpm: r.rpm, driftScore: r.driftScore, driftTotal: r.driftTotal, driftCombo: r.driftCombo, drifting: r.drifting, lap: r.lap, best: r.best, started: r.started, finished: r.finished, newRecord: r.newRecord, vx: r.vx, vz: r.vz, vf: r.vf, steer: r.steer, rec: r.rec },
-    { heat: 0, overheated: false, burstT: 0, burstGap: 0, nitro: 0.6, nitroOn: false, gear: 1, shiftT: 0, spool: 0, damage: 0, lockT: 0, rpm: 0.16, driftScore: 0, driftTotal: 0, driftCombo: 1, drifting: false, lap: 0, best: null, started: false, finished: false, newRecord: false, vx: 0, vz: 0, vf: 0, steer: 0, rec: 0 });
+    { heat: 0, overheated: false, burstT: 0, burstGap: 0, nitro: 1, nitroOn: false, gear: 1, shiftT: 0, spool: 0, damage: 0, lockT: 0, rpm: 0.16, driftScore: 0, driftTotal: 0, driftCombo: 1, drifting: false, lap: 0, best: null, started: false, finished: false, newRecord: false, vx: 0, vz: 0, vf: 0, steer: 0, rec: 0 });
   assert.ok(r.prog < 0, 'starts behind the line (prog < 0): ' + r.prog);
   assert.equal(r.mode, 'countdown'); assert.equal(r.countdown, 3); assert.equal(r.raceTime, 0); assert.equal(r.paused, false);
   assert.ok(r.distToGrid < 6, 'back on the grid, dist=' + r.distToGrid);

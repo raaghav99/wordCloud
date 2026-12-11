@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 
 describe('index.html (static)', () => {
   test('required element ids exist exactly once', () => {
-    const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers', 'mppaint', 'mpgarage', 'menu', 'mhome', 'mlocal', 'monline', 'msettings', 'mtilt', 'mauto', 'mplay', 'mback'];
+    const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers', 'mppaint', 'mpgarage', 'hamb', 'menu', 'mhome', 'mlocal', 'monline', 'msettings', 'mtilt', 'mauto', 'mplay', 'mback'];
     for (const id of ids) {
       const n = [...html.matchAll(new RegExp(`\\bid="${id}"`, 'g'))].length;
       assert.equal(n, 1, `#${id} should appear exactly once in index.html (found ${n})`);
@@ -33,14 +33,14 @@ describe('HUD at runtime', () => {
   test('all HUD elements are in the DOM and populated after a few frames', async () => {
     await g.race(); await g.tick(3);
     const r = await g.ev(() => {
-      const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers', 'mppaint', 'mpgarage', 'menu', 'mhome', 'mlocal', 'monline', 'msettings', 'mtilt', 'mauto', 'mplay', 'mback', 'menubtn'];
+      const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers', 'mppaint', 'mpgarage', 'hamb', 'menu', 'mhome', 'mlocal', 'monline', 'msettings', 'mtilt', 'mauto', 'mplay', 'mback', 'menubtn'];
       const keys = [...document.querySelectorAll('#touch button[data-k]')].map(b => b.dataset.k).sort();
       return { missing: ids.filter(i => !document.getElementById(i)), keys, speed: document.getElementById('speed').textContent, info: document.getElementById('info').textContent, nitroW: document.querySelector('#nitro i').style.width, heatW: document.querySelector('#heat i').style.width, lbl: document.getElementById('nitrolbl').textContent, trackBtns: document.querySelectorAll('#tracks button').length };
     });
     assert.deepEqual(r.missing, []);
     assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
-    assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '60%'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
+    assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '100%', 'full tank at the start'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
     assert.equal(r.trackBtns, 6, '3 track buttons + garage + online + menu button');
   });
   test('speed readout, nitro bar and burst label follow the game state', async () => {
@@ -102,7 +102,7 @@ describe('garage', () => {
     await g.page.keyboard.press('KeyG'); assert.equal(await g.ev(sr => sr.state.paused), true);
     await g.page.keyboard.press('KeyG'); assert.equal(await g.ev(sr => sr.state.paused), false);
     await g.page.keyboard.press('KeyG'); await g.page.keyboard.press('Escape'); assert.equal(await g.ev(sr => sr.state.paused), false);
-    await g.page.click('#tracks button[data-garage]'); assert.equal(await g.ev(sr => sr.state.paused), true);
+    await g.page.click('#hamb'); await g.page.click('#tracks button[data-garage]'); assert.equal(await g.ev(sr => sr.state.paused), true);
     await g.page.keyboard.press('Escape');
   });
   test('moving a slider updates build, the % label, the stats panel and localStorage sr:build2', async () => {
@@ -164,4 +164,21 @@ describe('garage', () => {
     }
   });
   test('no console errors from the garage', () => { noErrors(g, assert); });
+});
+
+test('☰ button: tracks / garage / online / menu are hidden in one drop-down, which closes after a choice or a tap elsewhere', async () => {
+  const g2 = await openGame(env, { track: 1, size: { width: 800, height: 450 } });
+  try {
+    const vis = () => g2.ev(() => getComputedStyle(document.getElementById('tracks')).display);
+    assert.equal(await vis(), 'none', 'no button bar across the screen');
+    const hb = await g2.page.locator('#hamb').boundingBox(); assert.ok(hb.x < 40 && hb.y < 40, 'top-left corner');
+    await g2.page.click('#hamb'); assert.equal(await vis(), 'flex');
+    await g2.page.click('#tracks button:nth-child(3)'); assert.equal(await vis(), 'none', 'closes after picking');
+    assert.equal(await g2.ev(sr => sr.track.idx), 2);
+    await g2.page.click('#hamb'); await g2.page.mouse.click(600, 300); assert.equal(await vis(), 'none', 'tap elsewhere closes it');
+    // HUD gauges are small: they do not cover the road
+    const n = await g2.page.locator('#nitro').boundingBox(), h = await g2.page.locator('#heat').boundingBox();
+    assert.ok(n.width <= 180 && n.height <= 10 && h.height <= 6 && h.y + h.height < 45, JSON.stringify({ n, h }));
+    noErrors(g2, assert);
+  } finally { await g2.close(); }
 });

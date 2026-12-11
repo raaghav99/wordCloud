@@ -28,7 +28,7 @@ after(async () => { await A?.close(); await B?.close(); await env?.close(); srv?
 
 const lobby = g => g.ev(sr => sr.mp.lobby && { n: sr.mp.lobby.players.length, host: sr.mp.lobby.host, phase: sr.mp.lobby.phase, me: sr.mp.id });
 async function joinAs(g, name, code) {
-  await g.page.click('#onlinebtn'); await g.page.fill('#mpname', name);
+  await g.page.click('#hamb'); await g.page.click('#onlinebtn'); await g.page.fill('#mpname', name);
   if (code) { await g.page.fill('#mpcode', code); await g.page.click('#mpjoinbtn'); } else await g.page.click('#mpcreate');
   await until(() => g.ev(sr => !!(sr.mp.on && sr.mp.lobby)), name + ' in the lobby');
 }
@@ -84,23 +84,23 @@ test('two players: create + join by code, host starts, both race, see each other
   assert.match(await B.ev(() => document.getElementById('info').textContent), /2nd of 2/, 'Bob is behind Alice');
 
   // finish: Alice first, then Bob
-  const finishRace = g => g.ev(sr => {
-    const { player, track, N, state } = sr, i = N - 3, p = track.pts[i], t = track.tans[i];
-    player.x = p.x; player.z = p.z; player.h = Math.atan2(-t.z, t.x); player.vx = t.x * 30; player.vz = t.z * 30; player.vf = 30;
+  const finishRace = (g, lat = 0) => g.ev((sr, lat) => {   // different lanes: cars crash into each other now
+    const { player, track, N, state } = sr, i = N - 3, p = track.pts[i], t = track.tans[i], n = track.nors[i];
+    player.x = p.x + n.x * lat; player.z = p.z + n.z * lat; player.h = Math.atan2(-t.z, t.x); player.vx = t.x * 30; player.vz = t.z * 30; player.vf = 30;
     player.idx = i; player.prog = 2 * N + i; player.lap = 2; player.started = true;
     for (let k = 0; k < 40 && state.mode === 'racing'; k++) window.__tick(1, 50);
     return state.mode;
-  });
-  assert.equal(await finishRace(A), 'finished');
+  }, lat);
+  assert.equal(await finishRace(A, -5), 'finished');
   await until(() => A.ev(() => /1st place/.test(document.getElementById('msg').textContent)), 'Alice told she is 1st');
-  assert.equal(await finishRace(B), 'finished');
+  assert.equal(await finishRace(B, 5), 'finished');
   await until(() => B.ev(() => /Results/.test(document.getElementById('msg').textContent)), 'results on Bob');
   const res = await B.ev(() => [...document.querySelectorAll('.rtable tr')].map(r => r.textContent));
   assert.match(res[0], /1st.*Alice/); assert.match(res[1], /2nd.*Bob/);
   await until(async () => (await lobby(A)).phase === 'lobby', 'room back in the lobby');
 
   // Bob leaves: Alice sees one player, and Bob is back to a normal race vs the AI
-  await B.page.click('#onlinebtn').catch(() => {}); await B.ev(() => document.getElementById('mpleave').click());
+  await B.page.click('#hamb').catch(() => {}); await B.page.click('#onlinebtn').catch(() => {}); await B.ev(() => document.getElementById('mpleave').click());
   await until(async () => (await lobby(A)).n === 1, 'Alice alone');
   assert.equal(await A.ev(sr => sr.remotes.size), 0, 'left car removed');
   assert.deepEqual(await B.ev(sr => [sr.mp.on, sr.state.mode, sr.ais[0].mesh.visible, getComputedStyle(document.getElementById('menu')).display]), [false, 'menu', true, 'flex'], 'leaving the room goes back to the start menu');
