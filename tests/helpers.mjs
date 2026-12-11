@@ -71,9 +71,11 @@ const INIT = (stubDraw) => {
  *   opts.draw  true: really issue GPU draw calls (default: stubbed for speed)
  *   opts.realRaf  true: keep the browser's real requestAnimationFrame / clock
  *   opts.size   viewport {width,height} (default tiny for speed)
+ *   opts.menu   stay on the start menu (default: click Local race → Play)
+ *   opts.mobile emulate a phone (touch, coarse pointer)
  */
 export async function openGame(env, opts = {}) {
-  const ctx = await env.browser.newContext({ viewport: opts.size || { width: 320, height: 200 } });
+  const ctx = await env.browser.newContext({ viewport: opts.size || { width: 320, height: 200 }, ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}) });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message)));
@@ -84,6 +86,8 @@ export async function openGame(env, opts = {}) {
   if (opts.seed) await page.addInitScript(seed => { for (const [k, v] of Object.entries(seed)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, opts.seed);
   await page.goto(`${env.base}/index.html?track=${opts.track || 1}#debug`);
   await page.waitForFunction(() => window.__sr && window.__sr.state.mode !== 'loading', null, { polling: 100, timeout: 30000 });
+  // the game opens on the start menu: Local race → Settings → Play (opts.menu: stay on the menu)
+  if (!opts.menu) await page.evaluate(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
   const held = new Set();
   const g = {
     page, ctx, errors, base: env.base,

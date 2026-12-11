@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=20';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio } from './audio.js?v=20';
-import { mp, initMP, mpSend, showPanel, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=20';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=21';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio } from './audio.js?v=21';
+import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=21';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -22,10 +22,14 @@ const store = {
   set(k, v) { try { localStorage.setItem('sr:' + k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
 
+// player settings (start menu → Settings page); tilt is a phone-only feature
+const settings = Object.assign({ tilt: false, auto: false }, store.get('settings', {}));
+const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto });
+
 // ---------- garage: car build + physics spec ----------
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
 const GEAR_MUL = [0, 1.55, 1.3, 1.12, 1.0, 0.92, 0.85]; // torque multiplier of each gear (short gears pull harder)
-const PAINTS = [0xd91414, 0x1e6bff, 0xffc400, 0x22b14c, 0xf2f2f2, 0x9c27b0, 0x111111];
+const PAINTS = [0xd91414, 0x1e6bff, 0xffc400, 0x22b14c, 0xf2f2f2, 0x9c27b0, 0x111111, 0xff6d00];   // 8 colours = one per online player (server/room.js PAINT_COUNT)
 const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0 };
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const build = Object.assign({}, DEFAULT_BUILD, store.get('build2', {}));
@@ -227,6 +231,7 @@ function tryBurst() {   // double-tap gas = 5 s nitro burst, then a 5 s gap
 }
 addEventListener('keydown', e => {
   if (state.paused && e.code !== 'KeyG' && e.code !== 'Escape' && e.code !== 'KeyM') return;   // garage open: only close/mute
+  if (state.mode === 'menu') { if (e.code === 'KeyM') toggleMute(); return; }   // start menu open: the race has not started
   keys[e.code] = true; startAudio();
   if (e.code === 'KeyM') toggleMute();
   if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) gasTap();
@@ -252,7 +257,8 @@ document.querySelectorAll('#touch button[data-k]').forEach(b => {
 });
 let auto = false;
 const autoBtn = document.getElementById('autobtn');
-autoBtn.addEventListener('click', () => { auto = !auto; autoBtn.textContent = auto ? '⚡ Auto: on' : '⚡ Auto: off'; startAudio(); });
+function setAuto(on) { auto = on; autoBtn.textContent = auto ? '⚡ Auto: on' : '⚡ Auto: off'; }
+autoBtn.addEventListener('click', () => { setAuto(!auto); settings.auto = auto; saveSettings(); startAudio(); });
 autoBtn.addEventListener('pointerdown', e => e.stopPropagation());
 const inp = () => ({
   gas: keys.ArrowUp || keys.KeyW || touch.gas || auto,
@@ -287,7 +293,7 @@ async function setTilt(on) {
   tilt.on = on; document.body.classList.toggle('tilt', on);
   tiltBtn.textContent = on ? '🎮 Tilt: on' : '🎮 Tilt: off';
 }
-tiltBtn.addEventListener('click', () => { startAudio(); setTilt(!tilt.on); });
+tiltBtn.addEventListener('click', async () => { startAudio(); await setTilt(!tilt.on); settings.tilt = tilt.on; saveSettings(); });
 tiltBtn.addEventListener('pointerdown', e => e.stopPropagation());
 
 addEventListener('pointerdown', e => { if (mp.on || (e.target.closest && e.target.closest('#touch, button'))) return; if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
@@ -683,6 +689,9 @@ function getRemote(r) {
     mesh.add(label); o = { mesh, label, buf: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false };
     remotes.set(r.id, o);
   }
+  if (o && r.paint != null && (r.paint | 0) !== o.paint && PAINTS[r.paint | 0] != null) {   // they picked another colour in the lobby
+    o.paint = r.paint | 0; for (const m of o.mesh.paint) m.color.setHex(PAINTS[o.paint]);
+  }
   return o;
 }
 function dropRemote(id) {
@@ -714,6 +723,11 @@ function stepRemotes(dt) {
     }
   }
 }
+// online: your car shows the colour the room gave you (two players never share a colour)
+function paintMine() {
+  const me = mp.on && mp.lobby && mp.lobby.players.find(p => p.id === mp.id);
+  if (me && player.mesh && PAINTS[me.paint] != null) for (const m of player.mesh.paint) m.color.setHex(PAINTS[me.paint]);
+}
 const mpApi = {
   paint: () => build.paint, paintHex: i => PAINTS[i].toString(16).padStart(6, '0'),
   joined() {   // in the room: park on the grid and wait
@@ -721,6 +735,7 @@ const mpApi = {
     resetRace(mp.lobby ? mp.lobby.track : track.idx); state.mode = 'lobby'; msg('');
   },
   lobby(L) {
+    paintMine();
     if (mp.inRace) return;
     for (const p of L.players) if (p.id !== mp.id) { const o = getRemote(p); if (o) o.racing = false; }
     for (const id of [...remotes.keys()]) if (!L.players.some(p => p.id === id)) dropRemote(id);
@@ -753,7 +768,11 @@ const mpApi = {
     setTimeout(() => { if (mp.on && !mp.inRace) { showPanel(true); msg(''); state.mode = 'lobby'; } }, 4000);
   },
   gone(id) { dropRemote(id); },
-  left() { for (const id of [...remotes.keys()]) dropRemote(id); resetRace(track.idx); },   // back to a normal race vs the AI
+  left() { for (const id of [...remotes.keys()]) dropRemote(id); applyBuildVisuals(); openMenu(); },   // left the room: back to the start menu
+  closed() { if (!mp.on && state.mode === 'menu') openMenu(); },   // online panel closed without joining a room → back to the start menu
+  pick(i) { build.paint = i; saveBuild(); },                       // colour picked in the room: also becomes your garage colour
+  garage() { showPanel(false); toggleGarage(true); },
+  paintCount: PAINTS.length,
 };
 
 // ---------- main loop (with adaptive resolution for slow phones) ----------
@@ -767,7 +786,7 @@ function frame(now) {
     if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
     else if (avg < 0.0185 && pr < basePR) { pr = Math.min(basePR, pr + 0.1); resize(); }
   }
-  if (state.mode === 'lobby') { /* online, waiting in the room: the car just sits on the grid */ }
+  if (state.mode === 'lobby' || state.mode === 'menu') { /* start menu, or online waiting in the room: the car just sits on the grid */ }
   else if (state.mode === 'countdown') {
     const prev = Math.ceil(state.countdown);
     state.countdown -= dt;
@@ -855,7 +874,11 @@ function applyBuildVisuals() {
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
   if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; }
-  else if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); if (!mp.on) resetRace(track.idx); }
+  else if (state.paused) {
+    $garage.style.display = 'none'; state.paused = false; applyBuildVisuals();
+    if (!mp.on) resetRace(track.idx);
+    else if (!mp.inRace) { mpSend({ t: 'paint', paint: build.paint }); paintMine(); showPanel(true); }
+  }
 }
 const garageBtn = document.createElement('button'); garageBtn.textContent = '🔧 Garage'; garageBtn.dataset.garage = 1;
 garageBtn.addEventListener('pointerdown', e => e.stopPropagation()); garageBtn.addEventListener('click', () => { startAudio(); toggleGarage(true); garageBtn.blur(); });
@@ -863,6 +886,49 @@ document.getElementById('tracks').appendChild(garageBtn);
 const onlineBtn = document.createElement('button'); onlineBtn.textContent = '🌐 Online'; onlineBtn.id = 'onlinebtn';
 onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
 document.getElementById('tracks').appendChild(onlineBtn);
+const menuBtn = document.createElement('button'); menuBtn.textContent = '☰ Menu'; menuBtn.id = 'menubtn';
+menuBtn.addEventListener('pointerdown', e => e.stopPropagation()); menuBtn.addEventListener('click', () => { menuBtn.blur(); if (mp.on && mp.inRace) return; if (mp.on) mpLeave(); openMenu(); });
+document.getElementById('tracks').appendChild(menuBtn);
+
+// ---------- start menu: Local / Online → Settings (tilt, auto accelerate) → Play ----------
+const $menu = document.getElementById('menu'), $m = id => document.getElementById(id);
+let menuNext = 'local';
+function menuPage(p) {
+  $m('mhome').style.display = p === 'home' ? '' : 'none'; $m('msettings').style.display = p === 'settings' ? '' : 'none';
+  if (p === 'settings') {
+    $m('mfor').textContent = menuNext === 'online' ? 'for your online race' : 'for your race vs the AI';
+    $m('mplay').textContent = menuNext === 'online' ? '▶ Play online' : '▶ Play';
+    const t = $m('mtilt'); t.disabled = !mobile; t.classList.toggle('on', mobile && !!settings.tilt); t.textContent = !mobile ? 'Phone only' : settings.tilt ? 'On' : 'Off';
+    $m('mtiltnote').textContent = mobile ? 'Steer by tilting your phone' : 'Only on phones / tablets (off on desktop)';
+    const a = $m('mauto'); a.classList.toggle('on', !!settings.auto); a.textContent = settings.auto ? 'On' : 'Off';
+  }
+}
+function openMenu(page = 'home') {
+  if (state.mode === 'loading') return;
+  if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); }
+  showPanel(false); resetRace(track.idx); state.mode = 'menu'; msg('');
+  document.body.classList.add('menu'); $menu.style.display = 'flex'; menuPage(page);
+}
+function closeMenu() { document.body.classList.remove('menu'); $menu.style.display = 'none'; }
+async function play() {
+  startAudio(); closeMenu();
+  setAuto(!!settings.auto);
+  if (mobile && settings.tilt && !tilt.on) await setTilt(true); else if (!settings.tilt && tilt.on) await setTilt(false);
+  if (menuNext === 'online') showPanel(true);   // stays in 'menu' mode (car parked) until a room is joined
+  else resetRace(track.idx);
+}
+$menu.addEventListener('pointerdown', e => e.stopPropagation());
+$m('mlocal').onclick = () => { menuNext = 'local'; menuPage('settings'); };
+$m('monline').onclick = () => { menuNext = 'online'; menuPage('settings'); };
+$m('mback').onclick = () => menuPage('home');
+$m('mplay').onclick = () => play();
+$m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
+$m('mtilt').onclick = async () => {
+  if (!mobile) return;
+  if (!settings.tilt) { await setTilt(true); settings.tilt = tilt.on; } else { settings.tilt = false; await setTilt(false); }
+  saveSettings(); menuPage('settings');
+  if (!settings.tilt && tiltBtn.textContent !== '🎮 Tilt: off') $m('mtiltnote').textContent = 'Could not turn on: motion sensor permission was denied (or no gyro)';
+};
 document.getElementById('gdone').addEventListener('click', () => toggleGarage(false));
 $garage.addEventListener('pointerdown', e => e.stopPropagation());
 document.body.classList.toggle('manual', build.gearbox === 'manual');
@@ -884,7 +950,10 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   ghost.mesh.visible = false;
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(q >= 1 && q <= THEMES.length ? q - 1 : 0);
+  state.mode = 'menu'; msg('');
+  $m('mlocal').disabled = $m('monline').disabled = false; $m('mloading').textContent = '';
   initMP(mpApi);
-}, undefined, err => { msg('Failed to load car model', String(err && err.message || err)); });
+  if (mp.wantRoom) { menuNext = 'online'; closeMenu(); } else menuPage('home');   // a ?room= invite link goes straight to the online panel
+}, undefined, err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes };
+if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS };

@@ -5,6 +5,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 export const MAX_PLAYERS = 8;
+const PAINT_COUNT = 8;   // colours in game.js PAINTS: every player in a room gets a different one
 const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, TRACKS = 3;
 
 const clean = (s, n) => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, n);
@@ -30,6 +31,14 @@ export class RaceRoom extends DurableObject {
       players: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, slot: p.slot, racing: M.racers.includes(p.id) })) };
   }
 
+  // the wanted colour if nobody else has it, otherwise the next free one
+  freePaint(want, exceptId) {
+    want = Math.max(0, Math.min(PAINT_COUNT - 1, want | 0));
+    const used = new Set(this.people().filter(x => x.p.id !== exceptId).map(x => x.p.paint));
+    for (let k = 0; k < PAINT_COUNT; k++) { const c = (want + k) % PAINT_COUNT; if (!used.has(c)) return c; }
+    return want;
+  }
+
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket upgrade', { status: 426 });
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
@@ -47,7 +56,7 @@ export class RaceRoom extends DurableObject {
       const ppl = this.people();
       if (ppl.length >= MAX_PLAYERS) { this.send(ws, { t: 'error', code: 'full', msg: `Room is full (${MAX_PLAYERS} players)` }); ws.close(4000, 'full'); return; }
       const used = new Set(ppl.map(x => x.p.slot)); let slot = 0; while (used.has(slot)) slot++;
-      const p = { id: crypto.randomUUID().slice(0, 8), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: Math.max(0, Math.min(6, m.paint | 0)), slot };
+      const p = { id: crypto.randomUUID().slice(0, 8), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), slot };
       ws.serializeAttachment(p);
       if (!M.host || !ppl.some(x => x.p.id === M.host)) M.host = p.id;
       await this.save();
@@ -62,6 +71,15 @@ export class RaceRoom extends DurableObject {
       if (s.some(v => v === null)) return;
       this.states.set(me.id, [me.id, ...s.map(v => Math.round(v * 100) / 100), m.n ? 1 : 0]);
       this.ensureTimer();
+      return;
+    }
+    if (m.t === 'paint') {   // change colour in the lobby (not while you are racing); a colour someone else has is refused
+      if (M.phase === 'racing' && M.racers.includes(me.id)) return;
+      const want = Math.max(0, Math.min(PAINT_COUNT - 1, m.paint | 0));
+      if (want === me.paint) return;
+      if (this.freePaint(want, me.id) !== want) { this.send(ws, { t: 'error', code: 'paint', msg: 'That colour is taken — pick another one' }); this.send(ws, this.lobby()); return; }
+      me.paint = want; ws.serializeAttachment(me);
+      this.broadcast(this.lobby());
       return;
     }
     if (m.t === 'start') {

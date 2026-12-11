@@ -44,6 +44,18 @@ test('two players: create + join by code, host starts, both race, see each other
   assert.equal(await B.ev(() => getComputedStyle(document.getElementById('mpstart')).display), 'none', 'only the host sees Start');
   assert.equal(await A.ev(sr => sr.state.mode), 'lobby');
 
+  // colours: both asked for the default red, the room gives Bob the next free colour; his own car shows it
+  const paints = async g => g.ev(sr => Object.fromEntries(sr.mp.lobby.players.map(p => [p.name, p.paint])));
+  assert.deepEqual(await paints(A), { Alice: 0, Bob: 1 });
+  assert.equal(await B.ev(sr => sr.player.mesh.paint[0].color.getHex() === sr.PAINTS[1]), true, "Bob's car is painted in his room colour");
+  assert.equal(await B.ev(() => document.querySelector('#mppaint .sw:nth-child(1)').disabled), true, "Alice's colour is greyed out for Bob");
+  await B.ev(() => document.querySelector('#mppaint .sw:nth-child(4)').click());   // Bob picks yellow (3)
+  await until(async () => (await paints(A)).Bob === 3, 'Alice sees Bob in yellow');
+  assert.equal(await B.ev(sr => sr.build.paint), 3, 'picked colour also saved as his garage colour');
+  await B.ev(sr => sr.mp.ws.send(JSON.stringify({ t: 'paint', paint: 0 })));      // try to take Alice's colour by force
+  await until(() => B.ev(() => /taken/.test(document.getElementById('mpmsg').textContent)), 'refused');
+  assert.deepEqual(await paints(A), { Alice: 0, Bob: 3 });
+
   // non-host cannot start
   await B.ev(sr => { sr.mp.ws.send(JSON.stringify({ t: 'start', track: 2 })); }); await sleep(400);
   assert.equal((await lobby(A)).phase, 'lobby', 'a guest must not be able to start the race');
@@ -53,6 +65,8 @@ test('two players: create + join by code, host starts, both race, see each other
   const grid = await Promise.all([A, B].map(g => g.ev(sr => [sr.player.x, sr.player.z])));
   assert.ok(Math.hypot(grid[0][0] - grid[1][0], grid[0][1] - grid[1][1]) > 3, 'different grid slots');
   assert.deepEqual(await A.ev(sr => sr.ais.map(a => a.mesh.visible)), [false, false, false], 'no AI cars online');
+  assert.equal(await A.ev(sr => [...sr.remotes.values()][0].mesh.paint[0].color.getHex() === sr.PAINTS[3]), true, 'Alice sees Bob in his colour');
+  assert.equal(await A.ev(sr => sr.player.mesh.paint[0].color.getHex() === sr.PAINTS[0]), true);
   for (const g of [A, B]) { await g.sim(3.1); assert.equal(await g.ev(sr => sr.state.mode), 'racing'); }
   // single-player shortcuts (1/2/3 track, R restart, Enter) must not touch an online race
   for (const k of ['Digit3', 'KeyR', 'Enter']) await A.page.keyboard.press(k);
@@ -89,7 +103,7 @@ test('two players: create + join by code, host starts, both race, see each other
   await B.page.click('#onlinebtn').catch(() => {}); await B.ev(() => document.getElementById('mpleave').click());
   await until(async () => (await lobby(A)).n === 1, 'Alice alone');
   assert.equal(await A.ev(sr => sr.remotes.size), 0, 'left car removed');
-  assert.deepEqual(await B.ev(sr => [sr.mp.on, sr.state.mode, sr.ais[0].mesh.visible]), [false, 'countdown', true]);
+  assert.deepEqual(await B.ev(sr => [sr.mp.on, sr.state.mode, sr.ais[0].mesh.visible, getComputedStyle(document.getElementById('menu')).display]), [false, 'menu', true, 'flex'], 'leaving the room goes back to the start menu');
   noErrors(A, assert); noErrors(B, assert);
 });
 
@@ -103,6 +117,7 @@ test('room is full at 8; bad messages are ignored', { skip: !have && 'wrangler n
   const lob = socks[0].got.filter(m => m.t === 'lobby').pop();
   assert.equal(lob.players.length, 8);
   assert.deepEqual([...new Set(lob.players.map(p => p.slot))].length, 8, 'each player gets a different grid slot');
+  assert.deepEqual([...new Set(lob.players.map(p => p.paint))].length, 8, 'each player gets a different colour');
   // junk / hostile input: not JSON, wrong types, huge name, states before a race
   socks[1].ws.send('not json'); socks[1].ws.send(JSON.stringify({ t: 'state', x: 'NaN' })); socks[1].ws.send(JSON.stringify({ t: 'finish', lap: 3 }));
   await sleep(300);
@@ -110,7 +125,7 @@ test('room is full at 8; bad messages are ignored', { skip: !have && 'wrangler n
   const s9 = await open(); s9.ws.close();
   for (const s of socks) s.ws.close();
   const name = await new Promise(res => { const ws = new WebSocket(base.replace('http', 'ws') + '/room/N' + code); ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: '<img src=x onerror=alert(1)>' + 'x'.repeat(50), paint: 99 })); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'lobby') { ws.close(); res(m.players[0]); } }; });
-  assert.ok(!/[<>=]/.test(name.name) && name.name.length <= 16 && name.paint === 6, 'name sanitised, paint clamped: ' + JSON.stringify(name));
+  assert.ok(!/[<>=]/.test(name.name) && name.name.length <= 16 && name.paint === 7, 'name sanitised, paint clamped: ' + JSON.stringify(name));
 });
 
 test('finish time is measured by the server from GO, and a finish before lap 3 is refused', { skip: !have && 'wrangler not installed' }, async () => {

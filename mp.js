@@ -1,6 +1,6 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-export const mp = { on: false, ws: null, id: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '' };
+export const mp = { wantRoom: false, on: false, ws: null, id: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '' };
 let api = null, pingT = null, wantOpen = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -14,7 +14,8 @@ export const isHost = () => !!(mp.lobby && mp.lobby.host === mp.id);
 
 export function initMP(callbacks) {
   api = callbacks;
-  $('mpclose').onclick = () => showPanel(false);
+  $('mpclose').onclick = () => { showPanel(false); api.closed(); };
+  $('mpgarage').onclick = () => api.garage();
   $('mpcreate').onclick = () => join(newCode());
   $('mpjoinbtn').onclick = () => { const c = $('mpcode').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,12}$/.test(c)) join(c); else setMsg('Enter a room code (3-12 letters / digits)'); };
   $('mpcode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mpjoinbtn').click(); e.stopPropagation(); });
@@ -25,7 +26,7 @@ export function initMP(callbacks) {
   $('mpcopy').onclick = async () => { const url = `${location.origin}${location.pathname}?room=${mp.code}`; try { await navigator.clipboard.writeText(url); setMsg('Link copied — send it to your friends'); } catch { setMsg(url); } };
   $('mp').addEventListener('pointerdown', e => e.stopPropagation());
   const q = new URLSearchParams(location.search).get('room');
-  if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('mpcode').value = q.toUpperCase(); showPanel(true); }
+  if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('mpcode').value = q.toUpperCase(); mp.wantRoom = true; showPanel(true); }
 }
 export function showPanel(open) {
   wantOpen = open; $('mp').style.display = open ? 'flex' : 'none';
@@ -56,6 +57,7 @@ function join(code) {
     if (was) { setMsg('Disconnected from the room.'); api.left(); mp.inRace = false; mp.lobby = null; showPanel(true); }
   };
 }
+export function mpLeave() { leave(); }
 function leave() {
   const ws = mp.ws; mp.on = false; mp.ws = null; mp.inRace = false; mp.lobby = null; mp.id = null; clearInterval(pingT);
   if (ws) try { ws.close(); } catch { /* ignore */ }
@@ -90,6 +92,15 @@ function render() {
   const L = mp.lobby, host = isHost();
   $('mproomcode').textContent = mp.code;
   $('mpplayers').innerHTML = L.players.map(p => `<li><i style="background:#${api.paintHex(p.paint)}"></i>${esc(p.name)}${p.id === L.host ? ' ⭐' : ''}${p.id === mp.id ? ' <em>(you)</em>' : ''}${p.racing ? ' 🏁' : ''}</li>`).join('');
+  const mine = (L.players.find(p => p.id === mp.id) || {}).paint, taken = new Set(L.players.filter(p => p.id !== mp.id).map(p => p.paint));
+  $('mppaint').innerHTML = '';
+  for (let i = 0; i < api.paintCount; i++) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (i === mine ? ' on' : ''); b.style.background = '#' + api.paintHex(i);
+    b.disabled = taken.has(i); b.title = taken.has(i) ? 'Taken by another player' : 'Pick this colour';
+    b.onclick = () => { if (i !== mine) { mpSend({ t: 'paint', paint: i }); api.pick(i); } };
+    $('mppaint').appendChild(b);
+  }
+  $('mpgarage').style.display = L.phase === 'lobby' || !L.players.find(p => p.id === mp.id)?.racing ? '' : 'none';
   $('mptrack').value = String(L.track); $('mptrack').disabled = !host;
   $('mpstart').style.display = host && L.phase === 'lobby' ? '' : 'none';
   $('mpwait').textContent = L.phase === 'racing' ? 'A race is running — you will join the next one.' : host ? (L.players.length < 2 ? 'Share the code. You can also start alone.' : '') : 'Waiting for the host ⭐ to start…';
