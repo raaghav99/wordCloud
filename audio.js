@@ -165,7 +165,7 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, w
   rough.gain.setTargetAtTime(0.06 + 0.2 * Math.max(0, 1 - rpm * 3), t, 0.2);   // idle is lumpier
   eLP.frequency.setTargetAtTime((700 + rpm * 2600 + ld * 2200) * CFG.exLP, t, 0.05);
   rasp.gain.setTargetAtTime(1 + CFG.rasp * ld * rpm, t, 0.08);
-  eGain.gain.setTargetAtTime(active ? (0.16 + 0.16 * ld + 0.08 * rpm) * (1 - 0.15 * cruise) : 0, t, 0.06);
+  eGain.gain.setTargetAtTime(active ? (0.16 + 0.16 * ld + 0.08 * rpm) * (1 - 0.15 * cruise) : 0, t, active && eGain.gain.value < 0.05 ? 0.25 : 0.06);   // soft fade-in when the race starts, no thump
   intakeG.gain.setTargetAtTime(active ? ld * rpm * 0.02 * CFG.intake : 0, t, 0.08);
   whineO.frequency.setTargetAtTime(380 + rpm * 1500, t, 0.05); whineG2.gain.setTargetAtTime(active ? CFG.whine * (0.3 + rpm) * (0.5 + 0.5 * ld) : 0, t, 0.08);
 
@@ -184,3 +184,56 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, w
   }
   prevThr = throttle; prevSpool = spool;
 }
+
+// ---------- menu music: a small looping synth racing tune (A minor: Am - F - C - G), made in Web Audio, no files ----------
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const ROOTS = [45, 41, 48, 43];
+const BASS = [0, null, 0, null, 12, null, 0, null, 0, null, 0, null, 12, null, 7, null];
+const LEAD = [
+  [69, null, 72, null, 76, null, 74, 72, 69, null, null, 67, 69, null, null, null],
+  [65, null, 69, null, 72, null, 74, 72, 69, null, null, 67, 65, null, null, null],
+  [67, null, 72, null, 76, null, 79, 76, 74, null, 72, null, 74, null, null, null],
+  [71, null, 74, null, 79, null, 77, 76, 74, null, null, 72, 71, null, 74, null]];
+const STEP = 60 / 126 / 4;   // sixteenth notes at 126 bpm
+let musicG = null, musicOn = false, musicTimer = null, mNext = 0, mStep = 0;
+function tone(type, f, t, len, vol, cut) {
+  const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+  o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(lp).connect(g).connect(musicG); o.start(t); o.stop(t + len + 0.02);
+}
+function hit(t, f0, f1, len, vol) {   // kick drum: a fast pitch drop
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  o.connect(g).connect(musicG); o.start(t); o.stop(t + len + 0.02);
+}
+function noiseHit(t, type, f, len, vol) {
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; fl.type = type; fl.frequency.value = f;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+  s.connect(fl).connect(g).connect(musicG); s.start(t, Math.random()); s.stop(t + len + 0.02);
+}
+function musicStep(k, t) {
+  const bar = Math.floor(k / 16) % 4, s = k % 16, root = ROOTS[bar];
+  if (BASS[s] != null) tone('sawtooth', mtof(root + BASS[s]), t, STEP * 1.8, 0.16, 700);
+  const n = LEAD[bar][s]; if (n != null) tone('square', mtof(n), t, STEP * 2.6, 0.05, 2400);
+  if (s % 4 === 0) hit(t, 130, 45, 0.16, 0.5);
+  if (s === 4 || s === 12) noiseHit(t, 'bandpass', 1800, 0.12, 0.18);
+  if (s % 4 === 2) noiseHit(t, 'highpass', 7000, 0.04, 0.08);
+}
+/** Menu music on/off (fades in and out). Needs startAudio() first (browsers only allow sound after a tap/click). */
+export function setMusic(on) {
+  if (!ac || on === musicOn) return;
+  musicOn = on;
+  if (!musicG) { musicG = ac.createGain(); musicG.gain.value = 0; musicG.connect(master); }
+  const t = ac.currentTime;
+  musicG.gain.cancelScheduledValues(t); musicG.gain.setTargetAtTime(on ? 0.55 : 0, t, on ? 0.4 : 0.25);
+  if (on) {
+    clearTimeout(musicTimer); musicTimer = null;
+    mNext = t + 0.05; mStep = 0;
+    const tick = () => { if (!musicOn) return; while (mNext < ac.currentTime + 0.15) { musicStep(mStep++, mNext); mNext += STEP; } musicTimer = setTimeout(tick, 30); };
+    tick();
+  } else { clearTimeout(musicTimer); musicTimer = null; }
+}
+export const musicPlaying = () => musicOn;

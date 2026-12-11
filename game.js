@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=21';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio } from './audio.js?v=21';
-import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=21';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=22';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=22';
+import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=22';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -14,6 +14,12 @@ const AI_COUNT = 3;
 const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 const AI_PACE = [0.94, 0.9, 0.86];
 const mobile = matchMedia('(pointer: coarse)').matches;
+// Online play needs the Cloudflare server. On a plain static copy (GitHub Pages) the Online buttons send you to the official site.
+const OFFICIAL = 'https://sculta-racer.temp66081.workers.dev/';
+const QS = new URLSearchParams(location.search);
+const staticHost = /\.github\.io$/i.test(location.hostname) || QS.get('static') === '1';
+const goOfficial = (q = 'online=1') => location.assign(OFFICIAL + '?' + q);
+if (staticHost && /^[A-Za-z0-9]{3,12}$/.test(QS.get('room') || '')) location.replace(OFFICIAL + '?room=' + QS.get('room'));   // invite link opened on the static copy
 
 // ---------- tiny persistence (best times + ghost, stored in the browser) ----------
 const okGhost = d => d && Array.isArray(d.f) && d.f.length >= 3 && d.f.length % 3 === 0 && d.f.every(Number.isFinite) ? d : null;   // old/corrupt saves would crash the loop
@@ -231,7 +237,7 @@ function tryBurst() {   // double-tap gas = 5 s nitro burst, then a 5 s gap
 }
 addEventListener('keydown', e => {
   if (state.paused && e.code !== 'KeyG' && e.code !== 'Escape' && e.code !== 'KeyM') return;   // garage open: only close/mute
-  if (state.mode === 'menu') { if (e.code === 'KeyM') toggleMute(); return; }   // start menu open: the race has not started
+  if (state.mode === 'menu') { startAudio(); if (e.code === 'KeyM') toggleMute(); return; }   // start menu open: the race has not started
   keys[e.code] = true; startAudio();
   if (e.code === 'KeyM') toggleMute();
   if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) gasTap();
@@ -297,6 +303,11 @@ tiltBtn.addEventListener('click', async () => { startAudio(); await setTilt(!til
 tiltBtn.addEventListener('pointerdown', e => e.stopPropagation());
 
 addEventListener('pointerdown', e => { if (mp.on || (e.target.closest && e.target.closest('#touch, button'))) return; if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
+
+// the engine is only heard once the car can actually drive (after GO) — silent on the menu, in the lobby and in the countdown
+const engineOn = () => (state.mode === 'racing' || state.mode === 'finished') && !state.paused;
+// browsers allow sound only after a tap / click: the first one anywhere starts audio (and the menu music)
+addEventListener('pointerdown', () => startAudio(), { capture: true });
 
 // ---------- HUD ----------
 const $info = document.getElementById('info'), $speed = document.getElementById('speed'), $msg = document.getElementById('msg');
@@ -667,7 +678,7 @@ function updateHud(dt) {
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
-  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, state.mode !== 'loading' && !state.paused, dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX), player.gear, build.gearbox);
+  updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, engineOn(), dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX), player.gear, build.gearbox);
 }
 
 // ---------- online multiplayer: remote cars + room callbacks (lobby UI + socket live in mp.js) ----------
@@ -780,6 +791,7 @@ let last = performance.now(), fpsAcc = 0, fpsN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   if (state.mode === 'loading' || state.paused) { if (state.paused) updateAudio(0.14, 0, 0, false, false, dt, 0); renderer.render(scene, camera); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
@@ -884,7 +896,7 @@ const garageBtn = document.createElement('button'); garageBtn.textContent = '�
 garageBtn.addEventListener('pointerdown', e => e.stopPropagation()); garageBtn.addEventListener('click', () => { startAudio(); toggleGarage(true); garageBtn.blur(); });
 document.getElementById('tracks').appendChild(garageBtn);
 const onlineBtn = document.createElement('button'); onlineBtn.textContent = '🌐 Online'; onlineBtn.id = 'onlinebtn';
-onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
+onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { if (staticHost) return goOfficial(); startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
 document.getElementById('tracks').appendChild(onlineBtn);
 const menuBtn = document.createElement('button'); menuBtn.textContent = '☰ Menu'; menuBtn.id = 'menubtn';
 menuBtn.addEventListener('pointerdown', e => e.stopPropagation()); menuBtn.addEventListener('click', () => { menuBtn.blur(); if (mp.on && mp.inRace) return; if (mp.on) mpLeave(); openMenu(); });
@@ -919,7 +931,7 @@ async function play() {
 }
 $menu.addEventListener('pointerdown', e => e.stopPropagation());
 $m('mlocal').onclick = () => { menuNext = 'local'; menuPage('settings'); };
-$m('monline').onclick = () => { menuNext = 'online'; menuPage('settings'); };
+$m('monline').onclick = () => { if (staticHost) return goOfficial(); menuNext = 'online'; menuPage('settings'); };
 $m('mback').onclick = () => menuPage('home');
 $m('mplay').onclick = () => play();
 $m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
@@ -953,7 +965,10 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   state.mode = 'menu'; msg('');
   $m('mlocal').disabled = $m('monline').disabled = false; $m('mloading').textContent = '';
   initMP(mpApi);
-  if (mp.wantRoom) { menuNext = 'online'; closeMenu(); } else menuPage('home');   // a ?room= invite link goes straight to the online panel
+  if (staticHost) $m('monline').querySelector('small').textContent = 'opens the online server';
+  if (mp.wantRoom) { menuNext = 'online'; closeMenu(); }
+  else if (QS.get('online') === '1' && !staticHost) { menuNext = 'online'; menuPage('settings'); }   // arrived from the GitHub Pages copy
+  else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }, undefined, err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS };
+if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn };

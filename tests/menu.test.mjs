@@ -89,3 +89,37 @@ test('phone: tilt steering can be switched on in Settings and is used when the r
     noErrors(m, assert);
   } finally { await m.close(); }
 });
+
+test('static copy (GitHub Pages): Online buttons and invite links go to the official online site', async () => {
+  const OFFICIAL = 'https://sculta-racer.temp66081.workers.dev/';
+  const s = await openGame(env, { track: 1, menu: true, query: 'static=1' });
+  try {
+    await s.ctx.route(OFFICIAL + '**', r => r.fulfill({ contentType: 'text/html', body: '<title>official</title>' }));
+    assert.match(await s.ev(() => document.getElementById('monline').textContent), /online server/);
+    await Promise.all([s.page.waitForURL(OFFICIAL + '?online=1'), s.ev(() => document.getElementById('monline').click())]);
+  } finally { await s.close(); }
+  const r = await env.browser.newContext(); const p = await r.newPage();
+  try {
+    await r.route(OFFICIAL + '**', x => x.fulfill({ contentType: 'text/html', body: 'ok' }));
+    await p.goto(`${env.base}/index.html?static=1&room=ABC12`);
+    await p.waitForURL(OFFICIAL + '?room=ABC12');
+  } finally { await r.close(); }
+});
+
+test('arriving with ?online=1 opens the online settings page; music plays on the menu, the engine stays silent until GO', async () => {
+  const o = await openGame(env, { track: 1, menu: true, query: 'online=1' });
+  try {
+    assert.equal(await o.ev(() => document.getElementById('msettings').style.display), '');
+    assert.match(await o.ev(() => document.getElementById('mplay').textContent), /online/i);
+    // audio: a click starts it; on the menu the tune is on
+    await o.page.mouse.click(5, 5); await o.tick(2);
+    const st = await o.ev(async () => { const a = await import('/audio.js?v=22'); return a.musicPlaying(); });
+    assert.equal(st, true, 'menu music on');
+    assert.equal(await o.ev(sr => sr.engineOn()), false, 'no engine on the menu');
+    await o.ev(() => { document.getElementById('mback').click(); document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
+    await o.tick(2);
+    assert.equal(await o.ev(async () => (await import('/audio.js?v=22')).musicPlaying()), false, 'music stops when the race starts');
+    assert.deepEqual(await o.ev(sr => [sr.state.mode, sr.engineOn()]), ['countdown', false], 'no engine during the countdown');
+    await o.race(); assert.equal(await o.ev(sr => sr.engineOn()), true, 'engine after GO');
+  } finally { await o.close(); }
+});
