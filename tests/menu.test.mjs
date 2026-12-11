@@ -113,12 +113,12 @@ test('arriving with ?online=1 opens the online settings page; music plays on the
     assert.match(await o.ev(() => document.getElementById('mplay').textContent), /online/i);
     // audio: a click starts it; on the menu the tune is on
     await o.page.mouse.click(5, 5); await o.tick(2);
-    const st = await o.ev(async () => { const a = await import('/audio.js?v=22'); return a.musicPlaying(); });
+    const st = await o.ev(async () => { const a = await import('/audio.js?v=23'); return a.musicPlaying(); });
     assert.equal(st, true, 'menu music on');
     assert.equal(await o.ev(sr => sr.engineOn()), false, 'no engine on the menu');
     await o.ev(() => { document.getElementById('mback').click(); document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
     await o.tick(2);
-    assert.equal(await o.ev(async () => (await import('/audio.js?v=22')).musicPlaying()), false, 'music stops when the race starts');
+    assert.equal(await o.ev(async () => (await import('/audio.js?v=23')).musicPlaying()), false, 'music stops when the race starts');
     assert.deepEqual(await o.ev(sr => [sr.state.mode, sr.engineOn()]), ['countdown', false], 'no engine during the countdown');
     await o.race(); assert.equal(await o.ev(sr => sr.engineOn()), true, 'engine after GO');
   } finally { await o.close(); }

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=22';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=22';
-import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=22';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=23';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=23';
+import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=23';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -108,7 +108,7 @@ function makePool(n, color, additive) {
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; scene.add(obj);
   return { n, pos, size, alpha, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0 };
 }
-const smoke = makePool(160, 0xe8e8e8, false), flame = makePool(160, 0xffa030, true);
+const smoke = makePool(160, 0xe8e8e8, false), flame = makePool(160, 0xffa030, true), spark = makePool(120, 0xffd27a, true);
 function emit(P, x, y, z, vx, vy, vz, life, size, grow) {
   const i = P.head; P.head = (P.head + 1) % P.n;
   P.pos[i*3] = x; P.pos[i*3+1] = y; P.pos[i*3+2] = z; P.vel[i*3] = vx; P.vel[i*3+1] = vy; P.vel[i*3+2] = vz;
@@ -212,7 +212,8 @@ function resetRace(idx = track.idx) {
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 0.6, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
     hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
-  ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0 }); });
+  ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0 }); });
+  repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0;
   skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = okGhost(store.get('ghost:' + track.idx, null)); if (ghost.mesh) ghost.mesh.visible = false;
   state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
@@ -414,7 +415,7 @@ function stepPlayer(dt) {
   const thr = (c.gas || wantNos) ? 1 : 0;
   player.spool += (thr - player.spool) * Math.min(1, (thr ? 1 / S.lag : 3) * dt);   // turbo spool-up / lag
 
-  const maxV = (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage);
+  const maxV = (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage) * (player.mesh && player.mesh.wheelsOff ? 0.86 : 1);
   const accel = (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage);
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
@@ -427,7 +428,8 @@ function stepPlayer(dt) {
   if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 2.5) * dt);
   if (player.off) vf -= vf * 0.8 * dt;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
-  const target = tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0);
+  const pull = player.mesh && player.mesh.wheelsOff ? 0.12 * Math.sign(player.mesh.sagX || 1) : 0;   // a missing wheel drags the car to that side
+  const target = (tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0)) + (sp0 > 3 ? pull : 0);
   player.steer += (target - player.steer) * Math.min(1, (tilt.on ? 12 : 8) * dt);
   const sp = Math.abs(vf);
   player.lockT = Math.max(0, player.lockT - dt);
@@ -520,6 +522,128 @@ function finish() {
   beep(1200, 0.4);
 }
 
+// ---------- crash damage: dents + scratches, parts that fly off (mirror, front lip, wing, a whole wheel) ----------
+const debris = [];
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _dq = new THREE.Quaternion();
+function partsOf(car) {   // lazily find the detachable parts of one car
+  if (car.parts) return car.parts;
+  const inner = car.inner, at = o => inner.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+  car.updateMatrixWorld(true);
+  const named = n => inner.getObjectByName(n);
+  const wheels = [1, 2, 3, 4].map(d => { const ps = car.wheels.filter(w => w.mesh.name.endsWith(String(d))); const c = ps.length ? at(ps[0].piv) : null; return { ps, x: c ? c.x : 0, z: c ? c.z : 0, off: false }; }).filter(w => w.ps.length);
+  const mid = o => inner.worldToLocal(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()));   // part origins sit at the car centre: use the shape's centre
+  const one = n => { const o = named(n); return o ? [{ o, p: mid(o) }] : []; };
+  car.parts = { mirrors: [...one('mir1'), ...one('mir2'), ...one('mst1'), ...one('mst2')], lip: one('lipf'), wing: [...one('wing'), ...one('wing_s1'), ...one('wing_s2')], wheels,
+    dentable: ['body', 'roof', 'lipf', 'grille'].map(named).filter(o => o && o.isMesh) };
+  return car.parts;
+}
+function flyOff(car, objs, vx, vz, up, roll) {   // detach: hide the part on the car, throw a copy of it
+  for (const o of objs) {
+    if (!o.visible || o.userData.lost) continue;
+    o.updateMatrixWorld(true);
+    const c = o.clone(true); o.getWorldPosition(c.position); o.getWorldQuaternion(c.quaternion); o.getWorldScale(c.scale);
+    c.traverse(m => { if (m.isMesh) m.castShadow = true; });
+    scene.add(c); o.visible = false; o.userData.lost = true;
+    debris.push({ obj: c, vx: vx + (Math.random() - 0.5) * 3, vy: up * (0.7 + Math.random() * 0.6), vz: vz + (Math.random() - 0.5) * 3, wx: roll ? 0 : (Math.random() - 0.5) * 9, wz: roll ? 14 : (Math.random() - 0.5) * 9, roll, life: 7, y0: c.position.y });
+  }
+}
+function dent(car, wx, wz, depth) {   // push the bodywork in around the contact point (each car gets its own copy of the geometry)
+  const cx = car.position.x, cz = car.position.z;
+  for (const m of partsOf(car).dentable) {
+    if (!m.visible) continue;
+    if (!m.userData.origGeo) { m.userData.origGeo = m.geometry; m.geometry = m.geometry.clone(); }
+    m.updateMatrixWorld(true);
+    const s = m.getWorldScale(_w).x || 1, R = 1.0 / s, D = depth / s;
+    const p = m.worldToLocal(_v.set(wx, 0.65, wz)).clone(), ctr = m.worldToLocal(new THREE.Vector3(cx, 0.65, cz));
+    const pos = m.geometry.attributes.position; let moved = false;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), d = Math.hypot(x - p.x, y - p.y, z - p.z);
+      if (d >= R) continue;
+      const k = D * (1 - d / R) ** 2, ix = ctr.x - x, iy = ctr.y - y, iz = ctr.z - z, L = Math.hypot(ix, iy, iz) || 1;
+      pos.setXYZ(i, x + ix / L * k, y + iy / L * k * 0.4, z + iz / L * k); moved = true;
+    }
+    if (moved) { pos.needsUpdate = true; m.geometry.computeVertexNormals(); }
+  }
+}
+function scuff(car, amt) {   // scratches: the paint goes duller / darker with every hit
+  for (const m of car.paint) { if (!m.userData.base) m.userData.base = { c: m.color.clone(), r: m.roughness }; m.color.lerp(_SCUFF, amt); m.roughness = Math.min(1, m.roughness + amt * 0.6); }
+}
+const _SCUFF = new THREE.Color(0x3a3a3a);
+// one hit on `car` at world point (px, pz), closing speed `power` (u/s); (vx, vz) = the car's velocity (debris keeps it)
+function damageCar(car, px, pz, power, vx, vz) {
+  if (!car || power < 3) return;
+  const P = partsOf(car); car.updateMatrixWorld(true);
+  const loc = car.inner.worldToLocal(_v.set(px, 0.6, pz)), front = loc.x, side = loc.z;   // model: +x = nose, z = sideways
+  car.hits = (car.hits || 0) + power;
+  dent(car, px, pz, Math.min(0.22, 0.02 + power * 0.009));
+  scuff(car, Math.min(0.25, power * 0.012));
+  for (let k = 0; k < Math.min(14, power); k++) emit(spark, px, 0.5, pz, (Math.random() - 0.5) * 10 + vx * 0.5, 1 + Math.random() * 3, (Math.random() - 0.5) * 10 + vz * 0.5, 0.35, 0.25, 0.6);
+  const out = (dx, dz) => { const d = _w.set(dx, 0, dz).applyQuaternion(car.getWorldQuaternion(_dq)); return [vx + d.x * 6, vz + d.z * 6]; };
+  if (power > 8 && Math.abs(front) < 1.4) {   // side swipe: the mirror on that side snaps off
+    const m = P.mirrors.filter(x => Math.sign(x.p.z) === Math.sign(side)); if (m.length) flyOff(car, m.map(x => x.o), ...out(0, Math.sign(side)), 4, false);
+  }
+  if (power > 11 && front > 1.2 && P.lip.length) flyOff(car, P.lip.map(x => x.o), ...out(1, 0), 5, false);        // nose hit: front lip / splitter flies off
+  if (power > 11 && front < -1.2 && P.wing.length) flyOff(car, P.wing.map(x => x.o), ...out(-1, 0), 6, false);    // rear hit: the wing goes
+  if (power > 16 && car.hits > 30) {   // a big hit on a corner that has taken a beating: the wheel comes off and rolls away
+    const w = P.wheels.filter(x => !x.off && Math.sign(x.z) === Math.sign(side) && Math.sign(x.x) === Math.sign(front || 1))[0];
+    if (w && P.wheels.filter(x => x.off).length < 2) {
+      w.off = true; flyOff(car, w.ps.map(p => p.piv), ...out(0, Math.sign(side)), 3, true);
+      car.rotation.order = 'YXZ'; car.sagX = (car.sagX || 0) + 0.07 * Math.sign(w.z); car.sagZ = (car.sagZ || 0) - 0.045 * Math.sign(w.x);
+      car.wheelsOff = (car.wheelsOff || 0) + 1; car.rotation.x = car.sagX; car.rotation.z = car.sagZ;   // that corner sags
+    }
+  }
+}
+function repairCar(car) {
+  if (!car) return;
+  if (car.parts) {
+    for (const m of car.parts.dentable) if (m.userData.origGeo) { m.geometry.dispose(); m.geometry = m.userData.origGeo; delete m.userData.origGeo; }
+    for (const w of car.parts.wheels) w.off = false;
+  }
+  car.inner.traverse(o => { if (o.userData.lost) { o.userData.lost = false; o.visible = true; } });
+  for (const m of car.paint) if (m.userData.base) { m.color.copy(m.userData.base.c); m.roughness = m.userData.base.r; delete m.userData.base; }
+  car.hits = 0; car.wheelsOff = 0; car.sagX = 0; car.sagZ = 0; car.rotation.x = 0; car.rotation.z = 0;
+}
+function stepDebris(dt) {
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i], o = d.obj;
+    d.life -= dt; d.vy -= 22 * dt;
+    o.position.x += d.vx * dt; o.position.y += d.vy * dt; o.position.z += d.vz * dt;
+    if (d.roll) { o.rotateZ(-Math.hypot(d.vx, d.vz) * dt / 0.36); } else { o.rotation.x += d.wx * dt; o.rotation.z += d.wz * dt; }
+    const floor = d.roll ? 0.36 : 0.08;
+    if (o.position.y < floor) {   // bounce, scrape to a stop
+      o.position.y = floor; d.vy = Math.abs(d.vy) > 2 ? -d.vy * 0.35 : 0;
+      const fr = Math.exp(-(d.roll ? 0.8 : 3) * dt); d.vx *= fr; d.vz *= fr; d.wx *= fr; d.wz *= fr;
+    }
+    if (d.life < 0) { scene.remove(o); debris.splice(i, 1); }
+  }
+}
+function clearDebris() { for (const d of debris) scene.remove(d.obj); debris.length = 0; }
+
+// ---------- car-to-car contact ----------
+// Cars are circles of radius CAR_R. On overlap both are pushed apart and exchange an impulse along the line between them
+// (restitution BUMP_E), split by mass. Changes the player's car directly (incl. a yaw jolt: the car loses its balance)
+// and returns the other car's share, or null.
+const CAR_R = 1.8, BUMP_E = 0.25, PLAYER_MASS = 1.15;   // about the same weight: the rammer loses speed too
+function carContact(ox, oz, ovx, ovz, mSelf, mOther) {
+  const dx = player.x - ox, dz = player.z - oz, dist = Math.hypot(dx, dz);
+  if (dist >= 2 * CAR_R || dist < 0.01) return null;
+  const nx = dx / dist, nz = dz / dist, over = 2 * CAR_R - dist, inv = 1 / mSelf + 1 / mOther;
+  player.x += nx * over * (1 / mSelf) / inv; player.z += nz * over * (1 / mSelf) / inv;   // separate, the lighter car moves more
+  const vrel = (player.vx - ovx) * nx + (player.vz - ovz) * nz;
+  let j = 0;
+  if (vrel < 0) {
+    j = -(1 + BUMP_E) * vrel / inv; const dvx = nx * j / mSelf, dvz = nz * j / mSelf;
+    player.vx += dvx; player.vz += dvz;
+    // yaw jolt: the push lands at the contact point, off the centre of mass -> the car twists (front/rear hit, left/right push)
+    const fx = Math.cos(player.h), fz = -Math.sin(player.h), lever = -(nx * fx + nz * fz) * CAR_R, side = dvx * -Math.sin(player.h) + dvz * -Math.cos(player.h);
+    player.kick = Math.max(-0.6, Math.min(0.6, (player.kick || 0) + lever * side * 0.03));
+  }
+  const power = Math.max(0, -vrel);
+  if (power > 2 && player.hitT <= 0) { player.hitT = 0.3; crash(Math.min(1, 0.25 + power / 25)); camera.userData.hit = Math.min(0.5, 0.15 + power / 60); }
+  const co = -over * (1 / mOther) / inv;
+  return { dvx: -nx * j / mOther, dvz: -nz * j / mOther, cx: nx * co, cz: nz * co, power, nx, nz };
+}
+
 function stepAI(dt) {
   const { pts, tans, nors, spacing } = track;
   const racing = state.mode === 'racing' || state.mode === 'finished';
@@ -543,9 +667,19 @@ function stepAI(dt) {
       }
     }
     const prevLat = a.lat;
-    a.lat += (targetLat - a.lat) * Math.min(1, 1.8 * dt);
-    const want = racing ? AI_PACE[k] * 49 * f * (1 - Math.min(0.35, cur * 0.5)) : 0;
-    a.speed += (want - a.speed) * Math.min(1, 1.5 * dt);
+    // after a hit: slide sideways (tyres scrub the sideways speed off), spin, and only steer back once the driver recovers
+    a.stun = Math.max(0, (a.stun || 0) - dt);
+    a.vlat = (a.vlat || 0) * Math.exp(-(a.stun > 0 ? 0.6 : 2) * dt); a.lat += a.vlat * dt;   // a stunned car slides (its tyres have let go)
+    a.spin = (a.spin || 0) * Math.exp(-2.5 * dt); a.yaw = (a.yaw || 0) + a.spin * dt; if (a.stun <= 0) a.yaw *= Math.exp(-3 * dt);
+    if (a.stun <= 0) a.lat += (targetLat - a.lat) * Math.min(1, 1.8 * dt);
+    const lim = BARRIER - 1.3;   // guard rail
+    if (Math.abs(a.lat) > lim) { a.lat = Math.sign(a.lat) * lim; if (a.vlat * a.lat > 0) a.vlat *= -0.3; a.speed *= Math.exp(-1.5 * dt); }
+    const offRoad = Math.abs(a.lat) > HALF_W + 1.4;
+    let want = racing ? AI_PACE[k] * 49 * f * (1 - Math.min(0.35, cur * 0.5)) : 0;
+    if (a.stun > 0) want *= 0.55;
+    if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
+    if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
+    a.speed += (want - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : 1.5) * dt);
     a.prog += a.speed * dt / spacing;
     // segment indices must come from the UPDATED progress, otherwise the car jumps back one segment each time it crosses a sample
     const fr = a.prog - Math.floor(a.prog), s0 = ((Math.floor(a.prog) % N) + N) % N, s1 = (s0 + 1) % N;
@@ -554,18 +688,28 @@ function stepAI(dt) {
     const tx = tans[s0].x * (1 - fr) + tans[s1].x * fr, tz = tans[s0].z * (1 - fr) + tans[s1].z * fr;
     a.x = px + nx * a.lat; a.z = pz + nz * a.lat;
     // nose points slightly into the lane change
-    a.h = Math.atan2(-tz, tx) - Math.atan2((a.lat - prevLat) / Math.max(dt, 1e-3), Math.max(8, a.speed)) * 0.5;
+    a.h = Math.atan2(-tz, tx) - Math.atan2((a.lat - prevLat) / Math.max(dt, 1e-3), Math.max(8, a.speed)) * 0.5 + a.yaw;
     a.mesh.position.set(a.x, 0, a.z); a.mesh.rotation.y = a.h;
     spinCar(a.mesh, a.speed, 0, dt);
     const braking = a.speed > want + 2;
     for (const m of a.mesh.tails) m.emissiveIntensity = 1 + (braking ? 3 : 0);
     for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night ? 4 : 1.2;
-    // bump the player
-    const dx = player.x - a.x, dz = player.z - a.z, dist = Math.hypot(dx, dz);
-    if (dist < 3.6 && dist > 0.01) {
-      const push = (3.6 - dist) / dist;
-      player.x += dx * push * 0.6; player.z += dz * push * 0.6; player.vx *= 0.97; player.vz *= 0.97;
-      if (player.hitT <= 0) { player.hitT = 0.3; crash(0.4); camera.userData.hit = 0.35; }
+    // contact with the player: a real knock both ways (the player's car counts as heavier, so ramming works and costs little speed)
+    if (racing) {
+      const hit = carContact(a.x, a.z, tx * a.speed + nx * a.vlat, tz * a.speed + nz * a.vlat, PLAYER_MASS, 1);
+      if (hit) {
+        const { dvx, dvz, cx, cz, power } = hit;   // velocity change and position shift for the AI car
+        damageCar(a.mesh, a.x + hit.nx * CAR_R, a.z + hit.nz * CAR_R, power, tx * a.speed, tz * a.speed);
+        damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, power, player.vx, player.vz);
+        a.speed = Math.max(-5, a.speed + dvx * tx + dvz * tz);
+        a.vlat += dvx * nx + dvz * nz;
+        a.lat += cx * nx + cz * nz; a.prog += (cx * tx + cz * tz) / spacing;
+        if (power > 5) {   // a proper hit: the driver loses it for a moment, the car yaws round
+          const lever = (player.x - a.x) * tx + (player.z - a.z) * tz;   // + = hit on the front half
+          a.stun = Math.max(a.stun, Math.min(2.6, 0.4 + power * 0.1));
+          a.spin = Math.max(-4, Math.min(4, a.spin + lever * (dvx * nx + dvz * nz) * 0.12));
+        }
+      }
     }
   });
 }
@@ -729,8 +873,10 @@ function stepRemotes(dt) {
     if (b[b.length - 1].n && Math.random() < 0.7) { const fx = Math.cos(h), fz = -Math.sin(h); emit(flame, x - fx * 2.35, 0.32, z - fz * 2.35, -fx * 12, Math.random(), -fz * 12, 0.25, 1.3, 1.2); }
     // bump: you are pushed out of another car (each player resolves their own car, like with the AI cars)
     if (o.racing && (state.mode === 'racing' || state.mode === 'finished')) {
-      const dx = player.x - x, dz = player.z - z, dist = Math.hypot(dx, dz);
-      if (dist < 3.6 && dist > 0.01) { const push = (3.6 - dist) / dist; player.x += dx * push * 0.6; player.z += dz * push * 0.6; player.vx *= 0.97; player.vz *= 0.97; if (player.hitT <= 0) { player.hitT = 0.3; crash(0.4); camera.userData.hit = 0.35; } }
+      // their velocity from the last two snapshots; same weight for both players (their own game knocks their car the same way)
+      const p = b[b.length - 1], q = b.length > 1 ? b[b.length - 2] : p, gap = Math.max(0.05, (p.t - q.t) / 1000);
+      const hit = carContact(x, z, (p.x - q.x) / gap, (p.z - q.z) / gap, 1, 1);
+      if (hit) { damageCar(o.mesh, x + hit.nx * CAR_R, z + hit.nz * CAR_R, hit.power, (p.x - q.x) / gap, (p.z - q.z) / gap); damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, hit.power, player.vx, player.vz); }
     }
   }
 }
@@ -756,6 +902,7 @@ const mpApi = {
     if (state.paused) toggleGarage(false);
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
     for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) { o.buf = []; o.racing = true; o.finished = false; o.prog = 0; o.lap = 0; } }
+    for (const o of remotes.values()) repairCar(o.mesh);
     resetRace(m.track); state.countdown = m.in / 1000; sendAcc = 0; myPos = 99;
     for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.buf = [{ t: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, st: 0, n: 0 }]; o.prog = g.prog; } }
   },
@@ -808,12 +955,13 @@ function frame(now) {
     else if (state.mode === 'countdown') msg(String(c), (mobile ? 'Hold ▲ to go · DRIFT to slide · NOS = nitro · tap 🎮 Tilt to steer with your phone' : 'Arrows / WASD drive · Space = drift · Shift = nitro · M = mute') + `<br>${track.theme.name}`);
   } else if (state.mode === 'racing') state.raceTime += dt;
   stepPlayer(dt);
+  if (player.kick) { const d = player.kick * Math.min(1, 7 * dt); player.h += d; player.kick -= d; }   // yaw jolt from a crash
   if (mp.on) { stepRemotes(dt); if (mp.inRace) { sendAcc += dt; if (sendAcc >= 0.1) { sendAcc = 0; sendState(); } } } else stepAI(dt);
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(dt);
   updateGhost();
-  updPool(smoke, dt); updPool(flame, dt);
+  updPool(smoke, dt); updPool(flame, dt); updPool(spark, dt); stepDebris(dt);
   updateCamera(dt); updateWorld(dt, camera, simT); updateHud(dt); drawMini();
   renderer.render(scene, camera);
 }
@@ -880,8 +1028,8 @@ function renderStats() {
 function applyBuildVisuals() {
   if (!player.mesh) return;
   for (const m of player.mesh.paint) m.color.setHex(PAINTS[build.paint]);
-  player.mesh.inner.traverse(o => { if (o.name === 'wing' || o.name === 'wing_s1' || o.name === 'wing_s2') o.visible = build.wing > 0.1; });
-  if (player.mesh.kit2) player.mesh.kit2.visible = build.wing > 0.65;
+  player.mesh.inner.traverse(o => { if (o.name === 'wing' || o.name === 'wing_s1' || o.name === 'wing_s2') o.visible = build.wing > 0.1 && !o.userData.lost; });
+  if (player.mesh.kit2) player.mesh.kit2.visible = build.wing > 0.65 && !player.mesh.inner.getObjectByName('wing')?.userData.lost;
 }
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
@@ -971,4 +1119,4 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }, undefined, err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn };
+if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
