@@ -26,7 +26,7 @@ and its own headless Chromium (software GL), and shuts both down afterwards.
 | `physics.test.mjs` | `specOf` / `estimate` invariants (wing, gearing, tyres, boost, ride height) and a finite-output grid over all sliders |
 | `ui.test.mjs` | required DOM ids and touch `data-k` set, HUD updates, garage UI + `sr:build2` persistence |
 | `helpers.mjs` | server, browser launcher, deterministic game driver |
-| `mp-client.test.mjs` | online multiplayer in the browser, with a fake server: KNOWN BUG tests MP-01 to MP-17 (see the root README) |
+| `mp-client.test.mjs` | online multiplayer in the browser, with a fake server: KNOWN BUG tests MP-01 to MP-17 (see `BUG.md`) |
 | `mp-server.test.mjs` | the multiplayer server (`server/room.js`) in Node, with a fake Durable Object and mocked timers: KNOWN BUG tests MP-03, MP-06, MP-09, MP-14, MP-18 |
 | `mp-helpers.mjs` | fake server and clock for the multiplayer tests: `openRoom`, `runFrames`, `snapshots`, measurements on the drawn opponent |
 | `fixtures/` | `cloudflare:workers` stub and the Node loader hook that maps it (used by `mp-server.test.mjs`) |
@@ -60,7 +60,7 @@ Driver cheat-sheet (`g = await openGame(env, { track: 1 })`):
 
 Tests for genuine game bugs are kept but flagged with `{ todo: 'KNOWN BUG: ...' }`: they still run and print their failure,
 but do not fail the suite. When the bug is fixed the test starts passing; delete the `todo` option to turn it into a real
-regression test. Grep for `KNOWN BUG` to list them. The multiplayer bugs (`MP-xx`) are described in the root README.
+regression test. Grep for `KNOWN BUG` to list them. The multiplayer bugs (`MP-xx`) are listed in `BUG.md` at the repo root.
 
 ## Multiplayer tests
 

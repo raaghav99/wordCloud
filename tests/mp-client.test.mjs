@@ -1,6 +1,6 @@
 // Multiplayer client bugs (game.js + mp.js) in a real browser, with a fake server and the manual clock from helpers.mjs.
 // The test plays the server: it decides when each snapshot arrives, when frames run, and what each car reports.
-// Each KNOWN BUG test asserts the correct behaviour and is marked todo until the bug is fixed (see README "Known multiplayer bugs").
+// Each KNOWN BUG test asserts the correct behaviour and is marked todo until the bug is fixed (see BUG.md).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame } from './helpers.mjs';

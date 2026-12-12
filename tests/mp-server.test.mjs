@@ -1,6 +1,6 @@
 // Multiplayer server (server/room.js, one Durable Object per room), tested in Node: the Durable Object runs with a fake
 // context, fake sockets and mocked timers, so it is fast and deterministic. Each KNOWN BUG test asserts the correct
-// behaviour and is marked todo until the bug is fixed (see README "Known multiplayer bugs").
+// behaviour and is marked todo until the bug is fixed (see BUG.md).
 import test, { mock, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
