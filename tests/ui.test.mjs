@@ -126,7 +126,7 @@ describe('garage', () => {
   });
   test('paint swatch recolours the player car; wing slider hides/shows the wing meshes', async () => {
     await g.ev(sr => sr.toggleGarage(true));
-    await g.page.click('#gopts .sw:nth-of-type(2)');
+    await g.page.click('#gopts .sw:not(.acc):nth-of-type(2)');
     const r = await g.ev(sr => ({ paint: sr.build.paint, hex: sr.player.mesh.paint[0].color.getHexString() }));
     assert.equal(r.paint, 1); assert.equal(r.hex, '1e6bff');
     const vis = async v => { await g.ev((sr, v) => { const inp = document.querySelectorAll('#gopts input[type=range]')[0]; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); }, v); return g.ev(sr => { const o = {}; sr.player.mesh.inner.traverse(n => { if (/^wing/.test(n.name)) o[n.name] = n.visible; }); return { wings: o, kit: sr.player.mesh.kit2.visible }; }); };

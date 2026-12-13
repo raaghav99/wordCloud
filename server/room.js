@@ -45,7 +45,7 @@ export class RaceRoom extends DurableObject {
   lobby() {
     const M = this.meta;
     return { t: 'lobby', phase: M.phase, track: M.track, host: M.host, raceId: M.raceId, results: M.results,
-      players: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, slot: p.slot, racing: M.racers.includes(p.id) })) };
+      players: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, look: p.look | 0, slot: p.slot, racing: M.racers.includes(p.id) })) };
   }
 
   // the wanted colour if nobody else has it, otherwise the next free one
@@ -73,11 +73,12 @@ export class RaceRoom extends DurableObject {
     if (m.t === 'state') return this.state(ws, me, m);
     if (m.t === 'paint') {   // change colour in the lobby (not while you are racing); a colour someone else has is refused
       if (M.phase === 'racing' && M.racers.includes(me.id)) return;
-      const want = Math.max(0, Math.min(PAINT_COUNT - 1, m.paint | 0));
-      if (want === me.paint) return;
+      const want = Math.max(0, Math.min(PAINT_COUNT - 1, m.paint | 0)), look = m.look == null ? me.look | 0 : (m.look | 0) & 63;
+      if (want === me.paint && look === (me.look | 0)) return;
+      if (want === me.paint) { me.look = look; ws.serializeAttachment(me); if (M.seats[me.id]) M.seats[me.id].look = look; await this.save(); this.broadcast(this.lobby()); return; }
       if (this.freePaint(want, me.id) !== want) { this.send(ws, { t: 'error', code: 'paint', msg: 'That colour is taken — pick another one' }); this.send(ws, this.lobby()); return; }
-      me.paint = want; ws.serializeAttachment(me);
-      if (M.seats[me.id]) M.seats[me.id].paint = want;
+      me.paint = want; me.look = look; ws.serializeAttachment(me);
+      if (M.seats[me.id]) Object.assign(M.seats[me.id], { paint: want, look });
       await this.save();
       this.broadcast(this.lobby());
       return;
@@ -91,7 +92,7 @@ export class RaceRoom extends DurableObject {
       for (const id of M.racers) this.runs.set(id, { pg: 0, t: M.startAt, x: null, z: null });
       await this.save();
       this.broadcast({ t: 'start', track: M.track, raceId: M.raceId, in: COUNTDOWN_MS,
-        racers: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, slot: p.slot })) });
+        racers: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, look: p.look | 0, slot: p.slot })) });
       this.ensureTimer();
       return;
     }
@@ -108,7 +109,7 @@ export class RaceRoom extends DurableObject {
     const rs = m.resume && typeof m.resume === 'object' ? m.resume : null, seat = rs && M.seats[rs.id];
     let p = null;
     if (seat && typeof rs.key === 'string' && rs.key === seat.key && !live.has(rs.id)) {
-      p = { id: rs.id, key: seat.key, name: seat.name, paint: this.freePaint(seat.paint, rs.id), slot: seat.slot };
+      p = { id: rs.id, key: seat.key, name: seat.name, paint: this.freePaint(seat.paint, rs.id), look: seat.look | 0, slot: seat.slot };
       this.dropped.delete(p.id);
     }
     if (!p) {
@@ -116,10 +117,10 @@ export class RaceRoom extends DurableObject {
       // a slot nobody connected has, nor a racer who dropped and may come back
       const used = new Set(ppl.map(x => x.p.slot)); for (const id of M.racers) if (M.seats[id]) used.add(M.seats[id].slot);
       let slot = 0; while (used.has(slot)) slot++;
-      p = { id: crypto.randomUUID().slice(0, 8), key: newKey(), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), slot };
+      p = { id: crypto.randomUUID().slice(0, 8), key: newKey(), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), look: (m.look | 0) & 63, slot };
     }
     ws.serializeAttachment(p);
-    M.seats[p.id] = { key: p.key, name: p.name, paint: p.paint, slot: p.slot };
+    M.seats[p.id] = { key: p.key, name: p.name, paint: p.paint, look: p.look, slot: p.slot };
     if (!M.host || !ppl.some(x => x.p.id === M.host)) M.host = p.id;
     await this.save();
     const racing = M.phase === 'racing' && M.racers.includes(p.id) && !M.results.some(r => r.id === p.id) ? M.raceId : 0;

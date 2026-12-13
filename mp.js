@@ -53,7 +53,7 @@ function join(code, resume = null) {
   ws.onopen = () => {
     if (mp.ws !== ws) return;
     mp.on = true; if (!mp.reconnecting) setMsg('');
-    ws.send(JSON.stringify({ t: 'join', name, paint: api.paint(), ...(resume ? { resume: { id: resume.id, key: resume.key } } : {}) }));
+    ws.send(JSON.stringify({ t: 'join', name, paint: api.paint(), look: api.look(), ...(resume ? { resume: { id: resume.id, key: resume.key } } : {}) }));
     history.replaceState(null, '', `${location.pathname}?room=${code}${location.hash}`);
     clearInterval(pingT); pingT = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000);
   };
@@ -119,8 +119,8 @@ export const racerName = id => (mp.racers.find(r => r.id === id) || (mp.lobby &&
 function render() {
   if (!$('mp')) return;
   const inRoom = mp.on && mp.lobby;
-  $('mpjoin').style.display = inRoom ? 'none' : 'block';
-  $('mproom').style.display = inRoom ? 'block' : 'none';
+  $('mpjoin').style.display = inRoom ? 'none' : '';
+  $('mproom').style.display = inRoom ? '' : 'none';
   $('mpmsg').textContent = mp.error;
   if (!inRoom) return;
   const L = mp.lobby, host = isHost();

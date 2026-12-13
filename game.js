@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=27';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=27';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=27';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=28';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=28';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=28';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -10,9 +10,9 @@ const REVERSE_MAX = 12;     // units / s (~43 km/h)
 const MAX_SPEED = 56;        // units / s (x3.6 = km/h shown)
 const OFFROAD_MAX = 26;
 const NITRO_MAX = 82;
-// top speed: about 159 km/h on its own; clean flat-out driving then earns +1.5 km/h every 2 s (FLOW), up to 180 km/h.
-// Nothing goes faster than V_CAP, nitro included.
-const V_CAP = 180 / 3.6, FLOW_STEP_S = 2, FLOW_GAIN = 1.5 / 3.6;
+// top speed: about 159 km/h on its own; clean flat-out driving then earns +1 km/h at a time (FLOW). No limit, but each
+// next km/h takes FLOW_GROW times longer than the last (1.6 s, 1.8 s, 2.0 s, ... about 26 s for +10, 108 s for +20).
+const FLOW_BASE_S = 1.6, FLOW_GROW = 1.12, FLOW_GAIN = 1 / 3.6;
 const AI_COUNT = 3;
 const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 const AI_PACE = [0.94, 0.9, 0.86];
@@ -43,12 +43,18 @@ const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: 
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
 const GEAR_MUL = [0, 1.55, 1.3, 1.12, 1.0, 0.92, 0.85]; // torque multiplier of each gear (short gears pull harder)
 const PAINTS = [0xd91414, 0x1e6bff, 0xffc400, 0x22b14c, 0xf2f2f2, 0x9c27b0, 0x111111, 0xff6d00];   // 8 colours = one per online player (server/room.js PAINT_COUNT)
-const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0 };
+// livery: a second colour on the car. Accent = lower sides / roof / mirrors; stripes = twin racing stripes over the top.
+const LIVERIES = [['racing', 'Racing'], ['stripes', 'Stripes'], ['twotone', 'Two-tone'], ['solid', 'Solid']];
+const ACCENTS = [0x1e6bff, 0xff6d00, 0xffffff, 0x111111, 0xffc400, 0x22b14c, 0x9c27b0, 0xd91414];
+const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0 };
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const build = Object.assign({}, DEFAULT_BUILD, store.get('build2', {}));
 for (const k of ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost']) build[k] = clamp01(Number.isFinite(+build[k]) ? +build[k] : DEFAULT_BUILD[k]);
 if (!['manual', 'auto', 'cvt'].includes(build.gearbox)) build.gearbox = DEFAULT_BUILD.gearbox;
 if (!Number.isInteger(build.paint) || build.paint < 0 || build.paint >= PAINTS.length) build.paint = DEFAULT_BUILD.paint;   // old / corrupt save
+if (!Number.isInteger(build.livery) || build.livery < 0 || build.livery >= LIVERIES.length) build.livery = DEFAULT_BUILD.livery;
+if (!Number.isInteger(build.accent) || build.accent < 0 || build.accent >= ACCENTS.length) build.accent = DEFAULT_BUILD.accent;
+const lookOf = b => b.livery * 16 + b.accent;   // livery + accent in one small number (sent online)
 const specOf = b => {
   const Cl = (0.15 + 1.6 * b.wing) * (1.15 - 0.45 * b.ride);        // downforce coefficient: wing angle + ground effect (low ride)
   const Cd = 0.9 + 1.7 * b.wing * b.wing + 0.25 * b.ride;          // drag grows with the SQUARE of wing angle, and with ride height
@@ -175,6 +181,39 @@ function prepWheels(model) {
   }
 }
 
+// The livery is painted by a few lines added to the paint material's shader, from the position on the part (the model has
+// no texture coordinates): stripes where |z| from the centre line is 0.05..0.22 on the upper part, accent below 40 % height.
+function liveryMaterial(m, mesh) {
+  mesh.geometry.computeBoundingBox();
+  const b = mesh.geometry.boundingBox;
+  m.userData.liv = { uLivMin: { value: b.min.clone() }, uLivMax: { value: b.max.clone() }, uLivAcc: { value: new THREE.Color() }, uLivStr: { value: new THREE.Color() },
+    uLivStripe: { value: 0 }, uLivSill: { value: 0 }, uLivWhole: { value: 0 }, uLivTop: { value: mesh.name === 'body' ? 0.5 : -1 } };
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, m.userData.liv);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLivPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLivPos = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLivPos; uniform vec3 uLivMin, uLivMax, uLivAcc, uLivStr; uniform float uLivStripe, uLivSill, uLivWhole, uLivTop;')
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
+      { vec3 n = (vLivPos - uLivMin) / max(uLivMax - uLivMin, vec3(1e-4)); float cz = abs(vLivPos.z - 0.5 * (uLivMin.z + uLivMax.z));
+        float stripe = uLivStripe * step(0.05, cz) * (1.0 - step(0.22, cz)) * step(uLivTop, n.y);
+        float acc = max(uLivWhole, uLivSill * (1.0 - step(0.4, n.y)));
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, uLivAcc, acc), uLivStr, stripe); }`);
+  };
+  m.customProgramCacheKey = () => 'livery';
+}
+// paint a car: main colour, livery (index into LIVERIES) and accent colour (hex)
+function setLook(car, main, livery, accent) {
+  const style = (LIVERIES[livery] || LIVERIES[0])[0], m0 = new THREE.Color(main);
+  const light = m0.r * 0.3 + m0.g * 0.59 + m0.b * 0.11 > 0.6;   // white / yellow car: dark stripes
+  for (const m of car.paint) {
+    m.color.setHex(main);
+    const L = m.userData.liv; if (!L) continue;
+    const role = m.userData.role;
+    L.uLivAcc.value.setHex(accent); L.uLivStr.value.setHex(light ? 0x151515 : 0xf4f4f4);
+    L.uLivStripe.value = (style === 'racing' || style === 'stripes') && role !== 'mirror' ? 1 : 0;
+    L.uLivSill.value = (style === 'racing' || style === 'twotone') && role === 'body' ? 1 : 0;
+    L.uLivWhole.value = (style === 'twotone' && role === 'roof') || ((style === 'racing' || style === 'twotone') && role === 'mirror') ? 1 : 0;
+  }
+}
 function makeCar(model, color) {
   const g = model.clone(true);
   const tails = [], heads = [], paint = [];
@@ -184,7 +223,11 @@ function makeCar(model, color) {
     o.material = o.material.clone();
     if (o.name === 'tl') tails.push(o.material);
     else if (o.name === 'hl1' || o.name === 'hl2') heads.push(o.material);
-    else { const c = o.material.color; if (c.r > 0.5 && c.g < 0.3 && c.b < 0.3) { paint.push(o.material); if (color != null) c.set(color); } }
+    else { const c = o.material.color; if (c.r > 0.5 && c.g < 0.3 && c.b < 0.3) {
+      paint.push(o.material); if (color != null) c.set(color);
+      o.material.userData.role = o.name === 'body' ? 'body' : o.name === 'roof' ? 'roof' : 'mirror';
+      liveryMaterial(o.material, o);
+    } }
   });
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
@@ -195,7 +238,7 @@ function makeCar(model, color) {
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
   nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, newRecord: false, hitT: 0,
-  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0 };
+  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
 const ais = [];
 // clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
 // goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
@@ -222,7 +265,7 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0 });
+    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
@@ -454,19 +497,22 @@ function stepPlayer(dt) {
   if (vf < -REVERSE_MAX) vf = -REVERSE_MAX;
   vf -= vf * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
   if (!c.gas && !c.brake && !wantNos) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
-  if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 2.5) * dt);
+  // above what the car can hold (after a nitro boost): the extra speed bleeds off like air drag would, over a few seconds
+  if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 0.7) * dt);
   if (player.off) vf -= vf * 0.8 * dt;
-  // FLOW: flat out, on the road, no brake, no drift, already at the top speed the car can hold (not pulling any more):
-  // every FLOW_STEP_S the held top speed rises by FLOW_GAIN. It survives corners; a crash or going off the road loses it.
+  // FLOW: flat out, on the road, no brake, no drift, no nitro, holding the top speed the car has now (not pulling any more):
+  // the held top speed rises by FLOW_GAIN, each step slower than the last. It survives corners; a crash or going off the
+  // road loses it. Nitro goes above it, and the extra then fades back to it (nitro speed is not earned speed).
   const flat = racing && thr && !c.brake && !player.off && !player.lockT && vf > 36 && !(c.hand || driftBrake);
   if (flat && player.flowTop > 0 && vf > player.flowTop - 8) vf = Math.max(vf, Math.min(player.flowTop, prevVf + 3 * dt));   // the earned speed holds (beats the drag)
-  const atTop = player.flowTop > 0 ? vf >= player.flowTop - 0.3 : player.accel < 1.2;   // holding the top speed it has now
+  const atTop = !wantNos && (player.flowTop > 0 ? vf >= player.flowTop - 0.3 : player.accel < 1.2);
   if (flat && atTop) {
     player.flowT += dt;
-    if (player.flowT >= FLOW_STEP_S) { player.flowT -= FLOW_STEP_S; player.flowTop = Math.min(V_CAP, Math.max(player.flowTop, vf) + FLOW_GAIN); }
+    const need = FLOW_BASE_S * Math.pow(FLOW_GROW, player.flowN);
+    if (player.flowT >= need) { player.flowT -= need; player.flowTop = (player.flowTop > 0 ? player.flowTop : vf) + FLOW_GAIN; player.flowN++; }
   } else if (!flat) player.flowT = 0;
   if (player.off) player.flowTop = 0;
-  if (vf > V_CAP) vf = V_CAP;
+  if (!player.flowTop) player.flowN = 0;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
   const pull = player.mesh && player.mesh.wheelsOff ? 0.12 * Math.sign(player.mesh.sagX || 1) : 0;   // a missing wheel drags the car to that side
   let target = (tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0)) + (sp0 > 3 ? pull : 0);
@@ -526,12 +572,22 @@ function stepPlayer(dt) {
       const ht = Math.atan2(-tans[i].z, tans[i].x), df = angDiff(ht, player.h);
       const along = Math.abs(df) < Math.PI / 2 ? df : angDiff(ht + Math.PI, player.h);
       player.h += along * Math.min(1, 6 * dt); // slide along the rail instead of sticking
-      if (vn > 3 && player.hitT <= 0) {
-        player.hitT = 0.3; player.flowTop = 0; crash(Math.min(1, vn / 22)); if (navigator.vibrate) navigator.vibrate(60);
+      if (vn > 3 && player.hitT <= 0) {   // a hit: crunch, sparks, dents + scratches on that side; a hard one costs engine power
+        player.hitT = 0.3; player.flowTop = 0; crash(Math.min(1, vn / 22)); if (navigator.vibrate) navigator.vibrate(vn > 10 ? [60, 30, 90] : 60);
         camera.userData.hit = Math.min(1, vn / 20);
-        for (let k = 0; k < 12; k++) emit(flame, player.x + dx * 1.2, 0.6, player.z + dz * 1.2, (Math.random() - 0.5) * 14 - dx * 6, Math.random() * 6, (Math.random() - 0.5) * 14 - dz * 6, 0.35, 0.5, 0.2);
+        const cx = player.x + dx * 1.1, cz = player.z + dz * 1.1;
+        for (let k = 0; k < 12; k++) emit(flame, cx, 0.6, cz, (Math.random() - 0.5) * 14 - dx * 6, Math.random() * 6, (Math.random() - 0.5) * 14 - dz * 6, 0.35, 0.5, 0.2);
+        for (let k = 0; k < Math.min(40, 10 + vn * 2); k++) emit(spark, cx, 0.4 + Math.random() * 0.5, cz, (Math.random() - 0.5) * 16 - dx * 5 + player.vx * 0.4, 1 + Math.random() * 5, (Math.random() - 0.5) * 16 - dz * 5 + player.vz * 0.4, 0.5, 0.25, 0.5);
+        damageCar(player.mesh, cx, cz, vn * 1.3, player.vx, player.vz);
+        if (vn > 12) { player.damage = Math.min(1, player.damage + Math.min(0.15, 0.02 + 0.012 * (vn - 12))); flashWarn(`💥 Hit the rail! Engine ${Math.round((1 - player.damage) * 100)}%`, 1500, true); }
       }
     } else { player.vx *= 1 - 0.5 * dt; player.vz *= 1 - 0.5 * dt; }
+    // scraping along the rail: a stream of sparks and the paint wears
+    const along = Math.hypot(player.vx, player.vz);
+    if (along > 8) {
+      for (let k = 0; k < 3; k++) emit(spark, player.x + dx * 1.1, 0.35 + Math.random() * 0.3, player.z + dz * 1.1, -player.vx * 0.3 + (Math.random() - 0.5) * 6, 0.5 + Math.random() * 3, -player.vz * 0.3 + (Math.random() - 0.5) * 6, 0.3, 0.2, 0.3);
+      if (player.mesh) scuff(player.mesh, Math.min(0.02, along * 0.0004 * dt * 20));
+    }
   }
 
   // lap logic
@@ -910,11 +966,13 @@ function getRemote(r) {
   let o = remotes.get(r.id);
   if (!o && carModel) {
     const mesh = makeCar(carModel, PAINTS[r.paint] ?? PAINTS[1]), label = nameTag(r.name);
-    mesh.add(label); o = { mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
+    mesh.add(label); o = { look: -1, mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
     remotes.set(r.id, o);
   }
-  if (o && r.paint != null && (r.paint | 0) !== o.paint && PAINTS[r.paint | 0] != null) {   // they picked another colour in the lobby
-    o.paint = r.paint | 0; for (const m of o.mesh.paint) m.color.setHex(PAINTS[o.paint]);
+  const look = (r.look | 0) & 63;
+  if (o && ((r.paint != null && (r.paint | 0) !== o.paint && PAINTS[r.paint | 0] != null) || look !== o.look)) {   // they picked another colour / livery
+    if (PAINTS[r.paint | 0] != null) o.paint = r.paint | 0;
+    o.look = look; setLook(o.mesh, PAINTS[o.paint], Math.min(LIVERIES.length - 1, look >> 4), ACCENTS[look & 15] ?? ACCENTS[0]);
   }
   return o;
 }
@@ -1003,10 +1061,10 @@ function stepRemotes(dt) {
 // online: your car shows the colour the room gave you (two players never share a colour)
 function paintMine() {
   const me = mp.on && mp.lobby && mp.lobby.players.find(p => p.id === mp.id);
-  if (me && player.mesh && PAINTS[me.paint] != null) for (const m of player.mesh.paint) m.color.setHex(PAINTS[me.paint]);
+  if (me && player.mesh && PAINTS[me.paint] != null) setLook(player.mesh, PAINTS[me.paint], build.livery, ACCENTS[build.accent]);
 }
 const mpApi = {
-  paint: () => build.paint, paintHex: i => PAINTS[i].toString(16).padStart(6, '0'),
+  paint: () => build.paint, look: () => lookOf(build), paintHex: i => PAINTS[i].toString(16).padStart(6, '0'),
   joined() {   // in the room: park on the grid and wait
     for (const id of [...remotes.keys()]) dropRemote(id);
     resetRace(mp.lobby && trackOk(mp.lobby.track) ? mp.lobby.track : TRACKS_ON[0]); state.mode = 'lobby'; msg('');
@@ -1148,7 +1206,7 @@ function estimate(b) {
     v += 30 * gf * S.accel * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
     t += dt; if (t100 == null && v * 3.6 >= 100) t100 = t;
   }
-  return { t100, top: Math.min(v, GT[6], V_CAP) * 3.6 };
+  return { t100, top: Math.min(v, GT[6]) * 3.6 };
 }
 function buildGarageUI() {
   $gopts.innerHTML = '';
@@ -1168,6 +1226,15 @@ function buildGarageUI() {
   PAINTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sw' + (build.paint === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.paint = i; saveBuild(); buildGarageUI(); }; sw.appendChild(bt); });
   const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'opt'; reset.textContent = '↺ Reset all'; reset.onclick = () => { Object.assign(build, DEFAULT_BUILD); saveBuild(); buildGarageUI(); };
   sw.appendChild(reset); prow.appendChild(sw); $gopts.appendChild(prow);
+  // livery + accent colour
+  const lrow = document.createElement('div'); lrow.className = 'grow'; lrow.innerHTML = '<h3>Livery</h3>';
+  const lw = document.createElement('div'); lw.className = 'gbtns';
+  LIVERIES.forEach(([, label], i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label; bt.className = 'opt' + (build.livery === i ? ' on' : ''); bt.onclick = () => { build.livery = i; saveBuild(); buildGarageUI(); }; lw.appendChild(bt); });
+  lrow.appendChild(lw);
+  const aw = document.createElement('div'); aw.className = 'gbtns'; aw.style.marginTop = '6px';
+  ACCENTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.title = 'Accent colour'; bt.className = 'sw acc' + (build.accent === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.accent = i; saveBuild(); buildGarageUI(); }; aw.appendChild(bt); });
+  if ((LIVERIES[build.livery] || LIVERIES[0])[0] !== 'solid') lrow.appendChild(aw);
+  $gopts.insertBefore(lrow, prow);   // above Paint, so "Reset all" stays the last button
   renderStats();
 }
 function renderStats() {
@@ -1181,7 +1248,7 @@ function renderStats() {
 }
 function applyBuildVisuals() {
   if (!player.mesh) return;
-  for (const m of player.mesh.paint) m.color.setHex(PAINTS[build.paint]);
+  setLook(player.mesh, PAINTS[build.paint], build.livery, ACCENTS[build.accent]);
   player.mesh.inner.traverse(o => { if (o.name === 'wing' || o.name === 'wing_s1' || o.name === 'wing_s2') o.visible = build.wing > 0.1 && !o.userData.lost; });
   if (player.mesh.kit2) player.mesh.kit2.visible = build.wing > 0.65 && !player.mesh.inner.getObjectByName('wing')?.userData.lost;
 }
@@ -1191,7 +1258,7 @@ function toggleGarage(open) {
   else if (state.paused) {
     $garage.style.display = 'none'; state.paused = false; applyBuildVisuals();
     const from = garageFrom; garageFrom = null;
-    if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint }); paintMine(); showPanel(true); }
+    if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); paintMine(); showPanel(true); }
     else if (from === 'panel' && !mp.on) showPanel(true);   // opened from the online panel before joining a room: back to it
     else if (!mp.on) resetRace(track.idx);
   }
@@ -1285,7 +1352,7 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   const model = gltf.scene;
   prepWheels(model); carModel = model;
   player.mesh = makeCar(model, null);
-  for (let k = 0; k < AI_COUNT; k++) ais.push({ mesh: makeCar(model, AI_COLORS[k]), x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 });
+  for (let k = 0; k < AI_COUNT; k++) { const mesh = makeCar(model, AI_COLORS[k]); setLook(mesh, AI_COLORS[k], [0, 2, 1][k], [0xff6d00, 0x111111, 0xffffff][k]); ais.push({ mesh, x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 }); }
   // race-kit extras: front splitter + wing end-plates (shown with the "Race wing + splitter" option)
   { const k = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.5 });
     const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 1.75), dark); sp.position.set(2.2, 0.26, 0); k.add(sp);
@@ -1303,4 +1370,4 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }, undefined, err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

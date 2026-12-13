@@ -149,6 +149,37 @@
   body.results #touch { display: none !important; }
   .rtable i.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; }
   .rtable { margin: 8px auto 0; font-size: 18px; text-align: left; } .rtable td { padding: 2px 10px; } .rtable tr.me { color: #ffd54f; font-weight: 800; }
+  /* ---- panels sized for the screen WITH the browser bar showing (svh = small viewport height), so they never jump when the
+     bar comes and goes, and laid out wide so the menus fit a landscape phone without scrolling ---- */
+  html, body { overscroll-behavior: none; }
+  #garage, #mp, #menu { overscroll-behavior: contain; }
+  .gbox { max-height: min(92svh, calc(var(--vh, 1svh) * 92)); overscroll-behavior: contain; }
+  #msg .card { max-height: min(84svh, calc(var(--vh, 1svh) * 84)); }
+  #menu .gbox { width: min(600px, 94vw); }
+  #mp .gbox { width: min(720px, 94vw); }
+  .mrow { display: flex; gap: 10px; } .mrow > .big { flex: 1; margin-top: 8px; }
+  #menu .big small { display: block; font-weight: 400; opacity: .8; font-size: 12px; }
+  #msettings h1 .sub { display: block; font-size: 13px; font-style: normal; font-weight: 400; letter-spacing: 0; margin: 2px 0 0; }
+  .sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 2px; }
+  .sets .set { flex-direction: column; align-items: stretch; text-align: center; margin: 0 !important; gap: 6px; }
+  .sets .set small { min-height: 2.6em; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+  #mpjoin .big { margin-top: 0; }
+  #mp .row > select { flex: 1.3; margin: 0; } #mp .row > #mpgarage { margin: 0; }
+  #mp .row { margin-bottom: 8px; }
+  #mpplayers { display: flex; flex-wrap: wrap; gap: 4px 6px; } #mpplayers li { background: #1c2638; border-radius: 14px; padding: 3px 10px !important; font-size: 13px !important; }
+  #mpstart, #mpleave { margin-top: 6px !important; }
+  @media (max-width: 520px) { .cols { grid-template-columns: 1fr; } .sets { grid-template-columns: 1fr; } .sets .set { flex-direction: row; align-items: center; text-align: left; } .sets .set small { min-height: 0; } }
+  @media (max-height: 520px) {
+    .gbox { padding: 8px 14px; } .gbox h2 { font-size: 17px; margin-bottom: 4px; padding-right: 30px; } .gbox h2 small { display: none; }
+    #menu h1 { font-size: 22px; } #menu .sub { font-size: 12px; margin-bottom: 2px; } #menu .big { font-size: 15px; padding: 8px; }
+    #menu .big small { font-size: 11px; } .sets .set { padding: 6px 8px; font-size: 13px; } .sets .set small { font-size: 10.5px; }
+    #menu .tog { padding: 5px 10px; min-width: 0; } #mloading, #menu .tip { margin: 4px 0 0; font-size: 11px; }
+    #mp label { font-size: 10px; } #mp input, #mp select { padding: 6px 8px; margin: 2px 0 6px; font-size: 15px; }
+    #mp .big { font-size: 14px; padding: 7px; margin-top: 4px; } #mproomcode { font-size: 22px !important; letter-spacing: 4px; }
+    #mppaint { margin: 2px 0 6px; gap: 6px; } #mppaint .sw { width: 26px; height: 26px; } #mpwait { font-size: 12px; } #mpmsg { margin: 2px 0 0; }
+    #gopts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } .grow { margin-bottom: 6px; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -170,26 +201,30 @@
 <div id="tracks"></div>
 <div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div></div>
 <div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
-  <div id="mpjoin"><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
-    <button id="mpcreate" class="big" type="button">Create a room</button>
-    <p style="text-align:center;opacity:.6;margin:10px 0 4px">or join one</p>
-    <div class="row"><input id="mpcode" maxlength="12" placeholder="ROOM CODE" autocapitalize="characters"><button id="mpjoinbtn" class="big alt" type="button" style="margin:4px 0 10px">Join</button></div></div>
-  <div id="mproom" style="display:none"><label>Room code</label><div class="row" style="align-items:center"><div id="mproomcode"></div><button id="mpcopy" class="big alt" type="button" style="margin:0">🔗 Copy link</button></div>
-    <ul id="mpplayers"></ul><label>Your car colour</label><div id="mppaint"></div><button id="mpgarage" class="big alt" type="button" style="margin:0 0 10px">🔧 Customise car</button><label for="mptrack">Track</label><select id="mptrack"><option value="0">☀️ Green Valley</option></select>
-    <p id="mpwait"></p><button id="mpstart" class="big" type="button">🏁 Start race</button><div id="mpresults"></div><button id="mpleave" class="big alt" type="button">Leave room</button></div>
+  <div id="mpjoin" class="cols">
+    <div><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
+      <button id="mpcreate" class="big" type="button">Create a room</button></div>
+    <div><label for="mpcode">Or join a friend's room</label><input id="mpcode" maxlength="12" placeholder="ROOM CODE" autocapitalize="characters">
+      <button id="mpjoinbtn" class="big alt" type="button">Join</button></div></div>
+  <div id="mproom" class="cols" style="display:none">
+    <div><label>Room code</label><div class="row" style="align-items:center"><div id="mproomcode"></div><button id="mpcopy" class="big alt" type="button" style="margin:0">🔗 Copy link</button></div>
+      <ul id="mpplayers"></ul><p id="mpwait"></p><div id="mpresults"></div></div>
+    <div><label>Your car colour</label><div id="mppaint"></div>
+      <div class="row"><select id="mptrack" aria-label="Track"><option value="0">☀️ Green Valley</option></select><button id="mpgarage" class="big alt" type="button">🔧 Customise car</button></div>
+      <button id="mpstart" class="big" type="button">🏁 Start race</button><button id="mpleave" class="big alt" type="button">Leave room</button></div></div>
   <p id="mpmsg"></p></div></div>
 <div id="menu"><div class="gbox">
   <div id="mhome"><h1>🏎️ Sculta <b>Racer</b></h1><p class="sub">drift · nitro · build your own car</p>
-    <button id="mlocal" class="big" type="button" disabled>🏁 Local race <small style="font-weight:400;opacity:.8">vs AI</small></button>
-    <button id="monline" class="big alt" type="button" disabled>🌐 Online <small style="font-weight:400;opacity:.8">with friends</small></button>
+    <div class="mrow"><button id="mlocal" class="big" type="button" disabled>🏁 Local race <small>vs AI</small></button>
+    <button id="monline" class="big alt" type="button" disabled>🌐 Online <small>with friends</small></button></div>
     <button id="minstall" class="big alt" type="button" style="display:none">📲 Install: play without the address bar</button>
     <p id="mloading">Loading the car…</p><p id="mtip" class="tip"></p></div>
-  <div id="msettings" style="display:none"><h1>⚙️ Settings</h1><p class="sub" id="mfor"></p>
+  <div id="msettings" style="display:none"><h1>⚙️ Settings <span class="sub" id="mfor"></span></h1>
+    <div class="sets">
     <div class="set"><div>🎮 Tilt steering<small id="mtiltnote">Steer by tilting your phone</small></div><button id="mtilt" class="tog" type="button">Off</button></div>
-    <div class="set"><div>⚡ Auto accelerate<small>The car always drives forward: you only steer, brake and drift</small></div><button id="mauto" class="tog" type="button">Off</button></div>
-    <div class="set"><div>🎵 Race music<small>Soft background music while you race</small></div><button id="mmusic" class="tog" type="button">On</button></div>
-    <button id="mplay" class="big" type="button">▶ Play</button>
-    <button id="mback" class="big alt" type="button">← Back</button></div>
+    <div class="set"><div>⚡ Auto accelerate<small>The car drives forward by itself: you steer, brake, drift</small></div><button id="mauto" class="tog" type="button">Off</button></div>
+    <div class="set"><div>🎵 Race music<small>Soft music while you race</small></div><button id="mmusic" class="tog" type="button">On</button></div></div>
+    <div class="mrow"><button id="mback" class="big alt" type="button">← Back</button><button id="mplay" class="big" type="button">▶ Play</button></div></div>
 </div></div>
 <div id="msg"></div>
 <div id="rotate">Rotate your phone to landscape to play 📱↻</div>
@@ -197,6 +232,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=27"></script>
+<script type="module" src="./game.js?v=28"></script>
 </body>
 </html>

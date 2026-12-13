@@ -184,49 +184,77 @@ test('with Auto accelerate on, the brake still stops the car and reverses at ful
   } finally { await g.close(); }
 });
 
-test('phone in landscape: panels fit the VISIBLE height (address bar showing), their top is on screen, and they scroll', async () => {
-  const g = await openGame(env, { menu: true, size: { width: 760, height: 330 }, mobile: true });
+test('phone in landscape with the address bar showing (740 x 250): start menu, settings, online and room panels fit WITHOUT scrolling', async () => {
+  const g = await openGame(env, { menu: true, size: { width: 740, height: 250 }, mobile: true });
   try {
-    // like Chrome on Android with the address bar showing: 100vh is the screen, the page only gets 250 px of it
-    await g.ev(() => { document.documentElement.style.setProperty('--vh', '2.5px'); document.getElementById('monline').click(); });
-    const box = sel => g.ev((sr, sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: r.top, h: r.height }; }, sel);
-    const m = await box('#menu .gbox');
-    assert.ok(m.top >= 0 && m.h <= 231, 'settings panel: ' + JSON.stringify(m));
-    await g.ev(() => document.getElementById('mplay').click());
-    const p = await box('#mp .gbox');
-    assert.ok(p.top >= 0 && p.h <= 231, 'online panel: ' + JSON.stringify(p));
-    assert.ok(await g.ev(() => { const b = document.querySelector('#mp .gbox'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; }), 'the panel scrolls');
-    // the game sets --vh from the real visible height
-    await g.ev(() => { document.documentElement.style.removeProperty('--vh'); dispatchEvent(new Event('resize')); });
-    assert.equal(await g.ev(() => document.documentElement.style.getPropertyValue('--vh')), (330 / 100) + 'px');
+    const fit = sel => g.ev((sr, sel) => { const b = document.querySelector(sel), r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, scroll: b.scrollHeight - b.clientHeight }; }, sel);
+    const ok = (name, f) => assert.ok(f.top >= 0 && f.bottom <= 250 && f.scroll <= 0, name + ': ' + JSON.stringify(f));
+    ok('start menu', await fit('#menu .gbox'));
+    await g.ev(() => document.getElementById('mlocal').click()); ok('settings', await fit('#menu .gbox'));
+    await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
+    ok('online', await fit('#mp .gbox'));
+    await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
+    await g.ev(async () => (await import('/mp.js?v=28')).showPanel(true));
+    ok('room with 6 players', await fit('#mp .gbox'));
+    assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
 });
 
-// ---- speed: fast start, about 159 km/h on its own, then FLOW earns +1.5 km/h every 2 s of clean driving, never above 180 ----
-test('speed: quick to ~159 km/h, then clean flat-out driving climbs slowly to 180 km/h and no further (nitro included)', async () => {
+test('speed: quick to ~159 km/h, then clean driving keeps earning speed, each km/h slower than the last, with no limit', async () => {
   const g = await openGame(env, { track: 1 });
   try {
     await g.race(); await g.place(100, { speed: 0 }); await g.down('ArrowUp');
-    const kmh = (await g.rail(40, ['vf'])).map(x => x.vf * 3.6);
+    const kmh = (await g.rail(60, ['vf'])).map(x => x.vf * 3.6);
     assert.ok(kmh[1] > 110, '0 to 110+ km/h in 2 s: ' + kmh[1].toFixed(0));
     assert.ok(kmh[8] > 155 && kmh[8] < 163, 'about 159 after 9 s: ' + kmh[8].toFixed(0));
-    const gain = kmh[19] - kmh[13];   // 6 s of flow
-    assert.ok(gain >= 3.5 && gain <= 6, 'flow climbs about 1.5 km/h every 2 s: +' + gain.toFixed(1) + ' in 6 s');
-    assert.ok(Math.abs(kmh[39] - 180) < 0.5, 'tops out at 180: ' + kmh[39].toFixed(1));
-    await g.down('ShiftLeft'); const n = await g.rail(3, ['vf']); await g.up('ShiftLeft');
-    assert.ok(Math.max(...n.map(x => x.vf * 3.6)) <= 180.01, 'nitro does not go past 180');
-    assert.match(await g.ev(() => document.getElementById('speed').textContent), /🔥 180/, 'HUD shows the earned top speed');
-    // a crash into the guard rail loses the earned speed
-    await g.ev(sr => { const p = sr.player, i = p.idx, n = sr.track.nors[i]; p.x = sr.track.pts[i].x + n.x * (sr.BARRIER - 1.5); p.z = sr.track.pts[i].z + n.z * (sr.BARRIER - 1.5); p.vx += n.x * 15; p.vz += n.z * 15; window.__tick(2, 50); });
-    assert.equal(await g.ev(sr => sr.player.flowTop), 0, 'crash: flow lost');
+    const early = kmh[19] - kmh[9], late = kmh[59] - kmh[49];   // 10 s of flow, early and later on
+    assert.ok(early >= 3 && late > 0.5 && late < early, `keeps climbing, more slowly: +${early.toFixed(1)} then +${late.toFixed(1)} km/h per 10 s`);
+    assert.ok(kmh[59] > 170, 'past 170 after a minute: ' + kmh[59].toFixed(0));
+    assert.match(await g.ev(() => document.getElementById('speed').textContent), /🔥 1[67]\d/, 'HUD shows the earned top speed');
+    // nitro goes above it, then the extra fades back to the earned speed (nitro speed is not earned)
+    const top = await g.ev(sr => sr.player.flowTop * 3.6);
+    await g.ev(sr => { sr.player.nitro = 1; }); await g.down('ShiftLeft'); const n = await g.rail(2, ['vf']); await g.up('ShiftLeft');
+    assert.ok(n[1].vf * 3.6 > top + 25, `nitro boost: ${(n[1].vf * 3.6).toFixed(0)} vs earned ${top.toFixed(0)}`);
+    const after = (await g.rail(6, ['vf'])).map(x => x.vf * 3.6);
+    assert.ok(after[0] > top + 5, 'does not drop at once: ' + after[0].toFixed(0));
+    assert.ok(Math.abs(after[5] - top) < 3, `settles back to the earned speed: ${after[5].toFixed(0)} vs ${top.toFixed(0)}`);
+    assert.ok(await g.ev(sr => sr.player.flowTop * 3.6) < top + 3, 'nitro did not count as earned speed');
+    // a crash into the guard rail loses the earned speed, and dents / scratches the car
+    const r = await g.ev(sr => { const p = sr.player, i = p.idx, n = sr.track.nors[i], col = p.mesh.paint[0].color.getHex(); p.x = sr.track.pts[i].x + n.x * (sr.BARRIER - 1.5); p.z = sr.track.pts[i].z + n.z * (sr.BARRIER - 1.5); p.vx += n.x * 15; p.vz += n.z * 15; window.__tick(2, 50); return { flow: p.flowTop, hits: p.mesh.hits || 0, scratched: p.mesh.paint[0].color.getHex() !== col }; });
+    assert.deepEqual([r.flow, r.hits > 0, r.scratched], [0, true, true], 'crash: flow lost, car damaged: ' + JSON.stringify(r));
     await g.up('ArrowUp');
+  } finally { await g.close(); }
+});
+
+test('hitting the guard rail hard costs some engine power; sliding along it throws sparks', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.place(100, { speed: 30 });
+    const r = await g.ev(sr => { const p = sr.player, i = p.idx, n = sr.track.nors[i]; p.x = sr.track.pts[i].x + n.x * (sr.BARRIER - 1.5); p.z = sr.track.pts[i].z + n.z * (sr.BARRIER - 1.5); p.vx += n.x * 25; p.vz += n.z * 25; window.__tick(1, 50); return { damage: p.damage, warn: document.getElementById('warn').textContent }; });
+    assert.ok(r.damage > 0.05, 'engine damaged: ' + r.damage); assert.match(r.warn, /rail/i);
+  } finally { await g.close(); }
+});
+
+test('livery: racing stripes + accent by default, garage changes it, it is saved, AI cars have their own', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    const u = () => g.ev(sr => { const L = sr.player.mesh.paint.find(m => m.userData.role === 'body').userData.liv; return { stripe: L.uLivStripe.value, sill: L.uLivSill.value, acc: L.uLivAcc.value.getHex() }; });
+    assert.deepEqual(await u(), { stripe: 1, sill: 1, acc: 0x1e6bff }, 'Racing, blue accent');
+    await g.ev(sr => sr.toggleGarage(true));
+    await g.ev(() => [...document.querySelectorAll('#gopts .opt')].find(b => b.textContent === 'Two-tone').click());
+    await g.ev(() => document.querySelectorAll('#gopts .sw.acc')[1].click());
+    assert.deepEqual(await u(), { stripe: 0, sill: 1, acc: 0xff6d00 }, 'Two-tone, orange');
+    assert.deepEqual(await g.ev(() => { const b = JSON.parse(localStorage.getItem('sr:build2')); return [b.livery, b.accent]; }), [2, 1]);
+    assert.ok(await g.ev(sr => sr.ais.every(a => a.mesh.paint.some(m => m.userData.liv))), 'AI cars have liveries too');
+    await g.ev(sr => sr.toggleGarage(false));
+    noErrors(g, assert);
   } finally { await g.close(); }
 });
 
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=27')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=28')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
