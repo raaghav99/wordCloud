@@ -181,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=44')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=45')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=44')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=45')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -426,6 +426,19 @@ test('Green Valley has grandstands with a crowd too, and no tree stands inside a
       return people.reduce((a, b) => a + b, 0);
     });
     assert.ok(r > 400, 'people in the Valley: ' + r);
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('the clouds drift in waves and the crowd moves (bounces, flags flutter) without any per-frame CPU work', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race();
+    const a = await g.ev(sr => { let c = null; sr.scene.traverse(o => { if (o.name === 'clouds') c = o; }); return { rot: c.rotation.y, off: c.material.map.offset.y }; });
+    await g.tick(120, 50);
+    const b = await g.ev(sr => { let c = null; sr.scene.traverse(o => { if (o.name === 'clouds') c = o; }); const fans = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.2) fans.push(o.material); }); return { rot: c.rotation.y, off: c.material.map.offset.y, anim: fans.length > 0 && fans.every(m => m.onBeforeCompile.toString().includes('uTime')) }; });
+    assert.ok(b.rot - a.rot > 0.05, 'the clouds moved: ' + (b.rot - a.rot) + ' rad in 6 s'); assert.notEqual(a.off, b.off, 'and bob up and down');
+    assert.ok(b.anim, 'the fans use the animated material');
     noErrors(g, assert);
   } finally { await g.close(); }
 });

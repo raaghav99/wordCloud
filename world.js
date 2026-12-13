@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators } from './spectators.js?v=44';
+import { addSpectators, tickCrowd } from './spectators.js?v=45';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -34,7 +34,7 @@ export const THEMES = [
 ];
 
 
-let envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
+let waveT = 0, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
 export function initWorld(c) { ctx = c; }
 
 function disposeGroup(g) {
@@ -152,10 +152,11 @@ export function build(idx) {
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
     const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
+  cloudGroup = null; ringClouds = null;
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
     group.remove(sky); const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
     scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the haze
-    ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 });
+    ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 }); ringClouds.name = 'clouds';
     group.add(ringClouds,
       ringLayer(th.img + 'mountains.png', { R: 1050, copies: 4, yBase: -4, vScale: 1.5, order: -8 }),
       ringLayer(th.img + 'hills-mid.png', { R: 950, copies: 4, yBase: -4, vScale: 1.5, order: -7 }),
@@ -169,7 +170,6 @@ export function build(idx) {
     const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false, depthWrite: false }));
     stars.renderOrder = -9; sky.add(stars);
   }
-  cloudGroup = null; ringClouds = null;
   if (th.clouds && !th.img) {   // (the painted sky has its own clouds)
     cloudGroup = new THREE.Group();
     const tex = canvasTex(128, 64, (c, w, h) => { const g = c.createRadialGradient(w/2, h/2, 2, w/2, h/2, w/2); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
@@ -366,7 +366,8 @@ export function update(dt, cam, t) {
   if (!sky) return;
   sky.position.copy(cam.position);
   if (cloudGroup) { cloudGroup.position.set(cam.position.x, 0, cam.position.z); cloudGroup.rotation.y += dt * 0.004; }
-  if (ringClouds) ringClouds.rotation.y += dt * 0.004;   // the clouds drift
+  waveT += dt; tickCrowd(waveT);
+  if (ringClouds) { ringClouds.rotation.y += dt * (0.016 + 0.007 * Math.sin(waveT * 0.25)); ringClouds.material.map.offset.y = Math.sin(waveT * 0.13) * 0.012; }   // the clouds drift in slow waves (visibly, over a lap)
   if (rain) {
     const { off, n } = rain.userData, p = rain.geometry.attributes.position.array, cx = cam.position.x, cz = cam.position.z;
     for (let i = 0; i < n; i++) {

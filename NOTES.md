@@ -26,7 +26,8 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 4. Brighter base paint recolours best. Tests: `tests/assets.test.mjs` loops over car files.
 
 ## Next
-- Optional: animate the crowd (waving), more props, a real Nordschleife-length track.
+- Crowd animation (bounce, flags flutter) is a vertex-shader effect in `spectators.js`; clouds drift in slow waves (`world.js update`).
+- Optional: more props, a real Nordschleife-length track.
 - More cars (1–2 more promised), optional props (tyre stacks, cones, flags), lighter AI-car LOD if phones are slow, "look at car" race camera.
 
 ## Rules we follow

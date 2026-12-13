@@ -29,6 +29,21 @@ function merge(list) {
   return geo;
 }
 
+// the crowd moves: fans bounce and wave, flags flutter. It is all in the vertex shader (one time value, a phase from each fan's place),
+// so it costs the CPU nothing however many fans there are
+const crowdTime = { value: 0 };
+export const tickCrowd = t => { crowdTime.value = t; };
+function animate(mat, kind) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = crowdTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
+        ${kind === 'flag' ? 'transformed.z += sin(uTime * 7.0 + ph + position.x * 5.0) * 0.14 * (position.x - 0.3); transformed.x += sin(uTime * 3.0 + ph) * 0.12 * position.y * 0.3;'
+          : 'float up = max(0.0, sin(uTime * sp + ph)); transformed.y += up * 0.14; transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05 * position.y;'} }`);
+  };
+  mat.customProgramCacheKey = () => 'crowd-' + kind;
+}
 export function addSpectators(o) {
   const { group, pts, tans, nors, N, BARRIER, spacing, mobile, rnd, count } = o;
   const keepOut = [], up = new THREE.Vector3(0, 1, 0);
@@ -175,8 +190,10 @@ export function addSpectators(o) {
     // light people (about 28 triangles each), in one instanced mesh per 150 m cell so the ones off screen are not drawn
     const bodyG = new THREE.CylinderGeometry(0.2, 0.25, 0.72, 5).translate(0, 0.36, 0), headG = new THREE.OctahedronGeometry(0.19, 0).translate(0, 0.88, 0);
     const bodyM = new THREE.MeshStandardMaterial({ roughness: 0.9 }), headM = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+    animate(bodyM, 'fan'); animate(headM, 'fan');
     const poleG = new THREE.BoxGeometry(0.04, 2.3, 0.04).translate(0.3, 1.5, 0), clothG = new THREE.PlaneGeometry(0.8, 0.5).translate(0.7, 2.4, 0);
     const poleM = new THREE.MeshStandardMaterial({ color: 0xdddddd }), clothM = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 });
+    animate(poleM, 'fan'); animate(clothM, 'flag');
     const cells = new Map(); for (const p of people) { const key = Math.floor(p.x / 150) + ',' + Math.floor(p.z / 150); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
     for (const list of cells.values()) {
