@@ -38,7 +38,7 @@ def write_glb(path, P, N, UV, F, img):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--src', required=True); ap.add_argument('--out', required=True)
-    ap.add_argument('--tris', type=int, default=28000); ap.add_argument('--tex', type=int, default=1536); ap.add_argument('--samples', type=int, default=3_000_000); ap.add_argument('--agg', type=int, default=5)
+    ap.add_argument('--tris', type=int, default=28000); ap.add_argument('--tex', type=int, default=1536); ap.add_argument('--samples', type=int, default=3_000_000); ap.add_argument('--agg', type=int, default=5); ap.add_argument('--smooth', type=float, default=0.65, help='share of the smooth geometric normals (0 = copy the original normals, which keeps the AI mesh noise)')
     a = ap.parse_args(); rng = np.random.default_rng(1)
     P, N, UV, F, img = mc.body_mesh(a.src); print('source:', len(F), 'triangles'); F = mc.cut_wheels(P, F); P, N, UV, F = mc.compact(P, N, UV, F); print('without the fused wheels:', len(F))
     tex = np.asarray(img.convert('RGB')); H, W = tex.shape[:2]
@@ -75,6 +75,12 @@ def main():
     print('painted', int(mask.sum()), 'texels')
     # 6. normals from the nearest original surface point
     _, vn = tree.query(V3, workers=-1); N3 = sn[vn]; N3 /= np.maximum(np.linalg.norm(N3, axis=1, keepdims=True), 1e-9)
+    # the AI mesh is slightly noisy (wavy panels): blend in the smooth normals of the decimated shape itself (area weighted, per welded vertex)
+    fn = np.cross(V2[F2[:, 1]] - V2[F2[:, 0]], V2[F2[:, 2]] - V2[F2[:, 0]]).astype(np.float64); gn = np.zeros((len(V2), 3))
+    for k in range(3): np.add.at(gn, F2[:, k], fn)
+    gn /= np.maximum(np.linalg.norm(gn, axis=1, keepdims=True), 1e-12); gn = gn[vmap]
+    gn *= np.where((gn * N3).sum(1) < 0, -1.0, 1.0)[:, None]   # same side as the original normal
+    N3 = a.smooth * gn + (1 - a.smooth) * N3; N3 /= np.maximum(np.linalg.norm(N3, axis=1, keepdims=True), 1e-9)
     write_glb(a.out, V3, N3, UV3, F3, Image.fromarray(out)); print('wrote', a.out, os.path.getsize(a.out) // 1024, 'KB')
 
 if __name__ == '__main__': main()
