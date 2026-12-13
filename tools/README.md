@@ -26,3 +26,7 @@ the body to the game's frame and puts the real wheels in; the game spins and ste
 the old 3 MB compressed limit on the free plan was removed in September 2026). `npm run deploy` (`server/build-static.mjs`) prints the size,
 warns above 24 MiB (a big bundle slows the Worker's start) and stops above 60 MiB. Today the bundle is about 5.4 MiB. `assets/car.glb` is about
 1.1 MB; keep cars under about 1.4 MB each so the game stays quick to load on mobile data.
+
+
+## Cars made of single-colour parts (no texture)
+`make-car-parts.py --src decoded.glb --out assets/car-x.glb --nose=-z` : paint mesh -> `body`, everything else merged with vertex colours, wheels split into `w/r/d1..4`, hidden inner layers removed, triangles turned to face outward, normals smoothed. Add the car to `CARS` in `game.js` with `cal: { flat: 1 }`.

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=45';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=45';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=45';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=46';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=46';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=46';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -51,6 +51,7 @@ const ACCENTS = [0x1e6bff, 0xff6d00, 0xffffff, 0x111111, 0xffc400, 0x22b14c, 0x9
 const CARS = [
   { id: 'racer', name: 'Racer', blurb: 'light and nimble', file: 'car.glb', cal: { ref: 0.40, sill: 0.085, blue: 1 } },
   { id: 'muscle', name: 'Muscle GT', blurb: 'big wing, dark stripes', file: 'car-muscle.glb', cal: { ref: 0.058, sill: 0.085, blue: 0 } },
+  { id: 'italia', name: 'Italia GT', blurb: 'open-top supercar', file: 'car-ferrari.glb', cal: { ref: 0.4, sill: 0.085, blue: 0, flat: 1 } },   // flat: no paint texture, the body is one plain colour (tools/make-car-parts.py)
 ];
 const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0 };
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -216,7 +217,7 @@ function setLook(car, main, livery, accent) {
   const style = (LIVERIES[livery] || LIVERIES[0])[0], m0 = new THREE.Color(main);
   const light = m0.r * 0.3 + m0.g * 0.59 + m0.b * 0.11 > 0.6;   // white / yellow car: dark stripes
   for (const m of car.paint) {
-    const L = m.userData.liv; if (!L) continue;
+    const L = m.userData.liv; if (!L) { m.color.setHex(main); continue; }   // a plain-colour paint (no texture): just tint it
     L.uLivMain.value.setHex(main); L.uLivAcc.value.setHex(accent); L.uLivStr.value.setHex(light ? 0x151515 : 0xf4f4f4);
     L.uLivStripe.value = style === 'racing' || style === 'stripes' ? 1 : 0;
     L.uLivSill.value = style === 'racing' || style === 'twotone' ? 1 : 0;
@@ -232,7 +233,7 @@ function makeCar(model, color) {
     o.material = o.material.clone();
     if (o.name === 'tl') tails.push(o.material);
     else if (o.name === 'hl1' || o.name === 'hl2') heads.push(o.material);
-    else if (o.name === 'body' && o.material.map) { paint.push(o.material); o.material.userData.role = 'body'; liveryMaterial(o.material, cal); }
+    else if (o.name === 'body' && (o.material.map || cal.flat)) { paint.push(o.material); o.material.userData.role = 'body'; if (o.material.map) liveryMaterial(o.material, cal); }
   });
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
@@ -1395,14 +1396,14 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=45`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=46`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
 Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err; }))).then(async () => {
   if (!models[build.car]) build.car = 0;
   player.mesh = makeCar(modelOf(build.car), null);
-  const aiCar = [1, 0, 1];   // the AI drivers mix the cars
+  const aiCar = [1, 2, 0];   // the AI drivers mix the cars
   for (let k = 0; k < AI_COUNT; k++) { const mesh = makeCar(modelOf(models.length > 1 ? aiCar[k] % CARS.length : 0), AI_COLORS[k]); setLook(mesh, AI_COLORS[k], [0, 2, 1][k], [0xff6d00, 0x111111, 0xffffff][k]); ais.push({ mesh, x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 }); }
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);

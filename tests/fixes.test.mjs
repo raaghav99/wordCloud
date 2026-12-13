@@ -181,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=45')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=46')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=45')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=46')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -385,13 +385,17 @@ test('cars: the garage offers both cars, switching swaps the 3D car (4 wheels, o
   const g = await openGame(env, { track: 1 });
   try {
     const info = await g.ev(sr => ({ n: sr.CARS.length, loaded: sr.models.filter(Boolean).length, ai: sr.ais.map(a => a.mesh.carIdx), me: sr.player.mesh.carIdx }));
-    assert.equal(info.n, 2); assert.equal(info.loaded, 2); assert.equal(info.me, 0); assert.ok(new Set(info.ai).size === 2, 'the AI drivers use both cars: ' + info.ai);
+    assert.equal(info.n, 3); assert.equal(info.loaded, 3); assert.equal(info.me, 0); assert.ok(new Set(info.ai).size === 3, 'the AI drivers use both cars: ' + info.ai);
     await g.ev(sr => sr.toggleGarage(true));
-    assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#gcars .opt')].map(b => b.textContent)), ['Racer', 'Muscle GT']);
+    assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#gcars .opt')].map(b => b.textContent)), ['Racer', 'Muscle GT', 'Italia GT']);
     await g.page.click('#gcars .opt:nth-child(2)');
     const r = await g.ev(sr => ({ car: sr.build.car, idx: sr.player.mesh.carIdx, wheels: sr.player.mesh.wheels.length, ref: sr.player.mesh.paint[0].userData.liv.uLivRef.value, blue: sr.player.mesh.paint[0].userData.liv.uLivBlue.value,
       saved: JSON.parse(localStorage.getItem('sr:build2')).car, look: sr.mp && null, scene: sr.scene.children.filter(o => o === sr.player.mesh).length }));
     assert.equal(r.car, 1); assert.equal(r.idx, 1); assert.equal(r.wheels, 12); assert.ok(r.ref < 0.1 && r.blue === 0, 'the muscle car has its own paint calibration'); assert.equal(r.saved, 1); assert.equal(r.scene, 1);
+    await g.page.click('#gcars .opt:nth-child(3)'); await g.page.click('#gopts .sw:not(.acc):nth-of-type(2)');
+    const f = await g.ev(sr => ({ idx: sr.player.mesh.carIdx, wheels: sr.player.mesh.wheels.length, hex: sr.player.mesh.paint[0].color.getHexString(), map: !!sr.player.mesh.paint[0].map }));
+    assert.deepEqual(f, { idx: 2, wheels: 12, hex: '1e6bff', map: false }, 'the plain-colour supercar is tinted with the chosen paint');
+    await g.page.click('#gcars .opt:nth-child(2)');
     await g.ev(sr => sr.toggleGarage(false));
     await g.tick(30, 50);
     assert.equal(await g.ev(sr => sr.player.mesh.carIdx), 1, 'the car is still the muscle car after leaving the garage');
