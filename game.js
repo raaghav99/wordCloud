@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=42';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=42';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=42';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=43';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=43';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=43';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1395,11 +1395,11 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=42`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=43`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
-Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err; }))).then(() => {
+Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err; }))).then(async () => {
   if (!models[build.car]) build.car = 0;
   player.mesh = makeCar(modelOf(build.car), null);
   const aiCar = [1, 0, 1];   // the AI drivers mix the cars
@@ -1407,6 +1407,8 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(trackOk(q - 1) ? q - 1 : TRACKS_ON[0]);
+  $m('mloading').textContent = 'Loading the track…';
+  await whenSceneLoaded(20000, n => { if (n > 0) $m('mloading').textContent = `Loading the track… (${n} left)`; });   // sky, hills, grass, trees: the game starts only once they are all here
   state.mode = 'menu'; msg('');
   $m('mlocal').disabled = $m('monline').disabled = false; $m('mloading').textContent = '';
   initMP(mpApi);

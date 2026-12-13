@@ -38,7 +38,16 @@ function disposeGroup(g) {
   ctx.scene.remove(g);
 }
 
-const texLoader = new THREE.TextureLoader();
+// every image / tree model goes through one manager, so the game can wait until the whole scene has arrived before it starts
+const mgr = new THREE.LoadingManager(); let pending = 0;
+mgr.onStart = mgr.onProgress = (url, loaded, total) => { pending = total - loaded; };
+mgr.onLoad = () => { pending = 0; };
+mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file must not block the start
+export function whenSceneLoaded(timeoutMs = 20000, onWait) {
+  const t0 = performance.now();
+  return new Promise(ok => { const poll = () => { if (onWait) onWait(pending); if (pending <= 0 || performance.now() - t0 > timeoutMs) setTimeout(ok, 60); else setTimeout(poll, 80); }; setTimeout(poll, 0); });
+}
+const texLoader = new THREE.TextureLoader(mgr);
 // an image texture that repeats; `size` = world units one copy covers (with world-space UVs pass 1 and scale the UVs)
 function imgTex(url, repeat = 1) {
   const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
@@ -79,7 +88,7 @@ function ringLayer(url, { R, copies = 4, yBase = -3, vScale = 1, order }) {
 let treeModels = null;
 function loadTrees(list, dir) {
   if (treeModels) return treeModels;
-  const ld = new GLTFLoader();
+  const ld = new GLTFLoader(mgr);
   return treeModels = Promise.all(list.map(([name, h, w]) => new Promise((ok, no) => ld.load(`${dir}trees/${name}.glb`, g => {
     const root = g.scene; root.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(root), parts = [];
     root.traverse(o => { if (o.isMesh) { const m = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const x of [].concat(m)) {
