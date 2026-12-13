@@ -12,7 +12,7 @@ python3 - "$OUT/index.html" "$NAME" <<'PY'
 import sys, re
 p = sys.argv[1]; name = sys.argv[2].upper(); s = open(p, encoding='utf-8').read()
 s = s.replace('<head>', '<head>\n<meta name="robots" content="noindex, nofollow">', 1)
-s = re.sub(r'<title>(.*?)</title>', r'<title>\1 (preview)</title>', s, count=1)
+s = re.sub(r'<title>(.*?)</title>', r'<title>\1 (' + sys.argv[2] + ')</title>', s, count=1)
 badge = '<div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">' + name + ' BUILD</div>'
 s = s.replace('</body>', badge + '\n</body>', 1)
 open(p, 'w', encoding='utf-8').write(s)
