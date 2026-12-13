@@ -43,3 +43,13 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 ## Rules we follow
 - No secrets in chat (Cloudflare creds are proxy-injected). Only CC0/CC-BY assets; flag real-brand lookalike cars before a wide public release.
 - Downloaded archives are untrusted (own folder, `python3 -I`).
+
+## Ideas (brainstorm list; the loop adds to it)
+- Graphics: rain + wet road with reflections; a dusk / sunset variant of Green Valley; lens flare; real HDR sky from Poly Haven (CC0); 2K PBR textures from ambientCG (CC0); screen-space reflections on the road (desktop only).
+- Gameplay: rubber-banding AI that is gentle; rewind (Forza style) and a post-race replay with cinematic cameras; boost pads / nitro pickups on the road; sector times with green/red delta vs your best; a podium scene.
+- Audio: layered engine loops (RPM crossfade), tyre screech tied to slip, wind that grows with speed, crowd roar when passing the grandstand.
+- UI: speedometer as a full gauge with RPM arc; floating popups (+drift, overtake); a results screen with a podium; larger touch targets; safe-area padding for curved phone screens.
+- Robustness (from the code audit): dispose post-processing passes when the Graphics level changes; try/catch + fall back to Low if the effects fail to compile; handle `webglcontextlost`; cache the Graphics level; rate-limit server messages; a finish that happens during a reconnect must be sent after resume.
+
+## Loop log (newest last)
+- 2026-12-13 22:34 UTC: loop created (hourly, fires into this session). State: Italia GT removed from the real game; live-game bug fixes written in the main worktree (server: last racer can resume, timer re-armed after eviction; client: late-start after track rebuild, invite-link settings, "Room is full" message, iOS audio resume, bad-URL 400); preview (v1) is live; Ultra graphics + HUD v2 + slipstream + finish camera + new crash sound are on the dev branch, not published yet (one failing test: Settings panel on a 740x250 phone).
