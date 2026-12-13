@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -11,7 +12,9 @@ export const THEMES = [
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1300, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: 'assets/valley/', skyHorizon: 0xb9cfc0 },   // painted sky + photo textures (assets/valley/*.jpg)
+    img: 'assets/valley/', skyHorizon: 0xb9cfc0,
+    // trees: Kenney Nature Kit (CC0), assets/valley/trees/*.glb: [file, height in m, share of the trees]
+    trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1]] },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
@@ -72,6 +75,21 @@ function ringLayer(url, { R, copies = 4, yBase = -3, vScale = 1, order }) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1, 8, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
   m.visible = false; m.renderOrder = order; m.frustumCulled = false; return m;
 }
+// tree models (small GLB files), loaded once and shared: each = its parts (geometry + material + its place in the model), height and base
+let treeModels = null;
+function loadTrees(list, dir) {
+  if (treeModels) return treeModels;
+  const ld = new GLTFLoader();
+  return treeModels = Promise.all(list.map(([name, h, w]) => new Promise((ok, no) => ld.load(`${dir}trees/${name}.glb`, g => {
+    const root = g.scene; root.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(root), parts = [];
+    root.traverse(o => { if (o.isMesh) { const m = Array.isArray(o.material) ? o.material.map(x => x.clone()) : o.material.clone(); for (const x of [].concat(m)) {
+        x.metalness = 0; x.roughness = 0.9; x.envMapIntensity = 0.4;
+        const c = x.color; if (c.g > c.r * 1.15) x.color.setHex(name.includes('pine') ? 0x2f7a3c : 0x4d9a3a);   // the kit's leaf colour is turquoise: natural greens (trunks are brown and stay)
+      } parts.push({ geo: o.geometry, mat: m, matrix: o.matrixWorld.clone() }); } });
+    ok({ name, h, w, parts, minY: box.min.y, sizeY: box.max.y - box.min.y });
+  }, undefined, no)))).catch(e => { treeModels = null; throw e; });
+}
+
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -267,11 +285,31 @@ export function build(idx) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
   const scatter = (count, tries, minD, area, place) => { let c = 0; for (let t = 0; t < tries && c < count; t++) { const x = (rnd() - 0.5) * area[0], z = (rnd() - 0.5) * area[1]; if (!far(x, z, minD)) continue; place(c++, x, z); } return c; };
   if (th.deco === 'forest') {
-    const cnt = mobile ? 130 : 260;
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), cnt);
-    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 8, 7), new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), cnt);
-    const c = scatter(cnt, 4000, BARRIER + 8, [900, 700], (k, x, z) => { const s = 0.8 + rnd() * 0.9; m4.compose(V(x, 1.5 * s, z), q.identity(), V(s, s, s)); trunks.setMatrixAt(k, m4); m4.compose(V(x, 6.5 * s, z), q.identity(), V(s, s, s)); leaves.setMatrixAt(k, m4); });
-    trunks.count = leaves.count = c; trunks.castShadow = leaves.castShadow = true; group.add(trunks, leaves);
+    const mine = group, cones = () => {   // the original trees: a brown trunk and a green cone
+      const cnt = mobile ? 130 : 260;
+      const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), cnt);
+      const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 8, 7), new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), cnt);
+      const c = scatter(cnt, 4000, BARRIER + 8, [900, 700], (k, x, z) => { const s = 0.8 + rnd() * 0.9; m4.compose(V(x, 1.5 * s, z), q.identity(), V(s, s, s)); trunks.setMatrixAt(k, m4); m4.compose(V(x, 6.5 * s, z), q.identity(), V(s, s, s)); leaves.setMatrixAt(k, m4); });
+      trunks.count = leaves.count = c; trunks.castShadow = leaves.castShadow = true; group.add(trunks, leaves);
+    };
+    if (!th.trees) cones();
+    else loadTrees(th.trees, th.img).then(models => {
+      if (group !== mine) return;   // another track was built meanwhile
+      const cnt = mobile ? 260 : 420, spots = models.map(() => []), wsum = models.reduce((t, m) => t + m.w, 0), col = new THREE.Color();
+      scatter(cnt, 4000, BARRIER + 8, [900, 700], (k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && r > models[i].w) { r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
+      models.forEach((m, i) => {
+        const list = spots[i]; if (!list.length) return;
+        m.parts.forEach((part, pi) => {
+          const mesh = new THREE.InstancedMesh(part.geo, part.mat, list.length); mesh.name = m.name;
+          list.forEach(([x, z, r1, r2], k) => {
+            const sc = m.h / m.sizeY * (0.85 + 0.4 * r1);
+            m4.compose(V(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), V(sc, sc, sc)); m4.multiply(part.matrix); mesh.setMatrixAt(k, m4);
+            mesh.setColorAt(k, col.setScalar(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1)));   // each tree a little lighter / darker
+          });
+          mesh.castShadow = !mobile; mesh.frustumCulled = false; group.add(mesh);
+        });
+      });
+    }).catch(() => { if (group === mine) cones(); });
   } else if (th.deco === 'desert') {
     const cnt = mobile ? 70 : 130, cmat = new THREE.MeshStandardMaterial({ color: 0x3f7d3c, roughness: 0.9 });
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.65, 6, 8), cmat, cnt), arm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.4, 2.4, 8), cmat, cnt);

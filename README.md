@@ -18,3 +18,8 @@ Best lap and best race are saved in the browser (localStorage).
 ## Tests
 
 `npm test` runs the Playwright regression suite in `tests/` (about 1 minute). `.githooks/pre-push` runs it before every push (`git config core.hooksPath .githooks`).
+
+## Credits
+
+- Trees: [Nature Kit](https://opengameart.org/content/nature-kit) by Kenney (www.kenney.nl), CC0 (public domain); 8 models in `assets/valley/trees/`.
+- The car body, the sky / mountain / grass / road pictures and the menu art were made with AI tools; see `tools/README.md` for the car.

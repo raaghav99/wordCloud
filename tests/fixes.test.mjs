@@ -180,7 +180,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=40')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=41')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -240,7 +240,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=40')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=41')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -296,15 +296,15 @@ test('Green Valley is brighter: higher exposure and light', async () => {
   } finally { await g.close(); }
 });
 
-test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the original cone trees, grass / asphalt / gravel; the menu has the key art', async () => {
+test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenney tree models, grass / asphalt / gravel; the menu has the key art', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
     const names = () => g.ev(sr => { const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) urls.add(m.map.image.src.split('/').pop()); }); return [...urls].sort(); });
     await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 8; }, null, { polling: 100, timeout: 20000 });
     assert.deepEqual(await names(), ['asphalt.jpg', 'clouds.png', 'grass.jpg', 'gravel.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png']);
-    const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.type === 'ConeGeometry') trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
+    const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && (o.geometry.type === 'ConeGeometry' || /^tree_/.test(o.name))) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
         const s = o.material && o.material.map && o.material.map.image && o.material.map.image.src || ''; if (/grass/.test(s)) ground = o.position.y; if (/asphalt/.test(s)) road = o.geometry.boundingBox ? 0 : 0; }); return { rings, trees, ground }; });
-    assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'cone trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
+    assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
     assert.match(await g.ev(() => getComputedStyle(document.getElementById('menu')).backgroundImage), /menu-bg\.jpg/);
     noErrors(g, assert);
   } finally { await g.close(); }
@@ -351,7 +351,9 @@ test('garage: your real 3D car turns slowly beside the panel, in the colours you
 test('garage: Front / 3/4 / Side / Rear buttons and dragging show your car from the angle you pick', async () => {
   const g = await openGame(env, { track: 1, size: { width: 900, height: 450 } });
   try {
-    await g.race(); await g.ev(sr => sr.toggleGarage(true)); await g.tick(2, 50);
+    await g.race(); await g.tick(2, 50);
+    assert.equal(await g.ev(() => document.getElementById('gview').offsetParent), null, 'the view buttons are NOT visible while racing');
+    await g.ev(sr => sr.toggleGarage(true)); await g.tick(2, 50);
     const rel = () => g.ev(sr => { const c = sr.camera.position, p = sr.player, fx = Math.cos(p.h), fz = -Math.sin(p.h), dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); return { front: (dx * fx + dz * fz) / d, side: (dx * -fz + dz * fx) / d }; });
     const click = label => g.ev((sr, label) => [...document.querySelectorAll('#gview button')].find(b => b.textContent === label).click(), label);
     await click('Front'); await g.tick(2, 50); let r = await rel(); assert.ok(r.front > 0.97, 'Front: the camera is in front of the nose: ' + JSON.stringify(r));
@@ -363,5 +365,17 @@ test('garage: Front / 3/4 / Side / Rear buttons and dragging show your car from 
     await g.page.mouse.move(800, 200); await g.page.mouse.down(); await g.page.mouse.move(700, 200, { steps: 4 }); await g.page.mouse.up(); await g.tick(2, 50);
     const after = await rel(); assert.ok(Math.abs(after.front - before.front) > 0.1 || Math.abs(after.side - before.side) > 0.1, 'dragging turns the view: ' + JSON.stringify([before, after]));
     assert.ok(await g.ev(() => getComputedStyle(document.getElementById('gview')).display !== 'none'), 'buttons are shown');
+  } finally { await g.close(); }
+});
+
+test('trees: 8 CC0 low-poly tree models (Kenney Nature Kit) fill the Valley in natural greens, each type under 500 triangles', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.page.waitForFunction(() => { let n = 0; window.__sr.scene.traverse(o => { if (o.isInstancedMesh && /^tree_/.test(o.name)) n++; }); return n >= 6; }, null, { polling: 100, timeout: 20000 });
+    const r = await g.ev(sr => { const types = {}; let leaf = null; sr.scene.traverse(o => { if (o.isInstancedMesh && /^tree_/.test(o.name)) { types[o.name] = (types[o.name] || 0) + o.count; const m = [].concat(o.material)[0]; if (m.color.g > m.color.r * 1.15 && m.color.g > m.color.b) leaf = true; } });
+      let maxTris = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && /^tree_/.test(o.name)) maxTris = Math.max(maxTris, (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3); }); return { types, maxTris, leafGreen: leaf }; });
+    assert.ok(Object.keys(r.types).length >= 6, 'tree kinds: ' + JSON.stringify(r.types)); assert.ok(r.maxTris < 500, 'triangles per tree: ' + r.maxTris); assert.ok(r.leafGreen, 'leaves are green');
+    assert.ok(Object.values(r.types).reduce((a, b) => a + b, 0) > 100, 'enough trees');
+    noErrors(g, assert);
   } finally { await g.close(); }
 });
