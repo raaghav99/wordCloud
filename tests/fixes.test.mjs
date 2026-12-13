@@ -194,7 +194,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=28')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=29')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -254,7 +254,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=28')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=29')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -307,5 +307,19 @@ test('Green Valley is brighter: higher exposure and light', async () => {
   try {
     const r = await g.ev(sr => ({ th: sr.THEMES[0].exposure, hemi: sr.THEMES[0].hemi[2], sun: sr.THEMES[0].sun[1] }));
     assert.ok(r.th >= 1.2 && r.hemi >= 1.2 && r.sun >= 2.6, JSON.stringify(r));
+  } finally { await g.close(); }
+});
+
+test('Green Valley uses the painted sky, grass / asphalt / gravel images, and the menu has the key art behind it', async () => {
+  const g = await openGame(env, { track: 1, menu: true });
+  try {
+    await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 4; }, null, { polling: 100, timeout: 15000 });
+    const r = await g.ev(sr => {
+      const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.src) urls.add(m.map.image.src.split('/').pop()); });
+      return { urls: [...urls].filter(u => u.endsWith('.jpg')).sort(), bg: getComputedStyle(document.getElementById('menu')).backgroundImage };
+    });
+    assert.deepEqual(r.urls, ['asphalt.jpg', 'grass.jpg', 'gravel.jpg', 'sky.jpg']);
+    assert.match(r.bg, /menu-bg\.jpg/);
+    noErrors(g, assert);
   } finally { await g.close(); }
 });

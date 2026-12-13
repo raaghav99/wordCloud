@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=28';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=28';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=28';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=29';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=29';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=29';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1300,6 +1300,7 @@ const $menu = document.getElementById('menu'), $m = id => document.getElementByI
 let menuNext = 'local';
 function menuPage(p) {
   $m('mhome').style.display = p === 'home' ? '' : 'none'; $m('msettings').style.display = p === 'settings' ? '' : 'none';
+  $menu.querySelector('.gbox').classList.toggle('home', p === 'home');   // home: a slim panel on the right, over the key art
   if (p === 'settings') {
     $m('mfor').textContent = menuNext === 'online' ? 'for your online race' : 'for your race vs the AI';
     $m('mplay').textContent = menuNext === 'online' ? '▶ Play online' : '▶ Play';

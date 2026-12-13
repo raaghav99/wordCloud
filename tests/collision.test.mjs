@@ -83,8 +83,10 @@ test('damage: dents + scratches, a mirror / lip / wing flies off, a big corner h
   assert.ok(fall.every(y => y >= 0 && y < 1), 'debris lies on the ground: ' + fall);
   assert.equal(await g.ev(sr => { for (let k = 0; k < 120; k++) window.__tick(1, 50); return sr.debris.length; }), 0, 'debris cleaned up after a while');
   // a wheel-less AI car limps
-  const slow = await g.ev(sr => { const a = sr.ais[0]; a.prog = 40; a.speed = 0; a.lat = 0; for (let k = 0; k < 100; k++) window.__tick(1, 50); return a.speed; });
-  const ok = await g.ev(sr => { const a = sr.ais[1]; a.prog = 140; a.speed = 0; a.lat = 0; for (let k = 0; k < 100; k++) window.__tick(1, 50); return a.speed; });
+  // (same stretch of track for both, the others parked far away; mistake > 0 the whole time, so random mistakes cannot differ)
+  const run = (sr, k) => { sr.ais.forEach((a, j) => { a.prog = j === k ? 40 : 400 + j * 30; a.speed = 0; a.lat = a.side = j === k ? 0 : a.lat; a.mistake = 10; }); for (let t = 0; t < 100; t++) window.__tick(1, 50); return sr.ais[k].speed; };
+  const slow = await g.ev((sr, src) => (new Function('return ' + src)())(sr, 0), run.toString());
+  const ok = await g.ev((sr, src) => (new Function('return ' + src)())(sr, 1), run.toString());
   assert.ok(slow < ok * 0.9, `limping AI ${slow} vs healthy ${ok}`);
   // reset repairs
   const fixed = await g.ev(sr => {

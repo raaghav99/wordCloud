@@ -10,7 +10,8 @@ export const THEMES = [
   { name: 'Green Valley', scale: 1.6, deco: 'forest', night: false, rain: false, clouds: true,
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xbcdcf7, fogNear: 240, fogFar: 950, ground: '#58a443', speck: [52, 128, 58],
-    hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22 },
+    hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
+    img: 'assets/valley/', skyHorizon: 0x8da868 },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
@@ -32,6 +33,31 @@ function disposeGroup(g) {
     for (const mm of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) if (mm[k]) mm[k].dispose(); mm.dispose(); }
   });
   ctx.scene.remove(g);
+}
+
+const texLoader = new THREE.TextureLoader();
+// an image texture that repeats; `size` = world units one copy covers (with world-space UVs pass 1 and scale the UVs)
+function imgTex(url, repeat = 1) {
+  const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
+  t.anisotropy = ctx.renderer ? Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()) : 4; return t;
+}
+// The painted panorama around the track: a sphere whose texture goes round twice, the second copy mirrored (so both joins
+// match), from just below the horizon up to `latMax`; above it the image's top row (plain sky blue) carries on.
+function skyDome(url) {
+  const W = 48, H = 24, latMin = -0.04, latMax = 0.66, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= H; j++) {
+    const lat = -Math.PI / 2 + Math.PI * j / H;
+    for (let i = 0; i <= W; i++) {
+      const lon = -Math.PI + 2 * Math.PI * i / W;
+      pos.push(Math.cos(lat) * Math.cos(lon) * 1150, Math.sin(lat) * 1150, Math.cos(lat) * Math.sin(lon) * 1150);
+      uv.push(Math.abs(lon) / Math.PI, Math.min(0.995, Math.max(0.005, (lat - latMin) / (latMax - latMin))));
+    }
+  }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i, b = a + W + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }));
+  m.renderOrder = -10; return m;
 }
 
 function canvasTex(w, h, draw, srgb = true) {
@@ -78,6 +104,10 @@ export function build(idx) {
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
     const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
+  if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
+    group.remove(sky); const painted = skyDome(th.img + 'sky.jpg'); group.add(painted); sky = painted;
+    scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the painted hills
+  }
 
   if (th.night) { // stars
     const n = 600, p = new Float32Array(n * 3);
@@ -87,7 +117,7 @@ export function build(idx) {
     stars.renderOrder = -9; sky.add(stars);
   }
   cloudGroup = null;
-  if (th.clouds) {
+  if (th.clouds && !th.img) {   // (the painted sky has its own clouds)
     cloudGroup = new THREE.Group();
     const tex = canvasTex(128, 64, (c, w, h) => { const g = c.createRadialGradient(w/2, h/2, 2, w/2, h/2, w/2); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
     const dusk = th.sky[0] === 0x3a2f6e;
@@ -99,8 +129,8 @@ export function build(idx) {
     group.add(cloudGroup);
   }
 
-  // distant mountains
-  { const mg = new THREE.ConeGeometry(1, 1, 5, 1), mm = new THREE.InstancedMesh(mg, new THREE.MeshStandardMaterial({ color: th.mount, roughness: 1, flatShading: true }), 46);
+  // distant mountains (the painted sky has its own)
+  if (!th.img) { const mg = new THREE.ConeGeometry(1, 1, 5, 1), mm = new THREE.InstancedMesh(mg, new THREE.MeshStandardMaterial({ color: th.mount, roughness: 1, flatShading: true }), 46);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     for (let i = 0; i < 46; i++) {
       const a = i / 46 * 6.283 + Math.random() * 0.05, r = 620 + Math.random() * 120, h = 90 + Math.random() * 150, w = 140 + Math.random() * 120;
@@ -111,7 +141,8 @@ export function build(idx) {
   // --- ground ---
   const gt = canvasTex(64, 64, (c) => { c.fillStyle = th.ground; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${th.speck[0] + Math.random()*30},${th.speck[1] + Math.random()*40},${th.speck[2] + Math.random()*20},.5)`; c.fillRect(Math.random()*64, Math.random()*64, 2, 2); } });
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(200, 200);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), th.img ? new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'grass.jpg', 300), roughness: 1 }) : new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
+  if (th.img) gt.dispose();
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
 
   // --- road ---
@@ -125,8 +156,25 @@ export function build(idx) {
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
   const asphalt = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v},${v},${0.35 + Math.random() * 0.4})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6); } }, false);
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.anisotropy = 8;
-  const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
+  const road = new THREE.Mesh(rg, th.img ? new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide })
+    : new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
+  if (th.img) asphalt.dispose();
   road.receiveShadow = true; group.add(road);
+
+  // gravel run-off on the outside of the corners, between the kerb and the guard rail (where driving off slows you down)
+  if (th.img) {
+    const gp = [], gu = [], gi = []; let v = 0;
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, a0 = tans[(i - 8 + N) % N], a1 = tans[(i + 8) % N], turn = a0.x * a1.z - a0.z * a1.x;   // > 0: bends one way
+      if (Math.abs(turn) < 0.12) continue;
+      const s = turn > 0 ? -1 : 1, i0 = HALF_W + 1.4, o0 = BARRIER - 0.6;   // outside of the bend
+      for (const [p, n] of [[pts[i], nors[i]], [pts[j], nors[j]]]) for (const off of [i0, o0]) { const x = p.x + n.x * s * off, z = p.z + n.z * s * off; gp.push(x, 0.04, z); gu.push(x * 0.15, z * 0.15); }
+      gi.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); v += 4;
+    }
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2)); gg.setIndex(gi); gg.computeVertexNormals();
+    const gravel = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'gravel.jpg'), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+    gravel.receiveShadow = true; group.add(gravel);
+  }
 
   // kerbs
   { const kp = [], kc = [], ki = [], red = new THREE.Color(0xd32f2f), white = new THREE.Color(0xf5f5f5); let v = 0;

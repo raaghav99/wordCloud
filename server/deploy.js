@@ -3,7 +3,7 @@ import { makeWorker } from './worker.js';
 import { FILES } from './static.gen.js';
 export { RaceRoom } from './room.js';
 
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', glb: 'model/gltf-binary', mp3: 'audio/mpeg', css: 'text/css', json: 'application/json', png: 'image/png', svg: 'image/svg+xml' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', glb: 'model/gltf-binary', mp3: 'audio/mpeg', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml' };
 const cache = new Map();
 
 function body(path) {
