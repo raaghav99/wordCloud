@@ -112,6 +112,10 @@ function onMsg(m) {
     case 'deadline': api.deadline(m.in); break;
     case 'results': mp.inRace = false; api.results(m.results); break;
     case 'left': if (m.back) api.away(m.id); else api.gone(m.id); break;
+    case 'closed': {   // the room was idle for 30 minutes and was closed by the server
+      const w = mp.ws; mp.ws = null; mp.on = false; try { sessionStorage.removeItem(seatKey(mp.code)); } catch { /* ignore */ } try { w && w.close(); } catch { /* ignore */ }
+      mp.key = null; giveUp('The room was closed after 30 minutes with no activity.'); break;
+    }
     case 'error': setMsg(m.msg || 'Error'); break;
   }
 }

@@ -162,3 +162,25 @@ test('MP-16 server: a racer who left on purpose (bye) does not hold the race ope
   assert.equal(room.meta.phase, 'lobby', 'the race ended at once');
   assert.ok(ann.out.some(m => m.t === 'results' && m.results.some(r => r.dnf && r.left)), 'Ben is listed as left');
 });
+
+test('MP-19 a room with no activity for 30 minutes is closed and its saved data wiped', async () => {
+  mock.timers.enable({ apis: ['setInterval', 'Date'] });
+  const sockets = [], store = new Map(); let alarmAt = null;
+  const ctx = {
+    storage: { get: async k => (store.has(k) ? structuredClone(store.get(k)) : undefined), put: async (k, v) => { store.set(k, structuredClone(v)); },
+      setAlarm: async t => { alarmAt = t; }, deleteAll: async () => { store.clear(); alarmAt = null; } },
+    acceptWebSocket: ws => { sockets.push(ws); }, getWebSockets: () => sockets.filter(ws => !ws.closed), setWebSocketAutoResponse: () => {},
+  };
+  const room = new RaceRoom(ctx, {});
+  const ann = new Client(); ctx.acceptWebSocket(ann); ann.serializeAttachment({});
+  await say(room, ann, { t: 'join', name: 'Ann', paint: 0 });
+  assert.ok(alarmAt && alarmAt - Date.now() >= 29 * 60_000, 'an idle alarm is armed ~30 min ahead');
+  assert.ok(store.has('meta'), 'the room saved its data');
+  mock.timers.tick(10 * 60_000);
+  await say(room, ann, { t: 'paint', paint: 3 });   // activity keeps it open
+  mock.timers.tick(25 * 60_000); await room.alarm();   // the first alarm: 35 min since the join but only 25 since the activity
+  assert.ok(!ann.closed && store.has('meta'), 'still open: there was activity 25 min ago');
+  mock.timers.tick(10 * 60_000); await room.alarm();
+  assert.ok(ann.closed, 'the socket is closed'); assert.ok(ann.out.some(m => m.t === 'closed'), 'the player is told');
+  assert.equal(store.size, 0, 'the saved data is gone');
+});

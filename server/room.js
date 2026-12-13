@@ -13,6 +13,7 @@ const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, LAPS = 3
 export const TRACKS_ON = [0];   // tracks that can be raced (game.js TRACKS_ON): only Green Valley for now
 export const FINISH_GRACE_MS = 30_000;   // after the first car finishes, the others have this long
 export const RESUME_MS = 20_000;         // a dropped racer still counts as racing for this long
+export const IDLE_MS = 30 * 60 * 1000;   // a room nobody has done anything in for this long is closed and its saved data wiped
 export const MAX_LAG_S = 2;              // a crossing time may be at most this much older than its arrival
 // track model (world.js): N samples per lap; metres per sample on each track; nothing drives faster than MAX_U (u/s)
 export const N = 700, SPACING = [2.17, 2.25, 3.3], MAX_U = 105;
@@ -39,6 +40,21 @@ export class RaceRoom extends DurableObject {
     return this.meta;
   }
   save() { return this.ctx.storage.put('meta', this.meta); }
+  // Idle close: any message from a player (join, colour, start, car report, finish) counts as activity; the 20 s keep-alive
+  // pings do not (Cloudflare answers them itself). An alarm is armed at most once a minute, so it fires 29-30 min after the last activity.
+  touch() {
+    const now = Date.now(); this.last = now;
+    if ((this.armedAt == null || now - this.armedAt > 60_000) && this.ctx.storage.setAlarm) { this.armedAt = now; this.ctx.storage.setAlarm(now + IDLE_MS); }
+  }
+  async alarm() {
+    const now = Date.now();
+    if (this.last && now - this.last < IDLE_MS - 60_000) { this.armedAt = now; await this.ctx.storage.setAlarm(this.last + IDLE_MS); return; }   // there was activity since: look again later
+    this.stopTimer(); this.runs.clear(); this.dropped.clear();
+    this.broadcast({ t: 'closed', reason: 'idle' });
+    for (const ws of this.ctx.getWebSockets()) { try { ws.serializeAttachment({}); ws.close(1000, 'idle'); } catch { /* already closed */ } }
+    this.meta = null; this.last = 0; this.armedAt = null;
+    await this.ctx.storage.deleteAll();
+  }
   people() { return this.ctx.getWebSockets().map(ws => ({ ws, p: ws.deserializeAttachment() })).filter(x => x.p && x.p.id); }
   send(ws, m) { try { ws.send(JSON.stringify(m)); } catch { /* closed */ } }
   broadcast(m, except = null) { const s = JSON.stringify(m); for (const ws of this.ctx.getWebSockets()) { if (ws === except) continue; try { ws.send(s); } catch { /* closed */ } } }
@@ -67,6 +83,7 @@ export class RaceRoom extends DurableObject {
     const M = await this.load();
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
+    this.touch();
     const me = ws.deserializeAttachment() || {};
     if (m.t === 'join') return this.join(ws, me, m);
     if (!me.id) return;

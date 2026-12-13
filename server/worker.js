@@ -11,7 +11,7 @@ const CODE_RE = /^[A-Za-z0-9]{3,12}$/;
 // here get a similar delay. The player who CREATES the room can choose another one with ?loc=apac|me|weur|eeur|enam|wnam|sam|oc|afr
 // on the page address. Only used when a room code is first created; an existing room stays where it is.
 const REGIONS = ['wnam', 'enam', 'sam', 'weur', 'eeur', 'apac', 'oc', 'afr', 'me'];
-export const DEFAULT_REGION = 'me';
+const DEFAULT_REGION = 'me';
 
 export function makeWorker(serveStatic) {
   return {

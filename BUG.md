@@ -29,6 +29,7 @@ When a new bug is found: add a row, and a test that asserts the correct behaviou
 | MP-16 | A dropped connection threw you out of the race. | The client reconnects (about 25 s of retries) with a seat key from `welcome` and keeps racing; the room keeps a dropped racer's seat for 20 s. "📶 Reconnecting…" is shown. |
 | MP-17 | A leaving opponent's car materials leaked. | All its materials, the name-tag texture and dented geometry copies are disposed. |
 | MP-18 | Each player was sent their own state back. | The relay skips the sender. |
+| MP-19 | A room nobody used stayed stored for ever (and a forgotten tab kept it open). | A room with no player activity for 30 min (keep-alive pings don't count) is closed: players are told, sockets closed, saved data wiped (`IDLE_MS`, an alarm). |
 | N1 | **Fake win:** the room accepted "finish, lap 3" at any time, even before GO (time 0). | The room checks every report (no progress faster than the fastest car, no teleports) and accepts a finish only after it has seen 3 laps of driving. |
 | N2 | Impossible positions / speeds / progress were relayed to everyone. | Such reports are dropped (see N1). |
 | N3 | The ☰ Garage paused an online race: your car froze for everyone and you could re-tune mid-race. | The garage is closed during an online race (message shown). |
