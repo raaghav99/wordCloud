@@ -1407,6 +1407,7 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(trackOk(q - 1) ? q - 1 : TRACKS_ON[0]);
+  state.mode = 'loading';   // resetRace() above started a countdown; hold it until the scene has arrived
   $m('mloading').textContent = 'Loading the track…';
   await whenSceneLoaded(20000, n => { if (n > 0) $m('mloading').textContent = `Loading the track… (${n} left)`; });   // sky, hills, grass, trees: the game starts only once they are all here
   state.mode = 'menu'; msg('');
