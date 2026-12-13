@@ -129,7 +129,9 @@ resize();
 // ---------- picture quality: post-processing (soft glow, contact shadows, film-like colour) ----------
 // low = the plain render; medium = glow + colour grade + smooth edges; high = + ambient occlusion (soft dark corners where things meet)
 const AUTO_GFX = 'ultra';   // this experimental build goes for the maximum everywhere; for the real game this becomes: phone = medium, computer = high
-const GFX_LEVEL = () => { const g = new URLSearchParams(location.search).get('gfx') || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
+const GFX_PARAM = new URLSearchParams(location.search).get('gfx');   // read once (not on every frame)
+let gfxFailed = false;   // set if an effect fails to compile / render: the game then falls back to the plain render for good
+const GFX_LEVEL = () => { if (gfxFailed) return 'low'; const g = GFX_PARAM || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
 const GRADE = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uSpeed; varying vec2 vUv;
@@ -159,7 +161,7 @@ const MOTION = { uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 } },
       for (int i = 0; i < 10; i++) { float t = float(i) / 9.0; acc += texture2D(tDiffuse, vUv - d * uAmt * m * t).rgb; }
       gl_FragColor = vec4(acc / 10.0, 1.0); }` };
 function buildPost(level) {
-  if (post) { post.composer.dispose(); post = null; }
+  if (post) { for (const p of post.composer.passes) if (p.dispose) p.dispose(); post.composer.dispose(); post = null; }   // (every pass owns render targets / textures: free them all)
   postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
   const ultra = level === 'ultra', ss = ultra ? 4096 : (mobile ? 1024 : 2048);   // sharper, softer shadows at the top level
   if (sun.shadow.mapSize.x !== ss) { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(ss, ss); }
@@ -211,11 +213,14 @@ function updatePostFrame(t) {
 }
 function renderFrame() {
   const level = GFX_LEVEL();
-  if (level !== postLevel) buildPost(level);
+  if (level !== postLevel) { try { buildPost(level); } catch (e) { console.warn('could not build the effects, using the plain render:', e); gfxFailed = true; post = null; postLevel = 'low'; renderer.toneMapping = THREE.ACESFilmicToneMapping; } }
   if (!post) { updatePostFrame(performance.now() * 0.001); renderer.render(scene, camera); return; }
   updatePostFrame(performance.now() * 0.001);
-  post.composer.render();
+  try { post.composer.render(); } catch (e) { console.warn('post-processing failed, using the plain render:', e); gfxFailed = true; buildPost('low'); renderer.render(scene, camera); }
 }
+// a lost GPU context (phone tab in the background, GPU reset): stop drawing, then rebuild the effects when it is back
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); postLevel = '?'; });
+canvas.addEventListener('webglcontextrestored', () => { postLevel = '?'; });
 
 // ---------- effects: particles + skid marks ----------
 function makePool(n, color, additive) {

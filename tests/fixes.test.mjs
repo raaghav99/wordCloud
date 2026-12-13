@@ -463,3 +463,18 @@ test('graphics: the Settings page has a Graphics switch (Auto / Low / Medium / H
     noErrors(g, assert);
   } finally { await g.close(); }
 });
+
+test('graphics: switching the level back and forth does not leak GPU memory (every effect pass is disposed)', async () => {
+  const g = await openGame(env, { track: 1, draw: true, query: '' });
+  try {
+    await g.race(); await g.tick(4, 30);
+    const mem = () => g.ev(sr => ({ tex: sr.renderer.info.memory.textures, geo: sr.renderer.info.memory.geometries }));
+    const cycle = async lvl => { await g.ev((sr, l) => { sr.settings.gfx = l; }, lvl); await g.tick(3, 30); };
+    await cycle('high'); await cycle('low');   // warm up (programs, first targets)
+    const m0 = await mem();
+    for (let i = 0; i < 4; i++) { await cycle('high'); await cycle('low'); }
+    const m1 = await mem();
+    assert.ok(m1.tex - m0.tex <= 2 && m1.geo - m0.geo <= 4, 'textures / geometries after 4 switches: ' + JSON.stringify(m0) + ' -> ' + JSON.stringify(m1));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
