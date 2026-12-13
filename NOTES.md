@@ -3,6 +3,12 @@
 Browser 3D racing game (three.js). Live: https://sculta-racer.temp66081.workers.dev · Pages: https://raaghav99.github.io/wordCloud/
 Repo `raaghav99/wordCloud`, dev branch `ccr-74ce5af6-qrvx8i`, release branch `main`.
 
+## Branches and the hidden preview (rule from the owner)
+- **Experiments (new render, new look, anything risky) never go to the real game.** They live on the dev branch `ccr-74ce5af6-qrvx8i`.
+- `main` = the real game in its root. Experiments are published as a hidden copy in `main/preview/` : https://sculta-racer.temp66081.workers.dev/preview/ (also `/wordCloud/preview/` on GitHub Pages). It has a red PREVIEW BUILD badge, `noindex`, and is not linked anywhere.
+- To publish a preview: `git worktree add <dir> main`, run `tools/make-preview.sh <dir>`, commit only `preview/` (+ `robots.txt`) on `main`, deploy from that worktree (`npm run deploy`), push `main`. The root files of `main` stay as they were.
+- When the owner approves a preview, its changes are merged into the real game (root) in a normal round.
+
 ## Workflow (every round)
 update tests → `npm test` (≈1–2 min, Playwright) → commit → `npm run deploy` → check live → push `main` (+ dev branch).
 Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently `v=42`).
@@ -30,6 +36,7 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 
 ## Next
 - Crowd animation (bounce, flags flutter) is a vertex-shader effect in `spectators.js`; clouds drift in slow waves (`world.js update`).
+- **Preview (not in the real game yet):** post-processing (soft glow, ambient occlusion, colour grade, neutral tone curve), clear-coat car paint, puffier smoke, worn road (rubber lines, patches, dusty edges), dirt verge, sharper phone rendering, closer camera, Graphics setting (Auto/Low/Medium/High, `?gfx=` overrides). Libraries: three.js examples (MIT) vendored in `vendor/postprocessing`, `vendor/shaders`, `vendor/math`.
 - Optional: more props, a real Nordschleife-length track.
 - More cars (1–2 more promised), optional props (tyre stacks, cones, flags), lighter AI-car LOD if phones are slow, "look at car" race camera.
 
