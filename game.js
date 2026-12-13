@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=30';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=30';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=30';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=31';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=31';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=31';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1249,6 +1249,58 @@ function renderStats() {
     ['Grip at 100 km/h', `${Math.round(gripAt(100) * 100)}%`], ['Grip at 200 km/h', `${Math.round(gripAt(200) * 100)}%`],
   ];
   $gstats.innerHTML = rows.map(([n, v]) => `<div class="srow"><span>${n}</span><b>${v}</b></div>`).join('');
+  drawCarPreview();
+}
+
+// ---------- garage preview: a 2D picture of your car (transparent layers in assets/car2d), recoloured live ----------
+// Each paint pixel = a paint part (the layer's colour channel above the other two) + a white part (highlights). Swapping the
+// paint part for the chosen colour keeps the shading and reflections. Stripes (bright greys on the body) follow the livery.
+const CAR2D = ['wheels', 'body', 'blue', 'glass', 'wing'];
+const car2d = { imgs: null, px: null, cache: '' };
+function loadCar2d() {
+  if (car2d.imgs) return;
+  car2d.imgs = {};
+  for (const n of CAR2D) { const im = new Image(); im.onload = drawCarPreview; im.src = `assets/car2d/${n}.png`; car2d.imgs[n] = im; }
+}
+function layerPixels(im) {
+  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return x.getImageData(0, 0, c.width, c.height);
+}
+// ch: the layer's paint channel (0 red body, 2 blue sills); ref: its paint strength at full light; stripe: colour for bright greys or null
+function recolour(src, ch, ref, target, stripe) {
+  const d = new ImageData(new Uint8ClampedArray(src.data), src.width, src.height), p = d.data, T = [target.r * 255, target.g * 255, target.b * 255];
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue;
+    const r = p[i], g = p[i + 1], b = p[i + 2], v = [r, g, b], w = Math.min(...v.filter((_, k) => k !== ch)), c = v[ch] - w;
+    // how much of a stripe this pixel is: whitish (lots of white part) with little paint colour; blended, so edges stay smooth
+    const st = stripe ? Math.min(1, Math.max(0, (110 - c) / 80)) * Math.min(1, Math.max(0, (w - 100) / 80)) : 0;
+    if (c <= 25 && st === 0) continue;   // black / grey parts (vents, splitter) stay as they are
+    const k = Math.max(0, c) / ref, l = (r + g + b) / 3 / 235;
+    for (let j = 0; j < 3; j++) p[i + j] = (T[j] * k + w) * (1 - st) + (stripe ? [stripe.r, stripe.g, stripe.b][j] * 255 * l : 0) * st;
+  }
+  const c = document.createElement('canvas'); c.width = d.width; c.height = d.height; c.getContext('2d').putImageData(d, 0, 0); return c;
+}
+function drawCarPreview() {
+  const cv = document.getElementById('gcar'); if (!cv) return;
+  loadCar2d();
+  if (!CAR2D.every(n => car2d.imgs[n].complete && car2d.imgs[n].naturalWidth)) return;
+  if (!car2d.px) car2d.px = { body: layerPixels(car2d.imgs.body), blue: layerPixels(car2d.imgs.blue) };
+  const style = (LIVERIES[build.livery] || LIVERIES[0])[0], main = new THREE.Color(PAINTS[build.paint]), acc = new THREE.Color(ACCENTS[build.accent]);
+  const light = main.r * 0.3 + main.g * 0.59 + main.b * 0.11 > 0.6;
+  const stripe = style === 'racing' || style === 'stripes' ? new THREE.Color(light ? 0x151515 : 0xf4f4f4) : main;
+  const key = [build.paint, build.livery, build.accent].join();
+  if (car2d.cache !== key) {   // recolouring is the slow part: only when the colours change
+    car2d.cache = key;
+    car2d.body = recolour(car2d.px.body, 0, 175, main, stripe);
+    car2d.blue = recolour(car2d.px.blue, 2, 105, style === 'racing' || style === 'twotone' ? acc : main, null);
+  }
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, dy = -(build.ride - 0.5) * 12;   // ride height lifts the body
+  x.clearRect(0, 0, W, H);
+  x.drawImage(car2d.imgs.wheels, 0, 0);
+  for (const l of [car2d.body, car2d.blue, car2d.imgs.glass]) x.drawImage(l, 0, dy);
+  if (build.wing > 0.1) {   // the wing, tilted with its angle
+    x.save(); x.translate(88, 74 + dy); x.rotate(-(build.wing - 0.3) * 0.5); x.drawImage(car2d.imgs.wing, -88, -74); x.restore();
+  }
 }
 function applyBuildVisuals() {
   if (!player.mesh) return;
