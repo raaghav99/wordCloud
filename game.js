@@ -141,6 +141,7 @@ const GRADE = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpe
       rgb = mix(rgb, rgb * vec3(1.04, 1.0, 0.94), smoothstep(0.5, 1.0, l));   // warm highlights
       rgb = mix(rgb, rgb * vec3(0.94, 0.99, 1.06), 1.0 - smoothstep(0.0, 0.45, l)); // cool shadows
       vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * (0.4 + uSpeed * 0.45); rgb *= v;   // soft dark corners
+      { float ang = atan(d.y, d.x), r = length(d); float n = fract(sin(floor(ang * 70.0 + uTime * 9.0) * 91.7) * 43758.5453); rgb += smoothstep(0.62, 0.97, n) * smoothstep(0.32, 0.78, r) * uSpeed * 0.16; }   // wind streaks at the edges when fast
       float g = fract(sin(dot(vUv * 913.0 + uTime, vec2(12.9898, 78.233))) * 43758.5453); rgb += (g - 0.5) * 0.012;   // fine grain hides colour banding
       gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), c.a); }` };
 const GODRAYS = { uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uStrength: { value: 0 } },
@@ -345,7 +346,7 @@ function makeCar(model, color) {
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
   nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, newRecord: false, hitT: 0,
-  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
+  draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
 const ais = [];
 // clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
 // goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
@@ -372,7 +373,7 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
+    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
@@ -595,8 +596,10 @@ function stepPlayer(dt) {
   const thr = (c.gas || wantNos) ? 1 : 0;
   player.spool += (thr - player.spool) * Math.min(1, (thr ? 1 / S.lag : 3) * dt);   // turbo spool-up / lag
 
-  const maxV = (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage) * (player.mesh && player.mesh.wheelsOff ? 0.86 : 1);
-  const accel = (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage);
+  updateDraft(dt);
+  const dr = 1 + 0.07 * player.draft;   // slipstream: less air resistance right behind another car (local races only)
+  const maxV = dr * (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage) * (player.mesh && player.mesh.wheelsOff ? 0.86 : 1);
+  const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage);
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
   const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
@@ -953,6 +956,21 @@ function stepAI(dt) {
   });
 }
 
+// Slipstream: close behind another car, in its wake, the air pushes less: a little more top speed and pull, building up the longer you stay there.
+const $draft = document.getElementById('draft');
+function updateDraft(dt) {
+  let target = 0;
+  if (!mp.on && state.mode === 'racing' && !player.finished && !player.off) {
+    const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
+    for (const a of ais) {
+      if (a.finished || !a.mesh.visible) continue;
+      const dx = a.x - player.x, dz = a.z - player.z, along = dx * fx + dz * fz, side = Math.abs(dx * sx + dz * sz);
+      if (along > 4 && along < 30 && side < 1.6 + along * 0.07) target = Math.max(target, 1 - (along - 4) / 26);
+    }
+  }
+  player.draft += (target - player.draft) * Math.min(1, dt * (target > player.draft ? 1.6 : 2.5));
+  if ($draft) $draft.classList.toggle('on', player.draft > 0.3);
+}
 function spinCar(car, vf, steer, dt) {
   car.spin += vf / 0.36 * dt;
   for (const w of car.wheels) { w.mesh.rotation.z = -car.spin; if (w.front) w.piv.rotation.y = steer * 0.5; }
@@ -998,14 +1016,19 @@ function animatePlayer(dt) {
 
 const cam = new THREE.Vector3(), look = new THREE.Vector3();
 let camInit = false;
+let finOrbit = 0;
 function updateCamera(dt) {
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sp = Math.hypot(player.vx, player.vz);
   const nos = player.nitroOn ? 2.2 : 0;
-  const want = new THREE.Vector3(player.x - fx * (6.3 + sp * 0.03 + nos), 2.5 + sp * 0.012, player.z - fz * (6.3 + sp * 0.03 + nos));   // close behind the car, like a TV chase shot
+  let want;
+  if (state.mode === 'finished') {   // after the flag the camera swings slowly round the car
+    finOrbit += dt * 0.32; const a = Math.atan2(-fz, -fx) + 0.5 + finOrbit;   // starts behind the car
+    want = new THREE.Vector3(player.x + Math.cos(a) * 8.5, 2.6 + Math.sin(finOrbit * 0.7) * 0.5, player.z + Math.sin(a) * 8.5);
+  } else { finOrbit = 0; want = new THREE.Vector3(player.x - fx * (6.3 + sp * 0.03 + nos), 2.5 + sp * 0.012, player.z - fz * (6.3 + sp * 0.03 + nos)); }   // close behind the car, like a TV chase shot
   if (!camInit) { cam.copy(want); camInit = true; }
   cam.lerp(want, Math.min(1, 6 * dt));
   camera.position.copy(cam);
-  look.set(player.x + fx * 7, 1.0, player.z + fz * 7);
+  if (state.mode === 'finished') look.set(player.x, 0.9, player.z); else look.set(player.x + fx * 7, 1.0, player.z + fz * 7);
   const hit = camera.userData.hit || 0; camera.userData.hit = Math.max(0, hit - dt * 2.5);
   const sh = (camera.userData.shake || 0) + hit * 0.5;
   if (sh) { camera.position.x += (Math.random() - 0.5) * sh * 2; camera.position.y += (Math.random() - 0.5) * sh * 2; }
