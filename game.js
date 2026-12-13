@@ -256,8 +256,8 @@ function updPool(P, dt) {
   P.geo.attributes.position.needsUpdate = P.geo.attributes.aSize.needsUpdate = P.geo.attributes.aAlpha.needsUpdate = true;
   P.mat.uniforms.uScale.value = renderer.domElement.height * 0.4;
 }
-const SKID_N = 360;
-const skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.55, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b0b0b, transparent: true, opacity: 0.55, depthWrite: false }), SKID_N);
+const SKID_N = 1400;
+const skids = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.55, 1.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050505, transparent: true, opacity: 0.72, depthWrite: false }), SKID_N);
 skids.frustumCulled = false; skids.count = 0; scene.add(skids);
 let skidHead = 0;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _s = new THREE.Vector3(1, 1, 1);
@@ -1021,7 +1021,7 @@ function animatePlayer(dt) {
 
 const cam = new THREE.Vector3(), look = new THREE.Vector3();
 let camInit = false;
-let finOrbit = 0;
+let finOrbit = 0, camSwing = 0; const CAM_SWING_SIGN = 1;
 function updateCamera(dt) {
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sp = Math.hypot(player.vx, player.vz);
   const nos = player.nitroOn ? 2.2 : 0;
@@ -1029,7 +1029,12 @@ function updateCamera(dt) {
   if (state.mode === 'finished') {   // after the flag the camera swings slowly round the car
     finOrbit += dt * 0.32; const a = Math.atan2(-fz, -fx) + 0.5 + finOrbit;   // starts behind the car
     want = new THREE.Vector3(player.x + Math.cos(a) * 8.5, 2.6 + Math.sin(finOrbit * 0.7) * 0.5, player.z + Math.sin(a) * 8.5);
-  } else { finOrbit = 0; want = new THREE.Vector3(player.x - fx * (6.3 + sp * 0.03 + nos), 2.5 + sp * 0.012, player.z - fz * (6.3 + sp * 0.03 + nos)); }   // close behind the car, like a TV chase shot
+  } else {
+    finOrbit = 0; want = new THREE.Vector3(player.x - fx * (6.3 + sp * 0.03 + nos), 2.5 + sp * 0.012, player.z - fz * (6.3 + sp * 0.03 + nos));
+    // the camera swings a little to the side the car is sliding to, so a drift shows the car's flank (TV chase-cam style)
+    const swing = (player.drifting ? Math.sign(player.steer) * 1.5 : player.steer * 0.45) * Math.min(1, sp / 30);
+    camSwing += (swing - camSwing) * Math.min(1, 3 * dt); want.x += Math.sin(player.h) * camSwing * CAM_SWING_SIGN; want.z += Math.cos(player.h) * camSwing * CAM_SWING_SIGN;
+  }   // close behind the car, like a TV chase shot
   if (!camInit) { cam.copy(want); camInit = true; }
   cam.lerp(want, Math.min(1, 6 * dt));
   camera.position.copy(cam);
