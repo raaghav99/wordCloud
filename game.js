@@ -963,7 +963,7 @@ function updateHud(dt) {
 // (at most EXTRAP_S), and the drawn car follows that prediction smoothly (no freezes when a report is late, no jump when
 // late reports arrive in a burst). Reports carry the sender's own clock (ts); the receiver learns the offset between the
 // clocks from the fastest arrivals, so a report's age is known even when the network delay varies.
-const NET_HZ = 10, EXTRAP_S = 0.4, SNAP_U = 15;
+const NET_HZ = 10, EXTRAP_S = 0.6, FADE_S = 0.4, SNAP_U = 15;   // EXTRAP_S: how far ahead a late report is predicted; FADE_S: then the speed eases to 0 (no hard stop, no freeze-then-jump on a laggy link)
 const models = [];   // loaded car models, same order as CARS
 const modelOf = i => models[i] || models[0];
 let myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
@@ -1028,9 +1028,10 @@ const lerpAng = (a, b, f) => a + angDiff(b, a) * f;
 function remoteTarget(o, now) {
   const b = o.snaps, s = b[b.length - 1], p = b.length > 1 ? b[b.length - 2] : null;
   const age = Math.max(0, (now - s.T) / 1000), moving = age <= EXTRAP_S && !o.away, e = Math.min(age, EXTRAP_S);
-  const vx = Math.cos(s.h) * s.vf + Math.sin(s.h) * s.vl, vz = -Math.sin(s.h) * s.vf + Math.cos(s.h) * s.vl;
+  const fade = o.away ? 0 : age <= EXTRAP_S ? 1 : Math.max(0, 1 - (age - EXTRAP_S) / FADE_S);   // 1 while predicting, then eases to 0
+  const ux = Math.cos(s.h) * s.vf + Math.sin(s.h) * s.vl, uz = -Math.sin(s.h) * s.vf + Math.cos(s.h) * s.vl;
   const w = p && s.T - p.T > 20 ? Math.max(-3, Math.min(3, angDiff(s.h, p.h) / ((s.T - p.T) / 1000))) : 0;
-  return { x: s.x + vx * e, z: s.z + vz * e, h: s.h + w * e, vx: moving ? vx : 0, vz: moving ? vz : 0, vf: moving ? s.vf : 0, moving, s };
+  return { x: s.x + ux * e, z: s.z + uz * e, h: s.h + w * e, vx: ux * fade, vz: uz * fade, vf: s.vf * fade, moving, s };
 }
 function stepRemotes(dt) {
   const now = performance.now(), night = track.theme.night;
