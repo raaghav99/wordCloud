@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=46';
+import { addSpectators, tickCrowd } from './spectators.js?v=47';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -206,13 +206,54 @@ export function build(idx) {
     const a = i * 2, b = ((i + 1) % N) * 2; index.push(a, a + 1, b, b, a + 1, b + 1);
   }
   const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * 0.12, pos[i + 2] * 0.12); // world-space mapping, no seams
-  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
+  const side = []; for (let i = 0; i < N; i++) side.push(1, -1);   // across the road: +1 one edge, -1 the other (rubber lines, dusty edges)
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
   const asphalt = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v},${v},${0.35 + Math.random() * 0.4})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6); } }, false);
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.anisotropy = 8;
   const road = new THREE.Mesh(rg, th.img ? new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide })
     : new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
   if (th.img) asphalt.dispose();
+  if (th.img) {   // a lived-in road: dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
+    road.material.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSide; varying float vSide; varying vec2 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSide = aSide; vWp = position.xz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying float vSide; varying vec2 vWp;
+        float rh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float rn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(rh(i),rh(i+vec2(1,0)),f.x), mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x), f.y); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        { float s = vSide, a = abs(s);
+          float lines = exp(-pow((a - 0.36) * 6.5, 2.0)) * 0.55 + exp(-pow(s * 4.0, 2.0)) * 0.18;   // the wheel tracks + a little in the middle
+          float blotch = rn(vWp * 0.035) * 0.6 + rn(vWp * 0.11) * 0.3 + rn(vWp * 0.9) * 0.1;
+          float dust = smoothstep(0.78, 1.0, a) * 0.55;
+          vec3 c = diffuseColor.rgb * (0.78 + 0.45 * blotch);
+          c *= 1.0 - lines * 0.45; c = mix(c, vec3(0.62, 0.58, 0.5), dust);
+          diffuseColor.rgb = c; }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor - exp(-pow((abs(vSide) - 0.36) * 6.5, 2.0)) * 0.25, 0.3, 1.0);`);
+    };
+    road.customProgramCacheKey = () => 'worn-road';
+  }
   road.receiveShadow = true; group.add(road);
+
+  // dirt verge: a soft strip of bare soil beside the kerbs that fades into the grass
+  if (th.img) {
+    const vp = [], vu = [], vi = [], va = []; let v = 0, w0 = HALF_W + 1.4, w1 = HALF_W + 7;
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      for (const s of [1, -1]) {
+        for (const [p, n] of [[pts[i], nors[i]], [pts[j], nors[j]]]) for (const [off, al] of [[w0, 0.95], [w1, 0]]) { const x = p.x + n.x * s * off, z = p.z + n.z * s * off; vp.push(x, 0.035, z); vu.push(x * 0.18, z * 0.18); va.push(al); }
+        vi.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); v += 4;
+      }
+    }
+    const vg = new THREE.BufferGeometry(); vg.setAttribute('position', new THREE.Float32BufferAttribute(vp, 3)); vg.setAttribute('uv', new THREE.Float32BufferAttribute(vu, 2)); vg.setAttribute('aA', new THREE.Float32BufferAttribute(va, 1)); vg.setIndex(vi); vg.computeVertexNormals();
+    const vm = new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'gravel.jpg'), color: 0xc9a77a, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    vm.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aA; varying float vAA;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAA = aA;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAA;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAA;');
+    };
+    vm.customProgramCacheKey = () => 'verge';
+    const verge = new THREE.Mesh(vg, vm); verge.receiveShadow = true; verge.renderOrder = 1; group.add(verge);
+  }
 
   // gravel run-off on the outside of the corners, between the kerb and the guard rail (where driving off slows you down)
   if (th.img) {
