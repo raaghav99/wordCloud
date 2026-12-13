@@ -1051,12 +1051,22 @@ function followSun(px, pz) {
   sun.target.updateMatrixWorld();
 }
 
+let lastInfo = '', lastSpd = '';
+// the live order of the race, as a small list (like a TV timing tower)
+function liveBoard() {
+  let rows;
+  if (mp.on) rows = [{ me: true, name: 'You', color: '#' + PAINTS[mpApi.paint() % PAINTS.length].toString(16).padStart(6, '0'), p: player.prog + (player.finished ? 1e6 : 0) }, ...[...remotes.values()].filter(r => r.racing).map(r => ({ name: r.name, color: '#' + (PAINTS[r.paint] ?? PAINTS[1]).toString(16).padStart(6, '0'), p: r.prog + (r.finished ? 1e6 : 0) }))].sort((a, b) => b.p - a.p);
+  else rows = standings();
+  return rows.slice(0, 8).map((r, i) => `<div class="${r.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.color}"></i>${mpEsc(String(r.name).toUpperCase())}</div>`).join('');
+}
 function updateHud(dt) {
   for (const b of $tracks.children) b.classList.toggle('on', +b.dataset.i === track.idx);
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
   const gl = build.gearbox === 'cvt' ? 'CVT' : (build.gearbox === 'manual' ? 'M' : 'D') + player.gear;
   const flowK = Math.round(player.flowTop * 3.6), flowTxt = flowK > 160 ? `<small class="flow">🔥 ${flowK}</small> ` : '';
-  $speed.innerHTML = `${kmh} <small>km/h</small><br>${flowTxt}<small>⚙ ${gl}</small>`;
+  const spd = `${kmh} <small>km/h</small><br>${flowTxt}<small>⚙ ${gl}</small>`; if (spd !== lastSpd) { lastSpd = spd; $speed.innerHTML = spd; }
+  const fill = Math.min(100, kmh / 3.2), rc = kmh < 120 ? '#4fc3f7' : kmh < 220 ? '#ffb74d' : '#ff5252';   // the ring around the speed number: fills up to 320 km/h, blue -> orange -> red
+  $speed.style.setProperty('--p', fill.toFixed(1)); $speed.style.setProperty('--rc', rc);
   $nlbl.textContent = player.burstT > 0 ? `NITRO BURST ${player.burstT.toFixed(1)}s` : player.burstGap > 0 ? `NITRO COOLDOWN ${Math.ceil(player.burstGap)}s` : 'NITRO · double-tap ▲';
   $heat.firstElementChild.style.width = Math.min(100, player.heat * 100).toFixed(0) + '%';
   $heat.classList.toggle('hot', player.heat > 0.7);
@@ -1078,7 +1088,8 @@ function updateHud(dt) {
   const ml = mp.inRace ? '🚪 Leave race' : '🏠 Main menu'; if (menuBtn.textContent !== ml) menuBtn.textContent = ml;
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
-  $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
+  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rank())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}</small></div><div class="hst">${liveBoard()}</div><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
+  if (info !== lastInfo) { lastInfo = info; $info.innerHTML = info; }
   updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, engineOn(), dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX), player.gear, build.gearbox);
 }
 
