@@ -10,7 +10,7 @@ import { startEnv, openGame, ROOT, noErrors } from './helpers.mjs';
 
 const WRANGLER = path.join(ROOT, 'node_modules', '.bin', 'wrangler');
 const have = fs.existsSync(WRANGLER);
-let env, srv, base, A, B;
+let env, srv, base, A, B, strict, strictBase;
 const freePort = () => new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(fn, what, ms = 15000) { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + what); await sleep(100); } }
@@ -18,13 +18,17 @@ async function until(fn, what, ms = 15000) { const t0 = Date.now(); for (;;) { c
 before(async () => {
   if (!have) return;
   const port = await freePort();
-  srv = spawn(WRANGLER, ['dev', '--ip', '127.0.0.1', '--port', String(port), '--persist-to', path.join(ROOT, '.wrangler', 'test-state')], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
-  base = `http://127.0.0.1:${port}`;
-  await until(async () => { try { return (await fetch(base + '/')).ok; } catch { return false; } }, 'wrangler dev', 60000);
+  // the race-flow test teleports cars to save time, so its server runs with the anti-cheat checks off (SR_TEST_RELAX);
+  // a second, normal server checks that a finish without the driving is refused
+  const port2 = await freePort();
+  const dev = (p, extra) => spawn(WRANGLER, ['dev', '--ip', '127.0.0.1', '--port', String(p), '--persist-to', path.join(ROOT, '.wrangler', 'test-state-' + p), ...extra], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  srv = dev(port, ['--var', 'SR_TEST_RELAX:1']); strict = dev(port2, ['--inspector-port', '0']);
+  base = `http://127.0.0.1:${port}`; strictBase = `http://127.0.0.1:${port2}`;
+  for (const b of [base, strictBase]) await until(async () => { try { return (await fetch(b + '/')).ok; } catch { return false; } }, 'wrangler dev', 60000);
   env = await startEnv(); env.base = base;
   [A, B] = await Promise.all([openGame(env, { track: 1 }), openGame(env, { track: 1 })]);
 });
-after(async () => { await A?.close(); await B?.close(); await env?.close(); srv?.kill(); });
+after(async () => { await A?.close(); await B?.close(); await env?.close(); srv?.kill(); strict?.kill(); });
 
 const lobby = g => g.ev(sr => sr.mp.lobby && { n: sr.mp.lobby.players.length, host: sr.mp.lobby.host, phase: sr.mp.lobby.phase, me: sr.mp.id });
 async function joinAs(g, name, code) {
@@ -128,9 +132,9 @@ test('room is full at 8; bad messages are ignored', { skip: !have && 'wrangler n
   assert.ok(!/[<>=]/.test(name.name) && name.name.length <= 16 && name.paint === 7, 'name sanitised, paint clamped: ' + JSON.stringify(name));
 });
 
-test('finish time is measured by the server from GO, and a finish before lap 3 is refused', { skip: !have && 'wrangler not installed' }, async () => {
+test('the real server refuses a finish before lap 3, and a "finish" that never drove the 3 laps (fake win)', { skip: !have && 'wrangler not installed' }, async () => {
   const code = 'TIME' + Math.floor(Math.random() * 1e4);
-  const open = () => new Promise((res, rej) => { const ws = new WebSocket(base.replace('http', 'ws') + '/room/' + code); const got = []; ws.onmessage = e => got.push(JSON.parse(e.data)); ws.onopen = () => res({ ws, got }); ws.onerror = rej; });
+  const open = () => new Promise((res, rej) => { const ws = new WebSocket(strictBase.replace('http', 'ws') + '/room/' + code); const got = []; ws.onmessage = e => got.push(JSON.parse(e.data)); ws.onopen = () => res({ ws, got }); ws.onerror = rej; });
   const a = await open(), b = await open();
   a.ws.send(JSON.stringify({ t: 'join', name: 'A', paint: 0 })); await sleep(150);
   b.ws.send(JSON.stringify({ t: 'join', name: 'B', paint: 1 })); await sleep(150);
@@ -139,12 +143,9 @@ test('finish time is measured by the server from GO, and a finish before lap 3 i
   const go = Date.now() + 3000;
   a.ws.send(JSON.stringify({ t: 'finish', lap: 2 })); await sleep(300);
   assert.ok(!a.got.some(m => m.t === 'finish'), 'lap 2 is not a finish');
-  await sleep(go + 2200 - Date.now());       // countdown is 3 s; finish ~2.2 s after GO
-  const real = (Date.now() - go) / 1000;
-  a.ws.send(JSON.stringify({ t: 'finish', lap: 3, time: 0.001 }));
-  await until(() => a.got.some(m => m.t === 'finish'), 'finish broadcast');
-  const fin = a.got.find(m => m.t === 'finish');
-  assert.equal(fin.pos, 1);
-  assert.ok(Math.abs(fin.time - real) < 0.5, `server-measured time ${fin.time} should match the real ${real.toFixed(2)} s since GO`);
+  await sleep(go + 2200 - Date.now());       // 2.2 s after GO, without having driven anywhere
+  a.ws.send(JSON.stringify({ t: 'finish', lap: 3, ct: 0.001 }));
+  await sleep(600);
+  assert.ok(!b.got.some(m => m.t === 'finish'), 'a fake finish was accepted: ' + JSON.stringify(b.got.filter(m => m.t === 'finish')));
   a.ws.close(); b.ws.close();
 });

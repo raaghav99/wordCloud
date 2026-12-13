@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=24';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=24';
-import { mp, initMP, mpSend, showPanel, mpLeave, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=24';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=25';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=25';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=25';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -13,6 +13,7 @@ const NITRO_MAX = 82;
 const AI_COUNT = 3;
 const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 const AI_PACE = [0.94, 0.9, 0.86];
+const AI_NAMES = ['Blue', 'Yellow', 'Green'];
 const mobile = matchMedia('(pointer: coarse)').matches;
 // Online play needs the Cloudflare server. On a plain static copy (GitHub Pages) the Online buttons send you to the official site.
 const OFFICIAL = 'https://sculta-racer.temp66081.workers.dev/';
@@ -41,6 +42,7 @@ const clamp01 = v => Math.max(0, Math.min(1, v));
 const build = Object.assign({}, DEFAULT_BUILD, store.get('build2', {}));
 for (const k of ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost']) build[k] = clamp01(Number.isFinite(+build[k]) ? +build[k] : DEFAULT_BUILD[k]);
 if (!['manual', 'auto', 'cvt'].includes(build.gearbox)) build.gearbox = DEFAULT_BUILD.gearbox;
+if (!Number.isInteger(build.paint) || build.paint < 0 || build.paint >= PAINTS.length) build.paint = DEFAULT_BUILD.paint;   // old / corrupt save
 const specOf = b => {
   const Cl = (0.15 + 1.6 * b.wing) * (1.15 - 0.45 * b.ride);        // downforce coefficient: wing angle + ground effect (low ride)
   const Cd = 0.9 + 1.7 * b.wing * b.wing + 0.25 * b.ride;          // drag grows with the SQUARE of wing angle, and with ride height
@@ -81,12 +83,16 @@ scene.add(headSpot, headSpot.target);
 initWorld({ scene, sun, hemi, mobile, renderer });
 
 function resize() {
+  // the real visible height (on phones 100vh is taller than the screen while the address bar shows): panels use --vh
+  document.documentElement.style.setProperty('--vh', (window.visualViewport ? visualViewport.height : innerHeight) / 100 + 'px');
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+document.addEventListener('fullscreenchange', () => setTimeout(resize, 50));
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.gbox'))) e.preventDefault(); }, { passive: false });   // the garage list must still scroll
@@ -186,7 +192,9 @@ const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap:
   heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 };
 const ais = [];
 const ghost = { mesh: null, data: null };
-const state = { mode: 'loading', countdown: 0, raceTime: 0, finishAt: 0, paused: false };
+// clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
+// goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
+const state = { mode: 'loading', countdown: 0, raceTime: 0, finishAt: 0, paused: false, clock: 0, goClock: 3, goAt: 0, endsAt: 0 };
 let bounds = { a: 0, b: 1, c: 0, d: 1 };
 
 function gridSlot(k) { // k = 0 pole .. AI_COUNT
@@ -212,10 +220,11 @@ function resetRace(idx = track.idx) {
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
     hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
-  ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0 }); });
-  repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0;
+  ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
+  repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
+  for (const o of remotes.values()) o.touch = 0;
   skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = okGhost(store.get('ghost:' + track.idx, null)); if (ghost.mesh) ghost.mesh.visible = false;
-  state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false;
+  state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
 }
@@ -245,15 +254,18 @@ function tryBurst() {   // double-tap gas = 3 s nitro burst, then a 3 s gap
   player.burstT = BURST_S; flashWarn('⚡ NITRO BURST', 900, false);
 }
 addEventListener('keydown', e => {
-  if (state.paused && e.code !== 'KeyG' && e.code !== 'Escape' && e.code !== 'KeyM') return;   // garage open: only close/mute
+  if (state.paused) {   // garage open: only close / mute
+    startAudio(); if (e.code === 'KeyM') toggleMute();
+    if (e.code === 'KeyG' || e.code === 'Escape') toggleGarage(false);
+    return;
+  }
   if (state.mode === 'menu') { startAudio(); if (e.code === 'KeyM') toggleMute(); return; }   // start menu open: the race has not started
   keys[e.code] = true; startAudio();
   if (e.code === 'KeyM') toggleMute();
   if ((e.code === 'ArrowUp' || e.code === 'KeyW') && !e.repeat) gasTap();
   if (e.code === 'KeyE') shiftReq = 1;
   if (e.code === 'KeyQ') shiftReq = -1;
-  if (e.code === 'KeyG' && !(mp.on && mp.inRace)) toggleGarage(!state.paused);
-  if (e.code === 'Escape' && state.paused) toggleGarage(false);
+  if (e.code === 'KeyG') openGarage();
   if (mp.on) return;   // online: the room decides track and start
   if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') resetRace(+e.code.slice(-1) - 1);
   if (state.mode === 'finished') { if (e.code === 'Enter') resetRace(nextTrack()); if (e.code === 'KeyR') resetRace(track.idx); }
@@ -276,7 +288,7 @@ function setAuto(on) { auto = on; autoBtn.textContent = auto ? '⚡ Auto: on' : 
 autoBtn.addEventListener('click', () => { setAuto(!auto); settings.auto = auto; saveSettings(); startAudio(); });
 autoBtn.addEventListener('pointerdown', e => e.stopPropagation());
 const inp = () => ({
-  gas: keys.ArrowUp || keys.KeyW || touch.gas || auto,
+  gas: keys.ArrowUp || keys.KeyW || touch.gas || (auto && !(keys.ArrowDown || keys.KeyS || touch.brake)),   // auto accelerate lets go while you brake / reverse
   brake: keys.ArrowDown || keys.KeyS || touch.brake,
   left: keys.ArrowLeft || keys.KeyA || touch.left,
   right: keys.ArrowRight || keys.KeyD || touch.right,
@@ -339,7 +351,7 @@ function drawMini() {
   pts.forEach((p, i) => i ? mctx.lineTo(X(p.x), Y(p.z)) : mctx.moveTo(X(p.x), Y(p.z))); mctx.closePath(); mctx.stroke();
   const dot = (x, z, c, r) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(X(x), Y(z), r, 0, 7); mctx.fill(); };
   if (mp.on) { for (const r of remotes.values()) if (r.mesh.visible) dot(r.mesh.position.x, r.mesh.position.z, '#' + PAINTS[r.paint].toString(16).padStart(6, '0'), 7); }
-  else ais.forEach((a, k) => dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7));
+  else ais.forEach((a, k) => { dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7); if (a.finished) { mctx.lineWidth = 2; mctx.strokeStyle = '#fff'; mctx.beginPath(); mctx.arc(X(a.x), Y(a.z), 9, 0, 7); mctx.stroke(); } });
   if (ghost.mesh && ghost.mesh.visible) dot(ghost.mesh.position.x, ghost.mesh.position.z, '#7fdcff', 6);
   dot(player.x, player.z, '#ff3030', 9);
 }
@@ -347,9 +359,7 @@ function drawMini() {
 // ---------- gameplay ----------
 function rank() {
   if (mp.on) return 1 + [...remotes.values()].filter(r => r.racing && (r.finished ? (!player.finished || r.pos < myPos) : (!player.finished && r.prog > player.prog))).length;
-  const all = [{ p: player.prog, me: true }, ...ais.map(a => ({ p: a.prog }))];
-  all.sort((a, b) => b.p - a.p);
-  return all.findIndex(a => a.me) + 1;
+  return standings().findIndex(a => a.me) + 1;
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 
@@ -431,7 +441,7 @@ function stepPlayer(dt) {
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
   const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
-  if (state.mode === 'finished') vf = vf > 0 ? Math.max(0, vf - 55 * dt) : Math.min(0, vf + 20 * dt);   // after the flag: come to a stop, never reverse away
+  if (state.mode === 'finished') vf = vf > 0 ? Math.max(0, vf - 12 * dt) : Math.min(0, vf + 20 * dt);   // after the flag: roll to a stop at the side, never reverse away
   else if (c.brake) vf += (vf > 0 ? (driftBrake ? -8 : -55) : -14) * dt;
   if (vf < -REVERSE_MAX) vf = -REVERSE_MAX;
   vf -= vf * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
@@ -440,7 +450,8 @@ function stepPlayer(dt) {
   if (player.off) vf -= vf * 0.8 * dt;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
   const pull = player.mesh && player.mesh.wheelsOff ? 0.12 * Math.sign(player.mesh.sagX || 1) : 0;   // a missing wheel drags the car to that side
-  const target = (tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0)) + (sp0 > 3 ? pull : 0);
+  let target = (tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0)) + (sp0 > 3 ? pull : 0);
+  if (state.mode === 'finished') target = pullOver(player.x, player.z, player.h, player.idx, player.lat);   // after the flag: off the racing line
   player.steer += (target - player.steer) * Math.min(1, (tilt.on ? 12 : 8) * dt);
   const sp = Math.abs(vf);
   player.lockT = Math.max(0, player.lockT - dt);
@@ -523,14 +534,30 @@ function stepPlayer(dt) {
   }
 }
 
+// steering that takes a finished car to the edge of the road (the side it is nearer to), so it is not parked on the racing line
+function pullOver(x, z, h, idx, lat) {
+  const { pts, nors } = track, k = (idx + 10) % N, side = (lat >= 0 ? 1 : -1) * (HALF_W - 2.2);
+  const tx = pts[k].x + nors[k].x * side, tz = pts[k].z + nors[k].z * side;
+  return Math.max(-1, Math.min(1, angDiff(Math.atan2(-(tz - z), tx - x), h) * 2.5));
+}
 function finish() {
-  state.mode = 'finished'; player.finished = true; state.finishAt = performance.now();
-  if (mp.on && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap }); msg('🏁 Finished!', `Time ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Waiting for the others…`); beep(1200, 0.4); return; }
-  const pos = rank(), prev = store.get('race:' + track.idx, null);
-  let rec = player.newRecord;
-  if (prev == null || state.raceTime < prev) { store.set('race:' + track.idx, state.raceTime); rec = true; }
-  msg(`${ord(pos)} place`, `Total ${fmt(state.raceTime)} · Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${rec ? '<br>🏆 New personal record!' : ''}<br>Enter / tap: race on ${THEMES[nextTrack()].name} · R: retry`, `Next: ${THEMES[nextTrack()].name}`);
+  state.mode = 'finished'; player.finished = true; player.finishT = state.raceTime; state.finishAt = performance.now();
+  if (mp.on && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap, ct: Math.round(state.raceTime * 1000) / 1000 }); msg('🏁 Finished!', `Time ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Waiting for the others…`); beep(1200, 0.4); return; }
+  const prev = store.get('race:' + track.idx, null);
+  player.record = player.newRecord;
+  if (prev == null || state.raceTime < prev) { store.set('race:' + track.idx, state.raceTime); player.record = true; }
+  showLocalResults();
   beep(1200, 0.4);
+}
+// local race: cars that finished, by finish time, then the others by how far they got
+function standings() {
+  const all = [{ me: true, name: 'You', color: '#ff3030', t: player.finished ? player.finishT : null, p: player.prog },
+    ...ais.map((a, k) => ({ name: AI_NAMES[k], color: '#' + AI_COLORS[k].toString(16).padStart(6, '0'), t: a.finished ? a.finishT : null, p: a.prog }))];
+  return all.sort((a, b) => ((a.t == null) !== (b.t == null) ? (a.t == null ? 1 : -1) : a.t != null ? a.t - b.t : b.p - a.p));
+}
+function showLocalResults() {
+  const rows = standings().map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${r.t == null ? '…' : ord(i + 1)}</td><td><i class="dot" style="background:${r.color}"></i>${r.name}</td><td>${r.t == null ? 'racing…' : fmt(r.t)}</td></tr>`).join('');
+  msg(`${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>Enter / tap: race on ${THEMES[nextTrack()].name} · R: retry`, `Next: ${THEMES[nextTrack()].name}`);
 }
 
 // ---------- crash damage: dents + scratches, parts that fly off (mirror, front lip, wing, a whole wheel) ----------
@@ -594,7 +621,7 @@ function damageCar(car, px, pz, power, vx, vz) {
     const m = P.mirrors.filter(x => Math.sign(x.p.z) === Math.sign(side)); if (m.length) flyOff(car, m.map(x => x.o), ...out(0, Math.sign(side)), 4, false);
   }
   if (power > 11 && front > 1.2 && P.lip.length) flyOff(car, P.lip.map(x => x.o), ...out(1, 0), 5, false);        // nose hit: front lip / splitter flies off
-  if (power > 11 && front < -1.2 && P.wing.length) flyOff(car, P.wing.map(x => x.o), ...out(-1, 0), 6, false);    // rear hit: the wing goes
+  if (power > 11 && front < -1.2 && P.wing.length) { flyOff(car, P.wing.map(x => x.o), ...out(-1, 0), 6, false); if (car.kit2) car.kit2.visible = false; }   // rear hit: the wing goes (and its end plates)
   if (power > 16 && car.hits > 30) {   // a big hit on a corner that has taken a beating: the wheel comes off and rolls away
     const w = P.wheels.filter(x => !x.off && Math.sign(x.z) === Math.sign(side) && Math.sign(x.x) === Math.sign(front || 1))[0];
     if (w && P.wheels.filter(x => x.off).length < 2) {
@@ -655,6 +682,14 @@ function carContact(ox, oz, ovx, ovz, mSelf, mOther) {
   return { dvx: -nx * j / mOther, dvz: -nz * j / mOther, cx: nx * co, cz: nz * co, power, nx, nz };
 }
 
+// contact bookkeeping per pair of cars (o = the other car): damage when a contact starts, or on a clearly harder new impact
+// while still touching; o.touch counts down from TOUCH_S after the last frame of contact
+const TOUCH_S = 0.35;
+function newImpact(o, power) {
+  const fresh = !(o.touch > 0) || power > (o.touchP || 0) + 6;
+  o.touchP = fresh ? power : Math.max(o.touchP || 0, power) * 0.98; o.touch = TOUCH_S;
+  return fresh;
+}
 function stepAI(dt) {
   const { pts, tans, nors, spacing } = track;
   const racing = state.mode === 'racing' || state.mode === 'finished';
@@ -667,8 +702,8 @@ function stepAI(dt) {
     a.mistake -= dt; if (a.mistake <= -3 && Math.random() < dt * 0.04) a.mistake = 1.1;
     if (a.mistake > 0) f *= 0.72;
     // overtake / avoid other cars: pick a clear side
-    let targetLat = a.side * 0.9;
-    const others = [{ prog: player.prog, lat: player.lat }, ...ais.filter(o => o !== a)];
+    let targetLat = a.finished ? Math.sign(a.lat || a.side || 1) * (HALF_W - 2.2) : a.side * 0.9;   // finished: pull over to the edge
+    const others = a.finished ? [] : [{ prog: player.prog, lat: player.lat }, ...ais.filter(o => o !== a)];
     for (const o of others) {
       const lon = (o.prog - a.prog) * spacing;
       if (lon > -2 && lon < 11 && Math.abs(o.lat - a.lat) < 3.6) {
@@ -686,12 +721,17 @@ function stepAI(dt) {
     const lim = BARRIER - 1.3;   // guard rail
     if (Math.abs(a.lat) > lim) { a.lat = Math.sign(a.lat) * lim; if (a.vlat * a.lat > 0) a.vlat *= -0.3; a.speed *= Math.exp(-1.5 * dt); }
     const offRoad = Math.abs(a.lat) > HALF_W + 1.4;
-    let want = racing ? AI_PACE[k] * 49 * f * (1 - Math.min(0.35, cur * 0.5)) : 0;
+    let want = racing && !a.finished ? AI_PACE[k] * 49 * f * (1 - Math.min(0.35, cur * 0.5)) : 0;
     if (a.stun > 0) want *= 0.55;
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
     if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
-    a.speed += (want - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : 1.5) * dt);
+    a.speed += (want - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5) * dt);
+    if (a.finished && a.speed < 0.3) a.speed = 0;
     a.prog += a.speed * dt / spacing;
+    if (!a.finished && racing && a.prog >= LAPS * N) {   // crossed the line after its 3rd lap: done, slow down at the side
+      a.finished = true; a.finishT = state.raceClock;
+      if (state.mode === 'finished' && !mp.on) showLocalResults();
+    }
     // segment indices must come from the UPDATED progress, otherwise the car jumps back one segment each time it crosses a sample
     const fr = a.prog - Math.floor(a.prog), s0 = ((Math.floor(a.prog) % N) + N) % N, s1 = (s0 + 1) % N;
     const px = pts[s0].x * (1 - fr) + pts[s1].x * fr, pz = pts[s0].z * (1 - fr) + pts[s1].z * fr;
@@ -706,12 +746,15 @@ function stepAI(dt) {
     for (const m of a.mesh.tails) m.emissiveIntensity = 1 + (braking ? 3 : 0);
     for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night ? 4 : 1.2;
     // contact with the player: a real knock both ways (the player's car counts as heavier, so ramming works and costs little speed)
-    if (racing) {
+    a.touch = Math.max(0, (a.touch || 0) - dt);
+    if (racing && !a.finished && !player.finished) {   // a car that has finished is out of the race: no contact
       const hit = carContact(a.x, a.z, tx * a.speed + nx * a.vlat, tz * a.speed + nz * a.vlat, PLAYER_MASS, 1);
       if (hit) {
         const { dvx, dvz, cx, cz, power } = hit;   // velocity change and position shift for the AI car
-        damageCar(a.mesh, a.x + hit.nx * CAR_R, a.z + hit.nz * CAR_R, power, tx * a.speed, tz * a.speed);
-        damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, power, player.vx, player.vz);
+        if (newImpact(a, power)) {   // one contact = one hit of damage, not one per frame of pushing
+          damageCar(a.mesh, a.x + hit.nx * CAR_R, a.z + hit.nz * CAR_R, power, tx * a.speed, tz * a.speed);
+          damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, power, player.vx, player.vz);
+        }
         a.speed = Math.max(-5, a.speed + dvx * tx + dvz * tz);
         a.vlat += dvx * nx + dvz * nz;
         a.lat += cx * nx + cz * nz; a.prog += (cx * tx + cz * tz) / spacing;
@@ -823,6 +866,7 @@ function updateHud(dt) {
   if (player.overheated) { wt = '🔥 OVERHEATED — nitro off, power down'; wbad = true; }
   else if (player.heat > 0.72 && player.nitroOn) { wt = '⚠ ENGINE TOO HOT'; wbad = true; }
   else if (nowT < warnUntil) { wt = warnTxt; wbad = warnBad; }
+  else if (state.endsAt && mp.inRace && !player.finished) { const left = Math.max(0, Math.ceil((state.endsAt - nowT) / 1000)); wt = `⏱ ${left}s left to finish`; wbad = left <= 10; }
   $warn.textContent = wt; $warn.style.opacity = wt ? 1 : 0; $warn.classList.toggle('bad', wbad);
   $nitro.firstElementChild.style.width = (player.nitro * 100).toFixed(0) + '%';
   $nitro.classList.toggle('low', player.nitro < 0.15);
@@ -830,6 +874,9 @@ function updateHud(dt) {
   else $drift.style.opacity = 0;
   $wheel.style.transform = `rotate(${(-player.steer * 95).toFixed(0)}deg)`;
   const lap = Math.min(player.lap + 1, LAPS), cur = state.mode === 'racing' && player.started ? state.raceTime - player.lapStart : 0;
+  const host = mp.inRace && isHost(); if (endWrap.classList.contains('on') !== host) endWrap.classList.toggle('on', host);
+  if (endArmed && nowT - endArmed > 3000) { endArmed = 0; endBtn.textContent = '⏹ End race'; }
+  const ml = mp.inRace ? '🚪 Leave race' : '🏠 Main menu'; if (menuBtn.textContent !== ml) menuBtn.textContent = ml;
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   $info.innerHTML = `Lap ${lap}/${LAPS}<br>${ord(rank())} of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}<br><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
@@ -837,8 +884,13 @@ function updateHud(dt) {
 }
 
 // ---------- online multiplayer: remote cars + room callbacks (lobby UI + socket live in mp.js) ----------
-let carModel = null, sendAcc = 0, myPos = 99;
-const remotes = new Map();   // id -> { mesh, label, buf: [snapshots], paint, name, prog, lap, racing, finished }
+// Each remote car is drawn from its newest report, PREDICTED forward along its velocity for the time since it was sent
+// (at most EXTRAP_S), and the drawn car follows that prediction smoothly (no freezes when a report is late, no jump when
+// late reports arrive in a burst). Reports carry the sender's own clock (ts); the receiver learns the offset between the
+// clocks from the fastest arrivals, so a report's age is known even when the network delay varies.
+const NET_HZ = 10, EXTRAP_S = 0.4, SNAP_U = 15;
+let carModel = null, myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
+const remotes = new Map();   // id -> { mesh, label, snaps, paint, name, prog, lap, racing, finished, away, r, off, touch }
 function nameTag(text) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
   x.font = 'bold 34px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -852,7 +904,7 @@ function getRemote(r) {
   let o = remotes.get(r.id);
   if (!o && carModel) {
     const mesh = makeCar(carModel, PAINTS[r.paint] ?? PAINTS[1]), label = nameTag(r.name);
-    mesh.add(label); o = { mesh, label, buf: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false };
+    mesh.add(label); o = { mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
     remotes.set(r.id, o);
   }
   if (o && r.paint != null && (r.paint | 0) !== o.paint && PAINTS[r.paint | 0] != null) {   // they picked another colour in the lobby
@@ -860,34 +912,85 @@ function getRemote(r) {
   }
   return o;
 }
+// free the GPU memory of a car: its own (cloned) materials, the name tag texture and any dented copy of the bodywork
+function disposeCar(car) {
+  car.traverse(o => {
+    for (const m of [].concat(o.material || [])) { if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); }
+    if (o.userData.origGeo) o.geometry.dispose();   // the dent copy; the original geometry is shared with the model
+  });
+}
 function dropRemote(id) {
   const o = remotes.get(id); if (!o) return;
-  scene.remove(o.mesh); o.label.material.map.dispose(); o.label.material.dispose(); remotes.delete(id);
+  scene.remove(o.mesh); disposeCar(o.mesh); remotes.delete(id);
 }
 function sendState(force) {
   if (!force && state.mode !== 'racing' && state.mode !== 'finished') return;
-  mpSend({ t: 'state', x: player.x, z: player.z, h: player.h, vf: player.vf, st: player.steer, pg: player.prog, lap: player.lap, n: player.nitroOn });
+  const p = player, f = (p.braking ? 1 : 0) | (p.drifting || (p.slip > 4.5 && Math.abs(p.vf) > 14) ? 2 : 0) | (p.off ? 4 : 0) | (p.finished ? 8 : 0);
+  mpSend({ t: 'state', x: p.x, z: p.z, h: p.h, vf: p.vf, st: p.steer, pg: p.prog, lap: p.lap, n: p.nitroOn ? 1 : 0,
+    f, vl: p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), ts: Math.round(performance.now()) });
+}
+// reports go out from a timer, not from the frame loop: steady 10/s whatever the frame rate, and still going in a
+// background tab (where animation frames stop: the timer then also keeps the car simulated)
+function netStart() { clearInterval(netT); netT = setInterval(netTick, 1000 / NET_HZ); }
+function netStop() { clearInterval(netT); netT = null; }
+function netTick() {
+  if (!mp.inRace) return;
+  const now = performance.now();
+  if (now - lastFrameAt > 250 && state.mode !== 'loading') {
+    let left = Math.min(1, (now - lastSimAt) / 1000); lastSimAt = now;
+    while (left > 1e-6) { const h = Math.min(0.05, left); simulate(h, now); left -= h; }
+  }
+  sendState();
 }
 const lerpAng = (a, b, f) => a + angDiff(b, a) * f;
-// draw every remote car ~120 ms in the past, interpolated between the two snapshots around that time (smooth at 10 updates/s)
+// where a remote car is now, predicted from its newest report
+function remoteTarget(o, now) {
+  const b = o.snaps, s = b[b.length - 1], p = b.length > 1 ? b[b.length - 2] : null;
+  const age = Math.max(0, (now - s.T) / 1000), moving = age <= EXTRAP_S && !o.away, e = Math.min(age, EXTRAP_S);
+  const vx = Math.cos(s.h) * s.vf + Math.sin(s.h) * s.vl, vz = -Math.sin(s.h) * s.vf + Math.cos(s.h) * s.vl;
+  const w = p && s.T - p.T > 20 ? Math.max(-3, Math.min(3, angDiff(s.h, p.h) / ((s.T - p.T) / 1000))) : 0;
+  return { x: s.x + vx * e, z: s.z + vz * e, h: s.h + w * e, vx: moving ? vx : 0, vz: moving ? vz : 0, vf: moving ? s.vf : 0, moving, s };
+}
 function stepRemotes(dt) {
-  const now = performance.now(), rt = now - 120;
+  const now = performance.now(), night = track.theme.night;
   for (const o of remotes.values()) {
-    const b = o.buf; if (!b.length) { o.mesh.visible = false; continue; }
-    while (b.length > 2 && b[1].t <= rt) b.shift();
-    let x, z, h, vf, st;
-    if (b.length >= 2 && b[0].t <= rt) { const f = Math.min(1, (rt - b[0].t) / Math.max(1, b[1].t - b[0].t)); x = b[0].x + (b[1].x - b[0].x) * f; z = b[0].z + (b[1].z - b[0].z) * f; h = lerpAng(b[0].h, b[1].h, f); vf = b[1].vf; st = b[1].st; }
-    else { const s0 = b[b.length - 1]; x = s0.x; z = s0.z; h = s0.h; vf = s0.vf; st = s0.st; }
-    o.mesh.visible = o.racing; o.mesh.position.set(x, 0, z); o.mesh.rotation.y = h;
-    spinCar(o.mesh, vf, st, dt);
-    for (const m of o.mesh.heads) m.emissiveIntensity = track.theme.night ? 4 : 1.2;
-    if (b[b.length - 1].n && Math.random() < 0.7) { const fx = Math.cos(h), fz = -Math.sin(h); emit(flame, x - fx * 2.35, 0.32, z - fz * 2.35, -fx * 12, Math.random(), -fz * 12, 0.25, 1.3, 1.2); }
-    // bump: you are pushed out of another car (each player resolves their own car, like with the AI cars)
-    if (o.racing && (state.mode === 'racing' || state.mode === 'finished')) {
-      // their velocity from the last two snapshots; same weight for both players (their own game knocks their car the same way)
-      const p = b[b.length - 1], q = b.length > 1 ? b[b.length - 2] : p, gap = Math.max(0.05, (p.t - q.t) / 1000);
-      const hit = carContact(x, z, (p.x - q.x) / gap, (p.z - q.z) / gap, 1, 1);
-      if (hit) { damageCar(o.mesh, x + hit.nx * CAR_R, z + hit.nz * CAR_R, hit.power, (p.x - q.x) / gap, (p.z - q.z) / gap); damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, hit.power, player.vx, player.vz); }
+    if (!o.snaps.length) { o.mesh.visible = false; continue; }
+    const g = remoteTarget(o, now), s = g.s, car = o.mesh;
+    let r = o.r;
+    if (!r) r = o.r = { x: g.x, z: g.z, h: g.h };
+    else {   // move with the predicted velocity, and ease out the difference to the prediction (snap only when far off)
+      r.x += g.vx * dt; r.z += g.vz * dt;
+      const ex = g.x - r.x, ez = g.z - r.z;
+      if (Math.hypot(ex, ez) > SNAP_U) { r.x = g.x; r.z = g.z; r.h = g.h; }
+      else { const k = Math.min(1, 5 * dt); r.x += ex * k; r.z += ez * k; r.h = lerpAng(r.h, g.h, Math.min(1, 10 * dt)); }
+    }
+    car.visible = o.racing; car.position.set(r.x, 0, r.z); car.rotation.y = r.h;
+    spinCar(car, g.vf, s.st, dt);
+    // body motion like your own car: lean into the corner, pitch under acceleration / braking, a little road rumble
+    o.av += ((g.vf - o.lvf) / Math.max(dt, 1e-3) - o.av) * Math.min(1, 6 * dt); o.lvf = g.vf;
+    const sp = Math.abs(g.vf), drift = g.moving && (s.f & 2) && sp > 14, off = g.moving && (s.f & 4);
+    const roll = Math.max(-1, Math.min(1, s.st * Math.min(1, sp / 30))) * 0.07 + (drift ? Math.sign(s.st) * 0.05 : 0);
+    const pitch = Math.max(-0.05, Math.min(0.05, o.av * 0.0016)) + (g.moving && s.n ? 0.03 : 0);
+    car.roll += (roll - car.roll) * Math.min(1, 7 * dt); car.pitch += (pitch - car.pitch) * Math.min(1, 7 * dt);
+    car.inner.rotation.x = car.roll; car.inner.rotation.z = car.pitch;
+    const rumble = (off ? 0.07 : 0.012) * Math.min(1, sp / 25);
+    car.inner.position.y = Math.sin(simT * 38 + r.x) * rumble + Math.sin(simT * 11) * rumble * 0.6;
+    for (const m of car.tails) m.emissiveIntensity = 1 + (g.moving && (s.f & 1) ? 3 : 0);
+    for (const m of car.heads) m.emissiveIntensity = night ? 4 : 1.2;
+    const fx = Math.cos(r.h), fz = -Math.sin(r.h), sx = Math.sin(r.h), sz = Math.cos(r.h);
+    if (car.visible && g.moving && s.n && Math.random() < 0.7) emit(flame, r.x - fx * 2.35, 0.32, r.z - fz * 2.35, -fx * 12, Math.random(), -fz * 12, 0.25, 1.3, 1.2);
+    if (car.visible && (drift || (off && sp > 8))) for (const wx of [-1, 1]) {
+      const px = r.x - fx * 1.3 + sx * wx * 0.95, pz = r.z - fz * 1.3 + sz * wx * 0.95;
+      if (Math.random() < 0.6) emit(smoke, px, 0.25, pz, (Math.random() - 0.5) * 2 - fx * 2, 0.8 + Math.random(), (Math.random() - 0.5) * 2 - fz * 2, 0.8, 1.4, off ? 2.5 : 3.6);
+      if (drift && !off) addSkid(px, pz, r.h);
+    }
+    // contact: you are pushed out of another car (each player resolves their own car, like with the AI cars). The other
+    // car's velocity is the one it REPORTED, so the knock does not depend on network jitter, and both screens agree.
+    o.touch = Math.max(0, o.touch - dt);
+    const done = o.finished || (s.f & 8);
+    if (o.racing && !done && !o.away && !player.finished && (state.mode === 'racing' || state.mode === 'finished')) {
+      const hit = carContact(g.x, g.z, g.vx, g.vz, 1, 1);   // against where the car really is (predicted), not the eased drawing
+      if (hit && newImpact(o, hit.power)) { damageCar(car, r.x + hit.nx * CAR_R, r.z + hit.nz * CAR_R, hit.power, g.vx, g.vz); damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, hit.power, player.vx, player.vz); }
     }
   }
 }
@@ -912,16 +1015,29 @@ const mpApi = {
   start(m) {
     if (state.paused) toggleGarage(false);
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
-    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) { o.buf = []; o.racing = true; o.finished = false; o.prog = 0; o.lap = 0; } }
+    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0 }); }
     for (const o of remotes.values()) repairCar(o.mesh);
-    resetRace(m.track); state.countdown = m.in / 1000; sendAcc = 0; myPos = 99;
-    for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.buf = [{ t: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, st: 0, n: 0 }]; o.prog = g.prog; } }
+    resetRace(m.track); state.goAt = performance.now() + m.in; state.countdown = m.in / 1000; myPos = 99;
+    const now = performance.now();
+    for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.snaps = [{ T: now - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }]; o.prog = g.prog; } }
+    netStart();
   },
   states(list) {
     const t = performance.now();
-    for (const [id, x, z, h, vf, st, pg, lap, n] of list) {
+    for (const [id, x, z, h, vf, st, pg, lap, n, f = 0, vl = 0, ts = null] of list) {
       if (id === mp.id) continue; const o = remotes.get(id); if (!o) continue;
-      o.buf.push({ t, x, z, h, vf, st, n }); if (o.buf.length > 12) o.buf.shift(); o.prog = pg; o.lap = lap;
+      let T = t;   // when the report was sent, on our clock: arrival minus (network delay - the fastest delay seen)
+      if (Number.isFinite(ts)) {
+        const d = t - ts;
+        o.off = o.off == null || d < o.off || d > o.off + 3000 ? d : Math.min(d, o.off + 0.05 * (t - (o.lastArr || t)));   // slowly forget an old fastest
+        T = ts + o.off;
+      }
+      o.lastArr = t; o.away = false;
+      const last = o.snaps[o.snaps.length - 1];
+      if (last && last.grid) { o.snaps = []; o.r = null; }   // its first real report: draw it there at once
+      else if (last && T < last.T) continue;                // older than what we have
+      o.snaps.push({ T, x, z, h, vf, st, n, f: f | 0, vl: vl || 0 }); if (o.snaps.length > 8) o.snaps.shift();
+      o.prog = pg; o.lap = lap;
     }
   },
   finished(m) {
@@ -929,7 +1045,9 @@ const mpApi = {
     const o = remotes.get(m.id); if (o) { o.finished = true; o.pos = m.pos; }
     flashWarn(`🏁 ${racerName(m.id)} finished ${mpOrd(m.pos)}`, 2200, false);
   },
+  deadline(ms) { state.endsAt = performance.now() + ms; },
   results(list) {
+    netStop(); state.endsAt = 0;
     const rows = list.map((r, i) => `<tr class="${r.id === mp.id ? 'me' : ''}"><td>${r.dnf ? '—' : mpOrd(i + 1)}</td><td>${mpEsc(r.name)}</td><td>${mpTime(r.time)}${r.left ? ' (left)' : ''}</td></tr>`).join('');
     msg('🏆 Results', `<table class="rtable">${rows}</table>${isHost() ? '<br>Pick the next track and start from the 🌐 Online panel' : '<br>Waiting for the host to start the next race'}`);
     if (state.mode !== 'finished') state.mode = 'lobby';
@@ -937,43 +1055,62 @@ const mpApi = {
     setTimeout(() => { if (mp.on && !mp.inRace) { showPanel(true); msg(''); state.mode = 'lobby'; } }, 4000);
   },
   gone(id) { dropRemote(id); },
-  left() { for (const id of [...remotes.keys()]) dropRemote(id); applyBuildVisuals(); openMenu(); },   // left the room: back to the start menu
+  away(id) { const o = remotes.get(id); if (o) o.away = true; },   // dropped mid-race: drawn stopped until it reconnects
+  connection(ok) { if (ok) flashWarn('📶 Reconnected', 1500, false); else flashWarn('📶 Connection lost — reconnecting…', 30000, true); },
+  raceOver() {   // reconnected after the race ended: the lobby (with the results) is shown
+    netStop(); state.endsAt = 0; state.mode = 'lobby';
+    for (const o of remotes.values()) o.racing = false;
+    msg('Race over', 'It ended while you were disconnected'); showPanel(true);
+  },
+  left() { netStop(); state.endsAt = 0; for (const id of [...remotes.keys()]) dropRemote(id); applyBuildVisuals(); openMenu(); },   // left the room: back to the start menu
   closed() { if (!mp.on && state.mode === 'menu') openMenu(); },   // online panel closed without joining a room → back to the start menu
   pick(i) { build.paint = i; saveBuild(); },                       // colour picked in the room: also becomes your garage colour
-  garage() { showPanel(false); toggleGarage(true); },
+  garage() { garageFrom = 'panel'; showPanel(false); toggleGarage(true); },
   paintCount: PAINTS.length,
 };
 
-// ---------- main loop (with adaptive resolution for slow phones) ----------
-let last = performance.now(), fpsAcc = 0, fpsN = 0;
+// ---------- main loop: fixed physics steps of at most 50 ms (several per slow frame), adaptive resolution ----------
+let lastSimAt = performance.now(), lastFrameAt = performance.now(), fpsAcc = 0, fpsN = 0;
+// one physics step: countdown, race clock, your car, the AI cars
+function simulate(dt, now) {
+  state.clock += dt;
+  if (state.mode === 'countdown') {
+    const prev = Math.ceil(state.countdown);
+    state.countdown = Math.max(0, mp.inRace ? (state.goAt - now) / 1000 : state.goClock - state.clock);   // online: real time, like the room
+    const c = Math.ceil(state.countdown);
+    if (c !== prev) beep(c > 0 ? 440 : 880);
+    if (state.countdown <= 0) {
+      state.mode = 'racing'; state.raceClock = state.raceTime = Math.max(0, mp.inRace ? (now - state.goAt) / 1000 : state.clock - state.goClock);
+      msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900);
+    } else msg(String(c), (mobile ? 'Hold ▲ to go · DRIFT to slide · NOS = nitro · tap 🎮 Tilt to steer with your phone' : 'Arrows / WASD drive · Space = drift · Shift = nitro · M = mute') + `<br>${track.theme.name}`);
+  } else if (state.mode === 'racing' || state.mode === 'finished') {
+    state.raceClock = mp.inRace ? Math.max(state.raceClock || 0, (now - state.goAt) / 1000) : (state.raceClock || 0) + dt;
+    if (state.mode === 'racing') state.raceTime = state.raceClock;
+  }
+  stepPlayer(dt);
+  if (player.kick) { const d = player.kick * Math.min(1, 7 * dt); player.h += d; player.kick -= d; }   // yaw jolt from a crash
+  if (!mp.on && !mp.inRace) stepAI(dt);
+}
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
-  if (state.mode === 'loading' || state.paused) { if (state.paused) updateAudio(0.14, 0, 0, false, false, dt, 0); renderer.render(scene, camera); return; }
+  if (state.mode === 'loading' || state.paused) { if (state.paused) updateAudio(0.14, 0, 0, false, false, raw, 0); renderer.render(scene, camera); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
     else if (avg < 0.0185 && pr < basePR) { pr = Math.min(basePR, pr + 0.1); resize(); }
   }
-  if (state.mode === 'lobby' || state.mode === 'menu') { /* start menu, or online waiting in the room: the car just sits on the grid */ }
-  else if (state.mode === 'countdown') {
-    const prev = Math.ceil(state.countdown);
-    state.countdown -= dt;
-    const c = Math.ceil(state.countdown);
-    if (c !== prev) beep(c > 0 ? 440 : 880);
-    if (state.countdown <= 0) { state.mode = 'racing'; msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900); }
-    else if (state.mode === 'countdown') msg(String(c), (mobile ? 'Hold ▲ to go · DRIFT to slide · NOS = nitro · tap 🎮 Tilt to steer with your phone' : 'Arrows / WASD drive · Space = drift · Shift = nitro · M = mute') + `<br>${track.theme.name}`);
-  } else if (state.mode === 'racing') state.raceTime += dt;
-  stepPlayer(dt);
-  if (player.kick) { const d = player.kick * Math.min(1, 7 * dt); player.h += d; player.kick -= d; }   // yaw jolt from a crash
-  if (mp.on) { stepRemotes(dt); if (mp.inRace) { sendAcc += dt; if (sendAcc >= 0.1) { sendAcc = 0; sendState(); } } } else stepAI(dt);
+  // a slow frame runs several steps, so the game keeps real time down to 4 fps (a longer stall, e.g. a background tab, is skipped)
+  const total = Math.min(0.25, raw), steps = Math.max(1, Math.ceil(total / 0.05 - 1e-6)), h = total / steps;
+  for (let k = 0; k < steps; k++) simulate(h, now);
+  if (mp.on || mp.inRace) stepRemotes(total);
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
-  animatePlayer(dt);
+  animatePlayer(total);
   updateGhost();
-  updPool(smoke, dt); updPool(flame, dt); updPool(spark, dt); stepDebris(dt);
-  updateCamera(dt); updateWorld(dt, camera, simT); updateHud(dt); drawMini();
+  updPool(smoke, total); updPool(flame, total); updPool(spark, total); stepDebris(total);
+  updateCamera(total); updateWorld(total, camera, simT); updateHud(total); drawMini();
   renderer.render(scene, camera);
 }
 
@@ -1047,19 +1184,43 @@ function toggleGarage(open) {
   if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; }
   else if (state.paused) {
     $garage.style.display = 'none'; state.paused = false; applyBuildVisuals();
-    if (!mp.on) resetRace(track.idx);
-    else if (!mp.inRace) { mpSend({ t: 'paint', paint: build.paint }); paintMine(); showPanel(true); }
+    const from = garageFrom; garageFrom = null;
+    if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint }); paintMine(); showPanel(true); }
+    else if (from === 'panel' && !mp.on) showPanel(true);   // opened from the online panel before joining a room: back to it
+    else if (!mp.on) resetRace(track.idx);
   }
 }
+// the garage pauses the game: never during an online race (your car would freeze for everyone, and you could re-tune mid-race)
+function openGarage() {
+  if (mp.inRace) { flashWarn('🔧 The garage is closed during an online race', 1800, true); return; }
+  toggleGarage(!state.paused);
+}
 const garageBtn = document.createElement('button'); garageBtn.textContent = '🔧 Garage'; garageBtn.dataset.garage = 1;
-garageBtn.addEventListener('pointerdown', e => e.stopPropagation()); garageBtn.addEventListener('click', () => { startAudio(); toggleGarage(true); garageBtn.blur(); });
+garageBtn.addEventListener('pointerdown', e => e.stopPropagation()); garageBtn.addEventListener('click', () => { startAudio(); garageBtn.blur(); if (!state.paused) openGarage(); });
 document.getElementById('tracks').appendChild(garageBtn);
 const onlineBtn = document.createElement('button'); onlineBtn.textContent = '🌐 Online'; onlineBtn.id = 'onlinebtn';
 onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { if (staticHost) return goOfficial(); startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
 document.getElementById('tracks').appendChild(onlineBtn);
 const menuBtn = document.createElement('button'); menuBtn.textContent = '🏠 Main menu'; menuBtn.id = 'menubtn';
-menuBtn.addEventListener('pointerdown', e => e.stopPropagation()); menuBtn.addEventListener('click', () => { menuBtn.blur(); if (mp.on && mp.inRace) return; if (mp.on) mpLeave(); openMenu(); });
+menuBtn.addEventListener('pointerdown', e => e.stopPropagation()); menuBtn.addEventListener('click', () => {
+  menuBtn.blur();
+  if (mp.inRace) {   // leaving a running online race: tap twice (a slip of the finger should not throw you out)
+    if (performance.now() - leaveArmed > 3000) { leaveArmed = performance.now(); flashWarn('🚪 Tap "Leave race" again to leave', 3000, true); setTimeout(() => setHamb(true), 0); return; }
+    leaveArmed = 0;
+  }
+  if (mp.on || mp.inRace) mpLeave(); else openMenu();
+});
 document.getElementById('tracks').appendChild(menuBtn);
+// host only, during an online race: end it for everyone (someone is stuck or gone); tap twice
+const endWrap = document.createElement('div'); endWrap.id = 'endrace';
+const endBtn = document.createElement('button'); endBtn.type = 'button'; endBtn.textContent = '⏹ End race'; endWrap.appendChild(endBtn);
+endBtn.addEventListener('pointerdown', e => e.stopPropagation());
+endBtn.addEventListener('click', () => {
+  endBtn.blur();
+  if (performance.now() - endArmed > 3000) { endArmed = performance.now(); endBtn.textContent = '⏹ End race? Tap again'; return; }
+  endArmed = 0; endBtn.textContent = '⏹ End race'; mpAbort();
+});
+document.body.appendChild(endWrap);
 
 // ---------- start menu: Local / Online → Settings (tilt, auto accelerate) → Play ----------
 const $menu = document.getElementById('menu'), $m = id => document.getElementById(id);
@@ -1082,6 +1243,9 @@ function openMenu(page = 'home') {
 }
 function closeMenu() { document.body.classList.remove('menu'); $menu.style.display = 'none'; }
 async function play() {
+  // phones: full screen + landscape, so the browser's address bar does not cover the game (needs this tap; may be refused)
+  const el = document.documentElement;
+  if (mobile && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
   startAudio(); closeMenu();
   setAuto(!!settings.auto);
   if (mobile && settings.tilt && !tilt.on) await setTilt(true); else if (!settings.tilt && tilt.on) await setTilt(false);

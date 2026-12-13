@@ -1,28 +1,47 @@
-# Known multiplayer bugs
+# Bugs
 
-Found by reading the online-multiplayer code (`game.js`, `mp.js`, `server/room.js`) and measuring it with the tests in `tests/mp-*.test.mjs`. The test name starts with the bug ID. Each test asserts the correct behaviour and is marked `KNOWN BUG`: it runs and prints its failure, but does not fail `npm test`. When a bug is fixed, its test passes: remove the marker and delete the row. `grep -rn "KNOWN BUG" tests/` lists them.
+All bugs below are **fixed**. Each has a regression test whose name starts with its ID (`grep -rn "MP-09" tests/`).
+Run the multiplayer ones (about 1 min): `node --test tests/mp-server.test.mjs tests/mp-client.test.mjs tests/fixes.test.mjs tests/multiplayer.test.mjs`
+(`tests/multiplayer.test.mjs` needs `npm install` for wrangler; it runs the real server).
 
-Run only these (about 20 s): `node --test tests/mp-server.test.mjs tests/mp-client.test.mjs`
+When a new bug is found: add a row, and a test that asserts the correct behaviour marked `{ todo: 'KNOWN BUG <ID>: ...' }`
+(it runs and prints its failure but does not fail `npm test`); remove the marker when it is fixed.
 
-| ID | Severity | Where | What goes wrong | Test |
-| --- | --- | --- | --- | --- |
-| MP-01 | High | `game.js:874-880` | The opponent is drawn 120 ms in the past. Once its newest snapshot is older than that, it is held still (no prediction), then jumps when the next one lands. | `mp-client` MP-01 |
-| MP-02 | High | `game.js:879, 921-924` | Snapshots are timed by when they arrive, not when they were sent. A burst of late packets snaps the car forward. | `mp-client` MP-02 |
-| MP-03 | High | `server/room.js:127`, `game.js:882, 884` | The server re-sends a silent car's last state on every tick, so the car shows zero-motion frames. A silent car keeps spinning its wheels and its nitro flame. | `mp-server` MP-03, `mp-client` MP-03 |
-| MP-04 | High | `game.js:970` | Reports go out at about 9 Hz at 60 fps: `sendAcc = 0` throws away the remainder of each 100 ms. | `mp-client` MP-04 |
-| MP-05 | High | `game.js:949-951, 970` | Reports are sent from the render loop. In a background tab the loop stops, so the car freezes for everyone else. | `mp-client` MP-05 |
-| MP-06 | High | `game.js:874`, `server/room.js:124-127` | Opponents are drawn about 170 ms behind real time (measured, 50 ms one-way). The server's 100 ms tick adds about 50 ms on average, so on a real connection it is nearer 250-300 ms (simulated). | `mp-client` MP-06, `mp-server` MP-06 |
-| MP-07 | Medium | `game.js:743-761` vs `881-884` | Opponent bodies never lean, pitch or bounce. Only your own car runs `animatePlayer`. | `mp-client` MP-07 |
-| MP-08 | Medium | `game.js:869` | Reports carry no braking or drift flags, so opponents show no brake lights and no drift smoke. | `mp-client` MP-08 |
-| MP-09 | High | `server/room.js:9, 111-112, 126` | A racer who stays connected without finishing (for example a backgrounded tab) keeps the race open until the 15-minute cap. | `mp-server` MP-09 |
-| MP-10 | Medium | `game.js:951, 962, 967` | The countdown and race clock use dt capped at 50 ms, so on slow devices they run slow compared with the server. | `mp-client` MP-10 |
-| MP-11 | Medium | `game.js:888-889` | A bump's speed is estimated from arrival gaps, so its strength depends on network jitter. | `mp-client` MP-11 |
-| MP-12 | Medium | `game.js:886-891, 638-656` | Each screen resolves a bump against its own delayed view of the other car, so the two screens can disagree on the result. | `mp-client` MP-12 |
-| MP-13 | Medium | `game.js:886-890, 584-606` | Contact damage is applied on every frame of contact: a parked car took 29 hits for one contact. | `mp-client` MP-13 |
-| MP-14 | Medium | `server/room.js:88, 100-101` | The finish time counts the time the message spent in transit, and results are ordered by arrival. | `mp-server` MP-14 |
-| MP-15 | Medium | `server/room.js:107`, `mp.js` | The host cannot end a stuck race. The server accepts `abort`, but there is no control for it and no client sends it. | `mp-client` MP-15 |
-| MP-16 | Medium | `mp.js:54-58`, `game.js:940` | A dropped socket sends you to the menu and out of the race. There is no reconnect. | `mp-client` MP-16 |
-| MP-17 | Low | `game.js:863-866`, `172`, `565` | Removing an opponent frees only its name tag. Its car materials and cloned geometry leak (1 of 31 materials disposed). | `mp-client` MP-17 |
-| MP-18 | Low | `server/room.js:127` | Each player is sent their own car state back. | `mp-server` MP-18 |
+## Multiplayer (found by reading `game.js`, `mp.js`, `server/room.js`)
 
-Test choices to confirm: MP-14 assumes the finish message carries the client's own crossing time as `ct`. MP-01 uses a 20-160 ms one-way latency profile (a bad phone connection), and MP-02 holds every sixth snapshot for 300 ms so the next ones arrive as a burst.
+| ID | Was | Fix |
+| --- | --- | --- |
+| MP-01 | An opponent was drawn 120 ms in the past and held still when its newest report was older than that, then jumped. | Remote cars are **predicted** forward from their newest report along its velocity (up to 0.4 s), and the drawn car eases toward the prediction. |
+| MP-02 | Reports were timed by arrival, so a burst of late reports snapped the car forward. | Reports carry the sender's clock (`ts`); the receiver learns the clock offset from the fastest arrivals, so a report's age is known. Without `ts`, the easing spreads the correction. |
+| MP-03 | The server re-sent a silent car's last state every tick; a silent car kept spinning its wheels and nitro flame. | The server relays each report once. A car with no report for 0.4 s is drawn stopped (no wheel spin, no flames). |
+| MP-04 | About 9 reports a second at 60 fps (`sendAcc = 0` dropped the remainder). | Reports are sent from a 10 Hz timer, not from the frame loop. |
+| MP-05 | Reports stopped in a background tab (no animation frames). | The timer keeps sending, and also keeps simulating your car when frames stop. |
+| MP-06 | Opponents drawn ~170-300 ms behind real time (120 ms buffer + 100 ms server tick). | Prediction draws them at about the network delay; the server relays at once instead of on its tick. |
+| MP-07 | Opponents never leaned, pitched or bounced. | Remote cars get the same body motion as yours (lean, pitch, road rumble). |
+| MP-08 | Reports had no brake / drift / off-road flags. | Reports carry `f` (brake, drift, off-road, finished) and `vl` (sideways speed): brake lights, tyre smoke, skid marks and dust on opponents. |
+| MP-09 | One racer who never finished kept the race open for 15 minutes. | 30 s after the first finish the race ends; everyone sees a "⏱ Ns left to finish" countdown. |
+| MP-10 | Countdown and race clock ran slow on slow devices (dt capped at 50 ms). | Slow frames run several physics steps (real time down to 4 fps); an online race clock follows real time from GO, like the server's. |
+| MP-11 | Bump strength depended on network jitter (speed estimated from arrival gaps). | The other car's velocity is the one it reported. |
+| MP-12 | The two screens disagreed on a bump. | Contact uses the reported velocity and the predicted (not eased) position; a car's first report is placed at once. |
+| MP-13 | Contact damage was applied on every frame of a contact (29 hits for one). | One hit per contact (or a clearly harder new impact). Also for the AI cars. |
+| MP-14 | The finish time counted the time the message spent in the network; results ordered by arrival. | The finish carries the racer's own crossing time (`ct`, time since their GO); the room uses it when it is within 2 s of its own clock, and sorts results by time. |
+| MP-15 | The host could not end a stuck race. | Host-only "⏹ End race" button during an online race (two taps). |
+| MP-16 | A dropped connection threw you out of the race. | The client reconnects (about 25 s of retries) with a seat key from `welcome` and keeps racing; the room keeps a dropped racer's seat for 20 s. "📶 Reconnecting…" is shown. |
+| MP-17 | A leaving opponent's car materials leaked. | All its materials, the name-tag texture and dented geometry copies are disposed. |
+| MP-18 | Each player was sent their own state back. | The relay skips the sender. |
+| N1 | **Fake win:** the room accepted "finish, lap 3" at any time, even before GO (time 0). | The room checks every report (no progress faster than the fastest car, no teleports) and accepts a finish only after it has seen 3 laps of driving. |
+| N2 | Impossible positions / speeds / progress were relayed to everyone. | Such reports are dropped (see N1). |
+| N3 | The ☰ Garage paused an online race: your car froze for everyone and you could re-tune mid-race. | The garage is closed during an online race (message shown). |
+| N4 | No way to leave a running online race (☰ Main menu did nothing). | ☰ "🚪 Leave race" (two taps); the room is told it was on purpose (`bye`), so it does not wait for you. |
+| N5 | Finished cars stopped on the racing line and still collided with cars still racing. | A finished car rolls to a stop at the edge of the road and has no contact (online, and you vs the AI). |
+| N6 | Garage opened from the online panel before joining a room started a local race vs the AI. | Closing it goes back to the online panel. |
+
+## Single player / phone
+
+| Was | Fix |
+| --- | --- |
+| AI cars kept racing after their 3 laps and never showed as finished. | AI cars finish after 3 laps (time recorded), pull over and stop; they count ahead of you in the position, appear in the results table with their times (it updates as they finish), and get a white ring on the minimap. |
+| On phones the panels (start menu, settings, online) were cut off at the top until the race started: 92vh is taller than the screen while the address bar shows. | Panels use the real visible height (`--vh` from `visualViewport`), stay inside the screen and scroll; compact layout on short screens; Play goes full screen (landscape) on phones. |
+| A corrupt saved paint turned the car black. | Validated on load. |
+| Race-kit end plates stayed in the air after the wing was knocked off. | They go with the wing. |
+| With Auto accelerate on, reversing was capped at ~9 km/h. | Auto lets go of the throttle while you brake. |
