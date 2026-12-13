@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Builds assets/car.glb for the game: the textured body of an AI-made race car + the procedural wheels of tools/wheels.sculta.
 
-  python3 tools/make-car.py --body car-body.glb --wheels wheels.glb --out assets/car.glb
+  python3 tools/make-car.py --spec tools/cars/racer.json --body car-body.glb --out assets/car.glb
+
+  --spec   : the numbers of this car (tools/cars/<car>.json): where its wheels are on the body, its scale, the wheel sizes
 
   car-body.glb : any single-mesh textured GLB of a car (here: made with hitem3d, reduced to ~37k triangles). Its nose must point
                  to +z, the lateral axis is x, up is y (checked by the numbers in BODY below).
-  wheels.glb   : npx sculta-3d eval --strict --scene --out wheels.glb < tools/wheels.sculta   (nodes w1..w4, r1..r4, d1..d4)
+  wheels       : built from tools/wheels.sculta (a template: the numbers come from the spec) with npx sculta-3d; nodes w1..w4, r1..r4, d1..d4
   The fused wheels of the body are cut out (a cylinder around each axle) and replaced by the real, spinning wheels.
 Needs: numpy, scipy (not used here), pillow with WebP.
 """
-import argparse, io, json, struct, sys
+import argparse, io, json, os, struct, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image
 
@@ -17,7 +19,18 @@ CT = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.u
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 
 # --- measured on the AI body (model units; the car is 1.0 long) ---
-BODY = dict(front_z=0.278, rear_z=-0.318, hub_y=-0.048, cut_r=0.0865, cut_x=0.125, ground_y=-0.128, scale=4.68)
+BODY = dict(front_z=0.278, rear_z=-0.318, hub_y=-0.048, cut_r=0.0865, cut_x=0.125, ground_y=-0.128, scale=4.68)   # defaults = tools/cars/racer.json; load_spec() replaces them
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+def load_spec(path):
+    spec = json.load(open(path)); BODY.update({k: spec[k] for k in ('front_z', 'rear_z', 'hub_y', 'cut_r', 'cut_x', 'ground_y', 'scale')}); return spec
+
+def build_wheels(spec, out):   # fills the numbers into tools/wheels.sculta and runs Sculta
+    w = spec['wheel']; R, W = w['radius'], w['width']
+    tok = {'@HB@': w['half_base'], '@TR@': w['track'], '@R@': R, '@W@': W, '@RR@': round(R * 0.73, 3), '@RI@': round(R * 0.57, 3), '@RW@': round(W + 0.03, 3), '@HW@': round(W + 0.05, 3), '@SP@': round(R * 1.35, 3), '@DW@': round(max(0.2, W - 0.12), 3)}
+    text = open(os.path.join(HERE, 'wheels.sculta')).read()
+    for k, v in tok.items(): text = text.replace(k, str(v))
+    subprocess.run(['npx', '-y', 'sculta-3d', 'eval', '--strict', '--scene', '--out', out], input=text.encode(), check=True, capture_output=True)
 
 def read_glb(path):
     d = open(path, 'rb').read(); off = 12; j = b = None
@@ -80,8 +93,10 @@ class Out:
         self.acc.append(a); return len(self.acc) - 1
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--body', required=True); ap.add_argument('--wheels', required=True); ap.add_argument('--out', required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument('--body', required=True); ap.add_argument('--spec', default=os.path.join(HERE, 'cars', 'racer.json')); ap.add_argument('--wheels', help='a wheels GLB (default: built from the spec)'); ap.add_argument('--out', required=True)
     ap.add_argument('--tex', type=int, default=1536); ap.add_argument('--quality', type=int, default=78); a = ap.parse_args()
+    spec = load_spec(a.spec); wheels = a.wheels or os.path.join(tempfile.mkdtemp(), 'wheels.glb')
+    if not a.wheels: build_wheels(spec, wheels)
     P, N, UV, F, img = body_mesh(a.body); n0 = len(F); F = cut_wheels(P, F); P, N, UV, F = compact(P, N, UV, F)
     G, GN = to_game(P, N); print(f'body: {n0} -> {len(F)} triangles ({len(G)} vertices), size {np.ptp(G, 0).round(2)}, min y {G[:, 1].min():.3f}')
     o = Out(); nodes = []; meshes = []; materials = []
@@ -98,7 +113,7 @@ def main():
     iv = o.view(bio.getvalue()); print(f'texture {s}x{s} WebP: {len(bio.getvalue()) // 1024} KB')
     materials.append({'name': 'body', 'pbrMetallicRoughness': {'baseColorTexture': {'index': 0}, 'metallicFactor': 0.35, 'roughnessFactor': 0.42}, 'doubleSided': True})
     # wheels from the Sculta file: bake each node's transform into its own mesh
-    wj, wb = read_glb(a.wheels); mat_map = {}
+    wj, wb = read_glb(wheels); mat_map = {}
     for n in wj['nodes']:
         if 'mesh' not in n: continue
         M, T = node_matrix(n); pr = wj['meshes'][n['mesh']]['primitives'][0]; at = pr['attributes']

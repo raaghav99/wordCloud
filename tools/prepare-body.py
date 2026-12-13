@@ -8,8 +8,8 @@ Decimating a textured mesh with its UV seams locked (what most tools do) leaves 
   4. the texture is re-painted from the ORIGINAL by nearest-surface lookup (so colours, stripes and shading carry over),
   5. normals are copied from the nearest original surface point (smooth shading).
 
-  python3 tools/prepare-body.py --src car-heavy.glb --out car-body.glb --tris 28000 --tex 1536
-  python3 tools/make-car.py --body car-body.glb --wheels wheels.glb --out assets/car.glb
+  python3 tools/prepare-body.py --spec tools/cars/racer.json --src car-heavy.glb --out car-body.glb --tris 28000 --tex 1536
+  python3 tools/make-car.py --spec tools/cars/racer.json --body car-body.glb --out assets/car.glb
 
 Needs numpy, scipy, pillow, fast-simplification, xatlas (pip install).
 """
@@ -37,9 +37,9 @@ def write_glb(path, P, N, UV, F, img):
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 12 + 8 + len(js) + 8 + len(bn)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(bn), 0x004E4942) + bn)
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--src', required=True); ap.add_argument('--out', required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument('--src', required=True); ap.add_argument('--out', required=True); ap.add_argument('--spec', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cars', 'racer.json'))
     ap.add_argument('--tris', type=int, default=28000); ap.add_argument('--tex', type=int, default=1536); ap.add_argument('--samples', type=int, default=3_000_000); ap.add_argument('--agg', type=int, default=5); ap.add_argument('--smooth', type=float, default=0.65, help='share of the smooth geometric normals (0 = copy the original normals, which keeps the AI mesh noise)')
-    a = ap.parse_args(); rng = np.random.default_rng(1)
+    a = ap.parse_args(); rng = np.random.default_rng(1); mc.load_spec(a.spec)
     P, N, UV, F, img = mc.body_mesh(a.src); print('source:', len(F), 'triangles'); F = mc.cut_wheels(P, F); P, N, UV, F = mc.compact(P, N, UV, F); print('without the fused wheels:', len(F))
     tex = np.asarray(img.convert('RGB')); H, W = tex.shape[:2]
     # 2. weld by position, decimate

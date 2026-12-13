@@ -1,0 +1,5 @@
+{
+  "name": "Race prototype (the striped race car)",
+  "front_z": 0.278, "rear_z": -0.318, "hub_y": -0.048, "cut_r": 0.0865, "cut_x": 0.125, "ground_y": -0.128, "scale": 4.68,
+  "wheel": { "half_base": 1.395, "track": 0.88, "radius": 0.37, "width": 0.42 }
+}

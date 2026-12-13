@@ -1,0 +1,5 @@
+{
+  "name": "Muscle GT (dark red, big wing)",
+  "front_z": 0.285, "rear_z": -0.275, "hub_y": -0.069, "cut_r": 0.083, "cut_x": 0.145, "ground_y": -0.145, "scale": 4.87,
+  "wheel": { "half_base": 1.364, "track": 0.913, "radius": 0.37, "width": 0.34 }
+}
