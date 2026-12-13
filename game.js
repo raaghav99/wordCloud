@@ -1418,6 +1418,7 @@ function buildGarageUI() {
   ACCENTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.title = 'Accent colour'; bt.className = 'sw acc' + (build.accent === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.accent = i; saveBuild(); buildGarageUI(); }; aw.appendChild(bt); });
   if ((LIVERIES[build.livery] || LIVERIES[0])[0] !== 'solid') lrow.appendChild(aw);
   $gopts.insertBefore(lrow, prow);   // above Paint, so "Reset all" stays the last button
+  for (const h of $gopts.querySelectorAll('.grow > h3')) h.onclick = () => h.parentElement.classList.toggle('open');   // tap a title: show / hide its explanation
   renderStats();
 }
 function renderStats() {

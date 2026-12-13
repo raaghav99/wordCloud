@@ -478,3 +478,16 @@ test('graphics: switching the level back and forth does not leak GPU memory (eve
     noErrors(g, assert);
   } finally { await g.close(); }
 });
+
+test('garage: the race hint (#msg) does not show through the garage; the long explanations are folded until you tap a title', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.ev(sr => sr.toggleGarage(true));
+    assert.equal(await g.ev(() => getComputedStyle(document.getElementById('msg')).display), 'none', '#msg hidden in the garage');
+    const vis = () => g.ev(() => getComputedStyle(document.querySelector('#gopts .grow p')).display);
+    assert.equal(await vis(), 'none', 'explanation folded');
+    await g.ev(() => document.querySelector('#gopts .grow p').parentElement.querySelector('h3').click());
+    assert.equal(await vis(), 'block', 'a tap on the title opens it');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});

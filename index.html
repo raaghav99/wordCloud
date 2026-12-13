@@ -204,7 +204,9 @@
   #gview button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(10,16,28,.78); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 7px 14px; cursor: pointer; }
   @media (max-width: 700px) { #gview { display: none; } }
   @media (max-width: 1000px) { #gview span { display: none; } }
-  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx { display: none !important; }
+  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the 'Arrows / WASD drive ...' hint must not show through the garage) */
+  /* garage: the long explanations fold away; tap a title to read one (less scrolling, calmer panel) */
+  #gopts .grow p { display: none; margin-top: 4px; } #gopts .grow.open p { display: block; } #gopts .grow > h3 { cursor: pointer; } #gopts .grow > h3::after { content: ' ⓘ'; opacity: .45; font-size: .85em; } #gopts .grow.open > h3::after { content: ' ▾'; }
   /* garage: the panel on the left, your real car turning on the right */
   #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
   #garage .gbox { width: min(640px, 58vw); }
