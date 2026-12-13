@@ -7,7 +7,18 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"; TARGET="${1:?usage: make-preview.sh <target checkout> [name]}"; NAME="${2:-preview}"
 OUT="$TARGET/$NAME"; rm -rf "$OUT"; mkdir -p "$OUT"
 for f in index.html game.js world.js spectators.js mp.js audio.js manifest.json; do cp "$SRC/$f" "$OUT/$f"; done
-cp -r "$SRC/vendor" "$SRC/assets" "$OUT/"
+cp -r "$SRC/vendor" "$OUT/"
+# three.js itself (2 MB): share the real game's copy when it is the same file (the import map then points to ../vendor/)
+if cmp -s "$SRC/vendor/three.module.js" "$TARGET/vendor/three.module.js" && cmp -s "$SRC/vendor/three.core.js" "$TARGET/vendor/three.core.js"; then
+  rm "$OUT/vendor/three.module.js" "$OUT/vendor/three.core.js"; sed -i 's#"three": "./vendor/three.module.js"#"three": "../vendor/three.module.js"#' "$OUT/index.html"; echo "three.js shared with the real game"
+fi
+# assets: if the preview uses exactly the assets of the real game (nothing new), share them (saves ~6 MB per preview): the copied code then points to ../assets/
+if [ -d "$TARGET/assets" ] && diff -rq "$SRC/assets" "$TARGET/assets" >/dev/null 2>&1; then
+  sed -i 's#\./assets/#../assets/#g; s#url(assets/#url(../assets/#g' "$OUT/index.html" "$OUT/game.js"
+  sed -i "s#'assets/valley/'#'../assets/valley/'#g" "$OUT/world.js"
+  sed -i 's#"src": "assets/#"src": "../assets/#g' "$OUT/manifest.json"
+  echo "assets shared with the real game"
+else cp -r "$SRC/assets" "$OUT/"; echo "assets copied (they differ from the real game's)"; fi
 python3 - "$OUT/index.html" "$NAME" <<'PY'
 import sys, re
 p = sys.argv[1]; name = sys.argv[2].upper(); s = open(p, encoding='utf-8').read()
