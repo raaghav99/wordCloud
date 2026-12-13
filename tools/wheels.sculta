@@ -1,0 +1,17 @@
+# The four wheels of the race car: tyre (w1..w4), rim with 10 spokes (r1..r4) and brake disc (d1..d4). X = forward, Y = left, Z = up.
+# Placed to match the wheels of the AI-made body (wheelbase 2.79 m, track 1.76 m, tyre radius 0.37 m, wide 0.42 m tyres).
+# The game spins and steers them; tools/make-car.py puts them into assets/car.glb together with the body.
+w1 = cyl(0.37, 0.42, 48, axis=y) | move(1.395,0.88,0.37) | mat("tire", color=(0.03,0.03,0.03), roughness=0.95)
+w2 = cyl(0.37, 0.42, 48, axis=y) | move(1.395,-0.88,0.37) | mat("tire", color=(0.03,0.03,0.03), roughness=0.95)
+w3 = cyl(0.37, 0.42, 48, axis=y) | move(-1.395,0.88,0.37) | mat("tire", color=(0.03,0.03,0.03), roughness=0.95)
+w4 = cyl(0.37, 0.42, 48, axis=y) | move(-1.395,-0.88,0.37) | mat("tire", color=(0.03,0.03,0.03), roughness=0.95)
+def rim(px, py) = pipe(0.27, 0.21, 0.45) | rot(90,0,0) | add(cyl(0.08, 0.47, 16, axis=y)) | add(box(0.5, 0.45, 0.045)) | add(box(0.5, 0.45, 0.045) | rot(0,36,0)) | add(box(0.5, 0.45, 0.045) | rot(0,72,0)) | add(box(0.5, 0.45, 0.045) | rot(0,108,0)) | add(box(0.5, 0.45, 0.045) | rot(0,144,0)) | move(px, py, 0.37) | mat("rim", color=(0.11,0.11,0.12), metallic=0.85, roughness=0.32)
+def disc(px, py) = cyl(0.21, 0.3, 24, axis=y) | move(px, py, 0.37) | mat("disc", color=(0.12,0.12,0.13), metallic=0.8, roughness=0.5)
+r1 = rim(1.395, 0.88)
+r2 = rim(1.395, -0.88)
+r3 = rim(-1.395, 0.88)
+r4 = rim(-1.395, -0.88)
+d1 = disc(1.395, 0.88)
+d2 = disc(1.395, -0.88)
+d3 = disc(-1.395, 0.88)
+d4 = disc(-1.395, -0.88)

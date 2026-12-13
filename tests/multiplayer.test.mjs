@@ -51,7 +51,7 @@ test('two players: create + join by code, host starts, both race, see each other
   // colours: both asked for the default red, the room gives Bob the next free colour; his own car shows it
   const paints = async g => g.ev(sr => Object.fromEntries(sr.mp.lobby.players.map(p => [p.name, p.paint])));
   assert.deepEqual(await paints(A), { Alice: 0, Bob: 1 });
-  assert.equal(await B.ev(sr => sr.player.mesh.paint[0].color.getHex() === sr.PAINTS[1]), true, "Bob's car is painted in his room colour");
+  assert.equal(await B.ev(sr => sr.player.mesh.paint[0].userData.liv.uLivMain.value.getHex() === sr.PAINTS[1]), true, "Bob's car is painted in his room colour");
   assert.equal(await B.ev(() => document.querySelector('#mppaint .sw:nth-child(1)').disabled), true, "Alice's colour is greyed out for Bob");
   await B.ev(() => document.querySelector('#mppaint .sw:nth-child(4)').click());   // Bob picks yellow (3)
   await until(async () => (await paints(A)).Bob === 3, 'Alice sees Bob in yellow');
@@ -69,8 +69,8 @@ test('two players: create + join by code, host starts, both race, see each other
   const grid = await Promise.all([A, B].map(g => g.ev(sr => [sr.player.x, sr.player.z])));
   assert.ok(Math.hypot(grid[0][0] - grid[1][0], grid[0][1] - grid[1][1]) > 3, 'different grid slots');
   assert.deepEqual(await A.ev(sr => sr.ais.map(a => a.mesh.visible)), [false, false, false], 'no AI cars online');
-  assert.equal(await A.ev(sr => [...sr.remotes.values()][0].mesh.paint[0].color.getHex() === sr.PAINTS[3]), true, 'Alice sees Bob in his colour');
-  assert.equal(await A.ev(sr => sr.player.mesh.paint[0].color.getHex() === sr.PAINTS[0]), true);
+  assert.equal(await A.ev(sr => [...sr.remotes.values()][0].mesh.paint[0].userData.liv.uLivMain.value.getHex() === sr.PAINTS[3]), true, 'Alice sees Bob in his colour');
+  assert.equal(await A.ev(sr => sr.player.mesh.paint[0].userData.liv.uLivMain.value.getHex() === sr.PAINTS[0]), true);
   for (const g of [A, B]) { await g.sim(3.1); assert.equal(await g.ev(sr => sr.state.mode), 'racing'); }
   // single-player shortcuts (1/2/3 track, R restart, Enter) must not touch an online race
   for (const k of ['Digit3', 'KeyR', 'Enter']) await A.page.keyboard.press(k);

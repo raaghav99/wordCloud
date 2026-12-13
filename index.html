@@ -189,8 +189,11 @@
   #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
   #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(assets/win-bg.jpg) left center / cover no-repeat; }
   #msg.win .card { margin-left: auto; margin-right: 4vw; }
-  #gcar { display: block; width: min(100%, 520px); height: auto; aspect-ratio: 713 / 216; margin: 0 auto 8px; filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
-  @media (max-height: 520px) { #gcar { width: auto; height: 84px; } }
+  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx { display: none !important; }
+  /* garage: the panel on the left, your real car turning on the right */
+  #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
+  #garage .gbox { width: min(640px, 58vw); }
+  @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -210,7 +213,7 @@
 <div id="wheel" class="hud"></div>
 <button id="hamb" type="button" aria-label="Menu: tracks, garage, online">☰</button>
 <div id="tracks"></div>
-<div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><canvas id="gcar" width="713" height="216" aria-label="Your car"></canvas><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div></div>
+<div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div></div>
 <div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
   <div id="mpjoin" class="cols">
     <div><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
@@ -243,6 +246,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=35"></script>
+<script type="module" src="./game.js?v=37"></script>
 </body>
 </html>

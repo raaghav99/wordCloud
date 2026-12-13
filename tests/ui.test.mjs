@@ -124,15 +124,11 @@ describe('garage', () => {
     r = await g.ev(sr => ({ gb: sr.build.gearbox, manual: document.body.classList.contains('manual') }));
     assert.deepEqual(r, { gb: 'cvt', manual: false });
   });
-  test('paint swatch recolours the player car; wing slider hides/shows the wing meshes', async () => {
+  test('paint swatch recolours the player car', async () => {
     await g.ev(sr => sr.toggleGarage(true));
     await g.page.click('#gopts .sw:not(.acc):nth-of-type(2)');
-    const r = await g.ev(sr => ({ paint: sr.build.paint, hex: sr.player.mesh.paint[0].color.getHexString() }));
+    const r = await g.ev(sr => ({ paint: sr.build.paint, hex: sr.player.mesh.paint[0].userData.liv.uLivMain.value.getHexString() }));
     assert.equal(r.paint, 1); assert.equal(r.hex, '1e6bff');
-    const vis = async v => { await g.ev((sr, v) => { const inp = document.querySelectorAll('#gopts input[type=range]')[0]; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); }, v); return g.ev(sr => { const o = {}; sr.player.mesh.inner.traverse(n => { if (/^wing/.test(n.name)) o[n.name] = n.visible; }); return { wings: o, kit: sr.player.mesh.kit2.visible }; }); };
-    let w = await vis(5); assert.ok(Object.values(w.wings).length === 3 && Object.values(w.wings).every(v => v === false), 'wing hidden when angle <= 0.1'); assert.equal(w.kit, false);
-    w = await vis(50); assert.ok(Object.values(w.wings).every(v => v === true)); assert.equal(w.kit, false);
-    w = await vis(80); assert.equal(w.kit, true, 'race kit visible above 0.65');
   });
   test('"Reset all" restores the default build', async () => {
     await g.reset({ build: { wing: 0.9, gearbox: 'manual', paint: 3 } });

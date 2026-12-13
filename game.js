@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=35';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=35';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=35';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=37';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=37';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=37';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -181,22 +181,26 @@ function prepWheels(model) {
   }
 }
 
-// The livery is painted by a few lines added to the paint material's shader, from the position on the part (the model has
-// no texture coordinates): stripes where |z| from the centre line is 0.05..0.22 on the upper part, accent below 24 % height.
-function liveryMaterial(m, mesh) {
-  mesh.geometry.computeBoundingBox();
-  const b = mesh.geometry.boundingBox;
-  m.userData.liv = { uLivMin: { value: b.min.clone() }, uLivMax: { value: b.max.clone() }, uLivAcc: { value: new THREE.Color() }, uLivStr: { value: new THREE.Color() },
-    uLivStripe: { value: 0 }, uLivSill: { value: 0 }, uLivWhole: { value: 0 }, uLivTop: { value: mesh.name === 'body' ? 0.5 : -1 } };
+// The car's paint is in its texture (red paint, blue sills, white stripes, black everything else). A few shader lines recolour
+// those three while keeping the shading: red paint -> your colour, blue -> the accent colour (or your colour on Solid / Stripes),
+// white stripes -> light / dark stripe colour (or your colour on Two-tone / Solid). Everything is done in linear colour.
+function liveryMaterial(m) {
+  m.userData.liv = { uLivMain: { value: new THREE.Color() }, uLivAcc: { value: new THREE.Color() }, uLivStr: { value: new THREE.Color() }, uLivStripe: { value: 1 }, uLivSill: { value: 1 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.liv);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLivPos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLivPos = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLivPos; uniform vec3 uLivMin, uLivMax, uLivAcc, uLivStr; uniform float uLivStripe, uLivSill, uLivWhole, uLivTop;')
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
-      { vec3 n = (vLivPos - uLivMin) / max(uLivMax - uLivMin, vec3(1e-4)); float cz = abs(vLivPos.z - 0.5 * (uLivMin.z + uLivMax.z));
-        float stripe = uLivStripe * step(0.05, cz) * (1.0 - step(0.22, cz)) * step(uLivTop, n.y);
-        float acc = max(uLivWhole, uLivSill * (1.0 - step(0.24, n.y)));
-        diffuseColor.rgb = mix(mix(diffuseColor.rgb, uLivAcc, acc), uLivStr, stripe); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLivMain, uLivAcc, uLivStr; uniform float uLivStripe, uLivSill;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 c = diffuseColor.rgb; float w = min(c.g, c.b), lum = dot(c, vec3(0.299, 0.587, 0.114));
+        float red = c.r - max(c.g, c.b), blue = c.b - max(c.r, c.g);
+        float kRed = smoothstep(0.35, 0.60, red / (c.r + 0.02)) * smoothstep(0.004, 0.02, c.r);   // redness relative to brightness: dark (shaded) red paint counts too
+        float kBlue = smoothstep(0.35, 0.60, blue / (c.b + 0.02)) * smoothstep(0.006, 0.03, c.b) * (1.0 - kRed);
+        float kWhite = smoothstep(0.40, 0.60, w) * (1.0 - kRed) * (1.0 - kBlue);
+        float kp = clamp(0.98 + 0.45 * ((c.r - w) / 0.40 - 1.0), 0.3, 1.4), ks = clamp(1.0 + 0.45 * ((c.b - w) / 0.085 - 1.0), 0.3, 1.4);   // keep the shading, softer (the texture is uneven)
+        vec3 paint = uLivMain * kp + vec3(w * 0.6);
+        vec3 sill = mix(uLivMain, uLivAcc, uLivSill) * ks + vec3(w * 0.6);
+        vec3 stripe = mix(uLivMain * 0.8, uLivStr, uLivStripe) * (lum / 0.93);
+        c = mix(c, paint, kRed); c = mix(c, sill, kBlue); c = mix(c, stripe, kWhite);
+        diffuseColor.rgb = c; }`);
   };
   m.customProgramCacheKey = () => 'livery';
 }
@@ -205,13 +209,10 @@ function setLook(car, main, livery, accent) {
   const style = (LIVERIES[livery] || LIVERIES[0])[0], m0 = new THREE.Color(main);
   const light = m0.r * 0.3 + m0.g * 0.59 + m0.b * 0.11 > 0.6;   // white / yellow car: dark stripes
   for (const m of car.paint) {
-    m.color.setHex(main);
     const L = m.userData.liv; if (!L) continue;
-    const role = m.userData.role;
-    L.uLivAcc.value.setHex(accent); L.uLivStr.value.setHex(light ? 0x151515 : 0xf4f4f4);
-    L.uLivStripe.value = (style === 'racing' || style === 'stripes') && role !== 'mirror' ? 1 : 0;
-    L.uLivSill.value = (style === 'racing' || style === 'twotone') && role === 'body' ? 1 : 0;
-    L.uLivWhole.value = (style === 'twotone' && role === 'roof') || ((style === 'racing' || style === 'twotone') && role === 'mirror') ? 1 : 0;
+    L.uLivMain.value.setHex(main); L.uLivAcc.value.setHex(accent); L.uLivStr.value.setHex(light ? 0x151515 : 0xf4f4f4);
+    L.uLivStripe.value = style === 'racing' || style === 'stripes' ? 1 : 0;
+    L.uLivSill.value = style === 'racing' || style === 'twotone' ? 1 : 0;
   }
 }
 function makeCar(model, color) {
@@ -223,16 +224,13 @@ function makeCar(model, color) {
     o.material = o.material.clone();
     if (o.name === 'tl') tails.push(o.material);
     else if (o.name === 'hl1' || o.name === 'hl2') heads.push(o.material);
-    else { const c = o.material.color; if (c.r > 0.5 && c.g < 0.3 && c.b < 0.3) {
-      paint.push(o.material); if (color != null) c.set(color);
-      o.material.userData.role = o.name === 'body' ? 'body' : o.name === 'roof' ? 'roof' : 'mirror';
-      liveryMaterial(o.material, o);
-    } }
+    else if (o.name === 'body' && o.material.map) { paint.push(o.material); o.material.userData.role = 'body'; liveryMaterial(o.material); }
   });
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
   root.roll = 0; root.pitch = 0; root.spin = 0;
+  setLook(root, color == null ? PAINTS[0] : color, 0, ACCENTS[0]);
   return root;
 }
 
@@ -270,7 +268,7 @@ function resetRace(idx = track.idx) {
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
   skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0;
-  state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
+  state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
 }
@@ -662,7 +660,11 @@ function dent(car, wx, wz, depth) {   // push the bodywork in around the contact
   const cx = car.position.x, cz = car.position.z;
   for (const m of partsOf(car).dentable) {
     if (!m.visible) continue;
-    if (!m.userData.origGeo) { m.userData.origGeo = m.geometry; m.geometry = m.geometry.clone(); }
+    if (!m.userData.origGeo) {
+      m.userData.origGeo = m.geometry; m.geometry = m.geometry.clone();
+      const nrm = m.geometry.attributes.normal;   // the model stores normals compactly (int8): recomputing them needs floats
+      if (nrm && !(nrm.array instanceof Float32Array)) { const f = new Float32Array(nrm.count * 3); for (let i = 0; i < nrm.count; i++) { f[i * 3] = nrm.getX(i); f[i * 3 + 1] = nrm.getY(i); f[i * 3 + 2] = nrm.getZ(i); } m.geometry.setAttribute('normal', new THREE.BufferAttribute(f, 3)); }
+    }
     m.updateMatrixWorld(true);
     const s = m.getWorldScale(_w).x || 1, R = 1.0 / s, D = depth / s;
     const p = m.worldToLocal(_v.set(wx, 0.65, wz)).clone(), ctr = m.worldToLocal(new THREE.Vector3(cx, 0.65, cz));
@@ -694,7 +696,7 @@ function damageCar(car, px, pz, power, vx, vz) {
     const m = P.mirrors.filter(x => Math.sign(x.p.z) === Math.sign(side)); if (m.length) flyOff(car, m.map(x => x.o), ...out(0, Math.sign(side)), 4, false);
   }
   if (power > 11 && front > 1.2 && P.lip.length) flyOff(car, P.lip.map(x => x.o), ...out(1, 0), 5, false);        // nose hit: front lip / splitter flies off
-  if (power > 11 && front < -1.2 && P.wing.length) { flyOff(car, P.wing.map(x => x.o), ...out(-1, 0), 6, false); if (car.kit2) car.kit2.visible = false; }   // rear hit: the wing goes (and its end plates)
+  if (power > 11 && front < -1.2 && P.wing.length) { flyOff(car, P.wing.map(x => x.o), ...out(-1, 0), 6, false); }   // rear hit: the wing goes
   if (power > 16 && car.hits > 30) {   // a big hit on a corner that has taken a beating: the wheel comes off and rolls away
     const w = P.wheels.filter(x => !x.off && Math.sign(x.z) === Math.sign(side) && Math.sign(x.x) === Math.sign(front || 1))[0];
     if (w && P.wheels.filter(x => x.off).length < 2) {
@@ -1139,6 +1141,20 @@ const mpApi = {
 
 // ---------- main loop: fixed physics steps of at most 50 ms (several per slow frame), adaptive resolution ----------
 let lastSimAt = performance.now(), lastFrameAt = performance.now(), fpsAcc = 0, fpsN = 0;
+// garage open: the camera circles your real car slowly; the car sits right of the panel (we look at a point left of it)
+let garageAng = 0.6; const _gf = new THREE.Vector3(), _gr = new THREE.Vector3(), _gt = new THREE.Vector3();
+function garageView(dt) {
+  garageAng += dt * 0.35;
+  const cx = player.x, cz = player.z, vf = 38, aspect = innerWidth / innerHeight, side = innerWidth > 700;   // wide screen: panel left, car right
+  const panelR = side ? Math.min(640, 0.58 * innerWidth) + 0.02 * innerWidth : 0, free = innerWidth - panelR;
+  const tanH = Math.tan(vf * Math.PI / 360) * aspect;                                   // half the view width / distance
+  const R = side ? Math.max(8, Math.min(24, 5.6 * innerWidth / (free * 0.92) / (2 * tanH))) : 9;   // far enough that the whole car fits in the free part
+  const shift = side ? ((panelR + innerWidth) / 2 - innerWidth / 2) / (innerWidth / 2) * R * tanH : 0;   // metres to look to the left, so the car sits in the free part
+  camera.position.set(cx + Math.cos(garageAng) * R, 0.55 + R * 0.2, cz + Math.sin(garageAng) * R);
+  _gf.set(cx - camera.position.x, 0, cz - camera.position.z).normalize(); _gr.set(-_gf.z, 0, _gf.x);   // screen right
+  _gt.set(cx, 0.55, cz).addScaledVector(_gr, -shift);
+  camera.fov = vf; camera.updateProjectionMatrix(); camera.lookAt(_gt);
+}
 // one physics step: countdown, race clock, your car, the AI cars
 function simulate(dt, now) {
   state.clock += dt;
@@ -1164,7 +1180,7 @@ function frame(now) {
   const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   setRaceMusic(settings.music !== false && !state.paused && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing
-  if (state.mode === 'loading' || state.paused) { if (state.paused) updateAudio(0.14, 0, 0, false, false, raw, 0); renderer.render(scene, camera); return; }
+  if (state.mode === 'loading' || state.paused) { if (state.paused) { updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderer.render(scene, camera); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
@@ -1249,70 +1265,18 @@ function renderStats() {
     ['Grip at 100 km/h', `${Math.round(gripAt(100) * 100)}%`], ['Grip at 200 km/h', `${Math.round(gripAt(200) * 100)}%`],
   ];
   $gstats.innerHTML = rows.map(([n, v]) => `<div class="srow"><span>${n}</span><b>${v}</b></div>`).join('');
-  drawCarPreview();
 }
 
-// ---------- garage preview: a 2D picture of your car (transparent layers in assets/car2d), recoloured live ----------
-// Each paint pixel = a paint part (the layer's colour channel above the other two) + a white part (highlights). Swapping the
-// paint part for the chosen colour keeps the shading and reflections. Stripes (bright greys on the body) follow the livery.
-const CAR2D = ['wheels', 'body', 'blue', 'glass', 'wing'];
-const car2d = { imgs: null, px: null, cache: '' };
-function loadCar2d() {
-  if (car2d.imgs) return;
-  car2d.imgs = {};
-  for (const n of CAR2D) { const im = new Image(); im.onload = drawCarPreview; im.src = `assets/car2d/${n}.png`; car2d.imgs[n] = im; }
-}
-function layerPixels(im) {
-  const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return x.getImageData(0, 0, c.width, c.height);
-}
-// ch: the layer's paint channel (0 red body, 2 blue sills); ref: its paint strength at full light; stripe: colour for bright greys or null
-function recolour(src, ch, ref, target, stripe) {
-  const d = new ImageData(new Uint8ClampedArray(src.data), src.width, src.height), p = d.data, T = [target.r * 255, target.g * 255, target.b * 255];
-  for (let i = 0; i < p.length; i += 4) {
-    if (!p[i + 3]) continue;
-    const r = p[i], g = p[i + 1], b = p[i + 2], v = [r, g, b], w = Math.min(...v.filter((_, k) => k !== ch)), c = v[ch] - w;
-    // how much of a stripe this pixel is: whitish (lots of white part) with little paint colour; blended, so edges stay smooth
-    const st = stripe ? Math.min(1, Math.max(0, (110 - c) / 80)) * Math.min(1, Math.max(0, (w - 100) / 80)) : 0;
-    if (c <= 25 && st === 0) continue;   // black / grey parts (vents, splitter) stay as they are
-    const k = Math.max(0, c) / ref, l = (r + g + b) / 3 / 235;
-    for (let j = 0; j < 3; j++) p[i + j] = (T[j] * k + w) * (1 - st) + (stripe ? [stripe.r, stripe.g, stripe.b][j] * 255 * l : 0) * st;
-  }
-  const c = document.createElement('canvas'); c.width = d.width; c.height = d.height; c.getContext('2d').putImageData(d, 0, 0); return c;
-}
-function drawCarPreview() {
-  const cv = document.getElementById('gcar'); if (!cv) return;
-  loadCar2d();
-  if (!CAR2D.every(n => car2d.imgs[n].complete && car2d.imgs[n].naturalWidth)) return;
-  if (!car2d.px) car2d.px = { body: layerPixels(car2d.imgs.body), blue: layerPixels(car2d.imgs.blue) };
-  const style = (LIVERIES[build.livery] || LIVERIES[0])[0], main = new THREE.Color(PAINTS[build.paint]), acc = new THREE.Color(ACCENTS[build.accent]);
-  const light = main.r * 0.3 + main.g * 0.59 + main.b * 0.11 > 0.6;
-  const stripe = style === 'racing' || style === 'stripes' ? new THREE.Color(light ? 0x151515 : 0xf4f4f4) : main;
-  const key = [build.paint, build.livery, build.accent].join();
-  if (car2d.cache !== key) {   // recolouring is the slow part: only when the colours change
-    car2d.cache = key;
-    car2d.body = recolour(car2d.px.body, 0, 175, main, stripe);
-    car2d.blue = recolour(car2d.px.blue, 2, 105, style === 'racing' || style === 'twotone' ? acc : main, null);
-  }
-  const x = cv.getContext('2d'), W = cv.width, H = cv.height, dy = -(build.ride - 0.5) * 12;   // ride height lifts the body
-  x.clearRect(0, 0, W, H);
-  x.drawImage(car2d.imgs.wheels, 0, 0);
-  for (const l of [car2d.body, car2d.blue, car2d.imgs.glass]) x.drawImage(l, 0, dy);
-  if (build.wing > 0.1) {   // the wing, tilted with its angle
-    x.save(); x.translate(88, 74 + dy); x.rotate(-(build.wing - 0.3) * 0.5); x.drawImage(car2d.imgs.wing, -88, -74); x.restore();
-  }
-}
 function applyBuildVisuals() {
   if (!player.mesh) return;
   setLook(player.mesh, PAINTS[build.paint], build.livery, ACCENTS[build.accent]);
   player.mesh.inner.traverse(o => { if (o.name === 'wing' || o.name === 'wing_s1' || o.name === 'wing_s2') o.visible = build.wing > 0.1 && !o.userData.lost; });
-  if (player.mesh.kit2) player.mesh.kit2.visible = build.wing > 0.65 && !player.mesh.inner.getObjectByName('wing')?.userData.lost;
 }
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
-  if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; }
+  if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; document.body.classList.add('garage'); }
   else if (state.paused) {
-    $garage.style.display = 'none'; state.paused = false; applyBuildVisuals();
+    $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals();
     const from = garageFrom; garageFrom = null;
     if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); paintMine(); showPanel(true); }
     else if (from === 'panel' && !mp.on) showPanel(true);   // opened from the online panel before joining a room: back to it
@@ -1368,7 +1332,7 @@ function menuPage(p) {
 }
 function openMenu(page = 'home') {
   if (state.mode === 'loading') return;
-  if (state.paused) { $garage.style.display = 'none'; state.paused = false; applyBuildVisuals(); }
+  if (state.paused) { $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals(); }
   showPanel(false); setHamb(false); resetRace(track.idx); state.mode = 'menu'; msg('');
   document.body.classList.add('menu'); $menu.style.display = 'flex'; menuPage(page);
 }
@@ -1405,16 +1369,11 @@ $garage.addEventListener('pointerdown', e => e.stopPropagation());
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-new GLTFLoader().load('./assets/car.glb?v=35', gltf => {
+new GLTFLoader().load('./assets/car.glb?v=37', gltf => {
   const model = gltf.scene;
   prepWheels(model); carModel = model;
   player.mesh = makeCar(model, null);
   for (let k = 0; k < AI_COUNT; k++) { const mesh = makeCar(model, AI_COLORS[k]); setLook(mesh, AI_COLORS[k], [0, 2, 1][k], [0xff6d00, 0x111111, 0xffffff][k]); ais.push({ mesh, x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 }); }
-  // race-kit extras: front splitter + wing end-plates (shown with the "Race wing + splitter" option)
-  { const k = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.5 });
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 1.85), dark); sp.position.set(2.2, 0.14, 0); k.add(sp);
-    for (const z of [-0.9, 0.9]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.035), dark); e.position.set(-2.03, 1.36, z); k.add(e); }
-    k.traverse(o => { if (o.isMesh) o.castShadow = true; }); k.visible = false; player.mesh.inner.add(k); player.mesh.kit2 = k; }
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(trackOk(q - 1) ? q - 1 : TRACKS_ON[0]);

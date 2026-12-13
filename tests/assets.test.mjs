@@ -11,21 +11,26 @@ test('assets/car.glb is a valid GLB with the node names the game depends on', ()
   const { version, json } = parseGlb(path.join(ROOT, 'assets/car.glb'));
   assert.equal(version, 2, 'glTF version');
   const names = new Set((json.nodes || []).map(n => n.name));
-  const required = ['body', 'w1', 'w2', 'w3', 'w4', 'r1', 'r2', 'r3', 'r4', 'd1', 'd2', 'd3', 'd4', 'tl', 'hl1', 'hl2', 'wing', 'wing_s1', 'wing_s2'];
+  const required = ['body', 'w1', 'w2', 'w3', 'w4', 'r1', 'r2', 'r3', 'r4', 'd1', 'd2', 'd3', 'd4'];
   const missing = required.filter(n => !names.has(n));
   assert.deepEqual(missing, [], `car.glb is missing mesh nodes: ${missing.join(', ')} (have: ${[...names].join(', ')})`);
   assert.ok(json.meshes && json.meshes.length > 0, 'no meshes');
   assert.ok(json.scenes && json.scenes.length > 0, 'no scenes');
 });
 
-test('car.glb: wheel meshes (w*, r*, d*) are actual meshes and tl/hl* have materials', () => {
+test('car.glb: body and wheel meshes (w*, r*, d*) are actual meshes with materials; the body is textured; the file stays small', () => {
   const { json } = parseGlb(path.join(ROOT, 'assets/car.glb'));
   const byName = Object.fromEntries(json.nodes.map(n => [n.name, n]));
-  for (const n of ['w1', 'w2', 'w3', 'w4', 'r1', 'r2', 'r3', 'r4', 'd1', 'd2', 'd3', 'd4', 'tl', 'hl1', 'hl2']) {
+  for (const n of ['body', 'w1', 'w2', 'w3', 'w4', 'r1', 'r2', 'r3', 'r4', 'd1', 'd2', 'd3', 'd4']) {
     assert.ok(byName[n].mesh !== undefined, `node ${n} must reference a mesh (game.js traverses isMesh)`);
     const prims = json.meshes[byName[n].mesh].primitives;
     assert.ok(prims.every(p => p.material !== undefined), `mesh of node ${n} has a primitive without a material (game clones o.material)`);
   }
+  const bodyMat = json.materials[json.meshes[byName.body.mesh].primitives[0].material];
+  assert.ok(bodyMat.pbrMetallicRoughness.baseColorTexture, 'the body material has the paint texture (the livery shader recolours it)');
+  const tris = json.meshes.reduce((n, m) => n + m.primitives.reduce((k, p) => k + json.accessors[p.indices].count / 3, 0), 0);
+  assert.ok(tris < 40000, 'phone budget: ' + tris + ' triangles');
+  assert.ok(fs.statSync(path.join(ROOT, 'assets/car.glb')).size < 1.4e6, 'car.glb should stay under 1.4 MB (the Worker script limit is 3 MB compressed)');
 });
 
 // static `import ... from '...'`, `export ... from '...'` and side-effect `import '...'` statements at the start of a line

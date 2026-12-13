@@ -55,7 +55,7 @@ test('your car is jolted round by an off-centre hit (it loses its line)', async 
   assert.ok(Math.abs(r.kick) > 0.02 || Math.abs(after - r.before.h) > 0.04, `yaw jolt: kick ${r.kick}, heading ${r.before.h} -> ${after}`);
 });
 
-test('damage: dents + scratches, a mirror / lip / wing flies off, a big corner hit rips a wheel off; reset repairs everything', async () => {
+test('damage: dents + scratches, a big corner hit rips a wheel off; reset repairs everything (the car has no loose mirrors / lip / wing parts)', async () => {
   await g.reset(); await g.race();
   const r = await g.ev(sr => {
     const car = sr.ais[0].mesh, P = sr.partsOf(car), body = P.dentable.find(m => m.name === 'body'), geo0 = body.geometry, col0 = car.paint[0].color.getHex();
@@ -63,20 +63,16 @@ test('damage: dents + scratches, a mirror / lip / wing flies off, a big corner h
     const at = (x, z) => { const v = car.inner.localToWorld(new car.position.constructor(x, 0.6, z)); return [v.x, v.z]; };
     sr.damageCar(car, ...at(0.3, 1.0), 12, 10, 0);          // side swipe
     const dented = body.geometry !== geo0, moved = (() => { const a = geo0.attributes.position.array, b = body.geometry.attributes.position.array; let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; })();
-    const mirrorOff = P.mirrors.some(x => x.p.z > 0 && x.o.userData.lost) && !P.mirrors.some(x => x.p.z < 0 && x.o.userData.lost);
     sr.damageCar(car, ...at(2.2, 0), 14, 10, 0);            // nose hit
     sr.damageCar(car, ...at(-2.2, 0), 14, 10, 0);           // rear hit
-    const lip = P.lip[0].o.userData.lost, wing = P.wing.every(x => x.o.userData.lost);
     const debris1 = sr.debris.length;
     sr.damageCar(car, ...at(1.4, 1.0), 20, 10, 0);          // big hit on the front-right corner
     const wheel = P.wheels.find(w => w.x > 0 && w.z > 0);
-    return { dented, moved, scuffed: car.paint[0].color.getHex() !== col0, mirrorOff, lip, wing, debris1, debris2: sr.debris.length, wheelOff: wheel.off, wheelHidden: wheel.ps.every(p => !p.piv.visible), wheelsOff: car.wheelsOff, sag: Math.abs(car.rotation.x) + Math.abs(car.rotation.z) };
+    return { dented, moved, scuffed: car.paint[0].color.getHex() !== col0, debris1, debris2: sr.debris.length, wheelOff: wheel.off, wheelHidden: wheel.ps.every(p => !p.piv.visible), wheelsOff: car.wheelsOff, sag: Math.abs(car.rotation.x) + Math.abs(car.rotation.z) };
   });
   assert.ok(r.dented && r.moved > 0.01, 'body dented: ' + r.moved);
   assert.ok(r.scuffed, 'paint scratched');
-  assert.ok(r.mirrorOff, 'mirror on the hit side (only) snapped off');
-  assert.ok(r.lip && r.wing, 'front lip and wing flew off');
-  assert.ok(r.debris1 >= 3 && r.debris2 > r.debris1, `debris pieces ${r.debris1} -> ${r.debris2}`);
+  assert.ok(r.debris2 > r.debris1, `debris pieces ${r.debris1} -> ${r.debris2}`);
   assert.ok(r.wheelOff && r.wheelHidden && r.wheelsOff === 1 && r.sag > 0.05, 'wheel off + that corner sags: ' + JSON.stringify(r));
   // debris flies, lands on the ground, then disappears
   const fall = await g.ev(sr => { for (let k = 0; k < 60; k++) window.__tick(1, 50); return sr.debris.map(d => d.obj.position.y); });

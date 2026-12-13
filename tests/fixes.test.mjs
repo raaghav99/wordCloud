@@ -153,22 +153,8 @@ test('the minimap marks AI cars that have finished', async () => {
 
 test('a corrupt saved paint falls back to the default colour', async () => {
   const g = await openGame(env, { track: 1, seed: { 'sr:build2': { paint: 42 } } });
-  try { assert.deepEqual(await g.ev(sr => [sr.build.paint, sr.player.mesh.paint[0].color.getHex() === sr.PAINTS[0]]), [0, true]); }
+  try { assert.deepEqual(await g.ev(sr => [sr.build.paint, sr.player.mesh.paint[0].userData.liv.uLivMain.value.getHex() === sr.PAINTS[0]]), [0, true]); }
   finally { await g.close(); }
-});
-
-test('when the wing is knocked off, the race-kit end plates go with it (and come back on restart)', async () => {
-  const g = await openGame(env, { track: 1, seed: { 'sr:build2': { wing: 0.9 } } });
-  try {
-    await g.race();
-    const r = await g.ev(sr => {
-      const c = sr.player.mesh, h = sr.player.h, before = c.kit2.visible;
-      sr.damageCar(c, c.position.x - 3 * Math.cos(h), c.position.z + 3 * Math.sin(h), 20, 0, 0);
-      const after = [c.inner.getObjectByName('wing').visible, c.kit2.visible];
-      sr.resetRace(); return { before, after, reset: [c.inner.getObjectByName('wing').visible, c.kit2.visible] };
-    });
-    assert.deepEqual(r, { before: true, after: [false, false], reset: [true, true] });
-  } finally { await g.close(); }
 });
 
 test('with Auto accelerate on, the brake still stops the car and reverses at full reverse speed', async () => {
@@ -194,7 +180,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=35')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=37')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -254,7 +240,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=35')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=37')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -345,20 +331,19 @@ test('1st place shows the trophy art behind the results; other places and the ne
   } finally { await g.close(); }
 });
 
-test('garage: a 2D picture of your car on top follows the paint, livery, accent and wing', async () => {
+test('garage: your real 3D car turns slowly beside the panel, in the colours you pick', async () => {
   const g = await openGame(env, { track: 1 });
   try {
-    await g.race(); await g.ev(sr => sr.toggleGarage(true));
-    const px = (x, y) => g.ev((sr, a) => [...document.getElementById('gcar').getContext('2d').getImageData(a[0], a[1], 1, 1).data], [x, y]);
-    await g.page.waitForFunction(() => document.getElementById('gcar').getContext('2d').getImageData(430, 118, 1, 1).data[3] > 0, null, { polling: 100, timeout: 10000 });
-    const door = await px(430, 118), sill = await px(420, 180);
-    assert.ok(door[0] > 150 && door[1] < 90, 'red door: ' + door); assert.ok(sill[2] > 60 && sill[2] > sill[0] + 30, 'blue sill (Racing, blue accent): ' + sill);
-    await g.ev(() => document.querySelectorAll('#gopts .sw:not(.acc)')[3].click());   // green paint
-    const green = await px(430, 118); assert.ok(green[1] > green[0] && green[1] > green[2], 'door turns green: ' + green);
-    await g.ev(() => [...document.querySelectorAll('#gopts .opt')].find(b => b.textContent === 'Solid').click());
-    const solidSill = await px(420, 180); assert.ok(solidSill[1] > solidSill[2], 'Solid: the sill is the body colour: ' + solidSill);
-    const wing = async v => { await g.ev((sr, v) => { const inp = document.querySelectorAll('#gopts input[type=range]')[0]; inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); }, v); return (await px(40, 40))[3]; };
-    assert.ok(await wing(80) > 0, 'wing drawn'); assert.equal(await wing(5), 0, 'no wing when the angle is off');
+    await g.race(); await g.ev(sr => sr.toggleGarage(true)); await g.tick(2, 50);
+    const view = () => g.ev(sr => { const c = sr.camera.position, p = sr.player; return { d: Math.hypot(c.x - p.x, c.z - p.z), y: c.y, x: c.x, z: c.z }; });
+    const a = await view(); await g.tick(30, 50); const b = await view();
+    assert.ok(a.d > 5 && a.d < 25 && a.y > 1 && a.y < 6, 'camera circles the car at a few metres: ' + JSON.stringify(a));
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1, 'the camera moves round the car');
+    assert.equal(await g.ev(() => document.getElementById('gcar')), null, 'the old flat picture is gone');
+    await g.ev(() => document.querySelectorAll('#gopts .sw:not(.acc)')[3].click());
+    assert.equal(await g.ev(sr => sr.player.mesh.paint[0].userData.liv.uLivMain.value.getHex()), 0x22b14c, 'green paint applied to the car you see');
+    await g.ev(sr => sr.toggleGarage(false)); await g.tick(2, 50);
+    assert.ok((await view()).d < 14 && !(await g.ev(sr => sr.state.paused)), 'back to the chase camera');
     noErrors(g, assert);
   } finally { await g.close(); }
 });

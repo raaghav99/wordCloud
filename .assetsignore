@@ -16,3 +16,5 @@ README.md
 .nojekyll
 wrangler.deploy.jsonc
 DEPLOY.md
+tools
+BUG.md

@@ -29,7 +29,7 @@ describe('boot on every track', () => {
         assert.equal(info.rims, 4, 'player needs 4 rim pivots (r1..r4)');
         assert.equal(info.discs, 4);
         assert.equal(info.front, 6, 'front = +x wheel parts: 2 tyres + 2 rims + 2 discs');
-        assert.ok(info.tails >= 1 && info.heads >= 2 && info.paint >= 1, `lights/paint meshes: ${JSON.stringify(info)}`);
+        assert.equal(info.paint, 1, `one paint (textured body) material: ${JSON.stringify(info)}`);
         assert.equal(info.ais, 3, '3 AI cars');
         assert.deepEqual(info.aiWheels, [12, 12, 12]);
         assert.equal(info.samples, 700);
