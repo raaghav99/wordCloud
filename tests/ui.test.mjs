@@ -109,7 +109,7 @@ describe('garage', () => {
     await g.ev(sr => sr.toggleGarage(true));
     const stat0 = await g.ev(() => document.getElementById('gstats').textContent);
     await g.ev(() => { const inp = document.querySelectorAll('#gopts input[type=range]')[0]; inp.value = 90; inp.dispatchEvent(new Event('input', { bubbles: true })); });
-    const r = await g.ev(sr => ({ wing: sr.build.wing, saved: JSON.parse(localStorage.getItem('sr:build2')), label: document.querySelector('#gopts .grow:nth-child(2) em').textContent, stats: document.getElementById('gstats').textContent }));
+    const r = await g.ev(sr => ({ wing: sr.build.wing, saved: JSON.parse(localStorage.getItem('sr:build2')), label: document.querySelector('#gopts .grow:nth-child(3) em').textContent, stats: document.getElementById('gstats').textContent }));
     assert.equal(r.wing, 0.9); assert.equal(r.saved.wing, 0.9); assert.equal(r.label, '90%'); assert.notEqual(r.stats, stat0, 'stats should be recomputed');
     // each slider maps to its build key
     const keys = await g.ev(sr => { const out = {}; const inputs = [...document.querySelectorAll('#gopts input[type=range]')]; ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost'].forEach((k, i) => { inputs[i].value = 10 + i * 10; inputs[i].dispatchEvent(new Event('input', { bubbles: true })); out[k] = sr.build[k]; }); return out; });
@@ -117,10 +117,10 @@ describe('garage', () => {
   });
   test('gearbox buttons switch the gearbox, persist it, reset the gear and set the body.manual class', async () => {
     await g.ev(sr => { sr.player.gear = 4; sr.toggleGarage(true); });
-    await g.page.click('#gopts .gbtns .opt:nth-child(1)');        // Manual
+    await g.page.click('#gopts .grow:nth-child(2) .gbtns .opt:nth-child(1)');        // Manual
     let r = await g.ev(sr => ({ gb: sr.build.gearbox, gear: sr.player.gear, saved: JSON.parse(localStorage.getItem('sr:build2')).gearbox, manual: document.body.classList.contains('manual') }));
     assert.deepEqual(r, { gb: 'manual', gear: 1, saved: 'manual', manual: true });
-    await g.page.click('#gopts .gbtns .opt:nth-child(3)');        // CVT
+    await g.page.click('#gopts .grow:nth-child(2) .gbtns .opt:nth-child(3)');        // CVT
     r = await g.ev(sr => ({ gb: sr.build.gearbox, manual: document.body.classList.contains('manual') }));
     assert.deepEqual(r, { gb: 'cvt', manual: false });
   });

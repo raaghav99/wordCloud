@@ -73,7 +73,7 @@ export class RaceRoom extends DurableObject {
     if (m.t === 'state') return this.state(ws, me, m);
     if (m.t === 'paint') {   // change colour in the lobby (not while you are racing); a colour someone else has is refused
       if (M.phase === 'racing' && M.racers.includes(me.id)) return;
-      const want = Math.max(0, Math.min(PAINT_COUNT - 1, m.paint | 0)), look = m.look == null ? me.look | 0 : (m.look | 0) & 63;
+      const want = Math.max(0, Math.min(PAINT_COUNT - 1, m.paint | 0)), look = m.look == null ? me.look | 0 : (m.look | 0) & 255;
       if (want === me.paint && look === (me.look | 0)) return;
       if (want === me.paint) { me.look = look; ws.serializeAttachment(me); if (M.seats[me.id]) M.seats[me.id].look = look; await this.save(); this.broadcast(this.lobby()); return; }
       if (this.freePaint(want, me.id) !== want) { this.send(ws, { t: 'error', code: 'paint', msg: 'That colour is taken — pick another one' }); this.send(ws, this.lobby()); return; }
@@ -117,7 +117,7 @@ export class RaceRoom extends DurableObject {
       // a slot nobody connected has, nor a racer who dropped and may come back
       const used = new Set(ppl.map(x => x.p.slot)); for (const id of M.racers) if (M.seats[id]) used.add(M.seats[id].slot);
       let slot = 0; while (used.has(slot)) slot++;
-      p = { id: crypto.randomUUID().slice(0, 8), key: newKey(), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), look: (m.look | 0) & 63, slot };
+      p = { id: crypto.randomUUID().slice(0, 8), key: newKey(), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), look: (m.look | 0) & 255, slot };
     }
     ws.serializeAttachment(p);
     M.seats[p.id] = { key: p.key, name: p.name, paint: p.paint, look: p.look, slot: p.slot };

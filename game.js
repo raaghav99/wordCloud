@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=41';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=41';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=41';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=42';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=42';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=42';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -46,15 +46,22 @@ const PAINTS = [0xd91414, 0x1e6bff, 0xffc400, 0x22b14c, 0xf2f2f2, 0x9c27b0, 0x11
 // livery: a second colour on the car. Accent = lower sides / roof / mirrors; stripes = twin racing stripes over the top.
 const LIVERIES = [['racing', 'Racing'], ['stripes', 'Stripes'], ['twotone', 'Two-tone'], ['solid', 'Solid']];
 const ACCENTS = [0x1e6bff, 0xff6d00, 0xffffff, 0x111111, 0xffc400, 0x22b14c, 0x9c27b0, 0xd91414];
-const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0 };
+// the cars you can drive. cal = how the paint in that car's texture looks (so the livery shader can recolour it): ref = how strong the red is
+// in the paint, sill = strength of the blue sills (0: this car has none), stripe = 0: no white stripes in its texture
+const CARS = [
+  { id: 'racer', name: 'Racer', blurb: 'light and nimble', file: 'car.glb', cal: { ref: 0.40, sill: 0.085, blue: 1 } },
+  { id: 'muscle', name: 'Muscle GT', blurb: 'big wing, dark stripes', file: 'car-muscle.glb', cal: { ref: 0.058, sill: 0.085, blue: 0 } },
+];
+const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0 };
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const build = Object.assign({}, DEFAULT_BUILD, store.get('build2', {}));
 for (const k of ['wing', 'ride', 'gearing', 'tyre', 'diff', 'boost']) build[k] = clamp01(Number.isFinite(+build[k]) ? +build[k] : DEFAULT_BUILD[k]);
 if (!['manual', 'auto', 'cvt'].includes(build.gearbox)) build.gearbox = DEFAULT_BUILD.gearbox;
+if (!Number.isInteger(build.car) || build.car < 0 || build.car >= CARS.length) build.car = 0;
 if (!Number.isInteger(build.paint) || build.paint < 0 || build.paint >= PAINTS.length) build.paint = DEFAULT_BUILD.paint;   // old / corrupt save
 if (!Number.isInteger(build.livery) || build.livery < 0 || build.livery >= LIVERIES.length) build.livery = DEFAULT_BUILD.livery;
 if (!Number.isInteger(build.accent) || build.accent < 0 || build.accent >= ACCENTS.length) build.accent = DEFAULT_BUILD.accent;
-const lookOf = b => b.livery * 16 + b.accent;   // livery + accent in one small number (sent online)
+const lookOf = b => b.car * 64 + b.livery * 16 + b.accent;   // car + livery + accent in one small number (sent online)
 const specOf = b => {
   const Cl = (0.15 + 1.6 * b.wing) * (1.15 - 0.45 * b.ride);        // downforce coefficient: wing angle + ground effect (low ride)
   const Cd = 0.9 + 1.7 * b.wing * b.wing + 0.25 * b.ride;          // drag grows with the SQUARE of wing angle, and with ride height
@@ -184,25 +191,25 @@ function prepWheels(model) {
 // The car's paint is in its texture (red paint, blue sills, white stripes, black everything else). A few shader lines recolour
 // those three while keeping the shading: red paint -> your colour, blue -> the accent colour (or your colour on Solid / Stripes),
 // white stripes -> light / dark stripe colour (or your colour on Two-tone / Solid). Everything is done in linear colour.
-function liveryMaterial(m) {
-  m.userData.liv = { uLivMain: { value: new THREE.Color() }, uLivAcc: { value: new THREE.Color() }, uLivStr: { value: new THREE.Color() }, uLivStripe: { value: 1 }, uLivSill: { value: 1 } };
+function liveryMaterial(m, cal) {
+  m.userData.liv = { uLivMain: { value: new THREE.Color() }, uLivAcc: { value: new THREE.Color() }, uLivStr: { value: new THREE.Color() }, uLivStripe: { value: 1 }, uLivSill: { value: 1 }, uLivRef: { value: cal.ref }, uLivRefS: { value: cal.sill }, uLivBlue: { value: cal.blue } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.liv);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLivMain, uLivAcc, uLivStr; uniform float uLivStripe, uLivSill;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLivMain, uLivAcc, uLivStr; uniform float uLivStripe, uLivSill, uLivRef, uLivRefS, uLivBlue;')
       .replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 c = diffuseColor.rgb; float w = min(c.g, c.b), lum = dot(c, vec3(0.299, 0.587, 0.114));
         float red = c.r - max(c.g, c.b), blue = c.b - max(c.r, c.g);
         float kRed = smoothstep(0.35, 0.60, red / (c.r + 0.02)) * smoothstep(0.004, 0.02, c.r);   // redness relative to brightness: dark (shaded) red paint counts too
-        float kBlue = smoothstep(0.35, 0.60, blue / (c.b + 0.02)) * smoothstep(0.006, 0.03, c.b) * (1.0 - kRed);
+        float kBlue = smoothstep(0.35, 0.60, blue / (c.b + 0.02)) * smoothstep(0.006, 0.03, c.b) * (1.0 - kRed) * uLivBlue;
         float kWhite = smoothstep(0.40, 0.60, w) * (1.0 - kRed) * (1.0 - kBlue);
-        float kp = clamp(0.98 + 0.45 * ((c.r - w) / 0.40 - 1.0), 0.3, 1.4), ks = clamp(1.0 + 0.45 * ((c.b - w) / 0.085 - 1.0), 0.3, 1.4);   // keep the shading, softer (the texture is uneven)
+        float kp = clamp(0.98 + 0.45 * ((c.r - w) / uLivRef - 1.0), 0.3, 1.4), ks = clamp(1.0 + 0.45 * ((c.b - w) / uLivRefS - 1.0), 0.3, 1.4);   // keep the shading, softer (the texture is uneven)
         vec3 paint = uLivMain * kp + vec3(w * 0.6);
         vec3 sill = mix(uLivMain, uLivAcc, uLivSill) * ks + vec3(w * 0.6);
         vec3 stripe = mix(uLivMain * 0.8, uLivStr, uLivStripe) * (lum / 0.93);
         c = mix(c, paint, kRed); c = mix(c, sill, kBlue); c = mix(c, stripe, kWhite);
         diffuseColor.rgb = c; }`);
   };
-  m.customProgramCacheKey = () => 'livery';
+  m.customProgramCacheKey = () => 'livery';   // one program for every car: the calibration is in uniforms
 }
 // paint a car: main colour, livery (index into LIVERIES) and accent colour (hex)
 function setLook(car, main, livery, accent) {
@@ -216,6 +223,7 @@ function setLook(car, main, livery, accent) {
   }
 }
 function makeCar(model, color) {
+  const cal = model.userData.cal || CARS[0].cal;
   const g = model.clone(true);
   const tails = [], heads = [], paint = [];
   g.traverse(o => {
@@ -224,12 +232,12 @@ function makeCar(model, color) {
     o.material = o.material.clone();
     if (o.name === 'tl') tails.push(o.material);
     else if (o.name === 'hl1' || o.name === 'hl2') heads.push(o.material);
-    else if (o.name === 'body' && o.material.map) { paint.push(o.material); o.material.userData.role = 'body'; liveryMaterial(o.material); }
+    else if (o.name === 'body' && o.material.map) { paint.push(o.material); o.material.userData.role = 'body'; liveryMaterial(o.material, cal); }
   });
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
-  root.roll = 0; root.pitch = 0; root.spin = 0;
+  root.carIdx = Math.max(0, models.indexOf(model)); root.roll = 0; root.pitch = 0; root.spin = 0;
   setLook(root, color == null ? PAINTS[0] : color, 0, ACCENTS[0]);
   return root;
 }
@@ -956,7 +964,9 @@ function updateHud(dt) {
 // late reports arrive in a burst). Reports carry the sender's own clock (ts); the receiver learns the offset between the
 // clocks from the fastest arrivals, so a report's age is known even when the network delay varies.
 const NET_HZ = 10, EXTRAP_S = 0.4, SNAP_U = 15;
-let carModel = null, myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
+const models = [];   // loaded car models, same order as CARS
+const modelOf = i => models[i] || models[0];
+let myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
 const remotes = new Map();   // id -> { mesh, label, snaps, paint, name, prog, lap, racing, finished, away, r, off, touch }
 function nameTag(text) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
@@ -969,9 +979,11 @@ function nameTag(text) {
 }
 function getRemote(r) {
   let o = remotes.get(r.id);
-  if (!o && carModel) {
-    const mesh = makeCar(carModel, PAINTS[r.paint] ?? PAINTS[1]), label = nameTag(r.name);
-    mesh.add(label); o = { look: -1, mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
+  const carIdx = Math.min(CARS.length - 1, (r.look | 0) >> 6 & 3);
+  if (o && o.car !== carIdx && models[carIdx]) { o.mesh.remove(o.label); scene.remove(o.mesh); disposeCar(o.mesh); const mesh = makeCar(modelOf(carIdx), PAINTS[o.paint] ?? PAINTS[1]); mesh.add(o.label); o.mesh = mesh; o.car = carIdx; o.look = -1; }
+  if (!o && models.length) {
+    const mesh = makeCar(modelOf(carIdx), PAINTS[r.paint] ?? PAINTS[1]), label = nameTag(r.name);
+    mesh.add(label); o = { car: carIdx, look: -1, mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
     remotes.set(r.id, o);
   }
   const look = (r.look | 0) & 63;
@@ -1241,6 +1253,10 @@ function buildGarageUI() {
     inp.addEventListener('input', () => { build[s.key] = inp.value / 100; em.textContent = inp.value + '%'; saveBuild(); renderStats(); });
     $gopts.appendChild(row);
   }
+  const crow = document.createElement('div'); crow.className = 'grow'; crow.id = 'gcars'; crow.innerHTML = '<h3>Car</h3>';
+  const cw = document.createElement('div'); cw.className = 'gbtns';
+  CARS.forEach((c, i) => { if (!models[i]) return; const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = c.name; bt.title = c.blurb; bt.className = 'opt' + (build.car === i ? ' on' : ''); bt.onclick = () => { build.car = i; saveBuild(); buildGarageUI(); }; cw.appendChild(bt); });
+  crow.appendChild(cw); $gopts.insertBefore(crow, $gopts.firstChild);
   const prow = document.createElement('div'); prow.className = 'grow'; prow.innerHTML = '<h3>Paint</h3>';
   const sw = document.createElement('div'); sw.className = 'gbtns';
   PAINTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sw' + (build.paint === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.paint = i; saveBuild(); buildGarageUI(); }; sw.appendChild(bt); });
@@ -1269,6 +1285,10 @@ function renderStats() {
 
 function applyBuildVisuals() {
   if (!player.mesh) return;
+  if (player.mesh.carIdx !== build.car && models[build.car]) {   // another car picked in the garage
+    const old = player.mesh, mesh = makeCar(modelOf(build.car), PAINTS[build.paint]);
+    mesh.position.copy(old.position); mesh.rotation.copy(old.rotation); scene.remove(old); disposeCar(old); player.mesh = mesh;
+  }
   setLook(player.mesh, PAINTS[build.paint], build.livery, ACCENTS[build.accent]);
   player.mesh.inner.traverse(o => { if (o.name === 'wing' || o.name === 'wing_s1' || o.name === 'wing_s2') o.visible = build.wing > 0.1 && !o.userData.lost; });
 }
@@ -1375,11 +1395,15 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-new GLTFLoader().load('./assets/car.glb?v=41', gltf => {
-  const model = gltf.scene;
-  prepWheels(model); carModel = model;
-  player.mesh = makeCar(model, null);
-  for (let k = 0; k < AI_COUNT; k++) { const mesh = makeCar(model, AI_COLORS[k]); setLook(mesh, AI_COLORS[k], [0, 2, 1][k], [0xff6d00, 0x111111, 0xffffff][k]); ais.push({ mesh, x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 }); }
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=42`, gltf => {
+  const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
+}, undefined, no));
+// the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
+Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err; }))).then(() => {
+  if (!models[build.car]) build.car = 0;
+  player.mesh = makeCar(modelOf(build.car), null);
+  const aiCar = [1, 0, 1];   // the AI drivers mix the cars
+  for (let k = 0; k < AI_COUNT; k++) { const mesh = makeCar(modelOf(models.length > 1 ? aiCar[k] % CARS.length : 0), AI_COLORS[k]); setLook(mesh, AI_COLORS[k], [0, 2, 1][k], [0xff6d00, 0x111111, 0xffffff][k]); ais.push({ mesh, x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 }); }
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(trackOk(q - 1) ? q - 1 : TRACKS_ON[0]);
@@ -1390,6 +1414,6 @@ new GLTFLoader().load('./assets/car.glb?v=41', gltf => {
   if (mp.wantRoom) { menuNext = 'online'; closeMenu(); }
   else if (QS.get('online') === '1' && !staticHost) { menuNext = 'online'; menuPage('settings'); }   // arrived from the GitHub Pages copy
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
-}, undefined, err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
+}).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

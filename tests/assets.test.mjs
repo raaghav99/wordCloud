@@ -18,8 +18,8 @@ test('assets/car.glb is a valid GLB with the node names the game depends on', ()
   assert.ok(json.scenes && json.scenes.length > 0, 'no scenes');
 });
 
-test('car.glb: body and wheel meshes (w*, r*, d*) are actual meshes with materials; the body is textured; the file stays small', () => {
-  const { json } = parseGlb(path.join(ROOT, 'assets/car.glb'));
+for (const file of ['car.glb', 'car-muscle.glb']) test(`${file}: body and wheel meshes (w*, r*, d*) are actual meshes with materials; the body is textured; the file stays small`, () => {
+  const { json } = parseGlb(path.join(ROOT, `assets/${file}`));
   const byName = Object.fromEntries(json.nodes.map(n => [n.name, n]));
   for (const n of ['body', 'w1', 'w2', 'w3', 'w4', 'r1', 'r2', 'r3', 'r4', 'd1', 'd2', 'd3', 'd4']) {
     assert.ok(byName[n].mesh !== undefined, `node ${n} must reference a mesh (game.js traverses isMesh)`);
@@ -30,7 +30,7 @@ test('car.glb: body and wheel meshes (w*, r*, d*) are actual meshes with materia
   assert.ok(bodyMat.pbrMetallicRoughness.baseColorTexture, 'the body material has the paint texture (the livery shader recolours it)');
   const tris = json.meshes.reduce((n, m) => n + m.primitives.reduce((k, p) => k + json.accessors[p.indices].count / 3, 0), 0);
   assert.ok(tris < 40000, 'phone budget: ' + tris + ' triangles');
-  assert.ok(fs.statSync(path.join(ROOT, 'assets/car.glb')).size < 1.4e6, 'car.glb should stay under 1.4 MB (download time on mobile data)');
+  assert.ok(fs.statSync(path.join(ROOT, `assets/${file}`)).size < 1.4e6, 'car.glb should stay under 1.4 MB (download time on mobile data)');
 });
 
 // static `import ... from '...'`, `export ... from '...'` and side-effect `import '...'` statements at the start of a line

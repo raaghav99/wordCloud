@@ -159,5 +159,5 @@ export function parseGlb(file) {
 }
 
 /** Mirror of DEFAULT_BUILD in game.js (kept here so tests can restore it). */
-export const DEFAULT_BUILD = { gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0 };
+export const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0 };
 
