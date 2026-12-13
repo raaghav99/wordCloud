@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #87b9e8; font-family: system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
   canvas#game { display: block; width: 100%; height: 100%; }
@@ -182,13 +182,13 @@
     #gopts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } .grow { margin-bottom: 6px; }
   }
   /* start menu over the key art: the car is on the left, the home menu sits on the right */
-  #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
+  #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(../assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
   #menu .gbox.home { width: min(400px, 50vw); margin-left: auto; margin-right: 4vw; background: rgba(15,22,36,.82); backdrop-filter: blur(4px); }
   #menu .gbox.home .mrow { flex-direction: column; gap: 0; }
   @media (max-width: 520px) { #menu .gbox.home { width: 92vw; margin: 0 auto; } }
   /* online panel over the lobby art; a 1st-place finish over the trophy art */
-  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
-  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(assets/win-bg.jpg) left center / cover no-repeat; }
+  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(../assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
+  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(../assets/win-bg.jpg) left center / cover no-repeat; }
   #msg.win .card { margin-left: auto; margin-right: 4vw; }
   #garage { touch-action: none; }
   #gview { position: absolute; right: 2vw; bottom: 12px; display: flex; align-items: center; gap: 6px; }
@@ -203,7 +203,7 @@
   @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
 </style>
 <script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js" } }
+{ "imports": { "three": "../vendor/three.module.js" } }
 </script>
 </head>
 <body class="menu">

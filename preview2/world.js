@@ -13,7 +13,7 @@ export const THEMES = [
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1300, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: 'assets/valley/', skyHorizon: 0xb9cfc0, stands: 2,
+    img: '../assets/valley/', skyHorizon: 0xb9cfc0, stands: 2,
     // trees: Kenney Nature Kit (CC0), assets/valley/trees/*.glb: [file, height in m, share of the trees]
     trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1]] },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
@@ -29,7 +29,7 @@ export const THEMES = [
     ctrl: [[-225,-248],[-25,-248],[195,-253],[295,-288],[355,-358],[425,-383],[500,-343],[520,-268],[475,-198],[395,-173],[320,-118],[250,-48],[280,27],[215,87],[120,77],[70,137],[105,217],[205,242],[285,287],[255,362],[165,382],[65,312],[-105,282],[-285,292],[-425,262],[-510,182],[-520,82],[-445,7],[-360,-3],[-290,-78],[-335,-163],[-295,-213]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1400, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: 'assets/valley/', skyHorizon: 0xb9cfc0,
+    img: '../assets/valley/', skyHorizon: 0xb9cfc0,
     trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08]] },
 ];
 
