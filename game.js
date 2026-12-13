@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=29';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=29';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=29';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=30';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=30';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=30';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -391,6 +391,7 @@ function msg(big, small = '', button = '') {
   const inner = `<div class="big">${big}</div><div class="small">${small}</div>${button ? `<button id="again">${button}</button>` : ''}`;
   $msg.innerHTML = big || small ? (card ? `<div class="card">${inner}</div>` : inner) : '';
   document.body.classList.toggle('results', card && !!(big || small));
+  $msg.classList.remove('win');   // the trophy art is put back by the 1st-place results only
   if (button) document.getElementById('again').onclick = () => resetRace(nextTrack());
 }
 const fmt = t => { if (t == null) return '--:--.---'; const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(3).padStart(6, '0')}`; };
@@ -627,7 +628,9 @@ function standings() {
 }
 function showLocalResults() {
   const rows = standings().map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${r.t == null ? '…' : ord(i + 1)}</td><td><i class="dot" style="background:${r.color}"></i>${r.name}</td><td>${r.t == null ? 'racing…' : fmt(r.t)}</td></tr>`).join('');
-  msg(`${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>${mobile ? 'Tap the screen to race again' : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
+  const first = rank() === 1;
+  msg(`${first ? '🏆 ' : ''}${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>${mobile ? 'Tap the screen to race again' : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
+  $msg.classList.toggle('win', first);
 }
 
 // ---------- crash damage: dents + scratches, parts that fly off (mirror, front lip, wing, a whole wheel) ----------
@@ -1113,7 +1116,8 @@ const mpApi = {
   results(list) {
     netStop(); state.endsAt = 0;
     const rows = list.map((r, i) => `<tr class="${r.id === mp.id ? 'me' : ''}"><td>${r.dnf ? '—' : mpOrd(i + 1)}</td><td>${mpEsc(r.name)}</td><td>${mpTime(r.time)}${r.left ? ' (left)' : ''}</td></tr>`).join('');
-    msg('🏆 Results', `<table class="rtable">${rows}</table>${isHost() ? '<br>Pick the next track and start from the 🌐 Online panel' : '<br>Waiting for the host to start the next race'}`);
+    msg(list[0] && list[0].id === mp.id && !list[0].dnf ? '🏆 You won!' : '🏁 Results', `<table class="rtable">${rows}</table>${isHost() ? '<br>Pick the next track and start from the 🌐 Online panel' : '<br>Waiting for the host to start the next race'}`);
+    $msg.classList.toggle('win', !!(list[0] && list[0].id === mp.id && !list[0].dnf));
     if (state.mode !== 'finished') state.mode = 'lobby';
     for (const o of remotes.values()) o.racing = false;
     setTimeout(() => { if (mp.on && !mp.inRace) { showPanel(true); msg(''); state.mode = 'lobby'; } }, 4000);

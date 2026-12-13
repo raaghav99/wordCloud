@@ -185,6 +185,10 @@
   #menu .gbox.home { width: min(400px, 50vw); margin-left: auto; margin-right: 4vw; background: rgba(15,22,36,.82); backdrop-filter: blur(4px); }
   #menu .gbox.home .mrow { flex-direction: column; gap: 0; }
   @media (max-width: 520px) { #menu .gbox.home { width: 92vw; margin: 0 auto; } }
+  /* online panel over the lobby art; a 1st-place finish over the trophy art */
+  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
+  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(assets/win-bg.jpg) left center / cover no-repeat; }
+  #msg.win .card { margin-left: auto; margin-right: 4vw; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -237,6 +241,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=29"></script>
+<script type="module" src="./game.js?v=30"></script>
 </body>
 </html>
