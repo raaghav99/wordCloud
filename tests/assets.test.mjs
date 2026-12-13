@@ -30,7 +30,7 @@ test('car.glb: body and wheel meshes (w*, r*, d*) are actual meshes with materia
   assert.ok(bodyMat.pbrMetallicRoughness.baseColorTexture, 'the body material has the paint texture (the livery shader recolours it)');
   const tris = json.meshes.reduce((n, m) => n + m.primitives.reduce((k, p) => k + json.accessors[p.indices].count / 3, 0), 0);
   assert.ok(tris < 40000, 'phone budget: ' + tris + ' triangles');
-  assert.ok(fs.statSync(path.join(ROOT, 'assets/car.glb')).size < 1.4e6, 'car.glb should stay under 1.4 MB (the Worker script limit is 3 MB compressed)');
+  assert.ok(fs.statSync(path.join(ROOT, 'assets/car.glb')).size < 1.4e6, 'car.glb should stay under 1.4 MB (download time on mobile data)');
 });
 
 // static `import ... from '...'`, `export ... from '...'` and side-effect `import '...'` statements at the start of a line

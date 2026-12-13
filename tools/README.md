@@ -22,5 +22,7 @@ the texture from the original by nearest-surface lookup (normals too). The resul
 body, measure them again (an orthographic side view with circles drawn over it works well) and change them. `make-car.py` turns and scales
 the body to the game's frame and puts the real wheels in; the game spins and steers `w*`, `r*`, `d*`.
 
-**Size budget:** the whole site is bundled into the Cloudflare Worker, which may be 3 MB compressed on the free plan. `npm run deploy`
-(`server/build-static.mjs`) prints the size and stops above 2.95 MB. `assets/car.glb` is about 1.2 MB; keep it under 1.4 MB.
+**Size budget:** the whole site is bundled into the Cloudflare Worker. Cloudflare only checks the *uncompressed* size (64 MiB on every plan;
+the old 3 MB compressed limit on the free plan was removed in September 2026). `npm run deploy` (`server/build-static.mjs`) prints the size,
+warns above 24 MiB (a big bundle slows the Worker's start) and stops above 60 MiB. Today the bundle is about 5.4 MiB. `assets/car.glb` is about
+1.1 MB; keep cars under about 1.4 MB each so the game stays quick to load on mobile data.
