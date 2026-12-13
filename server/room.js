@@ -36,6 +36,7 @@ export class RaceRoom extends DurableObject {
   async load() {
     if (!this.meta) this.meta = (await this.ctx.storage.get('meta')) || {};
     this.meta = Object.assign({ phase: 'lobby', track: 0, host: null, racers: [], results: [], raceId: 0, startAt: 0, endAt: 0, seats: {} }, this.meta);
+    if (this.meta.phase === 'racing') this.ensureTimer();   // the room was evicted / redeployed mid-race: its tick must run again, or the race limits are never enforced
     return this.meta;
   }
   save() { return this.ctx.storage.put('meta', this.meta); }
@@ -204,7 +205,8 @@ export class RaceRoom extends DurableObject {
     const racing = M.phase === 'racing' && M.racers.includes(me.id);
     if (racing && !me.bye) this.dropped.set(me.id, Date.now()); else if (!racing) delete M.seats[me.id];
     const rest = this.people().filter(x => x.p.id !== me.id);
-    if (M.host === me.id) M.host = rest.length ? rest[0].p.id : null;
+    if (M.host === me.id) M.host = rest.length ? rest[0].p.id : (racing && !me.bye ? me.id : null);
+    if (!rest.length && racing && !me.bye) { await this.save(); this.ensureTimer(); return; }   // the last racer dropped: the room keeps their seat for the resume window (the tick ends the race if they never return)
     if (!rest.length) { this.stopTimer(); M.phase = 'lobby'; M.racers = []; M.endAt = 0; M.seats = {}; await this.save(); return; }
     await this.save();
     this.broadcast({ t: 'left', id: me.id, back: racing && !me.bye });   // back: dropped mid-race, may reconnect

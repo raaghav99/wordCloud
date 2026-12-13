@@ -1098,7 +1098,8 @@ const mpApi = {
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
     for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0 }); }
     for (const o of remotes.values()) repairCar(o.mesh);
-    resetRace(trackOk(m.track) ? m.track : TRACKS_ON[0]); state.goAt = performance.now() + m.in; state.countdown = m.in / 1000; myPos = 99;
+    const t0 = performance.now();   // the room's clock started now: rebuilding a track must not make this player start late
+    resetRace(trackOk(m.track) ? m.track : TRACKS_ON[0]); state.goAt = t0 + m.in; state.countdown = m.in / 1000; myPos = 99;
     const now = performance.now();
     for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.snaps = [{ T: now - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }]; o.prog = g.prog; } }
     netStart();
@@ -1357,10 +1358,13 @@ function openMenu(page = 'home') {
   document.body.classList.add('menu'); $menu.style.display = 'flex'; menuPage(page);
 }
 function closeMenu() { document.body.classList.remove('menu'); $menu.style.display = 'none'; }
-async function play() {
-  startAudio(); closeMenu();
+async function applySettings() {
   setAuto(!!settings.auto);
   if (mobile && settings.tilt && !tilt.on) await setTilt(true); else if (!settings.tilt && tilt.on) await setTilt(false);
+}
+async function play() {
+  startAudio(); closeMenu();
+  await applySettings();
   if (menuNext === 'online') showPanel(true);   // stays in 'menu' mode (car parked) until a room is joined
   else resetRace(track.idx);
 }
@@ -1414,7 +1418,7 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   $m('mlocal').disabled = $m('monline').disabled = false; $m('mloading').textContent = '';
   initMP(mpApi);
   if (staticHost) $m('monline').querySelector('small').textContent = 'opens the online server';
-  if (mp.wantRoom) { menuNext = 'online'; closeMenu(); }
+  if (mp.wantRoom) { menuNext = 'online'; closeMenu(); applySettings(); }   // an invite link skips the Settings page: apply the saved ones (auto-accelerate, tilt) anyway
   else if (QS.get('online') === '1' && !staticHost) { menuNext = 'online'; menuPage('settings'); }   // arrived from the GitHub Pages copy
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
