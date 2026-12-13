@@ -120,14 +120,18 @@ def main():
     ap.add_argument('--nose', default='-z', help='which model axis the nose points to: +z -z +x -x')
     ap.add_argument('--paint', default='Body_Color'); ap.add_argument('--body', type=int, default=12000); ap.add_argument('--parts', type=int, default=7000); ap.add_argument('--glass', type=int, default=1500)
     ap.add_argument('--tyre', type=int, default=600); ap.add_argument('--rim', type=int, default=900); ap.add_argument('--disc', type=int, default=250)
-    ap.add_argument('--smooth', type=int, default=3, help='normal smoothing passes'); ap.add_argument('--wheel-pattern', default=r'^wheel_', help='regex for the node names of the wheel groups'); ap.add_argument('--length', type=float, default=0, help='scale the car to this length in metres (0 = keep the units)'); ap.add_argument('--no-cull', action='store_true', help='keep the hidden inner layers of the paint mesh'); ap.add_argument('--drop', default='', help='comma list of node names to leave out (e.g. big interior parts)')
-    a = ap.parse_args(); j, b = mc.read_glb(a.src); pieces = collect(j, b); drop = set(filter(None, a.drop.split(',')))
+    ap.add_argument('--smooth', type=int, default=3, help='normal smoothing passes'); ap.add_argument('--mono', action='store_true', help='the car is ONE mesh with ONE material (no colours): rebuild wheels / glass / paint from its geometry (tools/mono_split.py)'); ap.add_argument('--flip', action='store_true', help='with --mono: the nose is at the other end'); ap.add_argument('--belt', type=float, default=0.58, help='with --mono: height (share of the body height) above which the sides become glass'); ap.add_argument('--wheel-pattern', default=r'^wheel_', help='regex for the node names of the wheel groups'); ap.add_argument('--length', type=float, default=0, help='scale the car to this length in metres (0 = keep the units)'); ap.add_argument('--no-cull', action='store_true', help='keep the hidden inner layers of the paint mesh'); ap.add_argument('--drop', default='', help='comma list of node names to leave out (e.g. big interior parts)')
+    a = ap.parse_args(); j, b = mc.read_glb(a.src); pieces = collect(j, b)
+    if a.mono:
+        sys.path.insert(0, HERE); from mono_split import mono_pieces
+        pieces = mono_pieces(pieces, -1 if a.flip else 1, a.belt); a.nose = '+x'; a.paint = 'Body_Color'; a.wheel_pattern = r'^wheel_'
+    drop = set(filter(None, a.drop.split(',')))
     # --- turn: nose -> +x, up stays +y ---
     sign = -1 if a.nose[0] == '-' else 1; ax = a.nose[1]
     def turn(P):
         n = P[:, 2] * sign if ax == 'z' else P[:, 0] * sign          # along the nose
         l = P[:, 0] if ax == 'z' else P[:, 2]                         # sideways
-        return np.stack([n, P[:, 1], l * (1 if ax == 'z' else -1)], 1)
+        return np.stack([n, P[:, 1], (-l * sign) if ax == 'z' else (l * sign)], 1)   # a pure turn about the up axis (never a mirror)
     # wheels: a node path containing wheel_xx
     import re
     wheel_of = lambda p: next((s for s in p['path'] if re.search(a.wheel_pattern, s)), None)
