@@ -1,7 +1,9 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-export const mp = { wantRoom: false, on: false, ws: null, id: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '' };
-let api = null, pingT = null, wantOpen = false;
+export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false };
+let api = null, pingT = null, wantOpen = false, retryT = null, retryN = 0;
+const RETRY_MS = [500, 1000, 2000, 3000, 4000, 5000, 5000, 5000];   // about 25 s of reconnect attempts after a drop
+const seatKey = code => 'sr:seat:' + code;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmtT = t => (t == null ? 'DNF' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`);
@@ -34,49 +36,81 @@ export function showPanel(open) {
 }
 function setMsg(t) { mp.error = t; const e = $('mpmsg'); if (e) e.textContent = t; }
 
-function join(code) {
-  const name = $('mpname').value.trim().slice(0, 16);
+function join(code, resume = null) {
+  const name = $('mpname').value.trim().slice(0, 16) || (resume && resume.name) || '';
   if (!name) { setMsg('Type your name first'); $('mpname').focus(); return; }
-  localStorage.setItem('sr:mpname', name);
-  if (mp.ws) { mp.on = false; try { mp.ws.close(); } catch { /* ignore */ } }
-  setMsg('Connecting…');
+  try { localStorage.setItem('sr:mpname', name); } catch { /* private mode */ }
+  if (!resume) {   // a fresh join; the seat saved for this room (same tab, after a reload) lets us take our place back
+    try { const s = JSON.parse(sessionStorage.getItem(seatKey(code)) || 'null'); if (s && s.id && s.key) resume = s; } catch { /* ignore */ }
+  }
+  if (mp.ws) { const old = mp.ws; mp.ws = null; mp.on = false; try { old.close(); } catch { /* ignore */ } }
+  clearTimeout(retryT);
+  if (!mp.reconnecting) setMsg('Connecting…');
   let ws;
   try { ws = new WebSocket(wsUrl(code)); } catch { setMsg('Online play is not available on this server'); return; }
-  mp.ws = ws; mp.code = code; mp.id = null; mp.lobby = null;
+  mp.ws = ws; mp.code = code;
+  if (!mp.reconnecting) { mp.id = null; mp.lobby = null; }
   ws.onopen = () => {
-    mp.on = true; setMsg('');
-    ws.send(JSON.stringify({ t: 'join', name, paint: api.paint() }));
+    if (mp.ws !== ws) return;
+    mp.on = true; if (!mp.reconnecting) setMsg('');
+    ws.send(JSON.stringify({ t: 'join', name, paint: api.paint(), ...(resume ? { resume: { id: resume.id, key: resume.key } } : {}) }));
     history.replaceState(null, '', `${location.pathname}?room=${code}${location.hash}`);
     clearInterval(pingT); pingT = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000);
   };
-  ws.onmessage = ev => { if (ev.data === 'pong') return; let m; try { m = JSON.parse(ev.data); } catch { return; } onMsg(m); };
-  ws.onerror = () => { if (!mp.on) setMsg('Could not reach the race server. Online play needs the Cloudflare server (it does not work on a plain static host).'); };
+  ws.onmessage = ev => { if (mp.ws !== ws || ev.data === 'pong') return; let m; try { m = JSON.parse(ev.data); } catch { return; } onMsg(m); };
+  ws.onerror = () => { if (!mp.on && !mp.reconnecting) setMsg('Could not reach the race server. Online play needs the Cloudflare server (it does not work on a plain static host).'); };
   ws.onclose = () => {
     if (mp.ws !== ws) return;
-    const was = mp.on; mp.on = false; mp.ws = null; clearInterval(pingT);
-    if (was) { setMsg('Disconnected from the room.'); api.left(); mp.inRace = false; mp.lobby = null; showPanel(true); }
+    const was = mp.on || mp.reconnecting; mp.on = false; mp.ws = null; clearInterval(pingT);
+    if (!was) return;
+    if (mp.id && retryN < RETRY_MS.length) {   // dropped: keep the race going and quietly reconnect to the same seat
+      mp.reconnecting = true; api.connection(false);
+      const seat = { id: mp.id, key: mp.key, name };
+      retryT = setTimeout(() => { if (mp.reconnecting) join(code, seat); }, RETRY_MS[retryN++]);
+      return;
+    }
+    giveUp('Disconnected from the room.');
   };
+}
+function giveUp(text) {
+  mp.reconnecting = false; retryN = 0; clearTimeout(retryT);
+  setMsg(text); api.left(); mp.inRace = false; mp.lobby = null; mp.id = null; showPanel(true);
 }
 export function mpLeave() { leave(); }
 function leave() {
-  const ws = mp.ws; mp.on = false; mp.ws = null; mp.inRace = false; mp.lobby = null; mp.id = null; clearInterval(pingT);
-  if (ws) try { ws.close(); } catch { /* ignore */ }
+  const ws = mp.ws;
+  try { sessionStorage.removeItem(seatKey(mp.code)); } catch { /* ignore */ }
+  mp.on = false; mp.ws = null; mp.inRace = false; mp.lobby = null; mp.id = null; mp.key = null; mp.reconnecting = false; retryN = 0;
+  clearInterval(pingT); clearTimeout(retryT);
+  if (ws) { try { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'bye' })); ws.close(); } catch { /* ignore */ } }
   history.replaceState(null, '', location.pathname + location.hash);
   api.left(); setMsg(''); showPanel(false);
 }
+/** host only: end the running race for everyone (the room then sends the results) */
+export function mpAbort() { if (isHost() && mp.inRace) mpSend({ t: 'abort' }); }
 
 function onMsg(m) {
   switch (m.t) {
-    case 'welcome': mp.id = m.id; mp.slot = m.slot; api.joined(); break;
+    case 'welcome': {
+      const back = mp.reconnecting; mp.reconnecting = false; retryN = 0;
+      mp.id = m.id; mp.key = m.key || null; mp.slot = m.slot;
+      try { sessionStorage.setItem(seatKey(mp.code), JSON.stringify({ id: m.id, key: m.key })); } catch { /* ignore */ }
+      if (back || mp.inRace) { setMsg(''); api.connection(true); }
+      if (mp.inRace && m.race === mp.raceId) break;   // reconnected mid-race: keep driving
+      if (mp.inRace) { mp.inRace = false; api.raceOver(); break; }   // the race ended while we were away: the lobby shows the results
+      api.joined(); break;
+    }
     case 'lobby': mp.lobby = m; if (!mp.inRace) render(); api.lobby(m); break;
-    case 'start':
+    case 'start': {
       mp.inRace = true; mp.raceId = m.raceId; mp.racers = m.racers;
       const me = m.racers.find(r => r.id === mp.id); if (me) mp.slot = me.slot;
       showPanel(false); api.start(m); break;
+    }
     case 's': api.states(m.s); break;
     case 'finish': api.finished(m); break;
+    case 'deadline': api.deadline(m.in); break;
     case 'results': mp.inRace = false; api.results(m.results); break;
-    case 'left': api.gone(m.id); break;
+    case 'left': if (m.back) api.away(m.id); else api.gone(m.id); break;
     case 'error': setMsg(m.msg || 'Error'); break;
   }
 }

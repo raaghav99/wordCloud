@@ -1,10 +1,10 @@
 // Multiplayer client bugs (game.js + mp.js) in a real browser, with a fake server and the manual clock from helpers.mjs.
 // The test plays the server: it decides when each snapshot arrives, when frames run, and what each car reports.
-// Each KNOWN BUG test asserts the correct behaviour and is marked todo until the bug is fixed (see BUG.md).
+// Test names start with the bug ID from BUG.md (all fixed: these are now regression tests).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame } from './helpers.mjs';
-import { bug, withRoom, openRoom, opponentFrame, runFrames, snapshots, stillMs, largestStepU, drawnAgeMs, rng, SPEED } from './mp-helpers.mjs';
+import { withRoom, openRoom, opponentFrame, runFrames, snapshots, stillMs, largestStepU, drawnAgeMs, rng, SPEED } from './mp-helpers.mjs';
 
 let env;
 before(async () => { env = await startEnv(); });
@@ -20,7 +20,7 @@ function firstKick(trace) {
   return { x: 0, z: 0 };
 }
 
-test('MP-01 the opponent is not drawn still while it drives, even when snapshots arrive late', bug('MP-01', 'holds at the newest snapshot once it is 120 ms old, no prediction'), () => withRoom(env, async g => {
+test('MP-01 the opponent is not drawn still while it drives, even when snapshots arrive late', () => withRoom(env, async g => {
   const f = await opponentFrame(g), base = await g.ev(() => performance.now());
   const jit = rng(7);
   const events = snapshots(f, base, 60, { latency: () => 20 + 140 * jit() });   // 20 to 160 ms one-way: a phone on a bad 4G connection
@@ -29,7 +29,7 @@ test('MP-01 the opponent is not drawn still while it drives, even when snapshots
   assert.ok(still <= 50, `the opponent stood still for ${still.toFixed(0)} ms while driving at ${SPEED} u/s (limit 50 ms)`);
 }));
 
-test('MP-02 snapshots that arrive in a burst do not make the opponent jump', bug('MP-02', 'playout is keyed by arrival time, so a burst snaps'), () => withRoom(env, async g => {
+test('MP-02 snapshots that arrive in a burst do not make the opponent jump', () => withRoom(env, async g => {
   const f = await opponentFrame(g), base = await g.ev(() => performance.now());
   // every 6th snapshot is held up 300 ms; the ones sent after it queue behind it and arrive together (like TCP)
   const events = snapshots(f, base, 40, { latency: k => (k % 6 === 5 ? 300 : 40) });
@@ -38,7 +38,7 @@ test('MP-02 snapshots that arrive in a burst do not make the opponent jump', bug
   assert.ok(step <= 1.5, `the opponent moved ${step.toFixed(2)} u in one frame (a normal frame is ${(SPEED / 60).toFixed(2)} u; limit 1.5 u)`);
 }));
 
-test('MP-03 client: a car that stops reporting does not keep spinning its wheels', bug('MP-03', 'the last state is drawn forever, with its speed, nitro and flames'), () => withRoom(env, async g => {
+test('MP-03 client: a car that stops reporting does not keep spinning its wheels', () => withRoom(env, async g => {
   const f = await opponentFrame(g), base = await g.ev(() => performance.now());
   const events = snapshots(f, base, 1, { latency: () => 40 });   // one report at full speed, then silence
   const trace = await runFrames(g, { frames: 150, events });      // 2.5 s without a word from the opponent
@@ -47,7 +47,7 @@ test('MP-03 client: a car that stops reporting does not keep spinning its wheels
   assert.ok(!last.op.vis || Math.abs(turned) < 1, `the silent opponent's wheels turned ${turned.toFixed(0)} rad in 1.5 s (want none, or the car hidden)`);
 }));
 
-test('MP-04 the car reports its state 10 times a second, even when frame times jitter', bug('MP-04', 'sendAcc is reset to 0 instead of keeping the remainder, so about 9 Hz at 60 fps'), () => withRoom(env, async g => {
+test('MP-04 the car reports its state 10 times a second, even when frame times jitter', () => withRoom(env, async g => {
   const jit = rng(3);
   const dts = Array.from({ length: 180 }, () => 1000 / 60 + (jit() - 0.5) * 2);   // 3 s of frames, 16.7 ms ± 1 ms
   const t0 = await g.ev(() => performance.now());
@@ -56,7 +56,7 @@ test('MP-04 the car reports its state 10 times a second, even when frame times j
   assert.ok(sends >= 29, `${sends} state reports in 3 s of racing (want 30: 10 per second)`);
 }));
 
-test('MP-05 a car keeps reporting while its tab is in the background', bug('MP-05', 'sending is driven by requestAnimationFrame, which stops in a hidden tab'), () => withRoom(env, async g => {
+test('MP-05 a car keeps reporting while its tab is in the background', () => withRoom(env, async g => {
   await runFrames(g, { frames: 30 });                                // a moment of racing
   const before = await g.ev(() => window.__fakeServer.sent('state').length);
   await g.ev(() => window.__timers(1500));                           // background tab: no animation frames, timers still run
@@ -64,7 +64,7 @@ test('MP-05 a car keeps reporting while its tab is in the background', bug('MP-0
   assert.ok(after - before >= 5, `${after - before} state reports while the frame loop was paused for 1.5 s (want about 15)`);
 }));
 
-test('MP-06 the opponent is drawn close to where it really is', bug('MP-06', 'drawn 120 ms in the past, on top of the network delay'), () => withRoom(env, async g => {
+test('MP-06 the opponent is drawn close to where it really is', () => withRoom(env, async g => {
   const f = await opponentFrame(g), base = await g.ev(() => performance.now());
   const events = snapshots(f, base, 40, { latency: () => 50 });   // a steady 50 ms one-way
   const trace = await runFrames(g, { frames: 150, events });
@@ -72,7 +72,7 @@ test('MP-06 the opponent is drawn close to where it really is', bug('MP-06', 'dr
   assert.ok(age <= 150, `the opponent is drawn ${age.toFixed(0)} ms behind real time (limit 150 ms, with 50 ms one-way)`);
 }));
 
-test('MP-07 the opponent body leans in a corner, like your own car does', bug('MP-07', 'remote cars get no body motion: no lean, pitch or bounce'), () => withRoom(env, async g => {
+test('MP-07 the opponent body leans in a corner, like your own car does', () => withRoom(env, async g => {
   // control: your own car leans when it steers, so the measurement below means something
   await g.ev(sr => { const p = sr.player; p.vf = 25; p.vx = Math.cos(p.h) * 25; p.vz = -Math.sin(p.h) * 25; });
   await g.down('ArrowLeft'); await g.sim(0.5); await g.up('ArrowLeft');
@@ -85,7 +85,7 @@ test('MP-07 the opponent body leans in a corner, like your own car does', bug('M
   assert.ok(lean > 0.005, `the opponent leaned ${lean.toFixed(4)} rad while steering (your car leans ${own.toFixed(3)} rad)`);
 }));
 
-test('MP-08 the state report says when the car is braking or drifting', bug('MP-08', 'sendState has no brake, drift or off-track fields, so opponents get no brake lights or drift smoke'), () => withRoom(env, async g => {
+test('MP-08 the state report says when the car is braking or drifting', () => withRoom(env, async g => {
   await g.ev(sr => { const p = sr.player; p.vf = 25; p.vx = Math.cos(p.h) * 25; p.vz = -Math.sin(p.h) * 25; });
   await g.down('ArrowDown'); await g.sim(0.5);
   const report = await g.ev(() => window.__fakeServer.sent('state').slice(-1)[0].m);
@@ -95,7 +95,7 @@ test('MP-08 the state report says when the car is braking or drifting', bug('MP-
   assert.ok(extra.length > 0, `the report has only ${Object.keys(report).join(', ')}: nothing says the car is braking`);
 }));
 
-test('MP-10 the countdown and the race clock follow real time when frames are slow', bug('MP-10', 'frame dt is capped at 50 ms, so a slow device runs its race clock slow'), async () => {
+test('MP-10 the countdown and the race clock follow real time when frames are slow', async () => {
   const g = await openGame(env, { track: 1 });   // a local race: the countdown starts
   try {
     const ms = await g.ev(() => { let t = 0; while (window.__sr.state.mode === 'countdown' && t < 10000) { window.__tick(1, 1000 / 15); t += 1000 / 15; } return t; });
@@ -105,7 +105,7 @@ test('MP-10 the countdown and the race clock follow real time when frames are sl
   } finally { await g.close(); }
 });
 
-test('MP-11 a bump has the same strength whatever the jitter of the arrivals', bug('MP-11', 'the impulse uses an opponent speed estimated from arrival gaps'), async () => {
+test('MP-11 a bump has the same strength whatever the jitter of the arrivals', async () => {
   const bump = jitter => withRoom(env, async g => {
     const f = await opponentFrame(g), base = await g.ev(() => performance.now());
     // your car stands still 14 u ahead of the opponent's grid slot; the opponent drives straight at it
@@ -120,7 +120,7 @@ test('MP-11 a bump has the same strength whatever the jitter of the arrivals', b
   assert.ok(Math.abs(jittery - steady) <= 0.1 * steady, `the bump changed your speed by ${jittery.toFixed(1)} u/s with jittery arrivals and ${steady.toFixed(1)} u/s with steady ones`);
 });
 
-test('MP-12 both screens agree on a bump: what one car loses the other gains', bug('MP-12', 'each client resolves the bump against its own, late, view of the other car'), async () => {
+test('MP-12 both screens agree on a bump: what one car loses the other gains', async () => {
   const a = await openRoom(env, { me: 'Ann', rival: 'Ben', myId: 'a', rivalId: 'b' });
   const b = await openRoom(env, { me: 'Ben', rival: 'Ann', myId: 'b', rivalId: 'a' });
   try {
@@ -169,7 +169,7 @@ test('MP-12 both screens agree on a bump: what one car loses the other gains', b
   } finally { await a.close(); await b.close(); }
 });
 
-test('MP-13 holding the throttle into a car damages it once, not on every frame', bug('MP-13', 'contact damage is applied on every frame of contact'), () => withRoom(env, async g => {
+test('MP-13 holding the throttle into a car damages it once, not on every frame', () => withRoom(env, async g => {
   const f = await opponentFrame(g), base = await g.ev(() => performance.now());
   // you stand 14 u ahead of the opponent's grid slot, facing back at it; the opponent is parked there
   await g.ev((sr, f) => { const p = sr.player; p.x = f.x + f.tx * 14; p.z = f.z + f.tz * 14; p.h = f.h + Math.PI; }, f);
@@ -182,12 +182,12 @@ test('MP-13 holding the throttle into a car damages it once, not on every frame'
   assert.ok(hits <= 2, `the parked car took damage in ${hits} frames of one contact (want 1 or 2)`);
 }));
 
-test('MP-15 the host can end a stuck race from the race screen', bug('MP-15', 'no end-race control; the server accepts an abort from the host, but no client sends one'), () => withRoom(env, async g => {
+test('MP-15 the host can end a stuck race from the race screen', () => withRoom(env, async g => {
   const controls = await g.page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null && /end race|abort|stop race/i.test(b.textContent)).length);
   assert.ok(controls > 0, 'no visible "end race" button during an online race');
 }));
 
-test('MP-16 a dropped connection rejoins the room instead of ending your race', bug('MP-16', 'no reconnect: a dropped socket sends you to the menu and out of the race'), () => withRoom(env, async g => {
+test('MP-16 a dropped connection rejoins the room instead of ending your race', () => withRoom(env, async g => {
   await g.page.evaluate(() => window.__sockets[window.__sockets.length - 1].close());
   let rejoined = false;
   for (let i = 0; i < 100 && !rejoined; i++) {   // up to 10 s of game time: a retry is allowed to wait on a timer
@@ -197,7 +197,7 @@ test('MP-16 a dropped connection rejoins the room instead of ending your race', 
   assert.ok(rejoined, 'the connection dropped and the client did not reconnect and rejoin the room within 10 s');
 }));
 
-test('MP-17 an opponent who leaves frees the GPU memory of its car', bug('MP-17', 'dropRemote disposes only the name tag, not the car materials'), () => withRoom(env, async g => {
+test('MP-17 an opponent who leaves frees the GPU memory of its car', () => withRoom(env, async g => {
   const r = await g.ev(() => {
     const car = window.__sr.remotes.get('op').mesh, made = new Set();
     car.traverse(o => { if (o.material) made.add(o.material); });

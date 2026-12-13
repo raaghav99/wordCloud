@@ -65,8 +65,10 @@
   #tracks { top: 66px; }
   #touch button.shf { display: none; width: 54px; height: 54px; font-size: 22px; align-self: flex-end; }
   body.manual #touch button.shf { display: block; }
-  #garage { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6,12,24,.86); z-index: 30; }
-  .gbox { width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; background: #151d2c; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  /* panels: centred, but never pushed above the top of a short screen (phones in landscape), and scrollable */
+  #garage, #mp, #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  #garage { position: fixed; inset: 0; display: none; align-items: safe center; justify-content: center; background: rgba(6,12,24,.86); z-index: 30; }
+  .gbox { width: min(640px, 94vw); max-height: 92vh; max-height: calc(var(--vh, 1vh) * 92); overflow-y: auto; box-sizing: border-box; touch-action: pan-y; -webkit-overflow-scrolling: touch; background: #151d2c; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
   .gbox h2 { margin: 0 0 10px; font-size: 22px; } .gbox h2 small { display: block; font-size: 12px; font-weight: 400; opacity: .7; margin-top: 2px; }
   .grow { margin-bottom: 10px; } .grow h3 { margin: 0 0 5px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; }
   .grow p { margin: 5px 0 0; font-size: 12px; line-height: 1.4; opacity: .8; min-height: 2.8em; }
@@ -81,11 +83,11 @@
   .sl { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .9; } .sl input { flex: 1; accent-color: #ff5252; height: 26px; }
   .srow b { width: 150px; text-align: right; font-weight: 700; } .srow { border-bottom: 1px solid rgba(255,255,255,.08); padding: 2px 0; } .srow span { flex: 1; width: auto; }
   #gstats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; } @media (max-width: 560px) { #gstats { grid-template-columns: 1fr; } .srow b { width: 120px; } }
-  #mp { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6,12,24,.82); z-index: 33; }
+  #mp { position: fixed; inset: 0; display: none; align-items: safe center; justify-content: center; background: rgba(6,12,24,.82); z-index: 33; }
   #mp .gbox { width: min(460px, 94vw); position: relative; } #mp input, #mp select { font: inherit; font-size: 16px; color: #fff; background: #26324a; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 8px 10px; width: 100%; box-sizing: border-box; margin: 4px 0 10px; user-select: text; -webkit-user-select: text; }
   #mp label { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; } #mp .row { display: flex; gap: 8px; } #mp .row > * { flex: 1; }
   #mp .big { width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #fff; background: #e53935; border: 0; border-radius: 10px; padding: 11px; cursor: pointer; margin-top: 6px; }
-  #menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,18,34,.55), rgba(6,12,24,.92)); z-index: 32; }
+  #menu { position: fixed; inset: 0; display: flex; align-items: safe center; justify-content: center; background: radial-gradient(ellipse at center, rgba(10,18,34,.55), rgba(6,12,24,.92)); z-index: 32; }
   #menu .gbox { width: min(420px, 92vw); text-align: center; }
   #menu h1 { margin: 4px 0 2px; font-size: 34px; font-style: italic; letter-spacing: 1px; } #menu h1 b { color: #ff5252; }
   #menu .sub { margin: 0 0 14px; opacity: .7; font-size: 14px; }
@@ -118,6 +120,17 @@
   #mproomcode { font-size: 34px; font-weight: 900; letter-spacing: 6px; color: #ffd54f; } #mpplayers { list-style: none; padding: 0; margin: 8px 0; } #mpplayers li { padding: 4px 0; font-size: 15px; }
   #mpplayers li i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; border: 1px solid #fff; } #mpplayers em { opacity: .6; font-style: normal; }
   #mpmsg { color: #ff8a80; font-size: 13px; min-height: 1em; margin: 6px 0 0; } #mpwait { font-size: 13px; opacity: .8; margin: 4px 0; } #mpresults ol { margin: 4px 0; padding-left: 22px; font-size: 14px; } #mpresults h3 { margin: 10px 0 0; font-size: 13px; text-transform: uppercase; opacity: .75; }
+  @media (max-height: 520px) {   /* phones in landscape: compact panels so they fit between the address bar and the bottom */
+    #menu h1 { font-size: 24px; margin: 0; } #menu .sub { margin: 0 0 6px; font-size: 12px; } #menu .big { font-size: 16px; padding: 9px; margin-top: 6px; }
+    #menu .set { padding: 6px 10px; margin: 5px 0; } .gbox h2 { font-size: 18px; margin-bottom: 6px; }
+    #mproomcode { font-size: 26px !important; } #mp .big { font-size: 15px; padding: 8px; } #mp input, #mp select { padding: 6px 8px; margin: 2px 0 6px; }
+    #msg .big { font-size: 56px; } #msg .small { font-size: 14px; } .rtable { font-size: 14px !important; }
+  }
+  #endrace { position: fixed; left: 60px; top: 12px; z-index: 6; display: none; }
+  #endrace button { font: inherit; font-size: 14px; font-weight: 800; color: #fff; background: rgba(160,20,20,.8); border: 2px solid rgba(255,255,255,.6); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  #endrace.on { display: block; } body.menu #endrace { display: none !important; }
+  @media (max-height: 520px) { #endrace { left: 52px; top: 8px; } #endrace button { font-size: 12px; padding: 6px 10px; } }
+  .rtable i.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; }
   .rtable { margin: 8px auto 0; font-size: 18px; text-align: left; } .rtable td { padding: 2px 10px; } .rtable tr.me { color: #ffd54f; font-weight: 800; }
 </style>
 <script type="importmap">
@@ -165,6 +178,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=24"></script>
+<script type="module" src="./game.js?v=26"></script>
 </body>
 </html>

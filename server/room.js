@@ -1,30 +1,46 @@
 // One multiplayer race room (Durable Object, WebSocket Hibernation API).
 // Lobby: players join with a name + paint; the first player is the host. The host picks a track and starts the race.
-// Race: every client simulates its own car and sends its state ~10x/s; the room batches all states and broadcasts them
-// 10x/s. Clients report their finish; the room orders the results (server-timed, so a client cannot fake a fast time).
+// Race: every client simulates its own car and sends its state 10x/s. The room checks each report (no teleports, no
+// progress faster than the fastest car can drive) and relays it to the OTHER players at once (no tick delay).
+// Finishes are checked against the progress the room has seen. The finish time is the racer's own crossing time when it
+// agrees with the room's clock (so network delay does not count), otherwise the room's clock.
+// A dropped racer can reconnect within RESUME_MS with the key it got in `welcome` and keep racing.
 import { DurableObject } from 'cloudflare:workers';
 
 export const MAX_PLAYERS = 8;
 const PAINT_COUNT = 8;   // colours in game.js PAINTS: every player in a room gets a different one
-const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, TRACKS = 3;
+const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, TRACKS = 3, LAPS = 3;
+export const FINISH_GRACE_MS = 30_000;   // after the first car finishes, the others have this long
+export const RESUME_MS = 20_000;         // a dropped racer still counts as racing for this long
+export const MAX_LAG_S = 2;              // a crossing time may be at most this much older than its arrival
+// track model (world.js): N samples per lap; metres per sample on each track; nothing drives faster than MAX_U (u/s)
+export const N = 700, SPACING = [2.17, 2.25, 3.3], MAX_U = 105;
+const SLACK_PG = 25, SLACK_U = 25;
 
 const clean = (s, n) => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, n);
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const r2 = v => Math.round(v * 100) / 100;
+const newKey = () => crypto.randomUUID().replace(/-/g, '');
 
 export class RaceRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.meta = null; this.states = new Map(); this.timer = null;
+    this.meta = null; this.timer = null;
+    // only for the end-to-end tests (wrangler dev --var SR_TEST_RELAX:1), which teleport cars to save time; never set when deployed
+    this.relax = !!env && env.SR_TEST_RELAX === '1';
+    this.runs = new Map();      // id -> { pg, t, x, z }: last accepted report of each racer (anti-cheat)
+    this.dropped = new Map();   // id -> time the racer's socket dropped (they may come back)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   async load() {
-    if (!this.meta) this.meta = (await this.ctx.storage.get('meta')) || { phase: 'lobby', track: 0, host: null, racers: [], results: [], raceId: 0, startAt: 0 };
+    if (!this.meta) this.meta = (await this.ctx.storage.get('meta')) || {};
+    this.meta = Object.assign({ phase: 'lobby', track: 0, host: null, racers: [], results: [], raceId: 0, startAt: 0, endAt: 0, seats: {} }, this.meta);
     return this.meta;
   }
   save() { return this.ctx.storage.put('meta', this.meta); }
   people() { return this.ctx.getWebSockets().map(ws => ({ ws, p: ws.deserializeAttachment() })).filter(x => x.p && x.p.id); }
   send(ws, m) { try { ws.send(JSON.stringify(m)); } catch { /* closed */ } }
-  broadcast(m) { const s = JSON.stringify(m); for (const ws of this.ctx.getWebSockets()) { try { ws.send(s); } catch { /* closed */ } } }
+  broadcast(m, except = null) { const s = JSON.stringify(m); for (const ws of this.ctx.getWebSockets()) { if (ws === except) continue; try { ws.send(s); } catch { /* closed */ } } }
   lobby() {
     const M = this.meta;
     return { t: 'lobby', phase: M.phase, track: M.track, host: M.host, raceId: M.raceId, results: M.results,
@@ -51,70 +67,118 @@ export class RaceRoom extends DurableObject {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
     const me = ws.deserializeAttachment() || {};
-    if (m.t === 'join') {
-      if (me.id) return;
-      const ppl = this.people();
-      if (ppl.length >= MAX_PLAYERS) { this.send(ws, { t: 'error', code: 'full', msg: `Room is full (${MAX_PLAYERS} players)` }); ws.close(4000, 'full'); return; }
-      const used = new Set(ppl.map(x => x.p.slot)); let slot = 0; while (used.has(slot)) slot++;
-      const p = { id: crypto.randomUUID().slice(0, 8), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), slot };
-      ws.serializeAttachment(p);
-      if (!M.host || !ppl.some(x => x.p.id === M.host)) M.host = p.id;
-      await this.save();
-      this.send(ws, { t: 'welcome', id: p.id, slot, max: MAX_PLAYERS });
-      this.broadcast(this.lobby());
-      return;
-    }
+    if (m.t === 'join') return this.join(ws, me, m);
     if (!me.id) return;
-    if (m.t === 'state') {
-      if (M.phase !== 'racing' || !M.racers.includes(me.id)) return;
-      const s = [m.x, m.z, m.h, m.vf, m.st, m.pg, m.lap].map(num);
-      if (s.some(v => v === null)) return;
-      this.states.set(me.id, [me.id, ...s.map(v => Math.round(v * 100) / 100), m.n ? 1 : 0]);
-      this.ensureTimer();
-      return;
-    }
+    if (m.t === 'state') return this.state(ws, me, m);
     if (m.t === 'paint') {   // change colour in the lobby (not while you are racing); a colour someone else has is refused
       if (M.phase === 'racing' && M.racers.includes(me.id)) return;
       const want = Math.max(0, Math.min(PAINT_COUNT - 1, m.paint | 0));
       if (want === me.paint) return;
       if (this.freePaint(want, me.id) !== want) { this.send(ws, { t: 'error', code: 'paint', msg: 'That colour is taken — pick another one' }); this.send(ws, this.lobby()); return; }
       me.paint = want; ws.serializeAttachment(me);
+      if (M.seats[me.id]) M.seats[me.id].paint = want;
+      await this.save();
       this.broadcast(this.lobby());
       return;
     }
     if (m.t === 'start') {
       if (me.id !== M.host || M.phase === 'racing') return;
       M.track = Math.max(0, Math.min(TRACKS - 1, m.track | 0));
-      M.phase = 'racing'; M.raceId++; M.results = []; M.startAt = Date.now() + COUNTDOWN_MS;
+      M.phase = 'racing'; M.raceId++; M.results = []; M.startAt = Date.now() + COUNTDOWN_MS; M.endAt = 0;
       M.racers = this.people().map(x => x.p.id);
-      this.states.clear(); await this.save();
+      this.runs.clear(); this.dropped.clear();
+      for (const id of M.racers) this.runs.set(id, { pg: 0, t: M.startAt, x: null, z: null });
+      await this.save();
       this.broadcast({ t: 'start', track: M.track, raceId: M.raceId, in: COUNTDOWN_MS,
         racers: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, slot: p.slot })) });
       this.ensureTimer();
       return;
     }
-    if (m.t === 'finish') {
-      if (M.phase !== 'racing' || !M.racers.includes(me.id) || M.results.some(r => r.id === me.id)) return;
-      if (num(m.lap) === null || m.lap < 3) return;
-      // server-measured race time (from the GO signal), so nobody can claim a faster time than they really drove
-      const time = Math.max(0, (Date.now() - M.startAt) / 1000);
-      M.results.push({ id: me.id, name: me.name, paint: me.paint, time: Math.round(time * 1000) / 1000 });
-      await this.save();
-      this.broadcast({ t: 'finish', id: me.id, pos: M.results.length, time: M.results[M.results.length - 1].time });
-      await this.maybeEnd();
-      return;
-    }
+    if (m.t === 'finish') return this.finish(ws, me, m);
     if (m.t === 'abort' && me.id === M.host && M.phase === 'racing') { await this.endRace(); return; }
+    if (m.t === 'bye') { me.bye = true; ws.serializeAttachment(me); return; }   // leaving on purpose: no reconnect grace
   }
 
-  // racers still connected and not yet finished
-  pending() { const M = this.meta, live = new Set(this.people().map(x => x.p.id)); return M.racers.filter(id => live.has(id) && !M.results.some(r => r.id === id)); }
+  async join(ws, me, m) {
+    const M = this.meta;
+    if (me.id) return;
+    const ppl = this.people(), live = new Set(ppl.map(x => x.p.id));
+    // reconnect: the same seat (id, slot, colour) if the key matches and that player is not connected any more
+    const rs = m.resume && typeof m.resume === 'object' ? m.resume : null, seat = rs && M.seats[rs.id];
+    let p = null;
+    if (seat && typeof rs.key === 'string' && rs.key === seat.key && !live.has(rs.id)) {
+      p = { id: rs.id, key: seat.key, name: seat.name, paint: this.freePaint(seat.paint, rs.id), slot: seat.slot };
+      this.dropped.delete(p.id);
+    }
+    if (!p) {
+      if (ppl.length >= MAX_PLAYERS) { this.send(ws, { t: 'error', code: 'full', msg: `Room is full (${MAX_PLAYERS} players)` }); ws.close(4000, 'full'); return; }
+      // a slot nobody connected has, nor a racer who dropped and may come back
+      const used = new Set(ppl.map(x => x.p.slot)); for (const id of M.racers) if (M.seats[id]) used.add(M.seats[id].slot);
+      let slot = 0; while (used.has(slot)) slot++;
+      p = { id: crypto.randomUUID().slice(0, 8), key: newKey(), name: clean(m.name, 16) || `Driver ${slot + 1}`, paint: this.freePaint(m.paint), slot };
+    }
+    ws.serializeAttachment(p);
+    M.seats[p.id] = { key: p.key, name: p.name, paint: p.paint, slot: p.slot };
+    if (!M.host || !ppl.some(x => x.p.id === M.host)) M.host = p.id;
+    await this.save();
+    const racing = M.phase === 'racing' && M.racers.includes(p.id) && !M.results.some(r => r.id === p.id) ? M.raceId : 0;
+    this.send(ws, { t: 'welcome', id: p.id, key: p.key, slot: p.slot, max: MAX_PLAYERS, resumed: !!(seat && p.id === rs.id), race: racing });
+    this.broadcast(this.lobby());
+  }
+
+  // a racer's car report: checked, then relayed straight away to everyone else
+  async state(ws, me, m) {
+    const M = this.meta;
+    if (M.phase !== 'racing' || !M.racers.includes(me.id)) return;
+    const s = [m.x, m.z, m.h, m.vf, m.st, m.pg, m.lap].map(num);
+    if (s.some(v => v === null)) return;
+    const [x, z, , vf, , pg, lap] = s, now = Date.now();
+    if (Math.abs(x) > 1e4 || Math.abs(z) > 1e4 || Math.abs(vf) > MAX_U || lap < 0 || lap > LAPS + 1) return;
+    let run = this.runs.get(me.id);
+    if (!run) { run = { pg, t: now, x: null, z: null }; this.runs.set(me.id, run); }   // the room restarted mid-race: start from here
+    const dt = Math.max(0, now - Math.max(run.t, M.startAt)) / 1000;
+    if (!this.relax && pg > run.pg + (MAX_U / SPACING[M.track]) * dt + SLACK_PG) return;                    // progress faster than any car
+    if (!this.relax && run.x !== null && Math.hypot(x - run.x, z - run.z) > MAX_U * dt + SLACK_U) return;   // teleport
+    Object.assign(run, { pg: Math.max(run.pg, pg), t: now, x, z });
+    const vl = num(m.vl), ts = num(m.ts);
+    this.broadcast({ t: 's', s: [[me.id, ...s.map(r2), m.n ? 1 : 0, (m.f | 0) & 15, vl === null ? 0 : r2(Math.max(-MAX_U, Math.min(MAX_U, vl))), ts === null ? null : Math.round(ts)]] }, ws);
+  }
+
+  async finish(ws, me, m) {
+    const M = this.meta;
+    if (M.phase !== 'racing' || !M.racers.includes(me.id) || M.results.some(r => r.id === me.id)) return;
+    if (num(m.lap) === null || m.lap < LAPS) return;
+    const run = this.runs.get(me.id), now = Date.now(), elapsed = (now - M.startAt) / 1000;
+    if (!this.relax && (elapsed <= 0 || !run || run.pg < LAPS * N - SLACK_PG)) return;   // the room never saw this car drive 3 laps
+    // the racer's own crossing time, if it agrees with the room's clock; otherwise the room's clock
+    const ct = num(m.ct), time = elapsed <= 0 ? 0 : ct !== null && ct <= elapsed + 0.25 && ct >= elapsed - MAX_LAG_S ? Math.min(ct, elapsed) : elapsed;
+    M.results.push({ id: me.id, name: me.name, paint: me.paint, time: Math.round(time * 1000) / 1000 });
+    M.results.sort((a, b) => a.time - b.time);
+    const first = !M.endAt;
+    if (first) M.endAt = now + FINISH_GRACE_MS;
+    await this.save();
+    this.broadcast({ t: 'finish', id: me.id, pos: M.results.findIndex(r => r.id === me.id) + 1, time: Math.round(time * 1000) / 1000 });
+    if (first) this.broadcast({ t: 'deadline', in: FINISH_GRACE_MS });
+    await this.maybeEnd();
+  }
+
+  // racers not yet finished who are connected, or dropped a short while ago and may come back
+  pending() {
+    const M = this.meta, live = new Set(this.people().map(x => x.p.id)), now = Date.now();
+    return M.racers.filter(id => !M.results.some(r => r.id === id) && (live.has(id) || (this.dropped.has(id) && now - this.dropped.get(id) < RESUME_MS)));
+  }
   async maybeEnd() { if (this.meta.phase === 'racing' && this.pending().length === 0) await this.endRace(); }
   async endRace() {
-    const M = this.meta; M.phase = 'lobby'; this.stopTimer(); this.states.clear();
-    const live = new Set(this.people().map(x => x.p.id)), names = new Map(this.people().map(x => [x.p.id, x.p]));
-    for (const id of M.racers) if (!M.results.some(r => r.id === id)) M.results.push({ id, name: names.get(id)?.name || '—', paint: names.get(id)?.paint || 0, time: null, dnf: true, left: !live.has(id) });
-    M.racers = []; await this.save();
+    const M = this.meta; M.phase = 'lobby'; M.endAt = 0; this.stopTimer(); this.runs.clear(); this.dropped.clear();
+    const live = new Set(this.people().map(x => x.p.id));
+    M.results.sort((a, b) => a.time - b.time);
+    for (const id of M.racers) if (!M.results.some(r => r.id === id)) {
+      const s = M.seats[id] || {};
+      M.results.push({ id, name: s.name || '—', paint: s.paint || 0, time: null, dnf: true, left: !live.has(id) });
+    }
+    M.racers = [];
+    for (const id of Object.keys(M.seats)) if (!live.has(id)) delete M.seats[id];   // seats of people who are gone
+    await this.save();
     this.broadcast({ t: 'results', results: M.results, raceId: M.raceId });
     this.broadcast(this.lobby());
   }
@@ -123,8 +187,9 @@ export class RaceRoom extends DurableObject {
   async tick() {
     const M = await this.load();
     if (M.phase !== 'racing') { this.stopTimer(); return; }
-    if (Date.now() - M.startAt > MAX_RACE_MS) { await this.endRace(); return; }
-    if (this.states.size) this.broadcast({ t: 's', s: [...this.states.values()] });
+    const now = Date.now();
+    if (now - M.startAt > MAX_RACE_MS || (M.endAt && now >= M.endAt)) { await this.endRace(); return; }
+    await this.maybeEnd();
   }
 
   async webSocketClose(ws) { await this.left(ws); }
@@ -134,12 +199,13 @@ export class RaceRoom extends DurableObject {
     ws.serializeAttachment({});
     try { ws.close(1000, 'bye'); } catch { /* already closed */ }
     if (!me.id) return;
-    this.states.delete(me.id);
+    const racing = M.phase === 'racing' && M.racers.includes(me.id);
+    if (racing && !me.bye) this.dropped.set(me.id, Date.now()); else if (!racing) delete M.seats[me.id];
     const rest = this.people().filter(x => x.p.id !== me.id);
     if (M.host === me.id) M.host = rest.length ? rest[0].p.id : null;
-    if (!rest.length) { this.stopTimer(); M.phase = 'lobby'; M.racers = []; await this.save(); return; }
+    if (!rest.length) { this.stopTimer(); M.phase = 'lobby'; M.racers = []; M.endAt = 0; M.seats = {}; await this.save(); return; }
     await this.save();
-    this.broadcast({ t: 'left', id: me.id });
+    this.broadcast({ t: 'left', id: me.id, back: racing && !me.bye });   // back: dropped mid-race, may reconnect
     await this.maybeEnd();
     this.broadcast(this.lobby());
   }
