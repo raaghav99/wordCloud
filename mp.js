@@ -40,6 +40,7 @@ function join(code, resume = null) {
   const name = $('mpname').value.trim().slice(0, 16) || (resume && resume.name) || '';
   if (!name) { setMsg('Type your name first'); $('mpname').focus(); return; }
   try { localStorage.setItem('sr:mpname', name); } catch { /* private mode */ }
+  setMsg('');   // forget an old error: only a reason from THIS connection may replace the generic 'Disconnected' text
   if (!resume) {   // a fresh join; the seat saved for this room (same tab, after a reload) lets us take our place back
     try { const s = JSON.parse(sessionStorage.getItem(seatKey(code)) || 'null'); if (s && s.id && s.key) resume = s; } catch { /* ignore */ }
   }
@@ -69,7 +70,7 @@ function join(code, resume = null) {
       retryT = setTimeout(() => { if (mp.reconnecting) join(code, seat); }, RETRY_MS[retryN++]);
       return;
     }
-    giveUp('Disconnected from the room.');
+    giveUp(mp.error || 'Disconnected from the room.');   // (a reason from the server, e.g. "Room is full", wins over the generic text)
   };
 }
 function giveUp(text) {

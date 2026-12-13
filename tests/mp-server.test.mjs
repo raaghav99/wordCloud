@@ -162,3 +162,35 @@ test('MP-16 server: a racer who left on purpose (bye) does not hold the race ope
   assert.equal(room.meta.phase, 'lobby', 'the race ended at once');
   assert.ok(ann.out.some(m => m.t === 'results' && m.results.some(r => r.dnf && r.left)), 'Ben is listed as left');
 });
+
+test('MP-16b server: the LAST racer to drop (everyone dropped at once, or a solo race) can still come back to the race', async () => {
+  const { room, ann, ben, annId } = await race();
+  const key = ann.out.find(m => m.t === 'welcome').key;
+  ben.close(); await room.webSocketClose(ben); await flush();
+  ann.close(); await room.webSocketClose(ann); await flush();
+  assert.equal(room.meta.phase, 'racing', 'the race is kept while nobody is connected');
+  assert.ok(room.meta.seats[annId], 'and so is the seat');
+  await pass(5000);
+  const ann2 = new Client(); room.ctx.acceptWebSocket(ann2); ann2.serializeAttachment({});
+  await say(room, ann2, { t: 'join', name: 'Ann', paint: 0, resume: { id: annId, key } });
+  const w = ann2.out.find(m => m.t === 'welcome');
+  assert.equal(w.id, annId); assert.equal(w.resumed, true); assert.equal(w.race, room.meta.raceId, 'back in the race');
+});
+
+test('MP-16b server: if nobody ever comes back, the race ends after the resume window instead of hanging', async () => {
+  const { room, ann, ben } = await race();
+  ben.close(); await room.webSocketClose(ben); await flush(); ann.close(); await room.webSocketClose(ann); await flush();
+  await pass(30000);
+  assert.equal(room.meta.phase, 'lobby', 'the room went back to the lobby');
+});
+
+test('N7 server: a room that was evicted mid-race arms its tick again as soon as anyone talks to it', async () => {
+  const { room, ann } = await race();
+  const ctx = room.ctx;
+  room.stopTimer();   // what an eviction does: the in-memory timer is gone
+  const again = new (room.constructor)(ctx, {});
+  assert.ok(!again.timer, 'a fresh room has no timer yet');
+  await again.load();
+  assert.ok(again.timer, 'loading a room that is still racing arms the tick');
+  again.stopTimer();
+});

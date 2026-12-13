@@ -16,7 +16,7 @@ function body(path) {
 
 export default makeWorker(request => {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-  let path = decodeURIComponent(new URL(request.url).pathname);
+  let path; try { path = decodeURIComponent(new URL(request.url).pathname); } catch { return new Response('Bad request', { status: 400 }); }   // a broken %-escape is a 400, not a crash
   if (path.endsWith('/')) path += 'index.html';
   if (!FILES[path]) return new Response('Not found', { status: 404 });
   const ext = path.split('.').pop();
