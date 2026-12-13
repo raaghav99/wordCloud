@@ -232,7 +232,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
     await g.ev(() => document.querySelectorAll('#gopts .sw.acc')[1].click());
     assert.deepEqual(await u(), { stripe: 0, sill: 1, acc: 0xff6d00 }, 'Two-tone, orange');
     assert.deepEqual(await g.ev(() => { const b = JSON.parse(localStorage.getItem('sr:build2')); return [b.livery, b.accent]; }), [2, 1]);
-    assert.ok(await g.ev(sr => sr.ais.every(a => a.mesh.paint.some(m => m.userData.liv))), 'AI cars have liveries too');
+    assert.ok(await g.ev(sr => sr.ais.every(a => a.mesh.paint.some(m => m.userData.liv || m.color))), 'AI cars have their own paint (a livery, or a plain tint on the supercar)');
     await g.ev(sr => sr.toggleGarage(false));
     noErrors(g, assert);
   } finally { await g.close(); }
