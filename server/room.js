@@ -10,12 +10,12 @@ import { DurableObject } from 'cloudflare:workers';
 export const MAX_PLAYERS = 8;
 const PAINT_COUNT = 8;   // colours in game.js PAINTS: every player in a room gets a different one
 const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, LAPS = 3;
-export const TRACKS_ON = [0];   // tracks that can be raced (game.js TRACKS_ON): only Green Valley for now
+export const TRACKS_ON = [0, 3];   // tracks that can be raced (game.js TRACKS_ON): Green Valley and the Eifel Ring
 export const FINISH_GRACE_MS = 30_000;   // after the first car finishes, the others have this long
 export const RESUME_MS = 20_000;         // a dropped racer still counts as racing for this long
 export const MAX_LAG_S = 2;              // a crossing time may be at most this much older than its arrival
 // track model (world.js): N samples per lap; metres per sample on each track; nothing drives faster than MAX_U (u/s)
-export const N = 700, SPACING = [2.17, 2.25, 3.3], MAX_U = 105;
+export const N = 700, SPACING = [2.17, 2.25, 3.3, 4.9], MAX_U = 105;
 const SLACK_PG = 25, SLACK_U = 25;
 
 const clean = (s, n) => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, n);

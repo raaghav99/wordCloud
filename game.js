@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=43';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=43';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=43';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=44';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=44';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=44';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -18,7 +18,7 @@ const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 const AI_PACE = [0.94, 0.9, 0.86];
 const AI_NAMES = ['Blue', 'Yellow', 'Green'];
 // tracks you can race on (world.js THEMES). Only Green Valley for now: Desert Dusk and Neon Night are kept for later.
-const TRACKS_ON = [0];
+const TRACKS_ON = [0, 3];
 const trackOk = i => TRACKS_ON.includes(i);
 const mobile = matchMedia('(pointer: coarse)').matches;
 // Online play needs the Cloudflare server. On a plain static copy (GitHub Pages) the Online buttons send you to the official site.
@@ -287,7 +287,7 @@ $hamb.addEventListener('pointerdown', e => e.stopPropagation());
 $hamb.addEventListener('click', () => { setHamb(!$tracks.classList.contains('open')); $hamb.blur(); });
 $tracks.addEventListener('click', e => { if (e.target.closest('button')) setHamb(false); });
 addEventListener('pointerdown', e => { if ($tracks.classList.contains('open') && !e.target.closest('#tracks, #hamb')) setHamb(false); }, { capture: true });
-['☀️ Valley', '🌅 Desert', '🌃 Night'].forEach((label, i) => {
+['☀️ Valley', '🌅 Desert', '🌃 Night', '🏁 Eifel Ring'].forEach((label, i) => {
   if (!trackOk(i)) return;
   const b = document.createElement('button'); b.textContent = label; b.dataset.i = i;
   b.addEventListener('pointerdown', e => e.stopPropagation());
@@ -321,7 +321,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') shiftReq = -1;
   if (e.code === 'KeyG') openGarage();
   if (mp.on) return;   // online: the room decides track and start
-  if ((e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') && trackOk(+e.code.slice(-1) - 1)) resetRace(+e.code.slice(-1) - 1);
+  if ((e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') && trackOk(+e.code.slice(-1) - 1)) resetRace(+e.code.slice(-1) - 1);
   if (state.mode === 'finished') { if (e.code === 'Enter') resetRace(nextTrack()); if (e.code === 'KeyR') resetRace(track.idx); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
@@ -1395,7 +1395,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=43`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=44`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered

@@ -89,15 +89,15 @@ test('pressing an on-screen control (gas, drift…) after finish does NOT skip t
   await g.ev(() => document.querySelector('#touch button[data-k="gas"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })));
   assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'finished'], 'gas button press skipped the results screen');
   await g.page.mouse.click(160, 100);
-  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'countdown']);
+  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [3, 'countdown'], 'a tap goes on to the next track');
 });
 
-test('Enter after finish races again on Green Valley (the only track for now); R retries', async () => {
+test('Enter after finish goes to the next track (Valley -> Eifel Ring -> Valley); R retries the same one', async () => {
   const finishRace = async () => { await g.race(); await g.sim(0.3); await crossLine(0); await crossLine(1); await crossLine(2); assert.equal(await g.ev(sr => sr.state.mode), 'finished'); };
   const seq = [];
   for (let k = 0; k < 2; k++) { await finishRace(); await g.page.keyboard.press('Enter'); seq.push(await g.ev(sr => [sr.track.idx, sr.state.mode])); }
-  assert.deepEqual(seq, [[0, 'countdown'], [0, 'countdown']]);
-  await finishRace(); assert.match(await g.ev(() => document.getElementById('again').textContent), /Race again/);
+  assert.deepEqual(seq, [[3, 'countdown'], [0, 'countdown']]);
+  await finishRace(); assert.match(await g.ev(() => document.getElementById('again').textContent), /Next: Eifel Ring/);
   await g.page.keyboard.press('KeyR');
   assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode, sr.player.lap, sr.player.finished]), [0, 'countdown', 0, false]);
   noErrors(g, assert);
@@ -115,10 +115,10 @@ test('tapping the screen after finish races again, but not within 1.5 s of finis
   assert.equal(await g.ev(sr => sr.state.mode), 'finished');
   await g.tick(1, 1600);
   await g.page.mouse.click(160, 100);
-  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'countdown']);
+  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [3, 'countdown'], 'a tap goes on to the next track');
 });
 
-test('only Green Valley can be raced for now: key 1 / its button restart it, keys 2 / 3 and ?track=2 do nothing else', async () => {
+test('Green Valley and the Eifel Ring can be raced: key 1 / 4 pick them, keys 2 / 3 (Desert, Night) and ?track=2 do nothing', async () => {
   await g.race();
   await g.page.keyboard.press('Digit3'); await g.page.keyboard.press('Digit2');
   assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'racing'], 'keys 2 / 3 ignored');
@@ -126,8 +126,10 @@ test('only Green Valley can be raced for now: key 1 / its button restart it, key
   assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode, sr.track.theme.name]), [0, 'countdown', 'Green Valley']);
   await g.tick(1);
   const btns = await g.ev(() => [...document.querySelectorAll('#tracks button[data-i]')].map(b => [b.textContent, b.classList.contains('on')]));
-  assert.deepEqual(btns, [['☀️ Valley', true]], 'one track button, highlighted');
-  assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#mptrack option')].map(o => o.value)), ['0'], 'online: only Valley');
+  assert.deepEqual(btns, [['☀️ Valley', true], ['🏁 Eifel Ring', false]], 'two track buttons, the current one highlighted');
+  assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#mptrack option')].map(o => o.value)), ['0', '3'], 'online: Valley and the Ring');
+  await g.page.keyboard.press('Digit4');
+  assert.deepEqual(await g.ev(sr => [sr.track.idx, sr.state.mode, sr.track.theme.name, sr.track.pts.length]), [3, 'countdown', 'Eifel Ring', 700]);
 });
 
 test('resetRace fully resets heat, burst, nitro, gear, drift score, lap and position', async () => {

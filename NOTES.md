@@ -15,6 +15,8 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 - **Scenery (Green Valley):** code-drawn sky gradient, cloud/mountain/hill rings, grass/asphalt/gravel textures, menu/lobby/win art, 8 Kenney Nature Kit CC0 low-poly trees (`assets/valley/trees/`).
 - **Car 1 (Racer):** AI-made striped body, decimated to ~28k tris, re-baked texture, procedural wheels (`assets/car.glb`, 1.1 MB).
 - **Car 2 (Muscle GT)** *(latest)*: `assets/car-muscle.glb` (1.2 MB). Garage **Car** selector, saved in `build.car`; AI drivers mix both cars; car id travels online in the `look` number (`car*64 + livery*16 + accent`, server mask `&255`); per-car paint calibration in the `CARS` list (`cal.ref/sill/blue`) so dark paint recolours properly.
+- **Eifel Ring** *(new track, idx 3)*: ~3.4 km Nurburgring-style circuit (pit straight, esses, hairpin, long back section), `THEMES[3]` in `world.js`; `TRACKS_ON=[0,3]` in `game.js` and `server/room.js` (+ `SPACING[3]=4.9`). Key `4` or ☰ menu picks it; Enter after a race goes to the next track.
+- **Stands and people** (`spectators.js`, no downloads): grandstands with ~500 seated fans each on the straightest stretches, a pit building with a control tower, fans with flags behind the fences, tyre stacks, marshal posts, a footbridge. Both tracks have them; trees keep out of them.
 - **Hosting:** Cloudflare Worker + Durable Objects, whole site bundled (`server/build-static.mjs`). Limit is 64 MiB uncompressed (old "3 MB compressed" limit is gone); bundle ≈ 6 MiB.
 
 ## Adding another car
@@ -24,7 +26,7 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 4. Brighter base paint recolours best. Tests: `tests/assets.test.mjs` loops over car files.
 
 ## Next
-- **People and grandstands:** find CC0 grandstand/spectator models (<3000 tris grandstand, <500 props), place along track, screenshot first.
+- Optional: animate the crowd (waving), more props, a real Nordschleife-length track.
 - More cars (1–2 more promised), optional props (tyre stacks, cones, flags), lighter AI-car LOD if phones are slow, "look at car" race camera.
 
 ## Rules we follow

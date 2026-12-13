@@ -1,7 +1,8 @@
 // Regression tests for bugs found in review (N3-N6 online, AI finish, saved paint, wing kit, auto-accelerate, phone layout).
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startEnv, openGame, noErrors } from './helpers.mjs';
+import { startEnv, openGame, noErrors, ROOT } from './helpers.mjs';
+import fs from 'node:fs'; import path from 'node:path';
 import { withRoom, opponentFrame, runFrames } from './mp-helpers.mjs';
 
 let env;
@@ -180,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=43')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=44')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -240,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=43')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=44')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -394,6 +395,37 @@ test('cars: the garage offers both cars, switching swaps the 3D car (4 wheels, o
     await g.ev(sr => sr.toggleGarage(false));
     await g.tick(30, 50);
     assert.equal(await g.ev(sr => sr.player.mesh.carIdx), 1, 'the car is still the muscle car after leaving the garage');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('Eifel Ring: a ~3.4 km Nurburgring-style circuit (no tight corner, no part of the road near another), with grandstands full of people, and the server knows its length', async () => {
+  const g = await openGame(env, { track: 4 });
+  try {
+    const r = await g.ev(sr => {
+      const { pts, tans, spacing, theme } = sr.track, N = pts.length;
+      let minR = 1e9, minD = 1e9;
+      for (let i = 0; i < N; i++) { const a = tans[i], b = tans[(i + 3) % N], ang = Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z)); if (ang > 1e-6) minR = Math.min(minR, 3 * spacing / ang); }
+      for (let i = 0; i < N; i += 2) for (let j = i + 1; j < N; j += 2) { const k = Math.min(j - i, N - (j - i)); if (k * spacing < 120) continue; minD = Math.min(minD, Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z)); }
+      const people = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.2) people.push(o.count); });
+      return { name: theme.name, len: spacing * N, spacing, minR, minD, people: people.reduce((a, b) => a + b, 0), mode: sr.state.mode };
+    });
+    assert.equal(r.name, 'Eifel Ring'); assert.ok(r.len > 3000 && r.len < 4000, 'length ' + r.len); assert.ok(r.minR > 22, 'tightest corner radius ' + r.minR); assert.ok(r.minD > 70, 'closest approach ' + r.minD);
+    assert.ok(r.people > 500, 'a crowd in the stands: ' + r.people);
+    const room = fs.readFileSync(path.join(ROOT, 'server/room.js'), 'utf8');
+    const sp = room.match(/SPACING = (\[[^\]]*\])/); assert.ok(sp, 'SPACING in room.js'); assert.ok(Math.abs(JSON.parse(sp[1])[3] - r.spacing) < 0.1, 'the server uses the Ring\'s metres per sample: ' + sp[1] + ' vs ' + r.spacing);
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('Green Valley has grandstands with a crowd too, and no tree stands inside a grandstand', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    const r = await g.ev(sr => {
+      const people = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.2) people.push(o.count); });
+      return people.reduce((a, b) => a + b, 0);
+    });
+    assert.ok(r > 400, 'people in the Valley: ' + r);
     noErrors(g, assert);
   } finally { await g.close(); }
 });

@@ -41,7 +41,7 @@ describe('HUD at runtime', () => {
     assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
     assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '100%', 'full tank at the start'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
-    assert.equal(r.trackBtns, 4, 'Valley + garage + online + menu button (one track for now)');
+    assert.equal(r.trackBtns, 5, 'Valley + Eifel Ring + garage + online + menu button');
   });
   test('speed readout, nitro bar and burst label follow the game state', async () => {
     await g.race(); await g.place(40, { speed: 20 }); await g.ev(sr => { sr.player.nitro = 0.3; sr.tryBurst(); });
