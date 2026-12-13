@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=33';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=33';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=33';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=34';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=34';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=34';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -182,7 +182,7 @@ function prepWheels(model) {
 }
 
 // The livery is painted by a few lines added to the paint material's shader, from the position on the part (the model has
-// no texture coordinates): stripes where |z| from the centre line is 0.05..0.22 on the upper part, accent below 40 % height.
+// no texture coordinates): stripes where |z| from the centre line is 0.05..0.22 on the upper part, accent below 24 % height.
 function liveryMaterial(m, mesh) {
   mesh.geometry.computeBoundingBox();
   const b = mesh.geometry.boundingBox;
@@ -195,7 +195,7 @@ function liveryMaterial(m, mesh) {
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
       { vec3 n = (vLivPos - uLivMin) / max(uLivMax - uLivMin, vec3(1e-4)); float cz = abs(vLivPos.z - 0.5 * (uLivMin.z + uLivMax.z));
         float stripe = uLivStripe * step(0.05, cz) * (1.0 - step(0.22, cz)) * step(uLivTop, n.y);
-        float acc = max(uLivWhole, uLivSill * (1.0 - step(0.4, n.y)));
+        float acc = max(uLivWhole, uLivSill * (1.0 - step(0.24, n.y)));
         diffuseColor.rgb = mix(mix(diffuseColor.rgb, uLivAcc, acc), uLivStr, stripe); }`);
   };
   m.customProgramCacheKey = () => 'livery';
@@ -1412,8 +1412,8 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
   for (let k = 0; k < AI_COUNT; k++) { const mesh = makeCar(model, AI_COLORS[k]); setLook(mesh, AI_COLORS[k], [0, 2, 1][k], [0xff6d00, 0x111111, 0xffffff][k]); ais.push({ mesh, x: 0, z: 0, h: 0, prog: 0, speed: 0, side: 0, lat: 0, mistake: 0 }); }
   // race-kit extras: front splitter + wing end-plates (shown with the "Race wing + splitter" option)
   { const k = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.5 });
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 1.75), dark); sp.position.set(2.2, 0.26, 0); k.add(sp);
-    for (const z of [-0.87, 0.87]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.035), dark); e.position.set(-2.0, 1.2, z); k.add(e); }
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.035, 1.85), dark); sp.position.set(2.2, 0.14, 0); k.add(sp);
+    for (const z of [-0.9, 0.9]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.035), dark); e.position.set(-2.03, 1.36, z); k.add(e); }
     k.traverse(o => { if (o.isMesh) o.castShadow = true; }); k.visible = false; player.mesh.inner.add(k); player.mesh.kit2 = k; }
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
