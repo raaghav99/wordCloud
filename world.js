@@ -9,9 +9,9 @@ export const track = { pts: [], tans: [], nors: [], spacing: 1, theme: null, idx
 export const THEMES = [
   { name: 'Green Valley', scale: 1.6, deco: 'forest', night: false, rain: false, clouds: true,
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
-    sky: [0x4a95e6, 0xd2ebff], fog: 0xbcdcf7, fogNear: 240, fogFar: 950, ground: '#58a443', speck: [52, 128, 58],
+    sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1300, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: 'assets/valley/', skyHorizon: 0x5f6c50 },   // painted sky + photo textures (assets/valley/*.jpg)
+    img: 'assets/valley/', skyHorizon: 0xb9cfc0 },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
@@ -22,7 +22,7 @@ export const THEMES = [
     hemi: [0x6f8fd0, 0x161a28, 0.95], sun: [0x8fb0ee, 0.9, [60, 140, 40]], mount: 0x0b1220, road: 0x23262b, rough: 0.3 },
 ];
 
-let envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, rain = null;
+let envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
 export function initWorld(c) { ctx = c; }
 
 function disposeGroup(g) {
@@ -41,23 +41,45 @@ function imgTex(url, repeat = 1) {
   const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
   t.anisotropy = ctx.renderer ? Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()) : 4; return t;
 }
-// The painted panorama around the track: a sphere whose texture goes round twice, the second copy mirrored (so both joins
-// match), from just below the horizon up to `latMax`; above it the image's top row (plain sky blue) carries on.
-function skyDome(url) {
-  const W = 48, H = 24, latMin = -0.04, latMax = 0.66, pos = [], uv = [], idx = [];
+// Sharp sky: a sphere coloured from a 1 x 64 strip (assets/valley/skygrad.png: zenith at the top, horizon at the bottom), so it
+// never looks blurry at any resolution. The painted layers (clouds, mountains, hills) are rings in front of it.
+function skyGradient(url) {
+  const W = 32, H = 24, latMin = -0.03, latMax = 1.45, pos = [], uv = [], idx = [];
   for (let j = 0; j <= H; j++) {
     const lat = -Math.PI / 2 + Math.PI * j / H;
     for (let i = 0; i <= W; i++) {
-      const lon = -Math.PI + 2 * Math.PI * i / W;
+      const lon = 2 * Math.PI * i / W;
       pos.push(Math.cos(lat) * Math.cos(lon) * 1150, Math.sin(lat) * 1150, Math.cos(lat) * Math.sin(lon) * 1150);
-      uv.push(Math.abs(lon) / Math.PI, Math.min(0.995, Math.max(0.005, (lat - latMin) / (latMax - latMin))));
+      uv.push(0.5, Math.min(1, Math.max(0, (lat - latMin) / (latMax - latMin))));
     }
   }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i, b = a + W + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace;
+  const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter;
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }));
   m.renderOrder = -10; return m;
+}
+// A ring of painted scenery around the track. The picture repeats `copies` times round the circle, every second copy mirrored,
+// so the joins always match. Fixed in the world (not on the camera): near rings slide past faster than far ones = depth.
+// yBase: height of the bottom edge; vScale: stretch of its height (1 = same pixels-per-degree as across).
+function ringLayer(url, { R, copies = 4, yBase = -3, vScale = 1, order }) {
+  const t = texLoader.load(url, tx => {   // size from the image once it has loaded
+    const w = tx.image.naturalWidth, h = tx.image.naturalHeight, height = h * (2 * Math.PI * R / copies / w) * vScale;
+    m.geometry.dispose(); m.geometry = new THREE.CylinderGeometry(R, R, height, 96, 1, true); m.position.y = yBase + height / 2; m.visible = true;
+  });
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.set(copies, 1);
+  t.anisotropy = ctx.renderer ? Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()) : 4;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1, 8, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+  m.visible = false; m.renderOrder = order; m.frustumCulled = false; return m;
+}
+// a tree as two crossed flat pictures (looks solid from any side); the base of the picture is the base of the trunk
+function crossQuad(w, h) {
+  const p = [], uv = [], n = [], idx = [];
+  [[-w / 2, 0, 0, w / 2, 0, 0], [0, 0, -w / 2, 0, 0, w / 2]].forEach(([x0, , z0, x1, , z1], k) => {
+    p.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let i = 0; i < 4; i++) n.push(0, 1, 0);   // normals up: even lighting like foliage
+    const o = k * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); return g;
 }
 
 function canvasTex(w, h, draw, srgb = true) {
@@ -105,8 +127,13 @@ export function build(idx) {
     const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
-    group.remove(sky); const painted = skyDome(th.img + 'sky.jpg'); group.add(painted); sky = painted;
-    scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the painted hills
+    group.remove(sky); const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
+    scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the haze
+    ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 });
+    group.add(ringClouds,
+      ringLayer(th.img + 'mountains.png', { R: 1050, copies: 4, yBase: -4, vScale: 1.5, order: -8 }),
+      ringLayer(th.img + 'hills-mid.png', { R: 950, copies: 4, yBase: -4, vScale: 1.5, order: -7 }),
+      ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
   }
 
   if (th.night) { // stars
@@ -116,7 +143,7 @@ export function build(idx) {
     const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false, depthWrite: false }));
     stars.renderOrder = -9; sky.add(stars);
   }
-  cloudGroup = null;
+  cloudGroup = null; ringClouds = null;
   if (th.clouds && !th.img) {   // (the painted sky has its own clouds)
     cloudGroup = new THREE.Group();
     const tex = canvasTex(128, 64, (c, w, h) => { const g = c.createRadialGradient(w/2, h/2, 2, w/2, h/2, w/2); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
@@ -143,7 +170,7 @@ export function build(idx) {
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(200, 200);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), th.img ? new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'grass.jpg', 300), roughness: 1 }) : new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
   if (th.img) gt.dispose();
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; group.add(ground);   // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
 
   // --- road ---
   const pos = [], index = [];
@@ -249,7 +276,19 @@ export function build(idx) {
   const far = (x, z, d) => { let min = 1e9; for (let i = 0; i < N; i += 3) { const dx = pts[i].x - x, dz = pts[i].z - z; min = Math.min(min, dx * dx + dz * dz); } return min >= d * d; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
   const scatter = (count, tries, minD, area, place) => { let c = 0; for (let t = 0; t < tries && c < count; t++) { const x = (rnd() - 0.5) * area[0], z = (rnd() - 0.5) * area[1]; if (!far(x, z, minD)) continue; place(c++, x, z); } return c; };
-  if (th.deco === 'forest') {
+  if (th.deco === 'forest' && th.img) {   // photo trees: pine, oak, poplar, bush (assets/valley/trees/*.png), two crossed pictures each
+    const cnt = mobile ? 150 : 300;
+    const KINDS = [['pine', 194 / 360, 11, 6, 0.36], ['oak', 334 / 300, 9, 4, 0.24], ['poplar', 117 / 362, 14, 5, 0.2], ['bush', 240 / 201, 2.6, 1, 0.2]];   // name, width/height, height, +random, share
+    const spots = KINDS.map(() => []);
+    scatter(cnt, 4000, BARRIER + 8, [900, 700], (k, x, z) => { let r = rnd(), i = 0; while (i < KINDS.length - 1 && r > KINDS[i][4]) { r -= KINDS[i][4]; i++; } spots[i].push([x, z, rnd(), rnd()]); });
+    KINDS.forEach(([name, asp, hgt, rand], i) => {
+      const tex = imgTex(th.img + `trees/${name}.png`); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.35 });
+      const list = spots[i], mesh = new THREE.InstancedMesh(crossQuad(asp, 1), mat, Math.max(1, list.length));
+      list.forEach(([x, z, r1, r2], k) => { const h = (hgt + rand * r1) * (0.9 + 0.25 * r2); m4.compose(V(x, 0, z), q.setFromAxisAngle(up, r2 * 6.28), V(h, h, h)); mesh.setMatrixAt(k, m4); });
+      mesh.count = list.length; mesh.castShadow = !mobile; mesh.frustumCulled = false; group.add(mesh);
+    });
+  } else if (th.deco === 'forest') {
     const cnt = mobile ? 130 : 260;
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), cnt);
     const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 8, 7), new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), cnt);
@@ -292,6 +331,7 @@ export function update(dt, cam, t) {
   if (!sky) return;
   sky.position.copy(cam.position);
   if (cloudGroup) { cloudGroup.position.set(cam.position.x, 0, cam.position.z); cloudGroup.rotation.y += dt * 0.004; }
+  if (ringClouds) ringClouds.rotation.y += dt * 0.004;   // the clouds drift
   if (rain) {
     const { off, n } = rain.userData, p = rain.geometry.attributes.position.array, cx = cam.position.x, cz = cam.position.z;
     for (let i = 0; i < n; i++) {
