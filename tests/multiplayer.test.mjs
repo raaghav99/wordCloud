@@ -64,8 +64,8 @@ test('two players: create + join by code, host starts, both race, see each other
   await B.ev(sr => { sr.mp.ws.send(JSON.stringify({ t: 'start', track: 2 })); }); await sleep(400);
   assert.equal((await lobby(A)).phase, 'lobby', 'a guest must not be able to start the race');
 
-  await A.page.selectOption('#mptrack', '1'); await A.page.click('#mpstart');
-  for (const g of [A, B]) await until(() => g.ev(sr => sr.state.mode === 'countdown' && sr.track.idx === 1 && sr.remotes.size === 1), 'race start on both');
+  await A.page.selectOption('#mptrack', '0'); await A.page.click('#mpstart');
+  for (const g of [A, B]) await until(() => g.ev(sr => sr.state.mode === 'countdown' && sr.track.idx === 0 && sr.remotes.size === 1), 'race start on both');
   const grid = await Promise.all([A, B].map(g => g.ev(sr => [sr.player.x, sr.player.z])));
   assert.ok(Math.hypot(grid[0][0] - grid[1][0], grid[0][1] - grid[1][1]) > 3, 'different grid slots');
   assert.deepEqual(await A.ev(sr => sr.ais.map(a => a.mesh.visible)), [false, false, false], 'no AI cars online');
@@ -75,7 +75,7 @@ test('two players: create + join by code, host starts, both race, see each other
   // single-player shortcuts (1/2/3 track, R restart, Enter) must not touch an online race
   for (const k of ['Digit3', 'KeyR', 'Enter']) await A.page.keyboard.press(k);
   await A.tick(1);
-  assert.deepEqual(await A.ev(sr => [sr.track.idx, sr.state.mode]), [1, 'racing'], 'local keys are blocked online');
+  assert.deepEqual(await A.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'racing'], 'local keys are blocked online');
 
   // Alice drives; Bob must see her car where she is
   await A.place(150, { speed: 30, prog: 150 });

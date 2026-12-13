@@ -41,7 +41,7 @@ describe('HUD at runtime', () => {
     assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
     assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '100%', 'full tank at the start'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
-    assert.equal(r.trackBtns, 6, '3 track buttons + garage + online + menu button');
+    assert.equal(r.trackBtns, 4, 'Valley + garage + online + menu button (one track for now)');
   });
   test('speed readout, nitro bar and burst label follow the game state', async () => {
     await g.race(); await g.place(40, { speed: 20 }); await g.ev(sr => { sr.player.nitro = 0.3; sr.tryBurst(); });
@@ -177,8 +177,8 @@ test('☰ button: tracks / garage / online / menu are hidden in one drop-down, w
     assert.equal(await vis(), 'none', 'no button bar across the screen');
     const hb = await g2.page.locator('#hamb').boundingBox(); assert.ok(hb.x < 40 && hb.y < 40, 'top-left corner');
     await g2.page.click('#hamb'); assert.equal(await vis(), 'flex');
-    await g2.page.click('#tracks button:nth-child(3)'); assert.equal(await vis(), 'none', 'closes after picking');
-    assert.equal(await g2.ev(sr => sr.track.idx), 2);
+    await g2.page.click('#tracks button:nth-child(1)'); assert.equal(await vis(), 'none', 'closes after picking');
+    assert.deepEqual(await g2.ev(sr => [sr.track.idx, sr.state.mode]), [0, 'countdown']);
     await g2.page.click('#hamb'); await g2.page.mouse.click(600, 300); assert.equal(await vis(), 'none', 'tap elsewhere closes it');
     // HUD gauges are small: they do not cover the road
     const n = await g2.page.locator('#nitro').boundingBox(), h = await g2.page.locator('#heat').boundingBox();

@@ -9,8 +9,8 @@ export const track = { pts: [], tans: [], nors: [], spacing: 1, theme: null, idx
 export const THEMES = [
   { name: 'Green Valley', scale: 1.6, deco: 'forest', night: false, rain: false, clouds: true,
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
-    sky: [0x3f86d8, 0xbcdcf6], fog: 0xa9cdf0, fogNear: 220, fogFar: 900, ground: '#4c8f3a', speck: [40, 110, 50],
-    hemi: [0xffffff, 0x4a6b3a, 0.9], sun: [0xffffff, 2.2, [80, 140, 60]], mount: 0x5f7f9a, road: 0x3a3d42, rough: 0.95 },
+    sky: [0x4a95e6, 0xd2ebff], fog: 0xbcdcf7, fogNear: 240, fogFar: 950, ground: '#58a443', speck: [52, 128, 58],
+    hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22 },
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
@@ -60,6 +60,7 @@ export function build(idx) {
   scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; track.sunOffset.set(...th.sun[2]);
+  if (ctx.renderer) ctx.renderer.toneMappingExposure = th.exposure || 1.05;   // per-track overall brightness
 
   sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,

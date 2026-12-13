@@ -237,3 +237,55 @@ export function setMusic(on) {
   } else { clearTimeout(musicTimer); musicTimer = null; }
 }
 export const musicPlaying = () => musicOn;
+
+// ---------- race music: soft background while racing (chill synthwave, 96 bpm), made in Web Audio, no files ----------
+// Warm detuned pad chords with a slow filter swell, a plucked arpeggio with a tape-style echo, a round sub bass and light
+// drums. 8 bars: Am9 - Fmaj9 - Cmaj9 - G6 - Am9 - Fmaj9 - Dm9 - Esus4/E. Mixed low, under the engine.
+const R_STEP = 60 / 96 / 4;
+const R_CHORDS = [[57, 60, 64, 67, 71], [53, 57, 60, 64, 67], [48, 52, 55, 59, 62], [55, 59, 62, 64, 69],
+  [57, 60, 64, 67, 71], [53, 57, 60, 64, 67], [50, 53, 57, 60, 64], [52, 57, 59, 64, 68]];
+const R_ARP = [[0, 2, 4, 3, 1, 3, 2, 4], [0, 3, 2, 4, 1, 4, 3, 2]];   // chord-tone order of the plucks, two patterns
+let raceG = null, raceBus = null, raceOn = false, raceTimer = null, rNext = 0, rStep = 0;
+function raceInit() {
+  raceG = ac.createGain(); raceG.gain.value = 0; raceG.connect(master);
+  raceBus = ac.createGain(); raceBus.connect(raceG);
+  const d = ac.createDelay(1), fb = ac.createGain(), lp = ac.createBiquadFilter(), wet = ac.createGain();   // echo
+  d.delayTime.value = R_STEP * 3; fb.gain.value = 0.38; lp.type = 'lowpass'; lp.frequency.value = 2200; wet.gain.value = 0.5;
+  raceBus.connect(d); d.connect(lp).connect(fb).connect(d); lp.connect(wet).connect(raceG);
+}
+function rVoice(type, f, t, a, len, vol, cut, out = raceBus, detune = 0) {
+  const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
+  o.type = type; o.frequency.value = f; o.detune.value = detune; lp.type = 'lowpass'; lp.frequency.value = cut;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+  o.connect(lp).connect(g).connect(out); o.start(t); o.stop(t + len + 0.05);
+  return lp;
+}
+function racePad(t, notes, len) {
+  for (const n of notes.slice(0, 4)) for (const dt of [-8, 8]) {
+    const lp = rVoice('sawtooth', mtof(n), t, 0.7, len, 0.018, 500, raceG, dt);
+    lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1400, t + len * 0.5); lp.frequency.linearRampToValueAtTime(600, t + len);   // slow swell
+  }
+}
+function raceStep(k, t) {
+  const bar = Math.floor(k / 16) % 8, s = k % 16, ch = R_CHORDS[bar], root = ch[0];
+  if (s === 0) racePad(t, ch, R_STEP * 16 + 0.3);
+  if (s % 2 === 0) { const pat = R_ARP[Math.floor(k / 128) % 2], n = ch[pat[(s / 2) % 8]] + 12; rVoice('triangle', mtof(n), t, 0.004, 0.45, 0.05, 3200); rVoice('sine', mtof(n + 12), t, 0.004, 0.25, 0.015, 5000); }
+  if (s === 0 || s === 7 || s === 10) rVoice('sine', mtof(root - 12), t, 0.01, R_STEP * (s === 0 ? 6 : 3), 0.13, 400, raceG);
+  if (s === 0 || s === 8) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.18); g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(g).connect(raceG); o.start(t); o.stop(t + 0.25); }
+  if (s === 4 || s === 12) { const sn = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); sn.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.8; g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); sn.connect(f).connect(g).connect(raceG); sn.start(t, Math.random()); sn.stop(t + 0.2); }
+  if (s % 2 === 1) { const h = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); h.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 8000; g.gain.setValueAtTime(s % 4 === 3 ? 0.025 : 0.012, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); h.connect(f).connect(g).connect(raceG); h.start(t, Math.random()); h.stop(t + 0.06); }
+}
+/** Race music on/off (slow fade). Needs startAudio() first. */
+export function setRaceMusic(on) {
+  if (!ac || on === raceOn) return;
+  raceOn = on;
+  if (!raceG) raceInit();
+  const t = ac.currentTime;
+  raceG.gain.cancelScheduledValues(t); raceG.gain.setTargetAtTime(on ? 0.5 : 0, t, on ? 1.2 : 0.5);
+  if (on) {
+    clearTimeout(raceTimer); rNext = t + 0.05; rStep = 0;
+    const tick = () => { if (!raceOn) return; while (rNext < ac.currentTime + 0.2) { raceStep(rStep++, rNext); rNext += R_STEP; } raceTimer = setTimeout(tick, 40); };
+    tick();
+  } else { clearTimeout(raceTimer); raceTimer = null; }
+}
+export const raceMusicPlaying = () => raceOn;

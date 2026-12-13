@@ -9,7 +9,8 @@ import { DurableObject } from 'cloudflare:workers';
 
 export const MAX_PLAYERS = 8;
 const PAINT_COUNT = 8;   // colours in game.js PAINTS: every player in a room gets a different one
-const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, TRACKS = 3, LAPS = 3;
+const TICK_MS = 100, COUNTDOWN_MS = 3000, MAX_RACE_MS = 15 * 60 * 1000, LAPS = 3;
+export const TRACKS_ON = [0];   // tracks that can be raced (game.js TRACKS_ON): only Green Valley for now
 export const FINISH_GRACE_MS = 30_000;   // after the first car finishes, the others have this long
 export const RESUME_MS = 20_000;         // a dropped racer still counts as racing for this long
 export const MAX_LAG_S = 2;              // a crossing time may be at most this much older than its arrival
@@ -83,7 +84,7 @@ export class RaceRoom extends DurableObject {
     }
     if (m.t === 'start') {
       if (me.id !== M.host || M.phase === 'racing') return;
-      M.track = Math.max(0, Math.min(TRACKS - 1, m.track | 0));
+      M.track = TRACKS_ON.includes(m.track | 0) ? m.track | 0 : TRACKS_ON[0];
       M.phase = 'racing'; M.raceId++; M.results = []; M.startAt = Date.now() + COUNTDOWN_MS; M.endAt = 0;
       M.racers = this.people().map(x => x.p.id);
       this.runs.clear(); this.dropped.clear();

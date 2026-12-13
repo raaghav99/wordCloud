@@ -24,7 +24,7 @@ describe('boot on every track', () => {
           };
         });
         assert.equal(info.mode, 'countdown');
-        assert.equal(info.trackIdx, t - 1, 'track query param selects theme');
+        assert.equal(info.trackIdx, 0, 'only Green Valley for now: ?track=2 / 3 fall back to it');
         assert.equal(info.tyres, 4, 'player needs 4 tyre pivots (w1..w4)');
         assert.equal(info.rims, 4, 'player needs 4 rim pivots (r1..r4)');
         assert.equal(info.discs, 4);

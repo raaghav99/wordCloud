@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=26';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=26';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=26';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=27';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=27';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=27';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -10,10 +10,16 @@ const REVERSE_MAX = 12;     // units / s (~43 km/h)
 const MAX_SPEED = 56;        // units / s (x3.6 = km/h shown)
 const OFFROAD_MAX = 26;
 const NITRO_MAX = 82;
+// top speed: about 159 km/h on its own; clean flat-out driving then earns +1.5 km/h every 2 s (FLOW), up to 180 km/h.
+// Nothing goes faster than V_CAP, nitro included.
+const V_CAP = 180 / 3.6, FLOW_STEP_S = 2, FLOW_GAIN = 1.5 / 3.6;
 const AI_COUNT = 3;
 const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 const AI_PACE = [0.94, 0.9, 0.86];
 const AI_NAMES = ['Blue', 'Yellow', 'Green'];
+// tracks you can race on (world.js THEMES). Only Green Valley for now: Desert Dusk and Neon Night are kept for later.
+const TRACKS_ON = [0];
+const trackOk = i => TRACKS_ON.includes(i);
 const mobile = matchMedia('(pointer: coarse)').matches;
 // Online play needs the Cloudflare server. On a plain static copy (GitHub Pages) the Online buttons send you to the official site.
 const OFFICIAL = 'https://sculta-racer.temp66081.workers.dev/';
@@ -30,8 +36,8 @@ const store = {
 for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } catch { /* ignore */ }   // the ghost car is gone: drop old saved laps
 
 // player settings (start menu → Settings page); tilt is a phone-only feature
-const settings = Object.assign({ tilt: false, auto: false }, store.get('settings', {}));
-const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto });
+const settings = Object.assign({ tilt: false, auto: false, music: true }, store.get('settings', {}));
+const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false });
 
 // ---------- garage: car build + physics spec ----------
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
@@ -189,7 +195,7 @@ function makeCar(model, color) {
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
   nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, newRecord: false, hitT: 0,
-  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 };
+  heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0 };
 const ais = [];
 // clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
 // goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
@@ -216,7 +222,7 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
+    hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
@@ -233,12 +239,14 @@ $hamb.addEventListener('click', () => { setHamb(!$tracks.classList.contains('ope
 $tracks.addEventListener('click', e => { if (e.target.closest('button')) setHamb(false); });
 addEventListener('pointerdown', e => { if ($tracks.classList.contains('open') && !e.target.closest('#tracks, #hamb')) setHamb(false); }, { capture: true });
 ['☀️ Valley', '🌅 Desert', '🌃 Night'].forEach((label, i) => {
+  if (!trackOk(i)) return;
   const b = document.createElement('button'); b.textContent = label; b.dataset.i = i;
   b.addEventListener('pointerdown', e => e.stopPropagation());
   b.addEventListener('click', () => { startAudio(); if (!mp.on) resetRace(i); b.blur(); });
   $tracks.appendChild(b);
 });
-const nextTrack = () => (track.idx + 1) % THEMES.length;
+const nextTrack = () => TRACKS_ON[(TRACKS_ON.indexOf(track.idx) + 1) % TRACKS_ON.length] ?? TRACKS_ON[0];
+const nextLabel = () => (nextTrack() === track.idx ? '🔁 Race again' : `Next: ${THEMES[nextTrack()].name}`);
 
 // ---------- input ----------
 const keys = {};
@@ -264,7 +272,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') shiftReq = -1;
   if (e.code === 'KeyG') openGarage();
   if (mp.on) return;   // online: the room decides track and start
-  if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') resetRace(+e.code.slice(-1) - 1);
+  if ((e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') && trackOk(+e.code.slice(-1) - 1)) resetRace(+e.code.slice(-1) - 1);
   if (state.mode === 'finished') { if (e.code === 'Enter') resetRace(nextTrack()); if (e.code === 'KeyR') resetRace(track.idx); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
@@ -335,7 +343,11 @@ function flashWarn(t, ms, bad) { warnTxt = t; warnUntil = performance.now() + ms
 const $fx = document.getElementById('fx'), $nitro = document.getElementById('nitro'), $drift = document.getElementById('drift');
 const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 function msg(big, small = '', button = '') {
-  $msg.innerHTML = big || small ? `<div class="big">${big}</div><div class="small">${small}</div>${button ? `<button id="again">${button}</button>` : ''}` : '';
+  // results (with a table or a button) come in a compact card that fits a phone screen; the touch controls hide meanwhile
+  const card = !!button || small.includes('rtable');
+  const inner = `<div class="big">${big}</div><div class="small">${small}</div>${button ? `<button id="again">${button}</button>` : ''}`;
+  $msg.innerHTML = big || small ? (card ? `<div class="card">${inner}</div>` : inner) : '';
+  document.body.classList.toggle('results', card && !!(big || small));
   if (button) document.getElementById('again').onclick = () => resetRace(nextTrack());
 }
 const fmt = t => { if (t == null) return '--:--.---'; const m = Math.floor(t / 60); return `${m}:${(t - m * 60).toFixed(3).padStart(6, '0')}`; };
@@ -444,6 +456,17 @@ function stepPlayer(dt) {
   if (!c.gas && !c.brake && !wantNos) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
   if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 2.5) * dt);
   if (player.off) vf -= vf * 0.8 * dt;
+  // FLOW: flat out, on the road, no brake, no drift, already at the top speed the car can hold (not pulling any more):
+  // every FLOW_STEP_S the held top speed rises by FLOW_GAIN. It survives corners; a crash or going off the road loses it.
+  const flat = racing && thr && !c.brake && !player.off && !player.lockT && vf > 36 && !(c.hand || driftBrake);
+  if (flat && player.flowTop > 0 && vf > player.flowTop - 8) vf = Math.max(vf, Math.min(player.flowTop, prevVf + 3 * dt));   // the earned speed holds (beats the drag)
+  const atTop = player.flowTop > 0 ? vf >= player.flowTop - 0.3 : player.accel < 1.2;   // holding the top speed it has now
+  if (flat && atTop) {
+    player.flowT += dt;
+    if (player.flowT >= FLOW_STEP_S) { player.flowT -= FLOW_STEP_S; player.flowTop = Math.min(V_CAP, Math.max(player.flowTop, vf) + FLOW_GAIN); }
+  } else if (!flat) player.flowT = 0;
+  if (player.off) player.flowTop = 0;
+  if (vf > V_CAP) vf = V_CAP;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
   const pull = player.mesh && player.mesh.wheelsOff ? 0.12 * Math.sign(player.mesh.sagX || 1) : 0;   // a missing wheel drags the car to that side
   let target = (tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0)) + (sp0 > 3 ? pull : 0);
@@ -504,7 +527,7 @@ function stepPlayer(dt) {
       const along = Math.abs(df) < Math.PI / 2 ? df : angDiff(ht + Math.PI, player.h);
       player.h += along * Math.min(1, 6 * dt); // slide along the rail instead of sticking
       if (vn > 3 && player.hitT <= 0) {
-        player.hitT = 0.3; crash(Math.min(1, vn / 22)); if (navigator.vibrate) navigator.vibrate(60);
+        player.hitT = 0.3; player.flowTop = 0; crash(Math.min(1, vn / 22)); if (navigator.vibrate) navigator.vibrate(60);
         camera.userData.hit = Math.min(1, vn / 20);
         for (let k = 0; k < 12; k++) emit(flame, player.x + dx * 1.2, 0.6, player.z + dz * 1.2, (Math.random() - 0.5) * 14 - dx * 6, Math.random() * 6, (Math.random() - 0.5) * 14 - dz * 6, 0.35, 0.5, 0.2);
       }
@@ -548,7 +571,7 @@ function standings() {
 }
 function showLocalResults() {
   const rows = standings().map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${r.t == null ? '…' : ord(i + 1)}</td><td><i class="dot" style="background:${r.color}"></i>${r.name}</td><td>${r.t == null ? 'racing…' : fmt(r.t)}</td></tr>`).join('');
-  msg(`${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>Enter / tap: race on ${THEMES[nextTrack()].name} · R: retry`, `Next: ${THEMES[nextTrack()].name}`);
+  msg(`${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>${mobile ? 'Tap the screen to race again' : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
 }
 
 // ---------- crash damage: dents + scratches, parts that fly off (mirror, front lip, wing, a whole wheel) ----------
@@ -668,6 +691,7 @@ function carContact(ox, oz, ovx, ovz, mSelf, mOther) {
     player.kick = Math.max(-0.6, Math.min(0.6, (player.kick || 0) + lever * side * 0.03));
   }
   const power = Math.max(0, -vrel);
+  if (power > 5) player.flowTop = 0;   // a real knock costs the earned speed
   if (power > 2 && player.hitT <= 0) { player.hitT = 0.3; crash(Math.min(1, 0.25 + power / 25)); camera.userData.hit = Math.min(0.5, 0.15 + power / 60); }
   const co = -over * (1 / mOther) / inv;
   return { dvx: -nx * j / mOther, dvz: -nz * j / mOther, cx: nx * co, cz: nz * co, power, nx, nz };
@@ -838,7 +862,8 @@ function updateHud(dt) {
   for (const b of $tracks.children) b.classList.toggle('on', +b.dataset.i === track.idx);
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
   const gl = build.gearbox === 'cvt' ? 'CVT' : (build.gearbox === 'manual' ? 'M' : 'D') + player.gear;
-  $speed.innerHTML = `${kmh} <small>km/h</small><br><small>⚙ ${gl}</small>`;
+  const flowK = Math.round(player.flowTop * 3.6), flowTxt = flowK > 160 ? `<small class="flow">🔥 ${flowK}</small> ` : '';
+  $speed.innerHTML = `${kmh} <small>km/h</small><br>${flowTxt}<small>⚙ ${gl}</small>`;
   $nlbl.textContent = player.burstT > 0 ? `NITRO BURST ${player.burstT.toFixed(1)}s` : player.burstGap > 0 ? `NITRO COOLDOWN ${Math.ceil(player.burstGap)}s` : 'NITRO · double-tap ▲';
   $heat.firstElementChild.style.width = Math.min(100, player.heat * 100).toFixed(0) + '%';
   $heat.classList.toggle('hot', player.heat > 0.7);
@@ -984,21 +1009,21 @@ const mpApi = {
   paint: () => build.paint, paintHex: i => PAINTS[i].toString(16).padStart(6, '0'),
   joined() {   // in the room: park on the grid and wait
     for (const id of [...remotes.keys()]) dropRemote(id);
-    resetRace(mp.lobby ? mp.lobby.track : track.idx); state.mode = 'lobby'; msg('');
+    resetRace(mp.lobby && trackOk(mp.lobby.track) ? mp.lobby.track : TRACKS_ON[0]); state.mode = 'lobby'; msg('');
   },
   lobby(L) {
     paintMine();
     if (mp.inRace) return;
     for (const p of L.players) if (p.id !== mp.id) { const o = getRemote(p); if (o) o.racing = false; }
     for (const id of [...remotes.keys()]) if (!L.players.some(p => p.id === id)) dropRemote(id);
-    if (state.mode === 'lobby' && track.idx !== L.track) { resetRace(L.track); state.mode = 'lobby'; }
+    if (state.mode === 'lobby' && trackOk(L.track) && track.idx !== L.track) { resetRace(L.track); state.mode = 'lobby'; }
   },
   start(m) {
     if (state.paused) toggleGarage(false);
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
     for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0 }); }
     for (const o of remotes.values()) repairCar(o.mesh);
-    resetRace(m.track); state.goAt = performance.now() + m.in; state.countdown = m.in / 1000; myPos = 99;
+    resetRace(trackOk(m.track) ? m.track : TRACKS_ON[0]); state.goAt = performance.now() + m.in; state.countdown = m.in / 1000; myPos = 99;
     const now = performance.now();
     for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.snaps = [{ T: now - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }]; o.prog = g.prog; } }
     netStart();
@@ -1076,6 +1101,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
+  setRaceMusic(settings.music !== false && !state.paused && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing
   if (state.mode === 'loading' || state.paused) { if (state.paused) updateAudio(0.14, 0, 0, false, false, raw, 0); renderer.render(scene, camera); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
@@ -1122,7 +1148,7 @@ function estimate(b) {
     v += 30 * gf * S.accel * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
     t += dt; if (t100 == null && v * 3.6 >= 100) t100 = t;
   }
-  return { t100, top: Math.min(v, GT[6]) * 3.6 };
+  return { t100, top: Math.min(v, GT[6], V_CAP) * 3.6 };
 }
 function buildGarageUI() {
   $gopts.innerHTML = '';
@@ -1213,6 +1239,7 @@ function menuPage(p) {
     const t = $m('mtilt'); t.disabled = !mobile; t.classList.toggle('on', mobile && !!settings.tilt); t.textContent = !mobile ? 'Phone only' : settings.tilt ? 'On' : 'Off';
     $m('mtiltnote').textContent = mobile ? 'Steer by tilting your phone' : 'Only on phones / tablets (off on desktop)';
     const a = $m('mauto'); a.classList.toggle('on', !!settings.auto); a.textContent = settings.auto ? 'On' : 'Off';
+    const mu = $m('mmusic'), on = settings.music !== false; mu.classList.toggle('on', on); mu.textContent = on ? 'On' : 'Off';
   }
 }
 function openMenu(page = 'home') {
@@ -1223,9 +1250,6 @@ function openMenu(page = 'home') {
 }
 function closeMenu() { document.body.classList.remove('menu'); $menu.style.display = 'none'; }
 async function play() {
-  // phones: full screen + landscape, so the browser's address bar does not cover the game (needs this tap; may be refused)
-  const el = document.documentElement;
-  if (mobile && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
   startAudio(); closeMenu();
   setAuto(!!settings.auto);
   if (mobile && settings.tilt && !tilt.on) await setTilt(true); else if (!settings.tilt && tilt.on) await setTilt(false);
@@ -1238,6 +1262,14 @@ $m('monline').onclick = () => { if (staticHost) return goOfficial(); menuNext = 
 $m('mback').onclick = () => menuPage('home');
 $m('mplay').onclick = () => play();
 $m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
+$m('mmusic').onclick = () => { settings.music = settings.music === false; saveSettings(); menuPage('settings'); };
+// install as an app (Chrome: "Add to Home screen"): it then opens full screen, without the browser's address bar
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $m('minstall').style.display = ''; });
+addEventListener('appinstalled', () => { installEvt = null; $m('minstall').style.display = 'none'; $m('mtip').textContent = ''; });
+$m('minstall').onclick = async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch { /* ignore */ } installEvt = null; $m('minstall').style.display = 'none'; };
+const installed = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+if (mobile && !installed) $m('mtip').textContent = 'Tip: browser menu ⋮ → "Add to Home screen" plays without the address bar';
 $m('mtilt').onclick = async () => {
   if (!mobile) return;
   if (!settings.tilt) { await setTilt(true); settings.tilt = tilt.on; } else { settings.tilt = false; await setTilt(false); }
@@ -1261,7 +1293,7 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
     k.traverse(o => { if (o.isMesh) o.castShadow = true; }); k.visible = false; player.mesh.inner.add(k); player.mesh.kit2 = k; }
   applyBuildVisuals();
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
-  resetRace(q >= 1 && q <= THEMES.length ? q - 1 : 0);
+  resetRace(trackOk(q - 1) ? q - 1 : TRACKS_ON[0]);
   state.mode = 'menu'; msg('');
   $m('mlocal').disabled = $m('monline').disabled = false; $m('mloading').textContent = '';
   initMP(mpApi);

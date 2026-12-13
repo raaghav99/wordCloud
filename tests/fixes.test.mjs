@@ -201,3 +201,83 @@ test('phone in landscape: panels fit the VISIBLE height (address bar showing), t
     assert.equal(await g.ev(() => document.documentElement.style.getPropertyValue('--vh')), (330 / 100) + 'px');
   } finally { await g.close(); }
 });
+
+// ---- speed: fast start, about 159 km/h on its own, then FLOW earns +1.5 km/h every 2 s of clean driving, never above 180 ----
+test('speed: quick to ~159 km/h, then clean flat-out driving climbs slowly to 180 km/h and no further (nitro included)', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.place(100, { speed: 0 }); await g.down('ArrowUp');
+    const kmh = (await g.rail(40, ['vf'])).map(x => x.vf * 3.6);
+    assert.ok(kmh[1] > 110, '0 to 110+ km/h in 2 s: ' + kmh[1].toFixed(0));
+    assert.ok(kmh[8] > 155 && kmh[8] < 163, 'about 159 after 9 s: ' + kmh[8].toFixed(0));
+    const gain = kmh[19] - kmh[13];   // 6 s of flow
+    assert.ok(gain >= 3.5 && gain <= 6, 'flow climbs about 1.5 km/h every 2 s: +' + gain.toFixed(1) + ' in 6 s');
+    assert.ok(Math.abs(kmh[39] - 180) < 0.5, 'tops out at 180: ' + kmh[39].toFixed(1));
+    await g.down('ShiftLeft'); const n = await g.rail(3, ['vf']); await g.up('ShiftLeft');
+    assert.ok(Math.max(...n.map(x => x.vf * 3.6)) <= 180.01, 'nitro does not go past 180');
+    assert.match(await g.ev(() => document.getElementById('speed').textContent), /🔥 180/, 'HUD shows the earned top speed');
+    // a crash into the guard rail loses the earned speed
+    await g.ev(sr => { const p = sr.player, i = p.idx, n = sr.track.nors[i]; p.x = sr.track.pts[i].x + n.x * (sr.BARRIER - 1.5); p.z = sr.track.pts[i].z + n.z * (sr.BARRIER - 1.5); p.vx += n.x * 15; p.vz += n.z * 15; window.__tick(2, 50); });
+    assert.equal(await g.ev(sr => sr.player.flowTop), 0, 'crash: flow lost');
+    await g.up('ArrowUp');
+  } finally { await g.close(); }
+});
+
+test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
+  const g = await openGame(env, { track: 1, menu: true });
+  try {
+    const playing = () => g.ev(async () => (await import('/audio.js?v=27')).raceMusicPlaying());
+    await g.page.mouse.click(5, 5); await g.tick(2);
+    assert.equal(await playing(), false, 'not on the menu');
+    await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
+    await g.race(); await g.tick(2);
+    assert.equal(await playing(), true, 'on while racing');
+    await g.ev(sr => sr.openMenu()); await g.tick(2);
+    assert.equal(await playing(), false, 'off on the menu');
+    await g.ev(() => document.getElementById('mlocal').click());
+    assert.equal(await g.ev(() => document.getElementById('mmusic').textContent), 'On');
+    await g.ev(() => document.getElementById('mmusic').click());
+    assert.equal(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')).music), false, 'saved');
+    await g.ev(() => document.getElementById('mplay').click()); await g.race(); await g.tick(2);
+    assert.equal(await playing(), false, 'switched off');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('phone: the results popup is a compact card inside the screen, above everything, and the touch buttons hide', async () => {
+  const g = await openGame(env, { track: 1, size: { width: 760, height: 330 }, mobile: true });
+  try {
+    await g.race();
+    await g.ev(sr => {
+      const { player, track, N, state } = sr, i = N - 3, p = track.pts[i], t = track.tans[i];
+      player.x = p.x; player.z = p.z; player.h = Math.atan2(-t.z, t.x); player.vx = t.x * 30; player.vz = t.z * 30; player.vf = 30;
+      player.idx = i; player.prog = 2 * N + i; player.lap = 2; player.started = true;
+      for (let k = 0; k < 20 && state.mode === 'racing'; k++) window.__tick(1, 50);
+    });
+    const r = await g.ev(() => { const c = document.querySelector('#msg .card').getBoundingClientRect(), b = document.getElementById('again').getBoundingClientRect();
+      return { c: [c.left, c.top, c.right, c.bottom], b: [b.top, b.bottom], touch: getComputedStyle(document.getElementById('touch')).display, big: parseFloat(getComputedStyle(document.querySelector('#msg .card .big')).fontSize) }; });
+    assert.ok(r.c[0] >= 0.05 * 760 && r.c[2] <= 0.95 * 760 && r.c[1] >= 0 && r.c[3] <= 330, 'card inside the screen, clear of curved edges: ' + JSON.stringify(r.c));
+    assert.ok(r.b[1] <= 330, 'Race again button visible');
+    assert.equal(r.touch, 'none', 'touch controls hidden under the results');
+    assert.ok(r.big <= 36, 'heading sized for a phone: ' + r.big + 'px');
+    await g.tick(1, 1600); await g.page.mouse.click(380, 160);
+    assert.deepEqual(await g.ev(sr => [sr.state.mode, getComputedStyle(document.getElementById('touch')).display]), ['countdown', 'flex'], 'tap: race again, controls back');
+  } finally { await g.close(); }
+});
+
+test('installable as an app (no address bar): manifest with full screen, landscape and icons', async () => {
+  const g = await openGame(env, { track: 1, menu: true });
+  try {
+    const m = await g.ev(async () => { const href = document.querySelector('link[rel=manifest]').href; const j = await (await fetch(href)).json();
+      const icons = await Promise.all(j.icons.map(async i => (await fetch(new URL(i.src, href))).ok)); return { display: j.display, orientation: j.orientation, icons, sizes: j.icons.map(i => i.sizes) }; });
+    assert.deepEqual(m, { display: 'fullscreen', orientation: 'landscape', icons: [true, true], sizes: ['192x192', '512x512'] });
+  } finally { await g.close(); }
+});
+
+test('Green Valley is brighter: higher exposure and light', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    const r = await g.ev(sr => ({ th: sr.THEMES[0].exposure, hemi: sr.THEMES[0].hemi[2], sun: sr.THEMES[0].sun[1] }));
+    assert.ok(r.th >= 1.2 && r.hemi >= 1.2 && r.sun >= 2.6, JSON.stringify(r));
+  } finally { await g.close(); }
+});
