@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=34';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=34';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=34';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=35';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=35';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=35';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1405,7 +1405,7 @@ $garage.addEventListener('pointerdown', e => e.stopPropagation());
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-new GLTFLoader().load('./assets/car.glb', gltf => {
+new GLTFLoader().load('./assets/car.glb?v=35', gltf => {
   const model = gltf.scene;
   prepWheels(model); carModel = model;
   player.mesh = makeCar(model, null);
