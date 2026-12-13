@@ -45,7 +45,7 @@ test('desktop: tilt is switched off and cannot be turned on; auto accelerate tog
   await click('mtilt'); assert.equal(await g.ev(sr => sr.tilt.on), false);
   await click('mauto');
   assert.equal(await g.ev(() => document.getElementById('mauto').textContent), 'On');
-  assert.deepEqual(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings'))), { tilt: false, auto: true, music: true, gfx: 'auto' });
+  assert.deepEqual(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings'))), { tilt: false, auto: true, music: true, gfx: 'auto', weather: 'clear' });
   await click('mplay'); await g.race(); await g.sim(2);
   assert.ok((await g.ev(sr => sr.player.vf)) > 5, 'auto accelerate drives without the gas key');
   assert.match(await g.ev(() => document.getElementById('autobtn').textContent), /Auto: on/);
