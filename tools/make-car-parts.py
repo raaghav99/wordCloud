@@ -120,7 +120,7 @@ def main():
     ap.add_argument('--nose', default='-z', help='which model axis the nose points to: +z -z +x -x')
     ap.add_argument('--paint', default='Body_Color'); ap.add_argument('--body', type=int, default=12000); ap.add_argument('--parts', type=int, default=7000); ap.add_argument('--glass', type=int, default=1500)
     ap.add_argument('--tyre', type=int, default=600); ap.add_argument('--rim', type=int, default=900); ap.add_argument('--disc', type=int, default=250)
-    ap.add_argument('--smooth', type=int, default=3, help='normal smoothing passes'); ap.add_argument('--no-cull', action='store_true', help='keep the hidden inner layers of the paint mesh'); ap.add_argument('--drop', default='', help='comma list of node names to leave out (e.g. big interior parts)')
+    ap.add_argument('--smooth', type=int, default=3, help='normal smoothing passes'); ap.add_argument('--wheel-pattern', default=r'^wheel_', help='regex for the node names of the wheel groups'); ap.add_argument('--length', type=float, default=0, help='scale the car to this length in metres (0 = keep the units)'); ap.add_argument('--no-cull', action='store_true', help='keep the hidden inner layers of the paint mesh'); ap.add_argument('--drop', default='', help='comma list of node names to leave out (e.g. big interior parts)')
     a = ap.parse_args(); j, b = mc.read_glb(a.src); pieces = collect(j, b); drop = set(filter(None, a.drop.split(',')))
     # --- turn: nose -> +x, up stays +y ---
     sign = -1 if a.nose[0] == '-' else 1; ax = a.nose[1]
@@ -129,7 +129,8 @@ def main():
         l = P[:, 0] if ax == 'z' else P[:, 2]                         # sideways
         return np.stack([n, P[:, 1], l * (1 if ax == 'z' else -1)], 1)
     # wheels: a node path containing wheel_xx
-    wheel_of = lambda p: next((s for s in p['path'] if s.startswith('wheel_')), None)
+    import re
+    wheel_of = lambda p: next((s for s in p['path'] if re.search(a.wheel_pattern, s)), None)
     wheels = {}; body = []; parts = []; glass = []
     for p in pieces:
         if p['name'] in drop or any(s in drop for s in p['path']): continue
@@ -137,9 +138,14 @@ def main():
         if p['N'] is not None: p['N'] = turn(p['N'])
         w = wheel_of(p)
         if w: wheels.setdefault(w, []).append(p)
-        elif p['mat'] == a.paint: body.append(p)
+        elif p['mat'].startswith(a.paint): body.append(p)
         elif p['alpha'] < 0.99: glass.append(p)
         else: parts.append(p)
+    if a.length:
+        kept = [p for p in pieces if p['name'] not in drop and not any(s in drop for s in p['path'])]
+        L = np.ptp(np.concatenate([p['P'][:, 0] for p in kept])); k = a.length / L
+        for p in pieces: p['P'] = p['P'] * k
+        print(f'scaled x{k:.5f}: the car is {L:.2f} units long -> {a.length} m')
     # ground: the lowest wheel point -> y = 0; centre front-to-back on the wheelbase middle
     allw = [q['P'] for ws in wheels.values() for q in ws]; ymin = min(P[:, 1].min() for P in allw)
     xs = sorted([np.mean([q['P'][:, 0].mean() for q in ws]) for ws in wheels.values()]); xmid = (xs[0] + xs[-1]) / 2
@@ -170,7 +176,7 @@ def main():
     if glass: P, F, C, N = merge_pieces(glass, a.glass); add_mesh('glass', P, F, 2, C, N); stats['glass'] = len(F)
     # wheel numbers: 1 front-left, 2 front-right, 3 rear-left, 4 rear-right (any order works for the game; this keeps the pairs readable)
     for i, w in enumerate(sorted(wheels, key=lambda w: (-round(np.mean([q['P'][:, 0].mean() for q in wheels[w]])), np.mean([q['P'][:, 2].mean() for q in wheels[w]]))), 1):
-        ws = wheels[w]; tyre = [q for q in ws if q['mat'] == 'Tires' and q['name'] == 'tire']; disc = [q for q in ws if q['name'] == 'brake']
+        ws = wheels[w]; tyre = [q for q in ws if re.search('tire|tyre', q['mat'] + ' ' + (q['name'] or ''), re.I)]; disc = [q for q in ws if re.search('brake|disc', q['name'] or '', re.I)]
         rim = [q for q in ws if q not in tyre and q not in disc]
         for nm, grp, t, mat in (('w', tyre, a.tyre, 3), ('r', rim, a.rim, 4), ('d', disc, a.disc, 5)):
             if not grp: continue
