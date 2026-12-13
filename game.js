@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=47';
+import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
+import { RenderPass } from './vendor/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
+import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
+import { OutputPass } from './vendor/postprocessing/OutputPass.js';
+import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
 import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=47';
 import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=47';
 
@@ -36,8 +42,9 @@ const store = {
 for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } catch { /* ignore */ }   // the ghost car is gone: drop old saved laps
 
 // player settings (start menu → Settings page); tilt is a phone-only feature
-const settings = Object.assign({ tilt: false, auto: false, music: true }, store.get('settings', {}));
-const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false });
+const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto' }, store.get('settings', {}));
+if (!['auto', 'low', 'medium', 'high'].includes(settings.gfx)) settings.gfx = 'auto';
+const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx });
 
 // ---------- garage: car build + physics spec ----------
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
@@ -102,6 +109,7 @@ const headSpot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.6, 1.1);
 scene.add(headSpot, headSpot.target);
 initWorld({ scene, sun, hemi, mobile, renderer });
 
+let post = null, postLevel = 'low';   // (declared before the first resize() call)
 function resize() {
   // the real visible height (on phones 100vh is taller than the screen while the address bar shows): panels use --vh
   document.documentElement.style.setProperty('--vh', (window.visualViewport ? visualViewport.height : innerHeight) / 100 + 'px');
@@ -109,6 +117,7 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (post) { post.composer.setPixelRatio(pr); post.composer.setSize(innerWidth, innerHeight); }
 }
 addEventListener('resize', resize);
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
@@ -117,6 +126,44 @@ addEventListener('orientationchange', () => setTimeout(resize, 200));
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.gbox'))) e.preventDefault(); }, { passive: false });   // the garage list must still scroll
 resize();
+
+// ---------- picture quality: post-processing (soft glow, contact shadows, film-like colour) ----------
+// low = the plain render; medium = glow + colour grade + smooth edges; high = + ambient occlusion (soft dark corners where things meet)
+const GFX_LEVEL = () => { const g = new URLSearchParams(location.search).get('gfx') || settings.gfx; return g === 'auto' ? (mobile ? 'medium' : 'high') : g; };
+const GRADE = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 rgb = c.rgb;
+      float l = dot(rgb, vec3(0.299, 0.587, 0.114));
+      rgb = mix(vec3(l), rgb, 1.12);                                   // a little more colour
+      rgb = (rgb - 0.45) * 1.14 + 0.45;                                    // a little more contrast
+      rgb = mix(rgb, rgb * vec3(1.04, 1.0, 0.94), smoothstep(0.5, 1.0, l));   // warm highlights
+      rgb = mix(rgb, rgb * vec3(0.94, 0.99, 1.06), 1.0 - smoothstep(0.0, 0.45, l)); // cool shadows
+      vec2 d = vUv - 0.5; float v = 1.0 - dot(d, d) * 0.4; rgb *= v;   // soft dark corners
+      float g = fract(sin(dot(vUv * 913.0 + uTime, vec2(12.9898, 78.233))) * 43758.5453); rgb += (g - 0.5) * 0.012;   // fine grain hides colour banding
+      gl_FragColor = vec4(clamp(rgb, 0.0, 1.0), c.a); }` };
+function buildPost(level) {
+  if (post) { post.composer.dispose(); post = null; }
+  postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
+  if (level === 'low') return;
+  const size = renderer.getSize(new THREE.Vector2()), pxr = renderer.getPixelRatio();
+  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: level === 'high' ? 4 : 2 });
+  const composer = new EffectComposer(renderer, rt); composer.setPixelRatio(pxr); composer.setSize(size.x, size.y);
+  composer.addPass(new RenderPass(scene, camera));
+  let ao = null;
+  if (level === 'high') { ao = new GTAOPass(scene, camera, size.x * pxr, size.y * pxr); ao.output = GTAOPass.OUTPUT.Default; ao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 3, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 }); composer.addPass(ao); }
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), level === 'high' ? 0.16 : 0.12, 0.35, 1.15); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const grade = new ShaderPass(GRADE); composer.addPass(grade);
+  post = { composer, ao, bloom, grade };
+}
+function renderFrame() {
+  const level = GFX_LEVEL();
+  if (level !== postLevel) buildPost(level);
+  if (!post) { renderer.render(scene, camera); return; }
+  post.grade.uniforms.uTime.value = performance.now() * 0.001 % 100;
+  post.composer.render();
+}
 
 // ---------- effects: particles + skid marks ----------
 function makePool(n, color, additive) {
@@ -232,6 +279,7 @@ function makeCar(model, color) {
     if (!o.isMesh) return;
     o.castShadow = true;
     o.material = o.material.clone();
+    if (o.name === 'body' && !o.material.isMeshPhysicalMaterial) { const m0 = o.material, ph = new THREE.MeshPhysicalMaterial({ name: m0.name, color: m0.color.clone(), map: m0.map, metalness: m0.metalness, roughness: m0.roughness, side: m0.side, normalMap: m0.normalMap, roughnessMap: m0.roughnessMap, metalnessMap: m0.metalnessMap }); ph.userData = { ...m0.userData }; ph.clearcoat = 1; ph.clearcoatRoughness = 0.06; ph.envMapIntensity = 1.25; o.material = ph; }   // lacquered paint: a glossy clear layer that mirrors the sky
     if (o.name === 'tl') tails.push(o.material);
     else if (o.name === 'hl1' || o.name === 'hl2') heads.push(o.material);
     else if (o.name === 'body' && (o.material.map || cal.flat)) { paint.push(o.material); o.material.userData.role = 'body'; if (o.material.map) liveryMaterial(o.material, cal); }
@@ -1194,7 +1242,7 @@ function frame(now) {
   const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   setRaceMusic(settings.music !== false && !state.paused && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing
-  if (state.mode === 'loading' || state.paused) { if (state.paused) { updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderer.render(scene, camera); return; }
+  if (state.mode === 'loading' || state.paused) { if (state.paused) { updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
@@ -1209,7 +1257,7 @@ function frame(now) {
   animatePlayer(total);
   updPool(smoke, total); updPool(flame, total); updPool(spark, total); stepDebris(total);
   updateCamera(total); updateWorld(total, camera, simT); updateHud(total); drawMini();
-  renderer.render(scene, camera);
+  renderFrame();
 }
 
 // ---------- garage UI ----------
@@ -1350,6 +1398,7 @@ function menuPage(p) {
     $m('mtiltnote').textContent = mobile ? 'Steer by tilting your phone' : 'Only on phones / tablets (off on desktop)';
     const a = $m('mauto'); a.classList.toggle('on', !!settings.auto); a.textContent = settings.auto ? 'On' : 'Off';
     const mu = $m('mmusic'), on = settings.music !== false; mu.classList.toggle('on', on); mu.textContent = on ? 'On' : 'Off';
+    const gf = $m('mgfx'); gf.textContent = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }[settings.gfx]; gf.classList.toggle('on', settings.gfx !== 'low');
   }
 }
 function openMenu(page = 'home') {
@@ -1373,6 +1422,7 @@ $m('mback').onclick = () => menuPage('home');
 $m('mplay').onclick = () => play();
 $m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
 $m('mmusic').onclick = () => { settings.music = settings.music === false; saveSettings(); menuPage('settings'); };
+$m('mgfx').onclick = () => { const order = ['auto', 'low', 'medium', 'high']; settings.gfx = order[(order.indexOf(settings.gfx) + 1) % order.length]; saveSettings(); menuPage('settings'); };
 // install as an app (Chrome: "Add to Home screen"): it then opens full screen, without the browser's address bar
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $m('minstall').style.display = ''; });
@@ -1421,4 +1471,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

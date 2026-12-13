@@ -446,3 +446,23 @@ test('the clouds drift in waves and the crowd moves (bounces, flags flutter) wit
     noErrors(g, assert);
   } finally { await g.close(); }
 });
+
+test('graphics: the Settings page has a Graphics switch (Auto / Low / Medium / High, saved); high builds the post-processing chain and renders without errors; low does not', async () => {
+  for (const [level, expectPost] of [['low', false], ['high', true]]) {
+    const g = await openGame(env, { track: 1, draw: true, query: 'gfx=' + level });
+    try {
+      await g.race(); await g.tick(6, 30);
+      const r = await g.ev(sr => { const p = sr.getPost(); return { built: !!p, passes: p ? p.composer.passes.length : 0, ao: !!(p && p.ao) }; });
+      assert.equal(r.built, expectPost, 'level ' + level + ': ' + JSON.stringify(r));
+      if (expectPost) assert.ok(r.passes >= 4 && r.ao, 'render, ambient occlusion, glow, output, grade: ' + JSON.stringify(r));
+      noErrors(g, assert);
+    } finally { await g.close(); }
+  }
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.ev(sr => sr.openMenu('settings')); const label = () => g.ev(() => document.getElementById('mgfx').textContent);
+    assert.equal(await label(), 'Auto'); await g.page.click('#mgfx'); assert.equal(await label(), 'Low'); await g.page.click('#mgfx'); assert.equal(await label(), 'Medium');
+    assert.equal(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')).gfx), 'medium');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
