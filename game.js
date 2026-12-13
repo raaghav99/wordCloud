@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=50';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=50';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
@@ -42,9 +42,11 @@ const store = {
 for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } catch { /* ignore */ }   // the ghost car is gone: drop old saved laps
 
 // player settings (start menu → Settings page); tilt is a phone-only feature
-const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto' }, store.get('settings', {}));
+const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto', weather: 'clear' }, store.get('settings', {}));
+if (!['clear', 'sunset', 'rain'].includes(settings.weather)) settings.weather = 'clear';
+const WEATHER_PARAM = new URLSearchParams(location.search).get('weather');
 if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(settings.gfx)) settings.gfx = 'auto';
-const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx });
+const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx, weather: settings.weather });
 
 // ---------- garage: car build + physics spec ----------
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
@@ -365,6 +367,7 @@ function gridSlot(k) { // k = 0 pole .. AI_COUNT
 }
 
 function loadTrack(idx) {
+  weather.mode = ['clear', 'sunset', 'rain'].includes(WEATHER_PARAM) ? WEATHER_PARAM : settings.weather;   // (the visual variant is read when the track is built)
   buildWorld(idx);
   const { pts } = track;
   let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
@@ -401,6 +404,17 @@ addEventListener('pointerdown', e => { if ($tracks.classList.contains('open') &&
   b.addEventListener('click', () => { startAudio(); if (!mp.on) resetRace(i); b.blur(); });
   $tracks.appendChild(b);
 });
+// weather buttons (in the ☰ list): Clear / Sunset / Rain change how the painted tracks look; not while online (it would rebuild the track mid-race)
+function setWeather(w) {
+  if (mp.on || settings.weather === w) return;
+  settings.weather = w; saveSettings(); loadTrack(track.idx); resetRace(track.idx);
+}
+for (const [w, label] of [['clear', '☀️ Clear'], ['sunset', '🌇 Sunset'], ['rain', '🌧 Rain']]) {
+  const b = document.createElement('button'); b.textContent = label; b.dataset.w = w; b.className = 'wbtn';
+  b.addEventListener('pointerdown', e => e.stopPropagation());
+  b.addEventListener('click', () => { startAudio(); setWeather(w); b.blur(); });
+  $tracks.appendChild(b);
+}
 const nextTrack = () => TRACKS_ON[(TRACKS_ON.indexOf(track.idx) + 1) % TRACKS_ON.length] ?? TRACKS_ON[0];
 const nextLabel = () => (nextTrack() === track.idx ? '🔁 Race again' : `Next: ${THEMES[nextTrack()].name}`);
 
@@ -744,7 +758,7 @@ function standings() {
 function showLocalResults() {
   const rows = standings().map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${r.t == null ? '…' : ord(i + 1)}</td><td><i class="dot" style="background:${r.color}"></i>${r.name}</td><td>${r.t == null ? 'racing…' : fmt(r.t)}</td></tr>`).join('');
   const first = rank() === 1;
-  msg(`${first ? '🏆 ' : ''}${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>${mobile ? 'Tap the screen to race again' : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
+  msg(`${first ? '🏆 ' : ''}${ord(rank())} place`, `<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>${mobile ? (nextTrack() === track.idx ? 'Tap the screen to race again' : `Tap the screen for the next race (${THEMES[nextTrack()].name})`) : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
   $msg.classList.toggle('win', first);
 }
 
@@ -1070,7 +1084,7 @@ function liveBoard() {
   return rows.slice(0, 8).map((r, i) => `<div class="${r.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.color}"></i>${mpEsc(String(r.name).toUpperCase())}</div>`).join('');
 }
 function updateHud(dt) {
-  for (const b of $tracks.children) b.classList.toggle('on', +b.dataset.i === track.idx);
+  for (const b of $tracks.children) b.classList.toggle('on', b.dataset.w ? b.dataset.w === settings.weather : +b.dataset.i === track.idx);
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
   const gl = build.gearbox === 'cvt' ? 'CVT' : (build.gearbox === 'manual' ? 'M' : 'D') + player.gear;
   const flowK = Math.round(player.flowTop * 3.6), flowTxt = flowK > 160 ? `<small class="flow">🔥 ${flowK}</small> ` : '';

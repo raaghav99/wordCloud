@@ -52,6 +52,13 @@ const mgr = new THREE.LoadingManager(); let pending = 0;
 mgr.onStart = mgr.onProgress = (url, loaded, total) => { pending = total - loaded; };
 mgr.onLoad = () => { pending = 0; };
 mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file must not block the start
+// Weather (a visual variant of a track with painted scenery): read each time a track is built.
+//   tint: multiplies the painted sky / clouds / hills; fog / hemi / sun: replace the theme's; wet: shiny dark road + wet ground; rain: falling rain
+export const weather = { mode: 'clear' };
+const WEATHER = {
+  sunset: { tint: [1.0, 0.78, 0.62], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd2a0, 0x8a5a3a, 1.0], sun: [0xff9a50, 2.4, [150, 38, 70]], exposure: 1.1, env: 0.7 },
+  rain: { tint: [0.5, 0.56, 0.64], fog: 0x8794a2, fogNear: 80, fogFar: 620, hemi: [0xb8c6d8, 0x4a5560, 0.95], sun: [0xc4d0e0, 0.85, [80, 140, 60]], exposure: 1.0, env: 0.45, wet: true, rain: true, noSun: true },
+};
 export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
   const t0 = performance.now();
@@ -131,11 +138,13 @@ export function build(idx) {
   const { pts, tans, nors } = track;
 
   // --- atmosphere ---
-  scene.background = new THREE.Color(th.fog);
-  scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
-  hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
-  sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; track.sunOffset.set(...th.sun[2]);
-  if (ctx.renderer) ctx.renderer.toneMappingExposure = th.exposure || 1.05;   // per-track overall brightness
+  const W = th.img ? WEATHER[weather.mode] || null : null; track.weather = W ? weather.mode : 'clear';   // (only the tracks with painted scenery have weather)
+  const hemiC = W ? W.hemi : th.hemi, sunC = W ? W.sun : th.sun, fogC = W ? W.fog : th.fog;
+  scene.background = new THREE.Color(fogC);
+  scene.fog = new THREE.Fog(fogC, W ? W.fogNear : th.fogNear, W ? W.fogFar : th.fogFar);
+  hemi.color.set(hemiC[0]); hemi.groundColor.set(hemiC[1]); hemi.intensity = hemiC[2];
+  sun.color.set(sunC[0]); sun.intensity = sunC[1]; track.sunOffset.set(...sunC[2]);
+  if (ctx.renderer) ctx.renderer.toneMappingExposure = W ? W.exposure : (th.exposure || 1.05);   // per-track overall brightness
 
   sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -152,23 +161,24 @@ export function build(idx) {
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
     const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
-    scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
+    scene.environment = envRT.texture; scene.environmentIntensity = W ? W.env : (th.night ? 0.55 : 0.8); }
   cloudGroup = null; ringClouds = null;
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
     group.remove(sky); const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
-    scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the haze
+    scene.background = new THREE.Color(W ? W.fog : th.skyHorizon); scene.fog.color.set(W ? W.fog : th.skyHorizon);   // far ground fades into the haze
     ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 }); ringClouds.name = 'clouds';
     group.add(ringClouds,
       ringLayer(th.img + 'mountains.png', { R: 1050, copies: 4, yBase: -4, vScale: 1.5, order: -8 }),
       ringLayer(th.img + 'hills-mid.png', { R: 950, copies: 4, yBase: -4, vScale: 1.5, order: -7 }),
       ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
+    if (W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
   }
 
   sunSprite = null;
-  if (th.img) {   // the sun itself: a bright disc with a warm halo (the glow pass spreads it)
+  if (th.img && !(W && W.noSun)) {   // the sun itself: a bright disc with a warm halo (the glow pass spreads it)
     const tex = canvasTex(256, 256, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,245,1)'); g.addColorStop(0.07, 'rgba(255,250,225,1)'); g.addColorStop(0.16, 'rgba(255,225,160,.55)'); g.addColorStop(0.45, 'rgba(255,200,120,.16)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
     sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
-    sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...th.sun[2]).normalize(); group.add(sunSprite);
+    sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...sunC[2]).normalize(); group.add(sunSprite);
   }
   if (th.night) { // stars
     const n = 600, p = new Float32Array(n * 3);
@@ -208,6 +218,7 @@ export function build(idx) {
     gm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 g2 = texture2D(map, vMapUv * 0.043 + vec2(0.31, 0.17)).rgb; diffuseColor.rgb *= 0.70 + 0.66 * dot(g2, vec3(0.333));   // a second, much bigger copy of the grass multiplied in: no repeating pattern
         diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027); }`); };
+    if (W) gm.color.setRGB(...W.tint.map(v => Math.min(1, v + 0.15)));   // weather: wet / warm ground
     gm.customProgramCacheKey = () => 'ground-detail';
   }
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; group.add(ground);   // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
@@ -227,6 +238,7 @@ export function build(idx) {
   const road = new THREE.Mesh(rg, th.img ? new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide })
     : new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
   if (th.img) asphalt.dispose();
+  if (W && W.wet) { road.material.roughness = 0.3; road.material.metalness = 0.12; road.material.color.setHex(0xa4a4a4); }   // rain: dark, shiny asphalt
   if (th.img) {   // a lived-in road:
     road.material.bumpMap = road.material.map; road.material.bumpScale = 1.3;   // the grain of the asphalt catches the sun dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
     road.material.onBeforeCompile = sh => {
@@ -416,8 +428,8 @@ export function build(idx) {
 
   // --- rain ---
   rain = null;
-  if (th.rain) {
-    const n = mobile ? 350 : 800, off = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
+  if (th.rain || (W && W.rain)) {
+    const n = W && W.rain ? (mobile ? 900 : 2200) : (mobile ? 350 : 800), off = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
     for (let i = 0; i < n; i++) { off[i*3] = (Math.random() - 0.5) * 80; off[i*3+1] = Math.random() * 40; off[i*3+2] = (Math.random() - 0.5) * 80; }
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaacbff, transparent: true, opacity: 0.4, depthWrite: false }));

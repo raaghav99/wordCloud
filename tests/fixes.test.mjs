@@ -273,6 +273,7 @@ test('phone: the results popup is a compact card inside the screen, above everyt
       return { c: [c.left, c.top, c.right, c.bottom], b: [b.top, b.bottom], touch: getComputedStyle(document.getElementById('touch')).display, big: parseFloat(getComputedStyle(document.querySelector('#msg .card .big')).fontSize) }; });
     assert.ok(r.c[0] >= 0.05 * 760 && r.c[2] <= 0.95 * 760 && r.c[1] >= 0 && r.c[3] <= 330, 'card inside the screen, clear of curved edges: ' + JSON.stringify(r.c));
     assert.ok(r.b[1] <= 330, 'Race again button visible');
+    assert.match(await g.ev(() => document.querySelector('#msg .small').textContent), /Tap the screen for the next race \(Eifel Ring\)/, 'the tap goes to the NEXT track, and the text says so');
     assert.equal(r.touch, 'none', 'touch controls hidden under the results');
     assert.ok(r.big <= 36, 'heading sized for a phone: ' + r.big + 'px');
     await g.tick(1, 1600); await g.page.mouse.click(380, 160);
@@ -488,6 +489,28 @@ test('garage: the race hint (#msg) does not show through the garage; the long ex
     assert.equal(await vis(), 'none', 'explanation folded');
     await g.ev(() => document.querySelector('#gopts .grow p').parentElement.querySelector('h3').click());
     assert.equal(await vis(), 'block', 'a tap on the title opens it');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('weather: Clear / Sunset / Rain change the sky tint, fog and sun, rain falls and the road gets wet; clear is unchanged; saved; ?weather= works', async () => {
+  const look = async q => {
+    const g = await openGame(env, { track: 1, draw: true, query: q });
+    try {
+      await g.race(); await g.tick(3, 30);
+      const r = await g.ev(sr => { let rain = 0; sr.scene.traverse(o => { if (o.isLineSegments) rain++; }); return { w: sr.track.weather, fog: sr.scene.fog.color.getHex(), sun: sr.sun.color.getHex(), rain, hemi: +sr.sun.intensity.toFixed(2) }; });
+      noErrors(g, assert); return r;
+    } finally { await g.close(); }
+  };
+  const clear = await look('gfx=low'), sunset = await look('gfx=low&weather=sunset'), rain = await look('gfx=low&weather=rain');
+  assert.equal(clear.w, 'clear'); assert.equal(sunset.w, 'sunset'); assert.equal(rain.w, 'rain');
+  assert.notEqual(sunset.fog, clear.fog, 'sunset haze'); assert.notEqual(rain.fog, clear.fog, 'rain haze'); assert.ok(sunset.sun !== clear.sun && rain.sun !== clear.sun, 'sun colour differs');
+  assert.equal(clear.rain, 0, 'no rain when clear'); assert.ok(rain.rain >= 1, 'rain streaks when raining'); assert.ok(rain.hemi < clear.hemi, 'dimmer sun in the rain');
+  // the buttons: picking one saves it and rebuilds the track
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.ev(() => document.querySelector('#tracks button[data-w="rain"]').click());
+    assert.equal(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')).weather), 'rain'); assert.equal(await g.ev(sr => sr.track.weather), 'rain');
     noErrors(g, assert);
   } finally { await g.close(); }
 });
