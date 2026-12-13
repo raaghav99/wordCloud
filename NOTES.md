@@ -25,6 +25,8 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 3. Add a line to `CARS` in `game.js` (file, name, `cal`). Max 4 cars online for now (2 bits).
 4. Brighter base paint recolours best. Tests: `tests/assets.test.mjs` loops over car files.
 
+(Spec for AI-made models, to paste into a Colab script: `tools/MODEL-SPEC.md`.)
+
 ## Next
 - Crowd animation (bounce, flags flutter) is a vertex-shader effect in `spectators.js`; clouds drift in slow waves (`world.js update`).
 - Optional: more props, a real Nordschleife-length track.
