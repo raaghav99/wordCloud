@@ -56,8 +56,8 @@ mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file
 //   tint: multiplies the painted sky / clouds / hills; fog / hemi / sun: replace the theme's; wet: shiny dark road + wet ground; rain: falling rain
 export const weather = { mode: 'clear' };
 const WEATHER = {
-  sunset: { tint: [1.0, 0.78, 0.62], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd2a0, 0x8a5a3a, 1.0], sun: [0xff9a50, 2.4, [150, 38, 70]], exposure: 1.1, env: 0.7 },
-  rain: { tint: [0.5, 0.56, 0.64], fog: 0x8794a2, fogNear: 80, fogFar: 620, hemi: [0xb8c6d8, 0x4a5560, 0.95], sun: [0xc4d0e0, 0.85, [80, 140, 60]], exposure: 1.0, env: 0.45, wet: true, rain: true, noSun: true },
+  sunset: { tint: [1.0, 0.8, 0.66], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd9b0, 0x9a6a46, 1.35], sun: [0xff9a50, 2.6, [150, 38, 70]], exposure: 1.25, env: 0.85 },
+  rain: { tint: [0.6, 0.64, 0.7], fog: 0x939eab, fogNear: 90, fogFar: 700, hemi: [0xc4d0e0, 0x58646f, 1.4], sun: [0xcfd9e8, 1.25, [80, 140, 60]], exposure: 1.15, env: 0.85, wet: true, rain: true, noSun: true },
 };
 export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
@@ -238,7 +238,7 @@ export function build(idx) {
   const road = new THREE.Mesh(rg, th.img ? new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide })
     : new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
   if (th.img) asphalt.dispose();
-  if (W && W.wet) { road.material.roughness = 0.3; road.material.metalness = 0.12; road.material.color.setHex(0xa4a4a4); }   // rain: dark, shiny asphalt
+  if (W && W.wet) { road.material.roughness = 0.34; road.material.metalness = 0.0; road.material.color.setHex(0xc8c8c8); }   // rain: dark, shiny asphalt
   if (th.img) {   // a lived-in road:
     road.material.bumpMap = road.material.map; road.material.bumpScale = 1.3;   // the grain of the asphalt catches the sun dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
     road.material.onBeforeCompile = sh => {
