@@ -157,11 +157,15 @@ describe('garage', () => {
     const g2 = await openGame(env, { track: 1, seed: { 'sr:build2': { gearbox: 'bogus' } } });
     try { const ok = await g2.ev(sr => { try { sr.toggleGarage(true); } catch { return false; } return ['manual', 'auto', 'cvt'].includes(sr.build.gearbox); }); assert.ok(ok); } finally { await g2.close(); }
   });
-  test('old / corrupt saved ghost does not crash the game once the lap starts', async () => {
-    for (const gh of [{ t: 50 }, { t: 50, f: [] }, { t: 50, f: [1, 'x', 2] }]) {
-      const g2 = await openGame(env, { track: 1, seed: { 'sr:ghost:0': gh } });
-      try { await g2.race(); await g2.ev(sr => { sr.player.started = true; }); await g2.sim(0.5); noErrors(g2, assert); } finally { await g2.close(); }
-    }
+  test('the ghost car is gone: an old saved ghost lap is deleted, and no see-through car is ever shown', async () => {
+    const g2 = await openGame(env, { track: 1, seed: { 'sr:ghost:0': { t: 50, f: [0, 0, 0, 1, 1, 0] } } });
+    try {
+      await g2.race(); await g2.ev(sr => { sr.player.started = true; }); await g2.sim(0.5);
+      assert.equal(await g2.ev(() => localStorage.getItem('sr:ghost:0')), null, 'old ghost save removed');
+      const seeThrough = await g2.ev(sr => { let n = 0; sr.player.mesh.parent.traverse(o => { if (o.isMesh && o.visible && o.material.transparent && o.material.opacity < 0.5 && o.material.color && o.material.color.getHex() === 0x7fdcff) n++; }); return n; });
+      assert.equal(seeThrough, 0, 'no ghost car in the scene');
+      noErrors(g2, assert);
+    } finally { await g2.close(); }
   });
   test('no console errors from the garage', () => { noErrors(g, assert); });
 });

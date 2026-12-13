@@ -7,7 +7,7 @@ A browser 3D racing game (3 laps vs 3 AI cars, 3 tracks). The car is modelled wi
 On phones (landscape): on-screen buttons, **🎮 Tilt** to steer with the gyroscope, **⚡ Auto** to accelerate automatically.
 
 **Tracks** (☀️/🌅/🌃 buttons at the top, or keys 1/2/3, or `?track=1..3`): Green Valley, Desert Dusk, Neon Night (rain + headlights). Race end: Enter / tap = next track, R = retry.
-Best lap, best race and a ghost car of your best lap are saved in the browser (localStorage).
+Best lap and best race are saved in the browser (localStorage).
 
 **Rebuild the car:** `npx -y sculta-3d eval --strict --scene --out assets/car.glb < car.sculta`
 

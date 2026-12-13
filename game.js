@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=25';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=25';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=25';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=26';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic } from './audio.js?v=26';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=26';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -22,12 +22,12 @@ const staticHost = /\.github\.io$/i.test(location.hostname) || QS.get('static') 
 const goOfficial = (q = 'online=1') => location.assign(OFFICIAL + '?' + q);
 if (staticHost && /^[A-Za-z0-9]{3,12}$/.test(QS.get('room') || '')) location.replace(OFFICIAL + '?room=' + QS.get('room'));   // invite link opened on the static copy
 
-// ---------- tiny persistence (best times + ghost, stored in the browser) ----------
-const okGhost = d => d && Array.isArray(d.f) && d.f.length >= 3 && d.f.length % 3 === 0 && d.f.every(Number.isFinite) ? d : null;   // old/corrupt saves would crash the loop
+// ---------- tiny persistence (best times, stored in the browser) ----------
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sr:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('sr:' + k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
+for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } catch { /* ignore */ }   // the ghost car is gone: drop old saved laps
 
 // player settings (start menu → Settings page); tilt is a phone-only feature
 const settings = Object.assign({ tilt: false, auto: false }, store.get('settings', {}));
@@ -188,10 +188,9 @@ function makeCar(model, color) {
 }
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
-  nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, rec: [], recT: 0, newRecord: false, hitT: 0,
+  nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, newRecord: false, hitT: 0,
   heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 };
 const ais = [];
-const ghost = { mesh: null, data: null };
 // clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
 // goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
 const state = { mode: 'loading', countdown: 0, raceTime: 0, finishAt: 0, paused: false, clock: 0, goClock: 3, goAt: 0, endsAt: 0 };
@@ -210,20 +209,18 @@ function loadTrack(idx) {
   for (const p of pts) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); }
   bounds = { a, b, c, d };
   skids.count = 0; skidHead = 0;
-  ghost.data = okGhost(store.get('ghost:' + idx, null));
-  if (ghost.mesh) ghost.mesh.visible = false;
 }
 
 function resetRace(idx = track.idx) {
   if (idx !== track.idx || !track.pts.length) loadTrack(idx);
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
-    nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, rec: [], recT: 0, newRecord: false, braking: false, throttle: 0,
+    nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
     hitT: 0, onKerb: false, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
-  skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0; ghost.data = okGhost(store.get('ghost:' + track.idx, null)); if (ghost.mesh) ghost.mesh.visible = false;
+  skids.count = 0; skidHead = 0; skids.instanceMatrix.needsUpdate = true; shiftReq = 0;
   state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
@@ -352,7 +349,6 @@ function drawMini() {
   const dot = (x, z, c, r) => { mctx.fillStyle = c; mctx.beginPath(); mctx.arc(X(x), Y(z), r, 0, 7); mctx.fill(); };
   if (mp.on) { for (const r of remotes.values()) if (r.mesh.visible) dot(r.mesh.position.x, r.mesh.position.z, '#' + PAINTS[r.paint].toString(16).padStart(6, '0'), 7); }
   else ais.forEach((a, k) => { dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7); if (a.finished) { mctx.lineWidth = 2; mctx.strokeStyle = '#fff'; mctx.beginPath(); mctx.arc(X(a.x), Y(a.z), 9, 0, 7); mctx.stroke(); } });
-  if (ghost.mesh && ghost.mesh.visible) dot(ghost.mesh.position.x, ghost.mesh.position.z, '#7fdcff', 6);
   dot(player.x, player.z, '#ff3030', 9);
 }
 
@@ -515,19 +511,14 @@ function stepPlayer(dt) {
     } else { player.vx *= 1 - 0.5 * dt; player.vz *= 1 - 0.5 * dt; }
   }
 
-  // recording for the ghost + lap logic
+  // lap logic
   if (state.mode === 'racing') {
-    if (!player.started && player.prog >= 0) { player.started = true; player.lapStart = state.raceTime; player.rec = []; player.recT = 0; }
-    if (player.started) {
-      player.recT += dt;
-      if (player.recT >= 0.05) { player.recT -= 0.05; player.rec.push(+player.x.toFixed(2), +player.z.toFixed(2), +player.h.toFixed(3)); }
-    }
+    if (!player.started && player.prog >= 0) { player.started = true; player.lapStart = state.raceTime; }
     if (player.prog >= (player.lap + 1) * N) {
       const lt = state.raceTime - player.lapStart; player.lapStart = state.raceTime;
       if (player.best == null || lt < player.best) player.best = lt;
       const saved = store.get('best:' + track.idx, null);
-      if (saved == null || lt < saved) { store.set('best:' + track.idx, lt); store.set('ghost:' + track.idx, { t: lt, f: player.rec }); player.newRecord = true; savedBestStale = true; }
-      player.rec = []; player.recT = 0;
+      if (saved == null || lt < saved) { store.set('best:' + track.idx, lt); player.newRecord = true; savedBestStale = true; }
       player.lap++; beep(880);
       if (player.lap >= LAPS) finish();
     }
@@ -766,16 +757,6 @@ function stepAI(dt) {
       }
     }
   });
-}
-
-function updateGhost() {
-  if (!ghost.mesh) return;
-  const d = ghost.data;
-  const show = !mp.on && !!d && player.started && (state.mode === 'racing' || state.mode === 'finished');
-  ghost.mesh.visible = show;
-  if (!show) return;
-  const f = d.f, k = Math.max(0, Math.min(f.length / 3 - 1, Math.floor((state.raceTime - player.lapStart) / 0.05))) * 3;
-  ghost.mesh.position.set(f[k], 0, f[k + 1]); ghost.mesh.rotation.y = f[k + 2];
 }
 
 function spinCar(car, vf, steer, dt) {
@@ -1108,7 +1089,6 @@ function frame(now) {
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(total);
-  updateGhost();
   updPool(smoke, total); updPool(flame, total); updPool(spark, total); stepDebris(total);
   updateCamera(total); updateWorld(total, camera, simT); updateHud(total); drawMini();
   renderer.render(scene, camera);
@@ -1280,9 +1260,6 @@ new GLTFLoader().load('./assets/car.glb', gltf => {
     for (const z of [-0.87, 0.87]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.035), dark); e.position.set(-2.0, 1.2, z); k.add(e); }
     k.traverse(o => { if (o.isMesh) o.castShadow = true; }); k.visible = false; player.mesh.inner.add(k); player.mesh.kit2 = k; }
   applyBuildVisuals();
-  ghost.mesh = makeCar(model, 0x7fdcff);
-  ghost.mesh.traverse(o => { if (o.isMesh) { o.castShadow = false; o.material.transparent = true; o.material.opacity = 0.32; o.material.depthWrite = false; } });
-  ghost.mesh.visible = false;
   const q = parseInt(new URLSearchParams(location.search).get('track'), 10);
   resetRace(q >= 1 && q <= THEMES.length ? q - 1 : 0);
   state.mode = 'menu'; msg('');

@@ -21,7 +21,7 @@ and its own headless Chromium (software GL), and shuts both down afterwards.
 | `assets.test.mjs` | `car.glb` parses and has the required node names; every import reachable from `index.html` exists; `?v=` cache-bust versions agree (no browser) |
 | `smoke.test.mjs` | boot on tracks 1-3 with no console/page errors, car model + tyres/rims, 3 AIs, countdown -> racing, real-rAF boot, single render loop |
 | `track.test.mjs` | geometry of every theme (N samples, closed, spacing, no self-overlap, corner radius), guard rails |
-| `race.test.mjs` | lap counting, finish after 3 laps, records + ghost in localStorage, Enter / R / tap / 1-2-3 keys, `resetRace`, countdown, AI sanity |
+| `race.test.mjs` | lap counting, finish after 3 laps, records in localStorage, Enter / R / tap / 1-2-3 keys, `resetRace`, countdown, AI sanity |
 | `drive.test.mjs` | nitro burst + overheat hysteresis, gearbox (auto / manual / CVT), keyboard input, drifting |
 | `physics.test.mjs` | `specOf` / `estimate` invariants (wing, gearing, tyres, boost, ride height) and a finite-output grid over all sliders |
 | `ui.test.mjs` | required DOM ids and touch `data-k` set, HUD updates, garage UI + `sr:build2` persistence |
