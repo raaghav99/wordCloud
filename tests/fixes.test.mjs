@@ -180,7 +180,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=39')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=40')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -240,7 +240,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=39')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=40')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -345,5 +345,23 @@ test('garage: your real 3D car turns slowly beside the panel, in the colours you
     await g.ev(sr => sr.toggleGarage(false)); await g.tick(2, 50);
     assert.ok((await view()).d < 14 && !(await g.ev(sr => sr.state.paused)), 'back to the chase camera');
     noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('garage: Front / 3/4 / Side / Rear buttons and dragging show your car from the angle you pick', async () => {
+  const g = await openGame(env, { track: 1, size: { width: 900, height: 450 } });
+  try {
+    await g.race(); await g.ev(sr => sr.toggleGarage(true)); await g.tick(2, 50);
+    const rel = () => g.ev(sr => { const c = sr.camera.position, p = sr.player, fx = Math.cos(p.h), fz = -Math.sin(p.h), dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz); return { front: (dx * fx + dz * fz) / d, side: (dx * -fz + dz * fx) / d }; });
+    const click = label => g.ev((sr, label) => [...document.querySelectorAll('#gview button')].find(b => b.textContent === label).click(), label);
+    await click('Front'); await g.tick(2, 50); let r = await rel(); assert.ok(r.front > 0.97, 'Front: the camera is in front of the nose: ' + JSON.stringify(r));
+    await click('Rear'); await g.tick(2, 50); r = await rel(); assert.ok(r.front < -0.97, 'Rear: behind the car: ' + JSON.stringify(r));
+    await click('Side'); await g.tick(2, 50); r = await rel(); assert.ok(Math.abs(r.side) > 0.97, 'Side: ' + JSON.stringify(r));
+    await click('Front'); await g.tick(60, 50); r = await rel(); assert.ok(r.front > 0.97, 'the slow turn waits while you look at a view: ' + JSON.stringify(r));
+    // drag on the free area (right of the panel) turns the car
+    const before = await rel();
+    await g.page.mouse.move(800, 200); await g.page.mouse.down(); await g.page.mouse.move(700, 200, { steps: 4 }); await g.page.mouse.up(); await g.tick(2, 50);
+    const after = await rel(); assert.ok(Math.abs(after.front - before.front) > 0.1 || Math.abs(after.side - before.side) > 0.1, 'dragging turns the view: ' + JSON.stringify([before, after]));
+    assert.ok(await g.ev(() => getComputedStyle(document.getElementById('gview')).display !== 'none'), 'buttons are shown');
   } finally { await g.close(); }
 });

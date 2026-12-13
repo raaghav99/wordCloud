@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=39';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=39';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=39';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, build as buildWorld, update as updateWorld } from './world.js?v=40';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=40';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=40';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1142,9 +1142,9 @@ const mpApi = {
 // ---------- main loop: fixed physics steps of at most 50 ms (several per slow frame), adaptive resolution ----------
 let lastSimAt = performance.now(), lastFrameAt = performance.now(), fpsAcc = 0, fpsN = 0;
 // garage open: the camera circles your real car slowly; the car sits right of the panel (we look at a point left of it)
-let garageAng = 0.6; const _gf = new THREE.Vector3(), _gr = new THREE.Vector3(), _gt = new THREE.Vector3();
+let garageAng = 0.6, garageHold = 0; const _gf = new THREE.Vector3(), _gr = new THREE.Vector3(), _gt = new THREE.Vector3();
 function garageView(dt) {
-  garageAng += dt * 0.35;
+  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.35;   // slow turn, paused while you pick a view or drag
   const cx = player.x, cz = player.z, vf = 38, aspect = innerWidth / innerHeight, side = innerWidth > 700;   // wide screen: panel left, car right
   const panelR = side ? Math.min(640, 0.58 * innerWidth) + 0.02 * innerWidth : 0, free = innerWidth - panelR;
   const tanH = Math.tan(vf * Math.PI / 360) * aspect;                                   // half the view width / distance
@@ -1366,10 +1366,16 @@ $m('mtilt').onclick = async () => {
 };
 document.getElementById('gdone').addEventListener('click', () => toggleGarage(false));
 $garage.addEventListener('pointerdown', e => e.stopPropagation());
+// look at your car: buttons for Front / 3/4 / Side / Rear (angle measured from the nose), and drag on the free area to turn it
+document.querySelectorAll('#gview button').forEach(b => b.addEventListener('click', () => { garageAng = -player.h + parseFloat(b.dataset.a); garageHold = 8; }));
+let gdrag = null;
+$garage.addEventListener('pointerdown', e => { if (e.target.closest('.gbox, #gview')) return; gdrag = e.clientX; garageHold = 8; try { $garage.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
+$garage.addEventListener('pointermove', e => { if (gdrag == null) return; garageAng -= (e.clientX - gdrag) * 0.012; gdrag = e.clientX; garageHold = 8; });
+for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, () => { gdrag = null; });
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-new GLTFLoader().load('./assets/car.glb?v=39', gltf => {
+new GLTFLoader().load('./assets/car.glb?v=40', gltf => {
   const model = gltf.scene;
   prepWheels(model); carModel = model;
   player.mesh = makeCar(model, null);
