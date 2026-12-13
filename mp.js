@@ -9,7 +9,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmtT = t => (t == null ? 'DNF' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`);
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
-export const wsUrl = code => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}`;
+// ?loc=<region> on the page address picks where a NEW room lives (see server/worker.js); only the player who creates the room needs it
+export const wsUrl = code => { const loc = new URLSearchParams(location.search).get('loc'); return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}${loc && /^[a-z]{2,4}$/.test(loc) ? '?loc=' + loc : ''}`; };
 
 export function mpSend(o) { if (mp.ws && mp.ws.readyState === 1) mp.ws.send(JSON.stringify(o)); }
 export const isHost = () => !!(mp.lobby && mp.lobby.host === mp.id);
