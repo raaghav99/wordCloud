@@ -72,16 +72,6 @@ function ringLayer(url, { R, copies = 4, yBase = -3, vScale = 1, order }) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1, 8, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
   m.visible = false; m.renderOrder = order; m.frustumCulled = false; return m;
 }
-// a tree as two crossed flat pictures (looks solid from any side); the base of the picture is the base of the trunk
-function crossQuad(w, h) {
-  const p = [], uv = [], n = [], idx = [];
-  [[-w / 2, 0, 0, w / 2, 0, 0], [0, 0, -w / 2, 0, 0, w / 2]].forEach(([x0, , z0, x1, , z1], k) => {
-    p.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let i = 0; i < 4; i++) n.push(0, 1, 0);   // normals up: even lighting like foliage
-    const o = k * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); return g;
-}
-
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
@@ -276,19 +266,7 @@ export function build(idx) {
   const far = (x, z, d) => { let min = 1e9; for (let i = 0; i < N; i += 3) { const dx = pts[i].x - x, dz = pts[i].z - z; min = Math.min(min, dx * dx + dz * dz); } return min >= d * d; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
   const scatter = (count, tries, minD, area, place) => { let c = 0; for (let t = 0; t < tries && c < count; t++) { const x = (rnd() - 0.5) * area[0], z = (rnd() - 0.5) * area[1]; if (!far(x, z, minD)) continue; place(c++, x, z); } return c; };
-  if (th.deco === 'forest' && th.img) {   // photo trees: pine, oak, poplar, bush (assets/valley/trees/*.png), two crossed pictures each
-    const cnt = mobile ? 150 : 300;
-    const KINDS = [['pine', 194 / 360, 11, 6, 0.36], ['oak', 334 / 300, 9, 4, 0.24], ['poplar', 117 / 362, 14, 5, 0.2], ['bush', 240 / 201, 2.6, 1, 0.2]];   // name, width/height, height, +random, share
-    const spots = KINDS.map(() => []);
-    scatter(cnt, 4000, BARRIER + 8, [900, 700], (k, x, z) => { let r = rnd(), i = 0; while (i < KINDS.length - 1 && r > KINDS[i][4]) { r -= KINDS[i][4]; i++; } spots[i].push([x, z, rnd(), rnd()]); });
-    KINDS.forEach(([name, asp, hgt, rand], i) => {
-      const tex = imgTex(th.img + `trees/${name}.png`); tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-      const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.35 });
-      const list = spots[i], mesh = new THREE.InstancedMesh(crossQuad(asp, 1), mat, Math.max(1, list.length));
-      list.forEach(([x, z, r1, r2], k) => { const h = (hgt + rand * r1) * (0.9 + 0.25 * r2); m4.compose(V(x, 0, z), q.setFromAxisAngle(up, r2 * 6.28), V(h, h, h)); mesh.setMatrixAt(k, m4); });
-      mesh.count = list.length; mesh.castShadow = !mobile; mesh.frustumCulled = false; group.add(mesh);
-    });
-  } else if (th.deco === 'forest') {
+  if (th.deco === 'forest') {
     const cnt = mobile ? 130 : 260;
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), cnt);
     const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 8, 7), new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), cnt);

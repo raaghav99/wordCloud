@@ -194,7 +194,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=32')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=33')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -254,7 +254,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=32')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=33')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -310,15 +310,15 @@ test('Green Valley is brighter: higher exposure and light', async () => {
   } finally { await g.close(); }
 });
 
-test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, photo trees, grass / asphalt / gravel; the menu has the key art', async () => {
+test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the original cone trees, grass / asphalt / gravel; the menu has the key art', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
     const names = () => g.ev(sr => { const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) urls.add(m.map.image.src.split('/').pop()); }); return [...urls].sort(); });
-    await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 12; }, null, { polling: 100, timeout: 20000 });
-    assert.deepEqual(await names(), ['asphalt.jpg', 'bush.png', 'clouds.png', 'grass.jpg', 'gravel.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'oak.png', 'pine.png', 'poplar.png', 'skygrad.png']);
-    const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && o.material.alphaTest > 0) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
+    await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 8; }, null, { polling: 100, timeout: 20000 });
+    assert.deepEqual(await names(), ['asphalt.jpg', 'clouds.png', 'grass.jpg', 'gravel.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png']);
+    const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.type === 'ConeGeometry') trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
         const s = o.material && o.material.map && o.material.map.image && o.material.map.image.src || ''; if (/grass/.test(s)) ground = o.position.y; if (/asphalt/.test(s)) road = o.geometry.boundingBox ? 0 : 0; }); return { rings, trees, ground }; });
-    assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
+    assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'cone trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
     assert.match(await g.ev(() => getComputedStyle(document.getElementById('menu')).backgroundImage), /menu-bg\.jpg/);
     noErrors(g, assert);
   } finally { await g.close(); }
