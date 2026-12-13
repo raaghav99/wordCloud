@@ -34,7 +34,7 @@ export const THEMES = [
 ];
 
 
-let waveT = 0, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
+let waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
 export function initWorld(c) { ctx = c; }
 
 function disposeGroup(g) {
@@ -52,6 +52,7 @@ const mgr = new THREE.LoadingManager(); let pending = 0;
 mgr.onStart = mgr.onProgress = (url, loaded, total) => { pending = total - loaded; };
 mgr.onLoad = () => { pending = 0; };
 mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file must not block the start
+export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
   const t0 = performance.now();
   return new Promise(ok => { const poll = () => { if (onWait) onWait(pending); if (pending <= 0 || performance.now() - t0 > timeoutMs) setTimeout(ok, 60); else setTimeout(poll, 80); }; setTimeout(poll, 0); });
@@ -163,6 +164,12 @@ export function build(idx) {
       ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
   }
 
+  sunSprite = null;
+  if (th.img) {   // the sun itself: a bright disc with a warm halo (the glow pass spreads it)
+    const tex = canvasTex(256, 256, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,245,1)'); g.addColorStop(0.07, 'rgba(255,250,225,1)'); g.addColorStop(0.16, 'rgba(255,225,160,.55)'); g.addColorStop(0.45, 'rgba(255,200,120,.16)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+    sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...th.sun[2]).normalize(); group.add(sunSprite);
+  }
   if (th.night) { // stars
     const n = 600, p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.acos(Math.random() * 0.95), r = 1100; p[i*3] = Math.sin(e)*Math.cos(a)*r; p[i*3+1] = Math.cos(e)*r; p[i*3+2] = Math.sin(e)*Math.sin(a)*r; }
@@ -195,7 +202,14 @@ export function build(idx) {
   const gt = canvasTex(64, 64, (c) => { c.fillStyle = th.ground; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${th.speck[0] + Math.random()*30},${th.speck[1] + Math.random()*40},${th.speck[2] + Math.random()*20},.5)`; c.fillRect(Math.random()*64, Math.random()*64, 2, 2); } });
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(200, 200);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), th.img ? new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'grass.jpg', 300), roughness: 1 }) : new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
-  if (th.img) gt.dispose();
+  if (th.img) {
+    gt.dispose();
+    const gm = ground.material; gm.bumpMap = gm.map; gm.bumpScale = 0.9;   // little blades / clods catch the sun
+    gm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 g2 = texture2D(map, vMapUv * 0.043 + vec2(0.31, 0.17)).rgb; diffuseColor.rgb *= 0.70 + 0.66 * dot(g2, vec3(0.333));   // a second, much bigger copy of the grass multiplied in: no repeating pattern
+        diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027); }`); };
+    gm.customProgramCacheKey = () => 'ground-detail';
+  }
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; group.add(ground);   // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
 
   // --- road ---
@@ -213,7 +227,8 @@ export function build(idx) {
   const road = new THREE.Mesh(rg, th.img ? new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide })
     : new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
   if (th.img) asphalt.dispose();
-  if (th.img) {   // a lived-in road: dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
+  if (th.img) {   // a lived-in road:
+    road.material.bumpMap = road.material.map; road.material.bumpScale = 1.3;   // the grain of the asphalt catches the sun dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
     road.material.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSide; varying float vSide; varying vec2 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSide = aSide; vWp = position.xz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -366,7 +381,15 @@ export function build(idx) {
             m4.compose(V(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), V(sc, sc, sc)); m4.multiply(part.matrix); mesh.setMatrixAt(k, m4);
             mesh.setColorAt(k, col.setScalar(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1)));   // each tree a little lighter / darker
           });
-          mesh.castShadow = !mobile; mesh.frustumCulled = false; group.add(mesh);
+          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) {   // trees move in the wind (the higher a leaf, the more it moves)
+            mt.userData.sway = true;
+            mt.onBeforeCompile = sh => { sh.uniforms.uWind = windU;
+              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+              { float sc = length(instanceMatrix[0].xyz); float h = max(0.0, (instanceMatrix * vec4(transformed, 1.0)).y); float ph = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07;
+                transformed.x += (sin(uWind * 1.3 + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc; }`); };
+            mt.customProgramCacheKey = () => 'tree-sway';
+          }
+          mesh.castShadow = true; mesh.frustumCulled = false; group.add(mesh);
         });
       });
     }).catch(() => { if (group === mine) cones(); });
@@ -407,7 +430,8 @@ export function update(dt, cam, t) {
   if (!sky) return;
   sky.position.copy(cam.position);
   if (cloudGroup) { cloudGroup.position.set(cam.position.x, 0, cam.position.z); cloudGroup.rotation.y += dt * 0.004; }
-  waveT += dt; tickCrowd(waveT);
+  waveT += dt; tickCrowd(waveT); windU.value = waveT;
+  if (sunSprite) sunSprite.position.copy(cam.position).addScaledVector(sunSprite.userData.dir, 1000);
   if (ringClouds) { ringClouds.rotation.y += dt * (0.016 + 0.007 * Math.sin(waveT * 0.25)); ringClouds.material.map.offset.y = Math.sin(waveT * 0.13) * 0.012; }   // the clouds drift in slow waves (visibly, over a lap)
   if (rain) {
     const { off, n } = rain.userData, p = rain.geometry.attributes.position.array, cx = cam.position.x, cz = cam.position.z;

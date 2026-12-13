@@ -18,7 +18,7 @@ test('assets/car.glb is a valid GLB with the node names the game depends on', ()
   assert.ok(json.scenes && json.scenes.length > 0, 'no scenes');
 });
 
-for (const file of ['car.glb', 'car-muscle.glb', 'car-ferrari.glb']) test(`${file}: body and wheel meshes (w*, r*, d*) are actual meshes with materials; the body is textured (or plain colour for the parts car); the file stays small`, () => {
+for (const file of ['car.glb', 'car-muscle.glb']) test(`${file}: body and wheel meshes (w*, r*, d*) are actual meshes with materials; the body is textured (or plain colour for the parts car); the file stays small`, () => {
   const { json } = parseGlb(path.join(ROOT, `assets/${file}`));
   const byName = Object.fromEntries(json.nodes.map(n => [n.name, n]));
   for (const n of ['body', 'w1', 'w2', 'w3', 'w4', 'r1', 'r2', 'r3', 'r4', 'd1', 'd2', 'd3', 'd4']) {

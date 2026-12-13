@@ -385,16 +385,13 @@ test('cars: the garage offers both cars, switching swaps the 3D car (4 wheels, o
   const g = await openGame(env, { track: 1 });
   try {
     const info = await g.ev(sr => ({ n: sr.CARS.length, loaded: sr.models.filter(Boolean).length, ai: sr.ais.map(a => a.mesh.carIdx), me: sr.player.mesh.carIdx }));
-    assert.equal(info.n, 3); assert.equal(info.loaded, 3); assert.equal(info.me, 0); assert.ok(new Set(info.ai).size === 3, 'the AI drivers use both cars: ' + info.ai);
+    assert.equal(info.n, 2); assert.equal(info.loaded, 2); assert.equal(info.me, 0); assert.ok(new Set(info.ai).size === 2, 'the AI drivers use both cars: ' + info.ai);
     await g.ev(sr => sr.toggleGarage(true));
-    assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#gcars .opt')].map(b => b.textContent)), ['Racer', 'Muscle GT', 'Italia GT']);
+    assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#gcars .opt')].map(b => b.textContent)), ['Racer', 'Muscle GT']);
     await g.page.click('#gcars .opt:nth-child(2)');
     const r = await g.ev(sr => ({ car: sr.build.car, idx: sr.player.mesh.carIdx, wheels: sr.player.mesh.wheels.length, ref: sr.player.mesh.paint[0].userData.liv.uLivRef.value, blue: sr.player.mesh.paint[0].userData.liv.uLivBlue.value,
       saved: JSON.parse(localStorage.getItem('sr:build2')).car, look: sr.mp && null, scene: sr.scene.children.filter(o => o === sr.player.mesh).length }));
     assert.equal(r.car, 1); assert.equal(r.idx, 1); assert.equal(r.wheels, 12); assert.ok(r.ref < 0.1 && r.blue === 0, 'the muscle car has its own paint calibration'); assert.equal(r.saved, 1); assert.equal(r.scene, 1);
-    await g.page.click('#gcars .opt:nth-child(3)'); await g.page.click('#gopts .sw:not(.acc):nth-of-type(2)');
-    const f = await g.ev(sr => ({ idx: sr.player.mesh.carIdx, wheels: sr.player.mesh.wheels.length, hex: sr.player.mesh.paint[0].color.getHexString(), map: !!sr.player.mesh.paint[0].map }));
-    assert.deepEqual(f, { idx: 2, wheels: 12, hex: '1e6bff', map: false }, 'the plain-colour supercar is tinted with the chosen paint');
     await g.page.click('#gcars .opt:nth-child(2)');
     await g.ev(sr => sr.toggleGarage(false));
     await g.tick(30, 50);
