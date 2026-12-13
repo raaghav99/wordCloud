@@ -195,7 +195,7 @@
   #gview button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(10,16,28,.78); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 7px 14px; cursor: pointer; }
   @media (max-width: 700px) { #gview { display: none; } }
   @media (max-width: 1000px) { #gview span { display: none; } }
-  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx { display: none !important; }
+  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the countdown hint must not show through the garage) */
   /* garage: the panel on the left, your real car turning on the right */
   #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
   #garage .gbox { width: min(640px, 58vw); }
@@ -252,6 +252,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=49"></script>
+<script type="module" src="./game.js?v=51"></script>
 </body>
 </html>
