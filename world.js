@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=56';
+import { addSpectators, tickCrowd } from './spectators.js?v=58';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -183,7 +183,7 @@ export function build(idx) {
   sunSprite = null;
   if (th.img && !(W && W.noSun)) {   // the sun itself: a bright disc with a warm halo (the glow pass spreads it)
     const tex = canvasTex(256, 256, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,245,1)'); g.addColorStop(0.07, 'rgba(255,250,225,1)'); g.addColorStop(0.16, 'rgba(255,225,160,.55)'); g.addColorStop(0.45, 'rgba(255,200,120,.16)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
+    sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
     sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...sunC[2]).normalize(); group.add(sunSprite);
   }
   if (th.night) { // stars
@@ -256,14 +256,15 @@ export function build(idx) {
         float rn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(rh(i),rh(i+vec2(1,0)),f.x), mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x), f.y); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
         { float s = vSide, a = abs(s);
-          float lines = exp(-pow((a - 0.36) * 6.5, 2.0)) * 0.55 + exp(-pow(s * 4.0, 2.0)) * 0.18;   // the wheel tracks + a little in the middle
+          float la = (a - 0.36) * 6.5, lb = s * 4.0;   // (squares written out: pow() of a negative number is undefined in GLSL and some phone GPUs return NaN)
+          float lines = exp(-la * la) * 0.55 + exp(-lb * lb) * 0.18;   // the wheel tracks + a little in the middle
           float blotch = rn(vWp * 0.035) * 0.6 + rn(vWp * 0.11) * 0.3 + rn(vWp * 0.9) * 0.1;
           float dust = smoothstep(0.78, 1.0, a) * 0.55;
           vec3 c = diffuseColor.rgb * (0.78 + 0.45 * blotch);
           c *= 1.0 - lines * 0.45; c = mix(c, vec3(0.62, 0.58, 0.5), dust);
           diffuseColor.rgb = c; }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor - exp(-pow((abs(vSide) - 0.36) * 6.5, 2.0)) * 0.25, 0.3, 1.0);`);
+        float rl = (abs(vSide) - 0.36) * 6.5; roughnessFactor = clamp(roughnessFactor - exp(-rl * rl) * 0.25, 0.3, 1.0);`);
     };
     road.customProgramCacheKey = () => 'worn-road';
   }
