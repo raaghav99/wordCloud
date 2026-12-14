@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=72';
+import { addSpectators, tickCrowd } from './spectators.js?v=73';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -54,6 +54,8 @@ async function loadHDR(url) {
   t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
 }
 let hdrBuild = 0;
+// the grass and the detailed trees only exist along the start stretch: they are drawn only while the camera is within ~110 m of them (the instanced meshes are never frustum-culled, so without this they cost triangles all lap long)
+let nearMeshes = [];
 // preview 9+: ALL the forest is made of the natural Quaternius trees (the three light ones below, ~250 triangles each); the detailed nt_* ones stand near the start
 const TREE_LITE = [['tl_a', 12, .34], ['tl_b', 12, .33], ['tl_c', 12, .33]];
 const HERO_TREES = true;   // the detailed natural trees near the start (preview 9); false = only the original low-poly trees (preview 8)
@@ -412,7 +414,7 @@ export function build(idx) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
   const scatter = (count, tries, minD, area, place) => { area = th.area || area; let c = 0; for (let t = 0; t < tries && c < count; t++) { const x = (rnd() - 0.5) * area[0], z = (rnd() - 0.5) * area[1]; if (!far(x, z, minD) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
   if (th.deco === 'forest') {
-    const mine = group, cones = () => {   // the original trees: a brown trunk and a green cone
+    nearMeshes = []; const mine = group, cones = () => {   // the original trees: a brown trunk and a green cone
       const cnt = mobile ? 130 : 260;
       const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), cnt);
       const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 8, 7), new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), cnt);
@@ -452,7 +454,7 @@ export function build(idx) {
                 transformed.x += (sin(uWind * 1.3 + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc; }`); };
             mt.customProgramCacheKey = () => 'tree-sway';
           }
-          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; group.add(mesh);   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
+          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; group.add(mesh); if (/^(gr_|nt_)/.test(m.name)) { let cx = 0, cz = 0; const e = mesh.instanceMatrix.array; for (let k = 0; k < list.length; k++) { cx += e[k * 16 + 12]; cz += e[k * 16 + 14]; } cx /= list.length; cz /= list.length; let r = 0; for (let k = 0; k < list.length; k++) r = Math.max(r, Math.hypot(e[k * 16 + 12] - cx, e[k * 16 + 14] - cz)); nearMeshes.push({ mesh, cx, cz, r: r + 110 }); }   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
         });
       });
     }).catch(e => { console.error('trees failed', e); if (group === mine) cones(); });
@@ -494,6 +496,7 @@ export function update(dt, cam, t) {
   sky.position.copy(cam.position);
   if (cloudGroup) { cloudGroup.position.set(cam.position.x, 0, cam.position.z); cloudGroup.rotation.y += dt * 0.004; }
   waveT += dt; tickCrowd(waveT); windU.value = waveT;
+  for (const n of nearMeshes) n.mesh.visible = (cam.position.x - n.cx) ** 2 + (cam.position.z - n.cz) ** 2 < n.r * n.r;
   if (sunSprite) sunSprite.position.copy(cam.position).addScaledVector(sunSprite.userData.dir, 1000);
   if (ringClouds) { ringClouds.rotation.y += dt * (0.016 + 0.007 * Math.sin(waveT * 0.25)); ringClouds.material.map.offset.y = Math.sin(waveT * 0.13) * 0.012; }   // the clouds drift in slow waves (visibly, over a lap)
   if (rain) {

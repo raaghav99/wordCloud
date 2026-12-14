@@ -178,3 +178,15 @@ describe('kerb rumble', () => {
   });
 });
 function sr10() { return 9.8; }   // HALF_W - 0.2: the kerb band starts at HALF_W - 0.4
+
+describe('grass and detailed trees are drawn only near the start stretch', () => {
+  test('visible next to the start line, hidden when the camera is far away (no triangles wasted all lap)', async () => {
+    const vis = () => g.ev(sr => { let on = 0, off = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && /^(gr_|nt_)/.test(o.name)) { if (o.visible) on++; else off++; } }); return { on, off }; });
+    await g.reset(); await g.race(); await g.place(15, { speed: 5 }); await g.tick(3);
+    const near = await vis();
+    const fi = await g.ev(sr => { const P = sr.track.pts, s0 = P[0]; let far = 0, k = 0; P.forEach((p, i) => { const d = Math.hypot(p.x - s0.x, p.z - s0.z); if (d > far) { far = d; k = i; } }); return k; }); await g.place(fi, { speed: 5 }); await g.tick(3);
+    const far = await vis();
+    assert.ok(near.on > 0, 'visible near the start: ' + JSON.stringify(near));
+    assert.ok(far.off > 0 && far.on === 0, 'hidden far away: ' + JSON.stringify(far));
+  });
+});
