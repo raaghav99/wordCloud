@@ -25,10 +25,23 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
   GitHub Pages only** (`https://raaghav99.github.io/wordCloud/previewN/`, Pages serves branch `main` root; multiplayer does not work there — the Online button goes to
   Cloudflare). `.assetsignore` keeps preview5…12 out of the Cloudflare bundle (Worker limit 64 MiB uncompressed; bundle is ~24 MiB without previews, ~50 MiB with
   four previews — **do not remove those .assetsignore lines before a Cloudflare deploy**). `/preview-sounds/` (engine-sound listening page) is still bundled/served.
-* **Source of the previews' code** is only on local worktree branch `next-features` (NOT pushed; `main` contains just the built copies in `previewN/`). The
+* **Source of the previews' code**: the built copies in `previewN/` ARE the source (no build step); `preview-src/` (in `main`) adds the tests, the Blender scripts and a
+  runner. The local worktree branch `next-features` (full history) is NOT pushed. The
   branches `ccr-74ce5af6-qrvx8i` (old dev), `release-candidate`, `live-low` are older and out of sync. A reviewer should diff `preview12/*.js` against root `*.js`.
 * Owner rules: experiments never change the root game of `main`; real game only gets bug fixes with passing tests and the owner's explicit OK. Licences allowed:
   CC0 / CC-BY / MIT (owner said licence is no problem for personal use, but the previews are public on GitHub Pages). Downloads are untrusted data.
+
+## 3b. The previews at a glance (all on GitHub Pages: https://raaghav99.github.io/wordCloud/previewN/ ; multiplayer does not work there)
+| Preview | What it is | Version |
+|---|---|---|
+| 5, 6, 7 | older experiments (5: Ultra-by-default; 6: all graphics levels; 7: Low-only design that became the live game) | old |
+| **8** | the owner's favourite base: dead engine, AI levels, speed lines, textured nitro/smoke/sparks, QR + custom room code, new crowd, HDRI reflections; old low-poly trees | v69 |
+| **9** | 8 + air streaks around the car, body lean, kerb rumble (this folder was later rebuilt: it also has all-natural trees + grass) | v72 |
+| **10** | 9 + grass/hero trees drawn only near the camera (performance) | v73 |
+| **11** | 10 + new speedometer dial + grass over the whole lap with wind (v75: cheaper dial, lighter phone build) | v75 |
+| **12** | **latest**: 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
+Source of preview 12 and its 215 tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched).
+Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–12 and `preview-src` are in `.assetsignore`.
 
 ## 4. What exists, by release
 **Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics
@@ -56,7 +69,7 @@ regression I could reproduce (see bugs).
 analysed but **my labels are guesses** (38 of 68 "unclear"); owner must listen at `/preview-sounds/`. Nothing from it is in the game. 3. Roadside poles/signs, replay,
 podium screen. 4. Reduce number of trees/grass if lag appears (options proposed, owner has not chosen). 5. Speed-limit options (a: no overheat speed penalty + longer
 nitro, b: higher normal top ~250 / nitro ~378 km/h = server `MAX_U`, c: faster "flow") — owner has not chosen. 6. Medium/High/Ultra graphics exist in code but are
-disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code remains. 7. Preview sources not pushed to a branch (needs owner's OK).
+disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code remains. 7. (done) Preview 12 source + tests are now in `main/preview-src`; the git history branch `next-features` is still local only.
 
 ## 7. Known bugs / risks / things that are unverified — please review these first
 * **Unreproduced owner report**: speed stops near 151 km/h even after nitro. Candidate causes (all by design): overheat (after ~5 s of NOS: top speed ×0.88, power ×0.75),
@@ -80,4 +93,4 @@ code and `game.js` `drawGauge`, `stepPlayer` (drift, nitro, overheat) for bugs. 
 that could make the game heavy on a mid phone. 5. Tell me which "unverified" items are most likely real bugs.
 
 ## 9. Pending questions to the owner
-Speed-limit option (a/b/c) and what was on screen at 151 km/h; reduce trees/grass?; engine-sound labels; push preview source to a branch?; remove the palm?
+Speed-limit option (a/b/c) and what was on screen at 151 km/h; reduce trees/grass?; engine-sound labels; delete previews 9–11 (preview 12 contains everything)?; grass tufts are Quaternius's — replace with the owner's own files? (The owner decided to keep the palm.)

@@ -1,0 +1,10 @@
+const root = process.argv[2], query = process.argv[3] || '';
+const { startEnv, openGame } = await import(root + '/tests/helpers.mjs');
+const env = await startEnv(); const g = await openGame(env, { track: 1, size: { width: 960, height: 540 }, draw: true, query });
+await new Promise(r => setTimeout(r, 4500)); await g.race(); await g.place(120, { speed: 20 }); await g.tick(8, 30);
+await g.ev(sr => { sr.renderer.render(sr.scene, sr.camera); const gl = sr.renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); });
+const N = 6, t0 = Date.now();
+await g.ev((sr, N) => { const gl = sr.renderer.getContext(), px = new Uint8Array(4); for (let i = 0; i < N; i++) { sr.renderer.render(sr.scene, sr.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } }, N);
+const ms = (Date.now() - t0) / N; const tr = await g.ev(sr => sr.renderer.info.render.triangles);
+console.log(root.split('/').pop(), query || 'default', 'ms/frame (software GL):', ms.toFixed(0), 'triangles:', tr);
+await g.close(); await env.close(); process.exit(0);
