@@ -111,7 +111,8 @@ const headSpot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.6, 1.1);
 scene.add(headSpot, headSpot.target);
 initWorld({ scene, sun, hemi, mobile, renderer });
 
-let post = null, postLevel = 'low';   // (declared before the first resize() call)
+let post = null, postLevel = 'low';
+let shed = { ao: false, fx: false };   // effects the frame-rate governor switched off because this GPU is too slow (ambient occlusion first: it re-draws the whole scene)   // (declared before the first resize() call)
 function resize() {
   // the real visible height (on phones 100vh is taller than the screen while the address bar shows): panels use --vh
   document.documentElement.style.setProperty('--vh', (window.visualViewport ? visualViewport.height : innerHeight) / 100 + 'px');
@@ -165,7 +166,7 @@ const MOTION = { uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 } },
       gl_FragColor = vec4(acc / 10.0, 1.0); }` };
 function buildPost(level) {
   if (post) { for (const p of post.composer.passes) if (p.dispose) p.dispose(); post.composer.dispose(); post = null; }   // (every pass owns render targets / textures: free them all)
-  postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
+  shed = { ao: false, fx: false }; postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
   const ultra = level === 'ultra', ss = ultra ? (mobile ? 2048 : 4096) : (mobile ? 1024 : 2048);   // sharper, softer shadows at the top level
   if (sun.shadow.mapSize.x !== ss) { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(ss, ss); }
   motes.visible = ultra;
@@ -204,15 +205,16 @@ function updatePostFrame(t) {
   }
   if (!post) return;
   post.grade.uniforms.uTime.value = t % 100;
+  if (post.ao) post.ao.enabled = !shed.ao;
   const speed = Math.hypot(player.vx, player.vz), fast = Math.max(0, Math.min(1, (speed - 28) / 55));
   post.grade.uniforms.uSpeed.value = fast * (player.nitroOn ? 1.3 : 1);
-  if (post.blur) { post.blur.uniforms.uAmt.value = fast * (player.nitroOn ? 0.10 : 0.06); post.blur.enabled = post.blur.uniforms.uAmt.value > 0.002; }   // (a pass that has nothing to do is skipped)
+  if (post.blur) { post.blur.uniforms.uAmt.value = fast * (player.nitroOn ? 0.10 : 0.06); post.blur.enabled = !shed.fx && post.blur.uniforms.uAmt.value > 0.002; }   // (a pass that has nothing to do is skipped)
   if (post.rays) {
     _sunV.copy(track.sunOffset).normalize(); camera.getWorldDirection(_fwd);
     const facing = _sunV.dot(_fwd);
     _sunV.multiplyScalar(1000).add(camera.position).project(camera);
     post.rays.uniforms.uSun.value.set(_sunV.x * 0.5 + 0.5, _sunV.y * 0.5 + 0.5);
-    post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = post.rays.uniforms.uStrength.value > 0.01;
+    post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = !shed.fx && post.rays.uniforms.uStrength.value > 0.01;
   }
 }
 function renderFrame() {
@@ -1366,6 +1368,8 @@ function frame(now) {
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     if (GFX_LEVEL() === 'ultra' && mobile) { /* phones run Ultra well: no governor */ }   // computers: the governor lowers the resolution when the GPU is too slow
+    else if (avg > 0.026 && post && post.ao && !shed.ao) { shed.ao = true; }          // too slow: first drop ambient occlusion (the heaviest effect),
+    else if (avg > 0.026 && post && (post.rays || post.blur) && !shed.fx) { shed.fx = true; }   // then god rays + motion blur,
     else if (avg > 0.026 && pr > PR_FLOOR()) { pr = Math.max(PR_FLOOR(), pr - 0.2); resize(); }
     else if (avg < 0.0185 && pr < basePR) { pr = Math.min(basePR, pr + 0.1); resize(); }
   }
