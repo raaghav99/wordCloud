@@ -747,7 +747,7 @@ function pullOver(x, z, h, idx, lat) {
 }
 function finish() {
   state.mode = 'finished'; player.finished = true; player.finishT = state.raceTime; state.finishAt = performance.now();
-  if (mp.on && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap, ct: Math.round(state.raceTime * 1000) / 1000 }); msg('🏁 Finished!', `Time ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Waiting for the others…`); beep(1200, 0.4); return; }
+  if ((mp.on || mp.reconnecting) && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap, ct: Math.round(state.raceTime * 1000) / 1000 }); msg('🏁 Finished!', `Time ${fmt(state.raceTime)} · Best lap ${fmt(player.best)}<br>Waiting for the others…`); beep(1200, 0.4); return; }
   const prev = store.get('race:' + track.idx, null);
   player.record = player.newRecord;
   if (prev == null || state.raceTime < prev) { store.set('race:' + track.idx, state.raceTime); player.record = true; }
