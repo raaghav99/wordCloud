@@ -1,5 +1,15 @@
 # Sculta Racer — project notes (what we did)
 
+## READ ME FIRST (उठकर सबसे पहले यह पढ़ें)
+**Live game** (https://sculta-racer.temp66081.workers.dev) = सिर्फ़ bug fixes (अभी v57): Italia कार हटी, multiplayer के bugs (आख़िरी खिलाड़ी का reconnect, room timer, देर से start), invite-link settings, "Room is full" संदेश, iOS आवाज़, GPU leak, touch बटन, उलटे billboards, garage में hint का दिखना, results पर "next race" टेक्स्ट.
+**Hidden previews** (किसी जगह से linked नहीं, search में नहीं आते):
+- `/preview5/` = सबसे ज़्यादा graphics (Ultra) हर जगह — laptop के लिए.
+- `/preview6/` = **release candidate**: ठीक वही जो live जाएगा अगर merge करें (phone = Medium, computer = High).
+**Merge कैसे करें:** `git checkout main && git merge release-candidate && npm run deploy` (पहले /preview6/ phone पर आज़माइए). Details: `MERGE-PLAN.md`.
+**Loop:** हर घंटे अपने-आप चलता है (brainstorm → implement → test → bug fix → tests → फिर से). रोकना हो तो "stop" / "रुको" लिखिए.
+**Rule:** प्रयोग कभी live में नहीं; live में सिर्फ़ bug fix + उसके tests.
+
+
 Browser 3D racing game (three.js). Live: https://sculta-racer.temp66081.workers.dev · Pages: https://raaghav99.github.io/wordCloud/
 Repo `raaghav99/wordCloud`, dev branch `ccr-74ce5af6-qrvx8i`, release branch `main`.
 
@@ -58,3 +68,5 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 - 2026-12-14 01:05 UTC (cycle 3): PREVIEW /preview4/ (v54): real CC0 photo textures (ambientCG Asphalt031, Grass004, Ground037, Gravel043) for road, grass, verge and gravel; 4 previews now live (/preview, 2, 3, 4; all hidden, noindex). Dev: headlights on in rain/sunset, rain spray behind the wheels. Real game still v52. Next: audio layers, podium/replay camera, rubber-band AI, brake-light bloom, HDR sky; consider pruning /preview/ (v47) to keep the bundle small.
 - 2026-12-14 02:20 UTC (cycle 4): REAL GAME (v55, bug fixes only): GPU geometry leak on every track rebuild fixed (sky dome disposed); touch buttons survive a vanished finger (try/catch) and clear on lost capture; tests: console errors now accumulate over a whole session (`g.allErrors`), countdown test no longer flaky (sampled in one page call), track-switch leak test. PREVIEW: /preview2/ (v50), /preview4/ (v54, PBR textures), /preview5/ (v56, latest); /preview/ and /preview3/ pruned (superseded). Dev tests 185/185. INFRA LESSON: Cloudflare refuses a deploy when the (gzipped) source map is over 15 MiB: wrangler.deploy.jsonc now has "upload_source_maps": false; keep the bundle small anyway (previews share assets/three.js when identical; a preview with NEW assets costs ~7 MB).
 - (approx. 00:45 UTC, 2026-12-14) cycle 5: branch `release-candidate` created (real game v55 + all improvements, safe Auto graphics, 185/185 tests) and published as hidden /preview6/ (exactly what goes live if merged); /preview5/ = same code with Auto = Ultra; /preview2 and /preview4 removed. HUD and buttons now keep clear of curved phone screen edges (safe margins). MERGE-PLAN.md explains the merge. Note: older log lines above used wrong clock times (they were guesses); this one is from the machine clock.
+- (machine clock ~02:15 UTC, 2026-12-14) cycle 6: REAL GAME v57: every second billboard faced away from the track (mirrored text) FIXED + test. DEV/RC: denser forest near the Eifel Ring, safe margins for curved phone screens, tools/update-rc.sh (refresh the release candidate from dev). `release-candidate` branch refreshed (contains main, 186/186 tests) and /preview6/ rebuilt from it. Next: more designer-eye checks (car close-up, menu, lobby), audio layers, replay/podium.
+- (machine clock ~03:50 UTC, 2026-12-14) cycle 7: measured scene cost (Valley phone/Medium ~206 calls, 356k tris; Ring phone/Medium ~126 calls, 254k tris; Ring computer/High ~247 calls, 737k tris). Release candidate: trees cast shadows only on computers (tools/update-rc.sh does it), 186/186; /preview6/ refreshed. A worker restart paused the loop ~1 h (the hourly trigger queued two ticks). Next: more designer checks (car close-up, menu), audio layers, replay/podium.
