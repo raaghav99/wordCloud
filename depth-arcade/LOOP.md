@@ -28,3 +28,12 @@ Round-robin, so every game improves a little every cycle instead of one game rac
 | Carrom 3D | idea | — |
 | Road Rash bikes | idea | — |
 | Mutant Tactics | idea (owner has no design yet) | — |
+
+## Lessons from Sculta's notes (NOTES.md / HANDOFF.md) that apply to every game
+- Owner's laptop lagged / looked blurry with heavy post-processing (GTAO, bloom, MSAA, resolution governor) → Sculta live is Low-only. Keep our games light: no heavy post FX, give every game a graphics level (`?gfx=`), cap pixel ratio, measure triangles.
+- Phone first (Android Chrome landscape, touch buttons, optional tilt) and keyboard; menus must fit a short screen without scrolling.
+- Owner-rejected effects (do not re-propose): exhaust smoke puffs, lens flare/sun rays. Owner prefers his own assets when he supplies them (trees); ask before replacing.
+- Sound: real loops need the OWNER to listen (labels of the muted.io pack were guesses; `/preview-sounds/` page in Sculta). Do not guess labels.
+- Every round: tests first (Playwright, node:test, fake clock), bump `?v=N` cache-buster, check bundle size (warn 24 MiB, stop 60 MiB), `upload_source_maps:false`.
+- Real-brand look-alikes and models with unknown licence are not for a public release; record licences in CREDITS.txt.
+- Owner writes Hindi/Hinglish through speech-to-text (often garbled): answer in simple Hindi.
