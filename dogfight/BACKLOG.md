@@ -23,3 +23,12 @@ Ideas / backlog (pick the next unchecked, build, test, deploy to preview, tick i
 - [ ] Performance: instanced trees LOD, particle cap on phones, resolution scale setting
 - [ ] Tests: Playwright smoke test for menu → practice → fire → missile → maneuvers (like Sculta's tests/)
 - [ ] Then: Brawl Arena (game 3), Carrom 3D, Road Rash-style bikes, Mutant Tactics
+
+## Owner's reference screenshot (reference/target-look.png) = the look to aim for
+Photoreal grey jet (twin afterburner flames, wingtip nav lights red/green), dramatic clouds, bright moon + stars, mountains + lake with moon reflection, HUD: radar left, stats box, scoreboard, BOOST/MISSILE/FIRE touch buttons.
+(Owner currently wants DAY only: night is too dark. Keep SKIES_ON = ['day'] until told. When night returns: brighter ambient, moon-lit water.)
+- [x] twin flames + red/green nav lights (preview)
+- [x] phone layout: scoreboard no longer under the BOOST button on short screens
+- [ ] textured/painted jets (the reference has panel lines, roundels, pylons/missiles under wings)
+- [ ] water reflections of the sun/moon, richer clouds (layered, darker undersides), volumetric-looking light shafts (cheap)
+- [ ] afterburner flame cones (not just glow) + heat shimmer

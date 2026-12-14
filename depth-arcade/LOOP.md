@@ -7,6 +7,16 @@ Every tick (every 30 min) runs ONE pass of this 5-step loop on ONE game:
 4. **Fix** the bugs the tests found (re-test).
 5. Write the new ideas into that game's backlog, commit + push, deploy to the game's PREVIEW Worker, then go back to step 1 on the next game.
 
+## OVERNIGHT PRIORITY (owner, 2026-12-14 night) — replaces the order below until it is done
+**Goal: Dogfight must look EXACTLY like the owner's reference (dogfight/reference/target-look.png): photoreal jet, dramatic clouds, moon/sun, detailed terrain and water. "Ultra" graphics, whatever it takes (download free assets, bpy, HDRIs, PBR textures); no visible difference in quality.** Then the same quality bar for every other game.
+The loop for this work (owner's words):
+1. Write tests (Playwright, in dogfight/tests/) for what exists and for each new feature.
+2. Run them. 3. When tests fail: find the bugs, fix them. 4. Add every fixed bug to the regression suite as a permanent test.
+5. Compare the game with the reference screenshot (and Sculta's quality): list what is still missing or worse → into BACKLOG.md → build the top items → back to step 1.
+- Ultra is allowed to be heavy, but ship a graphics level (`?gfx=ultra|high|low`, auto-lower on phones / slow frame rate) so it still runs.
+- Sky: day only until the owner says otherwise (night was too dark; the reference is a well-lit night: when night returns it must look like that).
+- Previews only; live changes only on the owner's word.
+
 ## Which game gets the pass (decision)
 Round-robin, so every game improves a little every cycle instead of one game racing ahead:
 1. A game that is **not playable yet** comes first until it has a playable v0 (order: Dogfight → Brawl Arena → Carrom 3D → Road Rash bikes → Mutant Tactics).

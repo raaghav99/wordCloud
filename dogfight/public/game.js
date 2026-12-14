@@ -200,7 +200,9 @@ function makePlane(color, jetIdx = 0) {
     const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.4, flatShading: false });
     m.traverse(o => { if (o.isMesh) { o.material = mat; } });
     g.add(m);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(0, 0, J.tail); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(J.twin ? -1.1 : 0, 0, J.tail); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
+    if (J.twin) { const g2 = glow.clone(); g2.material = glow.material; g2.position.x = 1.1; g.add(g2); g.userData.glow2 = g2; }
+    for (const [sx, c] of [[-1, 0xff2020], [1, 0x20ff50]]) { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); l.position.set(sx * J.span / 2, 0.2, J.tail * 0.3); l.scale.set(1.6, 1.6, 1); g.add(l); (g.userData.nav = g.userData.nav || []).push(l); }
     return g;
   }
   const body = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.38 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.45), metalness: 0.5, roughness: 0.5 });
@@ -225,7 +227,7 @@ const jetsReady = (async () => {
       if (top) wrap.rotation.y = -Math.atan2(top.x - c.x, top.z - c.z);   // the tall tail fin is on the fuselage axis, behind the centre: turn it to +z (nose at -z)
       wrap.updateMatrixWorld(true); const zl = new THREE.Box3().setFromObject(wrap).getSize(new THREE.Vector3()).z;
       wrap.scale.setScalar(len / zl); wrap.updateMatrixWorld(true);
-      const bb = new THREE.Box3().setFromObject(wrap); JETS.push({ wrap, tail: bb.max.z + 0.8, name: file });
+      const bb = new THREE.Box3().setFromObject(wrap); JETS.push({ wrap, tail: bb.max.z + 0.8, span: bb.max.x - bb.min.x, twin: file.includes('phantom'), name: file });
     } catch (e) { console.warn('jet model failed', file, e); }
   }
 })();
@@ -601,7 +603,7 @@ function updateVisuals(dt) {
   for (const p of G.planes) {
     if (!p.alive) continue;
     p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.q);
-    const gl = p.mesh.userData.glow; const boosting = p.inp.boost && p.boost > 3; gl.scale.setScalar(boosting ? 5 : 1.8 + (p.speed - 55) * 0.008); gl.material.opacity = p.invuln > 0 && Math.sin(G.time * 30) > 0 ? 0.3 : 1;
+    const gl = p.mesh.userData.glow; const boosting = p.inp.boost && p.boost > 3; const gs = boosting ? 5 : 1.8 + (p.speed - 55) * 0.008; gl.scale.setScalar(gs); if (p.mesh.userData.glow2) p.mesh.userData.glow2.scale.setScalar(gs); if (p.mesh.userData.nav) for (const n of p.mesh.userData.nav) n.material.opacity = Math.sin(G.time * 6 + p.id) > 0.3 ? 1 : 0.25; gl.material.opacity = p.invuln > 0 && Math.sin(G.time * 30) > 0 ? 0.3 : 1;
     p.mesh.visible = !(p.invuln > 0 && Math.sin(G.time * 24) > 0.4 && p === G.me);
     if (p.isRemote) p.inp.boost = p.speed > 120;
   }
