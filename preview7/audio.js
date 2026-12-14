@@ -116,12 +116,23 @@ export function beep(f, d = 0.15) {
   o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.02);
 }
 export function crash(power = 1) {
+  // a layered impact (instead of one boomy noise burst): sharp click + metal crunch + body thud + a short ring + falling debris
   if (!ac || muted) return;
-  const s = ac.createBufferSource(); s.buffer = noiseBuf; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-  const g = ac.createGain(); const t = ac.currentTime; g.gain.setValueAtTime(0.35 * power, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-  s.connect(lp).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + 0.45);
-  const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
-  og.gain.setValueAtTime(0.3 * power, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.connect(og).connect(master); o.start(t); o.stop(t + 0.32);
+  const p = Math.max(0.15, Math.min(1.6, power)), t = ac.currentTime + 0.005, r = 0.9 + Math.random() * 0.2;   // r: every crash a little different
+  burst(t, 3200 * r, 0.7, 0.30 * p, 0.03);                         // 1 the first bright click of contact
+  burst(t, 700 * r, 0.9, 0.40 * p, 0.14 + 0.06 * p);               // 2 crunch (low part lasts longer)
+  burst(t + 0.012, 1700 * r, 1.4, 0.26 * p, 0.11);
+  const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sine';   // 3 body thud: a sine falling in pitch
+  o.frequency.setValueAtTime(130 * r, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.22);
+  og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.5 * p, t + 0.008); og.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+  o.connect(og).connect(master); o.start(t); o.stop(t + 0.3);
+  if (p > 0.5) for (const [f, a] of [[430 * r, 0.07], [1170 * r, 0.045]]) {   // 4 a short metal ring on harder hits
+    const m = ac.createOscillator(), mg = ac.createGain(); m.type = 'triangle'; m.frequency.value = f;
+    mg.gain.setValueAtTime(0.0001, t + 0.004); mg.gain.exponentialRampToValueAtTime(a * p, t + 0.012); mg.gain.exponentialRampToValueAtTime(0.0005, t + 0.35);
+    m.connect(mg).connect(master); m.start(t); m.stop(t + 0.4);
+  }
+  const n = Math.round(2 + 6 * Math.min(1, p));                   // 5 bits of debris landing
+  for (let i = 0; i < n; i++) burst(t + 0.05 + Math.random() * 0.3, 3500 + Math.random() * 3500, 2, 0.04 + Math.random() * 0.05, 0.02);
 }
 function burst(t, f, q, peak, len) {   // short filtered noise pop
   const src = ac.createBufferSource(); src.buffer = noiseBuf; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
