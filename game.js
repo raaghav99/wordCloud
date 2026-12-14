@@ -90,7 +90,7 @@ const torque = r => r >= 1 ? 0 : Math.min(1, 0.7 + r * 2.2) * (1 - 0.35 * Math.m
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-const basePR = Math.min(devicePixelRatio, mobile ? 2 : 3);   // full sharpness (max-quality build): the frame-rate governor below is off at the Ultra level
+const basePR = Math.min(devicePixelRatio, 2);   // full sharpness (max-quality build): the frame-rate governor below is off at the Ultra level
 let pr = basePR;
 renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled = true;
@@ -170,7 +170,7 @@ function buildPost(level) {
   motes.visible = ultra;
   if (level === 'low') return;
   const size = renderer.getSize(new THREE.Vector2()), pxr = renderer.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: ultra ? Math.min(mobile ? 4 : 8, renderer.capabilities.maxSamples || 4) : (level === 'high' ? 4 : 2) });
+  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: ultra ? Math.min(4, renderer.capabilities.maxSamples || 4) : (level === 'high' ? 4 : 2) });
   const composer = new EffectComposer(renderer, rt); composer.setPixelRatio(pxr); composer.setSize(size.x, size.y);
   composer.addPass(new RenderPass(scene, camera));
   let ao = null, rays = null, blur = null;
@@ -1364,7 +1364,7 @@ function frame(now) {
   if (state.mode === 'loading' || state.paused) { if (state.paused) { updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
-    if (GFX_LEVEL() === 'ultra') { /* no frame-rate governor: maximum quality, let it lag */ }
+    if (GFX_LEVEL() === 'ultra' && mobile) { /* phones run Ultra well: no governor */ }   // computers: the governor lowers the resolution when the GPU is too slow
     else if (avg > 0.026 && pr > 0.6) { pr = Math.max(0.6, pr - 0.2); resize(); }
     else if (avg < 0.0185 && pr < basePR) { pr = Math.min(basePR, pr + 0.1); resize(); }
   }
