@@ -1,4 +1,4 @@
-// New features: dead engine at 0%, AI difficulty, speed lines, exhaust smoke, nitro flame pools, room code + QR.
+// New features: dead engine at 0%, AI difficulty, speed lines, nitro flame pools, room code + QR.
 import test, { describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
@@ -54,13 +54,17 @@ describe('speed lines (every graphics level)', () => {
 });
 
 describe('effects', () => {
-  test('exhaust smoke appears under throttle, and the nitro flame has a hot core pool', async () => {
-    await g.race(); await g.place(100, { speed: 30 }); await g.down('ArrowUp');
+  test('the nitro flame has an orange tongue and a hot core; there is no exhaust smoke any more', async () => {
+    await g.race(); await g.place(100, { speed: 30 }); await g.down('ArrowUp'); await g.tick(30);
     const live = pool => g.ev((sr, n) => sr[n] ? sr[n].life.filter(x => x > 0).length : -1, pool);
-    await g.tick(60); assert.ok(await live("exhaust") > 3, 'exhaust smoke particles');
+    assert.equal(await live('exhaust'), -1, 'no exhaust pool');
     await g.ev(sr => { sr.player.nitro = 1; }); await g.down('ShiftLeft'); await g.tick(6);
     assert.ok(await live('flame') > 0, 'orange flame');
     noErrors(g, assert);
+  });
+  test('crash sparks glow, fly out and fall in an arc (gravity)', async () => {
+    const r = await g.ev(sr => { sr.emit(sr.spark, 0, 1, 0, 0, 0, 0, 1, 0.2, 0); const i = [...sr.spark.life].findIndex(x => x > 0); const y0 = sr.spark.pos[i * 3 + 1]; return { grav: sr.spark.grav, i, y0 }; });
+    assert.ok(r.grav < -5 && r.i >= 0, JSON.stringify(r));
   });
 });
 
@@ -109,22 +113,35 @@ describe('drift feel', () => {
 });
 
 describe('particle textures, sun rays, sky light', () => {
-  test('smoke / dust / exhaust / flame pools use the Kenney particle atlases (CC0)', async () => {
-    const r = await g.ev(sr => [sr.smoke, sr.exhaust, sr.flame, sr.flameCore].map(P => P.mat.uniforms.uMap && P.mat.uniforms.uMap.value && P.mat.uniforms.uMap.value.image ? P.mat.uniforms.uMap.value.image.src.split('/').pop().split('?')[0] : null));
+  test('smoke / dust / flame / spark pools use the Kenney particle atlases (CC0)', async () => {
+    const r = await g.ev(sr => [sr.smoke, sr.dust, sr.flame, sr.spark].map(P => P.mat.uniforms.uMap && P.mat.uniforms.uMap.value && P.mat.uniforms.uMap.value.image ? P.mat.uniforms.uMap.value.image.src.split('/').pop().split('?')[0] : null));
     assert.deepEqual(r, ['smoke.png', 'smoke.png', 'fire.png', 'fire.png']);
   });
   test('the sun-rays canvas draws only when the sun is in front of the camera on a clear day, never in rain', async () => {
     const ink = () => g.ev(() => { const c = document.getElementById('sunfx'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) n++; return n; });
     const sunAhead = ahead => g.ev((sr, ahead) => { const p = sr.player, fx = Math.cos(p.h), fz = -Math.sin(p.h), k = ahead ? 1 : -1; sr.track.sunOffset.set(fx * 100 * k, 45, fz * 100 * k); }, ahead);
-    await g.race(); await g.tick(3);
+    await g.race(); await g.ev(sr => { sr.settings.sunfx = true; }); await g.tick(3);
     await sunAhead(true); await g.tick(2); const front = await ink();
     await sunAhead(false); await g.tick(2); const behind = await ink();
     await sunAhead(true); await g.ev(sr => { sr.track.weather = 'rain'; }); await g.tick(2); const rain = await ink();
-    assert.ok(front > 300, 'rays and glow with the sun ahead: ' + front); assert.equal(behind, 0, 'nothing with the sun behind'); assert.equal(rain, 0, 'nothing in rain');
+    assert.ok(front > 300, 'rays and glow with the sun ahead: ' + front); await g.ev(sr => { sr.settings.sunfx = false; sr.track.weather = 'clear'; }); await sunAhead(true); await g.tick(2); assert.equal(await ink(), 0, 'off by default'); assert.equal(behind, 0, 'nothing with the sun behind'); assert.equal(rain, 0, 'nothing in rain');
   });
   test('the sky HDRI loads and lights the scene (reflections) on a clear day without errors', async () => {
     await g.reset(); await new Promise(r => setTimeout(r, 1500));
     assert.ok(await g.ev(sr => !!sr.scene.environment), 'environment map present');
+    assert.ok(await g.ev(sr => sr.scene.environmentIntensity <= 0.3), 'the sky light must not brighten the picture (it was too bright at 0.9)');
+    assert.equal(await g.ev(sr => !!sr.settings.sunfx), false, 'sun rays are off by default');
     noErrors(g, assert);
+  });
+});
+
+describe('natural trees (Quaternius, CC0)', () => {
+  test('a few detailed trees stand along the first stretch after the start; their files are small', async () => {
+    const fs = await import('node:fs');
+    for (const f of ['nt_a', 'nt_c']) assert.ok(fs.statSync(new URL(`../assets/valley/trees/${f}.glb`, import.meta.url)).size < 200 * 1024, f + ' stays under 200 KB');
+    await g.reset(); await new Promise(r => setTimeout(r, 2500));
+    const r = await g.ev(sr => { const s = sr.track.pts[0]; let n = 0, far = 0, tris = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && o.name.startsWith('nt_')) { const e = o.instanceMatrix.array; tris += o.count * o.geometry.index.count / 3; for (let k = 0; k < o.count; k++) { n++; if (Math.hypot(e[k * 16 + 12] - s.x, e[k * 16 + 14] - s.z) > 170) far++; } } }); return { n, far, tris }; });
+    assert.ok(r.n >= 10 && r.far === 0, JSON.stringify(r));
+    assert.ok(r.tris < 40000, 'cheap: ' + r.tris);
   });
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=67';
+import { addSpectators, tickCrowd } from './spectators.js?v=69';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -15,7 +15,7 @@ export const THEMES = [
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
     img: 'assets/valley/', pbr: true, skyHorizon: 0xb9cfc0, stands: 2,
     // trees: Kenney Nature Kit (CC0), assets/valley/trees/*.glb: [file, height in m, share of the trees]
-    trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1]] },   // painted sky + photo textures (assets/valley/*.jpg)
+    trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1], ['nt_a', 11, .08], ['nt_c', 11, .08]] },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
@@ -30,7 +30,7 @@ export const THEMES = [
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1400, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
     img: 'assets/valley/', pbr: true, treesNear: true, skyHorizon: 0xb9cfc0,
-    trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08]] },
+    trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08], ['nt_a', 11, .08], ['nt_c', 11, .08]] },
 ];
 
 
@@ -47,13 +47,15 @@ async function loadHDR(url) {
     if (buf[pos] !== 2 || buf[pos + 1] !== 2 || (buf[pos + 2] & 0x80)) throw new Error('unsupported HDR encoding');
     pos += 4;
     for (let c = 0; c < 4; c++) { let x = 0; while (x < w) { let n = buf[pos++]; if (n > 128) { n -= 128; const v = buf[pos++]; while (n-- > 0) rgbe[(x++) * 4 + c] = v; } else while (n-- > 0) rgbe[(x++) * 4 + c] = buf[pos++]; } }
-    for (let x = 0; x < w; x++) { const e = rgbe[x * 4 + 3], f = e ? Math.pow(2, e - 136) : 0, o = (y * w + x) * 4;
-      out[o] = THREE.DataUtils.toHalfFloat(rgbe[x * 4] * f); out[o + 1] = THREE.DataUtils.toHalfFloat(rgbe[x * 4 + 1] * f); out[o + 2] = THREE.DataUtils.toHalfFloat(rgbe[x * 4 + 2] * f); out[o + 3] = THREE.DataUtils.toHalfFloat(1); }
+    for (let x = 0; x < w; x++) { const e = rgbe[x * 4 + 3], f = e ? Math.pow(2, e - 136) : 0, o = (y * w + x) * 4;   // (each channel is clamped: the sun disk is thousands of times brighter than the sky and would blow the whole picture out)
+      out[o] = THREE.DataUtils.toHalfFloat(Math.min(HDR_MAX, rgbe[x * 4] * f)); out[o + 1] = THREE.DataUtils.toHalfFloat(Math.min(HDR_MAX, rgbe[x * 4 + 1] * f)); out[o + 2] = THREE.DataUtils.toHalfFloat(Math.min(HDR_MAX, rgbe[x * 4 + 2] * f)); out[o + 3] = THREE.DataUtils.toHalfFloat(1); }
   }
   const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
   t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
 }
 let hdrBuild = 0;
+const HERO_TREES = true;   // the detailed natural trees near the start (preview 9); false = only the original low-poly trees (preview 8)
+const HDR_MAX = 3;
 let waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
 export function initWorld(c) { ctx = c; }
 
@@ -192,7 +194,7 @@ export function build(idx) {
     loadHDR(new URL('./assets/sky/day.hdr', import.meta.url).href).then(tex => {
       if (my !== hdrBuild) { tex.dispose(); return; }
       const pm = new THREE.PMREMGenerator(ctx.renderer), rt = pm.fromEquirectangular(tex); pm.dispose(); tex.dispose();
-      if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.9;
+      if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.15;
     }).catch(() => { /* keep the gradient reflections */ });
   } else hdrBuild++;
   cloudGroup = null; ringClouds = null;
@@ -416,12 +418,16 @@ export function build(idx) {
       trunks.count = leaves.count = c; trunks.castShadow = leaves.castShadow = true; group.add(trunks, leaves);
     };
     if (!th.trees) cones();
-    else loadTrees(th.trees, th.img).then(models => {
+    else loadTrees(HERO_TREES ? th.trees : th.trees.filter(t => !t[0].startsWith('nt_')), th.img).then(models => {
       if (group !== mine) return;   // another track was built meanwhile
-      const cnt = th.treesNear ? (mobile ? 380 : 760) : (mobile ? 260 : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + m.w, 0), col = new THREE.Color();
+      const hero = m => m.name.startsWith('nt_'), cnt = th.treesNear ? (mobile ? 380 : 760) : (mobile ? 260 : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
       // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
       const near = (count, minD, maxD, place) => { let c = 0; for (let t = 0; t < count * 10 && c < count; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = minD + (maxD - minD) * Math.pow(rnd(), 1.7), x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 6, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 6; if (!far(x, z, minD) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
-      (th.treesNear ? (cb => near(cnt, BARRIER + 8, 95, cb)) : (cb => scatter(cnt, 4000, BARRIER + 8, [900, 700], cb)))((k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && r > models[i].w) { r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
+      (th.treesNear ? (cb => near(cnt, BARRIER + 8, 95, cb)) : (cb => scatter(cnt, 4000, BARRIER + 8, [900, 700], cb)))((k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && (r > models[i].w || hero(models[i]))) { if (!hero(models[i])) r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
+      // the detailed natural trees (the Quaternius nt_* models, ~540 triangles each) stand along the first stretch after the start line, close to the car, where they are easy to see
+      { const heroIdx = models.map((m, i) => hero(m) ? i : -1).filter(i => i >= 0); const want = mobile ? 14 : 30; let put = 0;
+        for (let t = 0; t < want * 30 && put < want && heroIdx.length; t++) { const i = ((Math.floor(-10 + rnd() * 70) % N) + N) % N, sd = rnd() < 0.5 ? -1 : 1, off = BARRIER + 5 + rnd() * 26, x = pts[i].x + nors[i].x * sd * off, z = pts[i].z + nors[i].z * sd * off;
+          if (!far(x, z, BARRIER + 4) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 4) ** 2)) continue; spots[heroIdx[put % heroIdx.length]].push([x, z, rnd(), rnd()]); put++; } }
       models.forEach((m, i) => {
         const list = spots[i]; if (!list.length) return;
         m.parts.forEach((part, pi) => {
