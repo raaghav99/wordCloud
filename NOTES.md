@@ -1,5 +1,15 @@
 # Sculta Racer — project notes (what we did)
 
+## READ ME FIRST (उठकर सबसे पहले यह पढ़ें)
+**Live game** (https://sculta-racer.temp66081.workers.dev) = सिर्फ़ bug fixes (अभी v57): Italia कार हटी, multiplayer के bugs (आख़िरी खिलाड़ी का reconnect, room timer, देर से start), invite-link settings, "Room is full" संदेश, iOS आवाज़, GPU leak, touch बटन, उलटे billboards, garage में hint का दिखना, results पर "next race" टेक्स्ट.
+**Hidden previews** (किसी जगह से linked नहीं, search में नहीं आते):
+- `/preview5/` = सबसे ज़्यादा graphics (Ultra) हर जगह — laptop के लिए.
+- `/preview6/` = **release candidate**: ठीक वही जो live जाएगा अगर merge करें (phone = Medium, computer = High).
+**Merge कैसे करें:** `git checkout main && git merge release-candidate && npm run deploy` (पहले /preview6/ phone पर आज़माइए). Details: `MERGE-PLAN.md`.
+**Loop:** हर घंटे अपने-आप चलता है (brainstorm → implement → test → bug fix → tests → फिर से). रोकना हो तो "stop" / "रुको" लिखिए.
+**Rule:** प्रयोग कभी live में नहीं; live में सिर्फ़ bug fix + उसके tests.
+
+
 Browser 3D racing game (three.js). Live: https://sculta-racer.temp66081.workers.dev · Pages: https://raaghav99.github.io/wordCloud/
 Repo `raaghav99/wordCloud`, dev branch `ccr-74ce5af6-qrvx8i`, release branch `main`.
 
