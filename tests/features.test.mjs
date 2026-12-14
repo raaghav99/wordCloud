@@ -166,3 +166,15 @@ describe('body lean', () => {
     assert.ok(Math.abs(p) > 0.03, 'pitch under hard braking: ' + p);
   });
 });
+
+describe('kerb rumble', () => {
+  test('driving on the kerb shakes the camera a little and taps the phone; the middle of the road does not', async () => {
+    await g.race(); await g.place(100, { speed: 40 }); await g.ev(() => { window.__vib = 0; navigator.vibrate = () => { window.__vib++; return true; }; });
+    const at = lat => g.ev((sr, lat) => { const i = sr.player.idx, p = sr.track.pts[i], n = sr.track.nors[i]; sr.player.x = p.x + n.x * lat; sr.player.z = p.z + n.z * lat; window.__vib = 0; window.__tick(2, 16);
+      return { kerb: sr.player.onKerb, off: sr.player.off, shake: sr.camera.userData.shake, vib: window.__vib }; }, lat);
+    const kerb = await at(sr10()), road = await at(0);
+    assert.ok(kerb.kerb && !kerb.off && kerb.shake > 0.01 && kerb.vib > 0, 'on the kerb: ' + JSON.stringify(kerb));
+    assert.ok(!road.kerb && road.shake === 0 && road.vib === 0, 'mid-road: ' + JSON.stringify(road));
+  });
+});
+function sr10() { return 9.8; }   // HALF_W - 0.2: the kerb band starts at HALF_W - 0.4

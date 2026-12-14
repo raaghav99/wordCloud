@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=70';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=71';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=70';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=70';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=71';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=71';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1176,7 +1176,10 @@ function animatePlayer(dt) {
     }
   }
   $fx.style.opacity = player.nitroOn ? '0.9' : '0';
-  camera.userData.shake = player.nitroOn ? 0.09 : (player.off ? 0.04 * Math.min(1, sp / 20) : 0);
+  // kerb rumble: driving on the red-and-white kerb buzzes the camera a little and pulses the phone (a short tap about 7 times a second)
+  const kerb = player.onKerb && !player.off && sp > 18 && state.mode === 'racing' ? Math.min(1, sp / 40) : 0;
+  camera.userData.shake = player.nitroOn ? 0.09 : (player.off ? 0.04 * Math.min(1, sp / 20) : kerb * 0.03);
+  if (kerb > 0 && navigator.vibrate && performance.now() - (player.kerbVibT || 0) > 140) { player.kerbVibT = performance.now(); navigator.vibrate(10); }
 }
 
 const cam = new THREE.Vector3(), look = new THREE.Vector3();
@@ -1715,7 +1718,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=70`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=71`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
