@@ -220,7 +220,7 @@ const jetsReady = (async () => {
   const L = new GLTFLoader();
   for (const [file, len] of [['jet-phantom.glb', 17], ['jet-mig.glb', 14]]) {
     try {
-      const g = await L.loadAsync('/models/' + file), root = g.scene;
+      const g = await L.loadAsync('models/' + file), root = g.scene;
       const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
       let top = null; root.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position, mw = o.matrixWorld; o.updateWorldMatrix(true, false); for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (!top || v.y > top.y) top = v; } } });
       const wrap = new THREE.Group(); root.position.sub(c); wrap.add(root);
@@ -507,7 +507,8 @@ function readInput(p) {
 
 // ───────────────────────── online
 function connect(code) {
-  const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/room/' + code;
+  const host = location.hostname.endsWith('github.io') ? 'depth-dogfight.temp66081.workers.dev' : location.host;   // GitHub Pages has no WebSocket server: online rooms live on the Cloudflare Worker
+  const url = (location.protocol === 'https:' || host !== location.host ? 'wss://' : 'ws://') + host + '/room/' + code;
   const ws = new WebSocket(url), mp = { ws, code, id: 0, ready: false, last: 0, send: m => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); } };
   $('err').textContent = 'Connecting…';
   ws.onopen = () => mp.send({ t: 'join', name: $('name').value || 'Pilot' });
@@ -550,7 +551,7 @@ $('bJoin').onclick = () => { const c = $('code').value.trim().toUpperCase(); if 
 $('name').value = localStorage.getItem('df-name') || '';
 $('ctl').innerHTML = TOUCH ? 'Drag the stick to steer (up = climb). Flick the stick twice to one side for a barrel roll, twice up/down for a reverse loop. FIRE to shoot, BOOST to speed up. Keep enemies in the red brackets and shoot at the circle — it shows where to aim.'
   : '<b>W/S</b> climb / dive · <b>A/D</b> roll &amp; turn · <b>Q/E</b> yaw · <b>Space</b> or click: fire · <b>Shift</b>: boost · <b>F</b> or right-click: homing missile · <b>I</b> invert pitch · <b>L</b> auto-level · <b>M</b> mute · <b>Esc</b> menu<br>Moves (no buttons): <b>tap ← or → twice</b> = barrel roll dodge · <b>tap ↑ twice</b> = Immelmann (reverse upward) · <b>tap ↓ twice</b> = Split-S (reverse downward). Gamepad works too. Shoot at the circle on an enemy — it shows where to aim.';
-{ const b = $('back'); b.href = 'https://depth-arcade.temp66081.workers.dev/'; b.textContent = '← Depth Arcade'; b.className = ''; const q = new URLSearchParams(location.search).get('room'); if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('code').value = q.toUpperCase(); } }
+{ const b = $('back'); b.href = location.hostname.endsWith('github.io') ? '../' : 'https://depth-arcade.temp66081.workers.dev/'; b.textContent = '← Depth Arcade'; b.className = ''; const q = new URLSearchParams(location.search).get('room'); if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('code').value = q.toUpperCase(); } }
 document.querySelectorAll('#back').forEach(b => b.style.display = 'block');
 
 // ───────────────────────── update
