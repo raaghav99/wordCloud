@@ -70,3 +70,19 @@ Cache-busting: bump `?v=N` in `index.html`, `game.js`, and the tests (currently 
 - (approx. 00:45 UTC, 2026-12-14) cycle 5: branch `release-candidate` created (real game v55 + all improvements, safe Auto graphics, 185/185 tests) and published as hidden /preview6/ (exactly what goes live if merged); /preview5/ = same code with Auto = Ultra; /preview2 and /preview4 removed. HUD and buttons now keep clear of curved phone screen edges (safe margins). MERGE-PLAN.md explains the merge. Note: older log lines above used wrong clock times (they were guesses); this one is from the machine clock.
 - (machine clock ~02:15 UTC, 2026-12-14) cycle 6: REAL GAME v57: every second billboard faced away from the track (mirrored text) FIXED + test. DEV/RC: denser forest near the Eifel Ring, safe margins for curved phone screens, tools/update-rc.sh (refresh the release candidate from dev). `release-candidate` branch refreshed (contains main, 186/186 tests) and /preview6/ rebuilt from it. Next: more designer-eye checks (car close-up, menu, lobby), audio layers, replay/podium.
 - (machine clock ~03:50 UTC, 2026-12-14) cycle 7: measured scene cost (Valley phone/Medium ~206 calls, 356k tris; Ring phone/Medium ~126 calls, 254k tris; Ring computer/High ~247 calls, 737k tris). Release candidate: trees cast shadows only on computers (tools/update-rc.sh does it), 186/186; /preview6/ refreshed. A worker restart paused the loop ~1 h (the hourly trigger queued two ticks). Next: more designer checks (car close-up, menu), audio layers, replay/podium.
+
+## 2026-12-14 — Laptop lag investigation (Ultra / High)
+Measured with software rendering (no real GPU here, so numbers are only *relative*), 960x540, Green Valley:
+| level | ms/frame | note |
+|---|---|---|
+| Low | 330 | scene alone: ~232k triangles, 156 draw calls; ~192k of those also go into the shadow pass |
+| Medium | 376 | |
+| High | 576 | + ambient occlusion (GTAO) |
+| Ultra | 768 | AO is ~38 % of the whole frame (re-draws the scene for normals); god rays, bloom, motion blur are cheap; 4096 shadow map vs 2048 ≈ 14 ms |
+JS heap ~38 MB at every level: memory is not the problem. User's laptop: Chrome ~1.8 GB total with two windows (normal for 3D).
+Findings / bugs:
+- The resolution governor made Medium/High look pixelated while driving (it dropped pixel ratio to 0.6 under load and raised it again when stopped). Fixed: medium+ never goes below native pixels.
+- On computers Ultra used 8x MSAA and pixel ratio up to 3 (phones were capped at 4x / 2). Now both are capped like phones.
+- Governor now sheds in order: ambient occlusion → god rays + motion blur → resolution (test in tests/fixes.test.mjs).
+- Four car bodies are ~28k triangles each and were drawn twice (main pass + shadow pass). Cars more than 80 m from the camera now skip the shadow pass (`shadowLOD()` in game.js).
+- Ideas not done: lower-poly LOD cars, half-resolution AO, per-GPU benchmark at start (pick the level from measured frame time).

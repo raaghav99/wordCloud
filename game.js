@@ -217,8 +217,21 @@ function updatePostFrame(t) {
     post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = !shed.fx && post.rays.uniforms.uStrength.value > 0.01;
   }
 }
+// a far-away rival is a tiny shape: it does not need to be drawn into the shadow map as well (each car body is ~28k triangles, drawn twice otherwise)
+const _shadowCars = [];
+function shadowLOD() {
+  _shadowCars.length = 0;
+  for (const a of ais) if (a.mesh && a.mesh.visible) _shadowCars.push(a.mesh);
+  for (const r of remotes.values()) if (r.mesh && r.mesh.visible) _shadowCars.push(r.mesh);
+  for (const m of _shadowCars) {
+    const far = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 80;
+    if (m.userData.shFar === far) continue;
+    m.userData.shFar = far; m.traverse(o => { if (o.isMesh) { if (o.userData.sc === undefined) o.userData.sc = o.castShadow; o.castShadow = far ? false : o.userData.sc; } });
+  }
+}
 function renderFrame() {
   const level = GFX_LEVEL();
+  shadowLOD();
   if (level !== postLevel) { try { buildPost(level); } catch (e) { console.warn('could not build the effects, using the plain render:', e); gfxFailed = true; post = null; postLevel = 'low'; renderer.toneMapping = THREE.ACESFilmicToneMapping; } }
   if (!post) { updatePostFrame(performance.now() * 0.001); renderer.render(scene, camera); return; }
   updatePostFrame(performance.now() * 0.001);
