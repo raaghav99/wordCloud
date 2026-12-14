@@ -1147,7 +1147,7 @@ function updateHud(dt) {
 // (at most EXTRAP_S), and the drawn car follows that prediction smoothly (no freezes when a report is late, no jump when
 // late reports arrive in a burst). Reports carry the sender's own clock (ts); the receiver learns the offset between the
 // clocks from the fastest arrivals, so a report's age is known even when the network delay varies.
-const NET_HZ = 10, EXTRAP_S = 0.4, SNAP_U = 15;
+const NET_HZ = 10, EXTRAP_S = 0.4, SNAP_U = 15, TELEPORT_U = 150;
 const models = [];   // loaded car models, same order as CARS
 const modelOf = i => models[i] || models[0];
 let myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
@@ -1226,7 +1226,9 @@ function stepRemotes(dt) {
     else {   // move with the predicted velocity, and ease out the difference to the prediction (snap only when far off)
       r.x += g.vx * dt; r.z += g.vz * dt;
       const ex = g.x - r.x, ez = g.z - r.z;
-      if (Math.hypot(ex, ez) > SNAP_U) { r.x = g.x; r.z = g.z; r.h = g.h; }
+      const er = Math.hypot(ex, ez);
+      if (er > TELEPORT_U) { r.x = g.x; r.z = g.z; r.h = g.h; }   // a real teleport / respawn far away: jump
+      else if (er > SNAP_U) { const c = Math.min(er, 90 * dt) / er; r.x += ex * c; r.z += ez * c; r.h = lerpAng(r.h, g.h, Math.min(1, 10 * dt)); }   // far behind after a dead patch: catch up fast but visibly (no 30 m jump)
       else { const k = Math.min(1, 5 * dt); r.x += ex * k; r.z += ez * k; r.h = lerpAng(r.h, g.h, Math.min(1, 10 * dt)); }
     }
     car.visible = o.racing; car.position.set(r.x, 0, r.z); car.rotation.y = r.h;

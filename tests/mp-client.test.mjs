@@ -208,3 +208,15 @@ test('MP-17 an opponent who leaves frees the GPU memory of its car', () => withR
   });
   assert.equal(r.freed, r.made, `${r.freed} of ${r.made} materials of the car that left were disposed`);
 }));
+
+test('MP-20 a bad network (jitter, 25 % lost reports, a 1.2 s dead patch) never makes the opponent jump or drive backwards', () => withRoom(env, async g => {
+  const f = await opponentFrame(g), base = await g.ev(() => performance.now());
+  const jit = rng(11), all = snapshots(f, base, 90, { latency: () => 30 + 200 * jit() });
+  const events = all.filter((e, k) => !(k > 30 && k < 42) && (k < 10 || jit() > 0.25));   // lost reports + a dead patch (the sender keeps driving)
+  const trace = await runFrames(g, { frames: 600, events });                              // 10 s
+  const step = largestStepU(trace, f, base + 1000);
+  let back = 0, prev = null;
+  for (const s of trace) { if (!s.op || s.now < base + 1000) continue; const d = (s.op.x - f.x) * f.tx + (s.op.z - f.z) * f.tz; if (prev !== null) back = Math.max(back, prev - d); prev = d; }
+  assert.ok(step <= 4, `the opponent jumped ${step.toFixed(2)} u in one frame (a normal frame is ${(SPEED / 60).toFixed(2)} u; limit 4 u)`);
+  assert.ok(back <= 0.6, `the opponent was drawn driving backwards by ${back.toFixed(2)} u in one frame`);
+}));

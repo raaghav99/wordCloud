@@ -59,6 +59,25 @@ test('MP-16 a dropped connection rejoins with the seat key, keeps the race going
   assert.ok(await g.ev(() => window.__fakeServer.sent('state').length) > n0, 'reports go out on the new socket');
 }));
 
+test('MP-19 finishing while the connection is down: the finish is kept and sent as soon as the seat is back', () => withRoom(env, async g => {
+  await g.ev(() => window.__fakeServer.deliver({ t: 'welcome', id: 'me', key: 'k'.repeat(32), slot: 0, max: 8, race: 1 }));
+  await g.ev(() => window.__sockets[window.__sockets.length - 1].close());   // the connection drops
+  await g.tick(2, 100);
+  // meanwhile the car crosses the line on lap 3
+  await g.ev(sr => {
+    const { player, track, N, state } = sr, i = N - 3, p = track.pts[i], t = track.tans[i];
+    player.x = p.x; player.z = p.z; player.h = Math.atan2(-t.z, t.x); player.vx = t.x * 30; player.vz = t.z * 30; player.vf = 30;
+    player.idx = i; player.prog = 2 * N + i; player.lap = 2; player.started = true;
+    for (let k = 0; k < 40 && state.mode === 'racing'; k++) window.__tick(1, 50);
+  });
+  assert.equal(await g.ev(sr => sr.state.mode), 'finished', 'the car finished while offline');
+  assert.equal(await g.ev(() => window.__fakeServer.sent('finish').length), 0, 'nothing could be sent yet');
+  for (let i = 0; i < 50 && await g.ev(() => window.__sockets.length) < 2; i++) await g.tick(1, 100);   // it reconnects
+  await g.ev(() => window.__fakeServer.deliver({ t: 'welcome', id: 'me', key: 'k'.repeat(32), slot: 0, max: 8, resumed: true, race: 1 }));
+  await g.tick(2);
+  assert.equal(await g.ev(() => window.__fakeServer.sent('finish').length), 1, 'the finish was not sent after the reconnect: the server never learns that this player finished');
+}));
+
 test('N5 a car that has finished is out of the race: no contact with it online, and it is not parked on the racing line', () => withRoom(env, async g => {
   const f = await opponentFrame(g);
   await g.ev(() => window.__fakeServer.deliver({ t: 'finish', id: 'op', pos: 1, time: 60 }));
@@ -445,22 +464,20 @@ test('the clouds drift in waves and the crowd moves (bounces, flags flutter) wit
   } finally { await g.close(); }
 });
 
-test('graphics: the Settings page has a Graphics switch (Auto / Low / Medium / High, saved); high builds the post-processing chain and renders without errors; low does not', async () => {
-  for (const [level, expectPost] of [['low', false], ['high', true]]) {
-    const g = await openGame(env, { track: 1, draw: true, query: 'gfx=' + level });
+test('graphics: this release is Low only: whatever ?gfx= says, no effect chain is built, and the Settings row is a disabled "Coming soon" button (the rows below keep their place)', async () => {
+  for (const q of ['gfx=low', 'gfx=high', 'gfx=ultra']) {
+    const g = await openGame(env, { track: 1, draw: true, query: q });
     try {
       await g.race(); await g.tick(6, 30);
-      const r = await g.ev(sr => { const p = sr.getPost(); return { built: !!p, passes: p ? p.composer.passes.length : 0, ao: !!(p && p.ao) }; });
-      assert.equal(r.built, expectPost, 'level ' + level + ': ' + JSON.stringify(r));
-      if (expectPost) assert.ok(r.passes >= 4 && r.ao, 'render, ambient occlusion, glow, output, grade: ' + JSON.stringify(r));
+      assert.equal(await g.ev(sr => !!sr.getPost()), false, q + ': an effect chain was built');
       noErrors(g, assert);
     } finally { await g.close(); }
   }
   const g = await openGame(env, { track: 1 });
   try {
-    await g.ev(sr => sr.openMenu('settings')); const label = () => g.ev(() => document.getElementById('mgfx').textContent);
-    assert.equal(await label(), 'Auto'); await g.page.click('#mgfx'); assert.equal(await label(), 'Low'); await g.page.click('#mgfx'); assert.equal(await label(), 'Medium');
-    assert.equal(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')).gfx), 'medium');
+    await g.ev(sr => sr.openMenu('settings'));
+    const r = await g.ev(() => { const b = document.getElementById('mgfx'); const rows = [...document.querySelectorAll('#settings .set, .set')].map(e => e.getBoundingClientRect().height); return { text: b.textContent, disabled: b.disabled, shown: b.offsetParent !== null, rows }; });
+    assert.equal(r.text, 'Coming soon'); assert.equal(r.disabled, true); assert.equal(r.shown, true, 'the Graphics row is visible (no empty gap)');
     noErrors(g, assert);
   } finally { await g.close(); }
 });
@@ -610,20 +627,6 @@ test('robustness (code audit): road shader has no pow() of a negative number, pa
     await g.tick(5, 50);
     const t1 = await g.ev(() => ({ same: document.getElementById('hT') === window.__hT, text: window.__hT.textContent }));
     assert.ok(t1.same, 'the panel was not rebuilt'); assert.notEqual(t1.text, t0, 'the clock moved');
-    noErrors(g, assert);
-  } finally { await g.close(); }
-});
-
-test('graphics: on a slow GPU the governor first drops ambient occlusion, then god rays + motion blur, then lowers the resolution', async () => {
-  const g = await openGame(env, { track: 1, draw: true, query: 'gfx=ultra' });
-  try {
-    await g.race(); await g.tick(6, 30);
-    const st = () => g.ev(sr => { const p = sr.getPost(); return { ao: p.ao.enabled, rays: p.rays ? p.rays.enabled : null, pr: sr.renderer.getPixelRatio() }; });
-    const a = await st(); assert.equal(a.ao, true, 'starts with ambient occlusion on');
-    await g.tick(100, 60);   // 60 ms frames = ~16 fps
-    const b = await st(); assert.equal(b.ao, false, 'ambient occlusion dropped first: ' + JSON.stringify(b)); assert.equal(b.pr, a.pr, 'resolution untouched at this point');
-    await g.tick(100, 60); await g.tick(100, 60);
-    const c = await st(); assert.ok(c.pr < a.pr || a.pr <= 1, 'after the effects, the resolution goes down: ' + JSON.stringify([a, c]));
     noErrors(g, assert);
   } finally { await g.close(); }
 });
