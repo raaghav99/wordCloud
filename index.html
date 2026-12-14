@@ -27,7 +27,7 @@
   #info .hpos small { font-size: 14px; font-style: normal; font-weight: 600; opacity: .75; letter-spacing: 0; }
   #info .hst { margin: 6px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .05em; } #info .hst div { display: flex; align-items: center; gap: 7px; padding: 1px 0; opacity: .8; } #info .hst div.me { opacity: 1; color: #ffd54f; }
   #info .hst b { width: 14px; text-align: right; font-variant-numeric: tabular-nums; } #info .hst i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
-  #info span i { font-style: normal; }
+  #info span i, #info span em { font-style: normal; }
   #info span { display: block; opacity: .85; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid rgba(255,255,255,.14); padding-top: 4px; }
   #mini { position: fixed; right: 14px; top: 14px; width: 150px; height: 150px; background: rgba(0,0,0,.35); border-radius: 10px; }
   #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; text-shadow: 0 4px 12px rgba(0,0,0,.7); }
@@ -42,7 +42,7 @@
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; background: rgba(10,20,40,.92); font-size: 22px; font-weight: 700; z-index: 10; padding: 30px; }
   @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: auto; top: auto; right: 16px; bottom: 100px; font-size: 38px; width: 132px; height: 132px; } }
   @media (max-height: 520px) {
-    #info { font-size: 13px; left: 10px; top: 6px; padding: 6px 10px 6px 9px; min-width: 120px; } #info .hpos { font-size: 28px; } #info span { font-size: 11px; } #info .hst { font-size: 11px; margin: 3px 0; }
+    #info { font-size: 11px; left: 10px; top: 6px; padding: 4px 8px 4px 8px; min-width: 0; border-radius: 9px; } #info .hlap { font-size: 9px; letter-spacing: .12em; } #info .hpos { font-size: 21px; } #info .hpos small { font-size: 10px; } #info span { font-size: 10px; padding-top: 2px; } #info span em.nm { display: none; } #info .hst { font-size: 10px; margin: 2px 0 2px; line-height: 1.15; } #info .hst div { padding: 0; gap: 5px; } #info .hst i { width: 7px; height: 7px; }
     #mini { width: 100px; height: 100px; right: 8px; top: 8px; }
     #speed { font-size: 30px; right: 10px; bottom: 90px; width: 118px; height: 118px; } #speed small { font-size: 12px; }
     #touch { padding: 10px 16px; } #touch button { width: 68px; height: 68px; }
