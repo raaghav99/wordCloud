@@ -951,7 +951,7 @@ function stepAI(dt) {
     spinCar(a.mesh, a.speed, 0, dt);
     const braking = a.speed > want + 2;
     for (const m of a.mesh.tails) m.emissiveIntensity = 1 + (braking ? 3 : 0);
-    for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night ? 4 : 1.2;
+    for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night || track.weather === 'rain' || track.weather === 'sunset' ? 4 : 1.2;   // lights on in the rain / at dusk
     // contact with the player: a real knock both ways (the player's car counts as heavier, so ramming works and costs little speed)
     a.touch = Math.max(0, (a.touch || 0) - dt);
     if (racing && !a.finished && !player.finished) {   // a car that has finished is out of the race: no contact
@@ -1007,11 +1007,11 @@ function animatePlayer(dt) {
   const rumble = (player.off ? 0.07 : 0.012) * Math.min(1, sp / 25) + specOf(build).porp * Math.min(1, Math.max(0, sp - 40) / 16) * 0.05;
   car.inner.position.y = (build.ride - 0.5) * 0.12 + Math.sin(simT * 38) * rumble + Math.sin(simT * 11) * rumble * 0.6;
   // lights: brake lights glow when braking, headlights stronger at night
-  const night = track.theme.night;
+  const night = track.theme.night, dim = night || track.weather === 'rain' || track.weather === 'sunset';   // dim light: lights on
   for (const m of car.tails) m.emissiveIntensity = 1 + (player.braking ? 3 : 0);
-  for (const m of car.heads) m.emissiveIntensity = night ? 4 : 1.2;
+  for (const m of car.heads) m.emissiveIntensity = dim ? 4 : 1.2;
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
-  headSpot.intensity = night ? 140 : 0;
+  headSpot.intensity = night ? 140 : dim ? 60 : 0;
   headSpot.position.set(player.x + fx * 2.2, 0.8, player.z + fz * 2.2);
   headSpot.target.position.set(player.x + fx * 30, 0, player.z + fz * 30);
   if ((player.heat > 0.8 && Math.random() < 0.6) || (player.damage > 0.3 && Math.random() < player.damage * 0.25)) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
@@ -1020,6 +1020,9 @@ function animatePlayer(dt) {
     const side = (Math.random() < 0.5 ? -0.45 : 0.45);
     emit(flame, player.x - fx * 2.35 + sx * side, 0.32, player.z - fz * 2.35 + sz * side, -fx * (10 + Math.random() * 8) + (Math.random() - 0.5) * 2, Math.random() * 1.2, -fz * (10 + Math.random() * 8) + (Math.random() - 0.5) * 2, 0.28, 1.5, 1.4);
   }
+  // rain: a fine spray of water thrown up behind the wheels when fast
+  if (track.weather === 'rain' && sp > 22 && !player.off && state.mode !== 'countdown') for (const wx of [-1, 1]) for (let k = 0; k < 2; k++)
+    emit(smoke, player.x - fx * 1.5 + sx * wx * 0.95 + (Math.random() - 0.5) * 0.5, 0.15, player.z - fz * 1.5 + sz * wx * 0.95 + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 2 - fx * sp * 0.12, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2 - fz * sp * 0.12, 0.45 + Math.random() * 0.35, 0.7, 2.2);
   // tyre smoke + skid marks when sliding, dust when on the grass
   const sliding = player.drifting || (player.slip > 4.5 && sp > 14);
   if ((sliding || (player.off && sp > 8)) && state.mode !== 'countdown') {
@@ -1192,7 +1195,7 @@ function remoteTarget(o, now) {
   return { x: s.x + vx * e, z: s.z + vz * e, h: s.h + w * e, vx: moving ? vx : 0, vz: moving ? vz : 0, vf: moving ? s.vf : 0, moving, s };
 }
 function stepRemotes(dt) {
-  const now = performance.now(), night = track.theme.night;
+  const now = performance.now(), night = track.theme.night, dim = night || track.weather === 'rain' || track.weather === 'sunset';
   for (const o of remotes.values()) {
     if (!o.snaps.length) { o.mesh.visible = false; continue; }
     const g = remoteTarget(o, now), s = g.s, car = o.mesh;
@@ -1216,7 +1219,7 @@ function stepRemotes(dt) {
     const rumble = (off ? 0.07 : 0.012) * Math.min(1, sp / 25);
     car.inner.position.y = Math.sin(simT * 38 + r.x) * rumble + Math.sin(simT * 11) * rumble * 0.6;
     for (const m of car.tails) m.emissiveIntensity = 1 + (g.moving && (s.f & 1) ? 3 : 0);
-    for (const m of car.heads) m.emissiveIntensity = night ? 4 : 1.2;
+    for (const m of car.heads) m.emissiveIntensity = dim ? 4 : 1.2;
     const fx = Math.cos(r.h), fz = -Math.sin(r.h), sx = Math.sin(r.h), sz = Math.cos(r.h);
     if (car.visible && g.moving && s.n && Math.random() < 0.7) emit(flame, r.x - fx * 2.35, 0.32, r.z - fz * 2.35, -fx * 12, Math.random(), -fz * 12, 0.25, 1.3, 1.2);
     if (car.visible && (drift || (off && sp > 8))) for (const wx of [-1, 1]) {

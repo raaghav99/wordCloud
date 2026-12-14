@@ -498,14 +498,14 @@ test('weather: Clear / Sunset / Rain change the sky tint, fog and sun, rain fall
     const g = await openGame(env, { track: 1, draw: true, query: q });
     try {
       await g.race(); await g.tick(3, 30);
-      const r = await g.ev(sr => { let rain = 0; sr.scene.traverse(o => { if (o.isLineSegments) rain++; }); return { w: sr.track.weather, fog: sr.scene.fog.color.getHex(), sun: sr.sun.color.getHex(), rain, hemi: +sr.sun.intensity.toFixed(2) }; });
+      const r = await g.ev(sr => { let rain = 0; sr.scene.traverse(o => { if (o.isLineSegments) rain++; }); return { w: sr.track.weather, fog: sr.scene.fog.color.getHex(), sun: sr.sun.color.getHex(), rain, hemi: +sr.sun.intensity.toFixed(2), lights: sr.player.mesh.heads.length ? sr.player.mesh.heads[0].emissiveIntensity : -1 }; });
       noErrors(g, assert); return r;
     } finally { await g.close(); }
   };
   const clear = await look('gfx=low'), sunset = await look('gfx=low&weather=sunset'), rain = await look('gfx=low&weather=rain');
   assert.equal(clear.w, 'clear'); assert.equal(sunset.w, 'sunset'); assert.equal(rain.w, 'rain');
   assert.notEqual(sunset.fog, clear.fog, 'sunset haze'); assert.notEqual(rain.fog, clear.fog, 'rain haze'); assert.ok(sunset.sun !== clear.sun && rain.sun !== clear.sun, 'sun colour differs');
-  assert.equal(clear.rain, 0, 'no rain when clear'); assert.ok(rain.rain >= 1, 'rain streaks when raining'); assert.ok(rain.hemi < clear.hemi, 'dimmer sun in the rain');
+  assert.equal(clear.rain, 0, 'no rain when clear'); assert.ok(rain.lights === -1 || (rain.lights > clear.lights && sunset.lights > clear.lights), 'headlights come on in the rain and at dusk'); assert.ok(rain.rain >= 1, 'rain streaks when raining'); assert.ok(rain.hemi < clear.hemi, 'dimmer sun in the rain');
   // the buttons: picking one saves it and rebuilds the track
   const g = await openGame(env, { track: 1 });
   try {
