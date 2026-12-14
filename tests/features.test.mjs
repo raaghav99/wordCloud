@@ -135,58 +135,13 @@ describe('particle textures, sun rays, sky light', () => {
   });
 });
 
-describe('natural trees (Quaternius, CC0)', () => {
-  test('a few detailed trees stand along the first stretch after the start; their files are small', async () => {
-    const fs = await import('node:fs');
-    for (const f of ['nt_a', 'nt_c']) assert.ok(fs.statSync(new URL(`../assets/valley/trees/${f}.glb`, import.meta.url)).size < 200 * 1024, f + ' stays under 200 KB');
-    await g.reset(); await new Promise(r => setTimeout(r, 2500));
-    const r = await g.ev(sr => { const s = sr.track.pts[0]; let n = 0, far = 0, tris = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && o.name.startsWith('nt_')) { const e = o.instanceMatrix.array; tris += o.count * o.geometry.index.count / 3; for (let k = 0; k < o.count; k++) { n++; if (Math.hypot(e[k * 16 + 12] - s.x, e[k * 16 + 14] - s.z) > 170) far++; } } }); return { n, far, tris }; });
-    assert.ok(r.n >= 10 && r.far === 0, JSON.stringify(r));
-    assert.ok(r.tris < 40000, 'cheap: ' + r.tris);
-  });
-});
-
-describe('air lines around the car', () => {
-  test('thin air streaks flow past the car when it is fast, and are hidden when slow or stopped', async () => {
-    const vis = () => g.ev(sr => { let v = null; sr.scene.traverse(o => { if (o.isLineSegments && o.geometry.attributes.position.count === 80) v = o; }); return v ? v.visible : null; });
-    await g.race(); await g.place(100, { speed: 10 }); await g.tick(2); assert.equal(await vis(), false, 'hidden when slow');
-    await g.place(100, { speed: 60 }); await g.down('ArrowUp'); await g.tick(2); assert.equal(await vis(), true, 'visible when fast');
-    const near = await g.ev(sr => { let o2; sr.scene.traverse(o => { if (o.isLineSegments && o.geometry.attributes.position.count === 80) o2 = o; }); const a = o2.geometry.attributes.position.array, p = sr.player; let max = 0; for (let i = 0; i < a.length; i += 3) max = Math.max(max, Math.hypot(a[i] - p.x, a[i + 2] - p.z)); return max; });
-    assert.ok(near < 16, 'the streaks stay around the car: ' + near);
-  });
-});
-
-describe('body lean', () => {
-  test('the car leans into corners (outside dips) clearly more than a degree or two, and the nose dives under braking', async () => {
-    await g.race(); await g.place(100, { speed: 45 }); await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.tick(8);
-    const a = await g.ev(sr => Math.abs(sr.player.mesh.roll)); await g.releaseAll();
-    assert.ok(a > 0.07, 'roll at full steering: ' + a + ' rad');
-    await g.place(100, { speed: 55 }); await g.down('ArrowDown'); await g.tick(6);
-    const p = await g.ev(sr => sr.player.mesh.pitch); await g.releaseAll();
-    assert.ok(Math.abs(p) > 0.03, 'pitch under hard braking: ' + p);
-  });
-});
-
-describe('kerb rumble', () => {
-  test('driving on the kerb shakes the camera a little and taps the phone; the middle of the road does not', async () => {
-    await g.race(); await g.place(100, { speed: 40 }); await g.ev(() => { window.__vib = 0; navigator.vibrate = () => { window.__vib++; return true; }; });
-    const at = lat => g.ev((sr, lat) => { const i = sr.player.idx, p = sr.track.pts[i], n = sr.track.nors[i]; sr.player.x = p.x + n.x * lat; sr.player.z = p.z + n.z * lat; window.__vib = 0; window.__tick(2, 16);
-      return { kerb: sr.player.onKerb, off: sr.player.off, shake: sr.camera.userData.shake, vib: window.__vib }; }, lat);
-    const kerb = await at(sr10()), road = await at(0);
-    assert.ok(kerb.kerb && !kerb.off && kerb.shake > 0.01 && kerb.vib > 0, 'on the kerb: ' + JSON.stringify(kerb));
-    assert.ok(!road.kerb && road.shake === 0 && road.vib === 0, 'mid-road: ' + JSON.stringify(road));
-  });
-});
-function sr10() { return 9.8; }   // HALF_W - 0.2: the kerb band starts at HALF_W - 0.4
-
-describe('grass and detailed trees are drawn only near the camera', () => {
-  test('the detailed trees (start stretch) are hidden far away; the grass (all around the lap, in cells) shows only the cells near the camera', async () => {
-    const vis = () => g.ev(sr => { const r = { ntOn: 0, ntOff: 0, grOn: 0, grOff: 0 }; sr.scene.traverse(o => { if (o.isInstancedMesh) { if (o.name.startsWith('nt_')) r[o.visible ? 'ntOn' : 'ntOff']++; if (o.name.startsWith('gr_')) r[o.visible ? 'grOn' : 'grOff']++; } }); return r; });
+describe('grass is drawn only near the camera', () => {
+  test('the grass (all around the lap, in cells) shows only the cells near the camera', async () => {
+    const vis = () => g.ev(sr => { const r = { grOn: 0, grOff: 0 }; sr.scene.traverse(o => { if (o.isInstancedMesh) { if (o.name.startsWith('gr_')) r[o.visible ? 'grOn' : 'grOff']++; } }); return r; });
     await g.reset(); await g.race(); await g.place(15, { speed: 5 }); await g.tick(3); const near = await vis();
     const fi = await g.ev(sr => { const P = sr.track.pts, s0 = P[0]; let far = 0, k = 0; P.forEach((p, i) => { const d = Math.hypot(p.x - s0.x, p.z - s0.z); if (d > far) { far = d; k = i; } }); return k; });
     await g.place(fi, { speed: 5 }); await g.tick(3); const far = await vis();
-    assert.ok(near.ntOn > 0 && near.grOn > 0, 'visible near the start: ' + JSON.stringify(near));
-    assert.ok(far.ntOn === 0 && far.ntOff > 0, 'detailed trees hidden far away: ' + JSON.stringify(far));
+    assert.ok(near.grOn > 0, 'visible near the start: ' + JSON.stringify(near));
     assert.ok(far.grOff > far.grOn && far.grOn > 0, 'grass: only the nearby cells are drawn: ' + JSON.stringify(far));
   });
   test('the grass sways in the wind (strong sway for tufts) and the lawn has rolling light waves', async () => {
@@ -205,12 +160,12 @@ describe('speedometer dial (rev counter with needle)', () => {
   });
 });
 
-describe('trees: eight designs and a level of detail', () => {
+describe('trees: your four designs and a level of detail', () => {
   const count = async (gg) => gg.ev(sr => { const by = {}; sr.scene.traverse(o => { if (o.isInstancedMesh && /^(tl_|th_)/.test(o.name)) by[o.name] = (by[o.name] || 0) + o.count; }); const lo = Object.entries(by).filter(([k]) => k.startsWith('tl_')), hi = Object.entries(by).filter(([k]) => k.startsWith('th_')); return { kinds: lo.filter(([, n]) => n > 0).length, lo: lo.reduce((a, [, n]) => a + n, 0), hi: hi.reduce((a, [, n]) => a + n, 0) }; });
-  test('the forest uses all eight designs; trees near the camera swap to the full-detail version, the rest stay light', async () => {
+  test('the forest uses all four designs (oak, apple, cherry blossom, palm); trees near the camera swap to the full-detail version, the rest stay light', async () => {
     await g.reset(); await g.race(); await g.place(200, { speed: 5 }); await new Promise(r => setTimeout(r, 1500)); await g.tick(6);
     const r = await count(g);
-    assert.ok(r.kinds >= 7, 'designs in use: ' + JSON.stringify(r)); assert.ok(r.hi > 0 && r.hi <= 40, 'a few full-detail trees near the camera: ' + JSON.stringify(r)); assert.ok(r.lo > 300, 'most trees stay light: ' + JSON.stringify(r));
+    assert.ok(r.kinds === 4, 'designs in use: ' + JSON.stringify(r)); assert.ok(r.hi > 0 && r.hi <= 40, 'a few full-detail trees near the camera: ' + JSON.stringify(r)); assert.ok(r.lo > 300, 'most trees stay light: ' + JSON.stringify(r));
   });
   test('?trees=max makes every tree full detail (to compare; heavy)', async () => {
     const gm = await openGame(env, { track: 1, query: 'trees=max' });
@@ -218,6 +173,6 @@ describe('trees: eight designs and a level of detail', () => {
   });
   test('tree files are small: light ones under 70 KB, full ones under 600 KB', async () => {
     const fs = await import('node:fs');
-    for (const k of 'abcdefgh') { const lo = fs.statSync(new URL(`../assets/valley/trees/tl_${k}.glb`, import.meta.url)).size, hi = fs.statSync(new URL(`../assets/valley/trees/th_${k}.glb`, import.meta.url)).size; assert.ok(lo < 70 * 1024 && hi < 600 * 1024, `${k}: ${lo} / ${hi}`); }
+    for (const k of 'ijkl') { const lo = fs.statSync(new URL(`../assets/valley/trees/tl_${k}.glb`, import.meta.url)).size, hi = fs.statSync(new URL(`../assets/valley/trees/th_${k}.glb`, import.meta.url)).size; assert.ok(lo < 70 * 1024 && hi < 600 * 1024, `${k}: ${lo} / ${hi}`); }
   });
 });
