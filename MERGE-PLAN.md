@@ -4,6 +4,11 @@ Status of the work (2026-12-14): the real game (root of `main`, version 55) has 
 `ccr-74ce5af6-qrvx8i` and is visible at https://sculta-racer.temp66081.workers.dev/preview5/ (hidden: not linked, `noindex`).
 Older candidates: /preview2/ (max graphics + HUD v2), /preview4/ (+ photo textures). Dev tests: 185/185.
 
+## Ready-made release candidate
+* Branch **`release-candidate`** (on GitHub) = the real game (v55) + all the improvements below, with the SAFE automatic graphics choice (phone = Medium, computer = High; Ultra only if chosen in Settings; phone pixel ratio <= 2). Tests: 185/185.
+* Live test copy of exactly that build: https://sculta-racer.temp66081.workers.dev/preview6/ (hidden). /preview5/ is the same code with Auto = Ultra everywhere (for your laptop).
+* To go live after you are happy with /preview6/: `git checkout main && git merge release-candidate`, then `npm run deploy`, then check the site and push `main`.
+
 ## What is in the experimental build (each item can be merged on its own)
 | # | Feature | Files | Phone cost | Risk | Recommendation |
 |---|---|---|---|---|---|
