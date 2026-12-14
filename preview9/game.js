@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=69';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=70';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=69';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=69';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=70';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=70';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -200,6 +200,32 @@ const moteTex = (() => { const c = document.createElement('canvas'); c.width = c
 const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ map: moteTex, size: 0.22, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d0 }));
 motes.frustumCulled = false; motes.visible = false; scene.add(motes);
 const _sunV = new THREE.Vector3(), _fwd = new THREE.Vector3();
+// AIR LINES: thin pale streaks of air that flow past the body of the car (from the nose, along the sides, over the roof) when it is fast. 40 short line
+// segments in the 3D scene, moved from JS each frame: a few hundred vertices, no textures, no overdraw to speak of.
+const AIR = { n: 40, mesh: null, s: [], last: 0, pos: null };
+function airInit() {
+  AIR.pos = new Float32Array(AIR.n * 6);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(AIR.pos, 3));
+  AIR.mesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false, fog: false }));
+  AIR.mesh.name = 'airlines'; AIR.mesh.frustumCulled = false; AIR.mesh.renderOrder = 5; AIR.mesh.visible = false; scene.add(AIR.mesh);
+  for (let i = 0; i < AIR.n; i++) AIR.s.push({ t: Math.random(), v: 0.7 + Math.random() * 0.6, side: Math.random() < 0.5 ? -1 : 1, lat: 0.9 + Math.random() * 0.8, y: 0.3 + Math.random() * 1.3, l: 0.6 + Math.random() * 0.8 });
+}
+function airStep(t) {
+  if (!AIR.mesh) airInit();
+  const dt = Math.min(0.1, Math.max(0.001, t - AIR.last)); AIR.last = t;
+  const sp = Math.hypot(player.vx, player.vz), k = Math.max(0, Math.min(1, (sp - 30) / 50)) * (state.mode === 'racing' || state.mode === 'finished' ? 1 : 0) * (player.mesh && player.mesh.visible !== false ? 1 : 0);
+  if (k < 0.02) { AIR.mesh.visible = false; return; }
+  AIR.mesh.visible = true; AIR.mesh.material.opacity = 0.14 + 0.3 * k;
+  const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h), P = AIR.pos;
+  AIR.s.forEach((a, i) => {
+    a.t += dt * a.v * (0.8 + 1.4 * k);
+    if (a.t > 1) { a.t = 0; a.side = Math.random() < 0.5 ? -1 : 1; a.lat = 0.95 + Math.random() * 0.9; a.y = 0.35 + Math.random() * 1.2; a.l = 0.6 + Math.random() * 0.8; }
+    const head = 2.3 - a.t * 9, len = (0.7 + 2.4 * k) * a.l, lat = a.side * (a.lat + a.t * 0.5), y = a.y + Math.sin(a.t * 3.14) * 0.12;   // starts at the nose, flows back and slightly outward
+    const o = i * 6, x0 = player.x + fx * head + sx * lat, z0 = player.z + fz * head + sz * lat, x1 = player.x + fx * (head - len) + sx * lat, z1 = player.z + fz * (head - len) + sz * lat;
+    P[o] = x0; P[o + 1] = y; P[o + 2] = z0; P[o + 3] = x1; P[o + 4] = y; P[o + 5] = z1;
+  });
+  AIR.mesh.geometry.attributes.position.needsUpdate = true;
+}
 // SUN RAYS + LENS FLARE: when the sun is in front of the camera (clear weather, daytime) soft light shafts fan out from it, a warm glow washes
 // over the view and a few faint flare ghosts line up toward the middle of the screen. A cheap 2D canvas (blended with "screen"), so it works in
 // the Low level, where the heavy post-processing chain of the higher levels (god rays) does not exist.
@@ -278,7 +304,7 @@ function updatePostFrame(t) {
     }
     moteGeo.attributes.position.needsUpdate = true;
   }
-  speedLinesStep(t); sunFxStep(t);
+  speedLinesStep(t); sunFxStep(t); airStep(t);
   if (!post) return;
   post.grade.uniforms.uTime.value = t % 100;
   if (post.ao) post.ao.enabled = !shed.ao;
@@ -1120,8 +1146,8 @@ function animatePlayer(dt) {
   const car = player.mesh, sp = Math.abs(player.vf), vf = player.vf;
   spinCar(car, vf, player.steer, dt);
   const lat = Math.max(-1, Math.min(1, player.steer * Math.min(1, sp / 30)));
-  const roll = lat * 0.07 + (player.drifting ? Math.sign(player.steer) * 0.05 : 0);
-  const pitch = Math.max(-0.05, Math.min(0.05, player.accel * 0.0016)) + (player.nitroOn ? 0.03 : 0);
+  const roll = lat * 0.115 + (player.drifting ? Math.sign(player.steer) * 0.07 : 0);   // body lean in a corner: the outside of the car dips (about 6.5 degrees at full steering)
+  const pitch = Math.max(-0.07, Math.min(0.07, player.accel * 0.0022)) + (player.nitroOn ? 0.035 : 0);   // nose dives under braking, squats under power
   car.roll += (roll - car.roll) * Math.min(1, 7 * dt); car.pitch += (pitch - car.pitch) * Math.min(1, 7 * dt);
   car.inner.rotation.x = car.roll; car.inner.rotation.z = car.pitch;
   const rumble = (player.off ? 0.07 : 0.012) * Math.min(1, sp / 25) + specOf(build).porp * Math.min(1, Math.max(0, sp - 40) / 16) * 0.05;
@@ -1689,7 +1715,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=69`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=70`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
