@@ -17,6 +17,7 @@ export const MAX_LAG_S = 2;              // a crossing time may be at most this 
 // track model (world.js): N samples per lap; metres per sample on each track; nothing drives faster than MAX_U (u/s)
 export const N = 700, SPACING = [2.17, 2.25, 3.3, 4.9], MAX_U = 105;
 const SLACK_PG = 25, SLACK_U = 25;
+const MAX_MSG = 4096, RATE_BURST = 120, RATE_PER_S = 60;
 
 const clean = (s, n) => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, n);
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -65,6 +66,8 @@ export class RaceRoom extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
+    if (typeof raw !== 'string' || raw.length > MAX_MSG) return;   // nothing the game sends is this big
+    if (!this.allow(ws)) return;                                   // flooding: drop the excess
     const M = await this.load();
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
@@ -90,7 +93,7 @@ export class RaceRoom extends DurableObject {
       M.phase = 'racing'; M.raceId++; M.results = []; M.startAt = Date.now() + COUNTDOWN_MS; M.endAt = 0;
       M.racers = this.people().map(x => x.p.id);
       this.runs.clear(); this.dropped.clear();
-      for (const id of M.racers) this.runs.set(id, { pg: 0, t: M.startAt, x: null, z: null });
+      for (const id of M.racers) this.runs.set(id, { pg: 0, pg0: 0, moved: 0, t: M.startAt, x: null, z: null });
       await this.save();
       this.broadcast({ t: 'start', track: M.track, raceId: M.raceId, in: COUNTDOWN_MS,
         racers: this.people().map(({ p }) => ({ id: p.id, name: p.name, paint: p.paint, look: p.look | 0, slot: p.slot })) });
@@ -129,6 +132,16 @@ export class RaceRoom extends DurableObject {
     this.broadcast(this.lobby());
   }
 
+  // token bucket per socket: a burst, then a steady rate (car reports are ~10/s)
+  allow(ws) {
+    this.buckets ||= new WeakMap();
+    const now = Date.now(); let b = this.buckets.get(ws);
+    if (!b) { b = { n: RATE_BURST, t: now }; this.buckets.set(ws, b); }
+    b.n = Math.min(RATE_BURST, b.n + (now - b.t) / 1000 * RATE_PER_S); b.t = now;
+    if (b.n < 1) return false;
+    b.n -= 1; return true;
+  }
+
   // a racer's car report: checked, then relayed straight away to everyone else
   async state(ws, me, m) {
     const M = this.meta;
@@ -138,10 +151,14 @@ export class RaceRoom extends DurableObject {
     const [x, z, , vf, , pg, lap] = s, now = Date.now();
     if (Math.abs(x) > 1e4 || Math.abs(z) > 1e4 || Math.abs(vf) > MAX_U || lap < 0 || lap > LAPS + 1) return;
     let run = this.runs.get(me.id);
-    if (!run) { run = { pg, t: now, x: null, z: null }; this.runs.set(me.id, run); }   // the room restarted mid-race: start from here
+    if (!run) { run = { pg, pg0: pg, moved: 0, t: now, x: null, z: null }; this.runs.set(me.id, run); }   // the room restarted mid-race: start from here
     const dt = Math.max(0, now - Math.max(run.t, M.startAt)) / 1000;
     if (!this.relax && pg > run.pg + (MAX_U / SPACING[M.track]) * dt + SLACK_PG) return;                    // progress faster than any car
     if (!this.relax && run.x !== null && Math.hypot(x - run.x, z - run.z) > MAX_U * dt + SLACK_U) return;   // teleport
+    // progress has to match the distance the car really covered (stops "stand still, report laps")
+    const step = run.x === null ? 0 : Math.hypot(x - run.x, z - run.z);
+    if (!this.relax && (Math.max(run.pg, pg) - run.pg0) * SPACING[M.track] > (run.moved + step) * 1.3 + 60) return;
+    run.moved += step;
     Object.assign(run, { pg: Math.max(run.pg, pg), t: now, x, z });
     const vl = num(m.vl), ts = num(m.ts);
     this.broadcast({ t: 's', s: [[me.id, ...s.map(r2), m.n ? 1 : 0, (m.f | 0) & 15, vl === null ? 0 : r2(Math.max(-MAX_U, Math.min(MAX_U, vl))), ts === null ? null : Math.round(ts)]] }, ws);

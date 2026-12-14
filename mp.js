@@ -11,7 +11,10 @@ const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
 export const wsUrl = code => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}`;
 
-export function mpSend(o) { if (mp.ws && mp.ws.readyState === 1) mp.ws.send(JSON.stringify(o)); }
+export function mpSend(o) {
+  if (mp.ws && mp.ws.readyState === 1) mp.ws.send(JSON.stringify(o));
+  else if (o.t === 'finish') mp.pendingFinish = o;   // connection is down: send it as soon as we are back
+}
 export const isHost = () => !!(mp.lobby && mp.lobby.host === mp.id);
 
 export function initMP(callbacks) {
@@ -97,12 +100,13 @@ function onMsg(m) {
       mp.id = m.id; mp.key = m.key || null; mp.slot = m.slot;
       try { sessionStorage.setItem(seatKey(mp.code), JSON.stringify({ id: m.id, key: m.key })); } catch { /* ignore */ }
       if (back || mp.inRace) { setMsg(''); api.connection(true); }
-      if (mp.inRace && m.race === mp.raceId) break;   // reconnected mid-race: keep driving
+      if (mp.inRace && m.race === mp.raceId) { if (mp.pendingFinish) { mpSend(mp.pendingFinish); mp.pendingFinish = null; } break; }   // reconnected mid-race: keep driving
       if (mp.inRace) { mp.inRace = false; api.raceOver(); break; }   // the race ended while we were away: the lobby shows the results
       api.joined(); break;
     }
     case 'lobby': mp.lobby = m; if (!mp.inRace) render(); api.lobby(m); break;
     case 'start': {
+      mp.pendingFinish = null;
       mp.inRace = true; mp.raceId = m.raceId; mp.racers = m.racers;
       const me = m.racers.find(r => r.id === mp.id); if (me) mp.slot = me.slot;
       showPanel(false); api.start(m); break;

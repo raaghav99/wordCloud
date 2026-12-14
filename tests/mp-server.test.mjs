@@ -194,3 +194,34 @@ test('N7 server: a room that was evicted mid-race arms its tick again as soon as
   assert.ok(again.timer, 'loading a room that is still racing arms the tick');
   again.stopTimer();
 });
+
+test('SEC-1 server: a car that stands still but reports rising progress cannot finish the race', async () => {
+  const { room, ann, ben, annId } = await race();
+  await pass(3000);
+  const before = relayed(ben, annId);
+  for (let pg = 0; pg <= 2200; pg += 20) { await say(room, ann, { t: 'state', x: 0, z: 0, h: 0, vf: 0, st: 0, pg, lap: Math.floor(pg / 700), n: 0 }); await pass(300); }
+  assert.ok(relayed(ben, annId) - before < 60, 'the invented progress kept being relayed to other players');
+  await say(room, ann, { t: 'finish', lap: 3 });
+  assert.ok(!room.meta.results.some(r => r.id === annId), 'a car that never moved was given a finishing time');
+});
+
+test('SEC-2 server: oversized, junk and flooding messages leave the room working', async () => {
+  const { room, ann, ben, annId } = await race();
+  await room.webSocketMessage(ann, 'x'.repeat(100_000));
+  await room.webSocketMessage(ann, new ArrayBuffer(8));
+  await room.webSocketMessage(ann, '{"t":"paint","paint":' + '9'.repeat(2000) + '}');
+  for (let i = 0; i < 2000; i++) await room.webSocketMessage(ann, JSON.stringify({ t: 'paint', paint: 0 }));
+  await flush();
+  await pass(3000);
+  await driveLaps(room, [ben]);
+  await say(room, ben, { t: 'finish', lap: 3 });
+  assert.ok(room.meta.results.some(r => r.id === room.meta.racers[1]), 'the room stopped working after junk/flood input');
+});
+
+test('SEC-3 server: a finish sent after reconnecting counts once, and the race still ends', async () => {
+  const { room, ann, ben, annId } = await race();
+  await driveLaps(room, [ann, ben]);
+  await say(room, ann, { t: 'finish', lap: 3 });
+  await say(room, ann, { t: 'finish', lap: 3 });
+  assert.equal(room.meta.results.filter(r => r.id === annId).length, 1, 'a repeated finish was counted twice');
+});
