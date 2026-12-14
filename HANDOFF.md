@@ -64,6 +64,18 @@ Live ≈ 212k triangles / 172–208 ms; preview 12 default ≈ 337k / 225–240 
 Top speed on a straight with nitro is **identical (211 km/h) in live and preview** → the owner's complaint "speed never goes above 151 after nitro" is NOT a
 regression I could reproduce (see bugs).
 
+## 5b. Memory check (real Chromium via CDP, headless, Green Valley, 960x540; 2026-12-14) — live v65 vs preview 12 (v77)
+| | live v65 | preview 12 |
+|---|---|---|
+| JS heap after load / after ~30 s race / after 6 track rebuilds | 8.5 / 9.4 / 10.3 MB | 8.7 / 9.8 / 10.2 MB |
+| GPU textures (count) / texture memory estimate (w*h*4*1.33) | 27 / ~72 MB | 40 / ~87 MB |
+| geometries after load / after 6 rebuilds | 83 / 82 | 81 / 81 |
+Findings: no leak (6 rebuilds via the Rain/Clear weather buttons: textures 40→40, geometries 81→81, heap flat); preview 12 costs ~+15 MB texture memory (people atlas 1536x1024,
+particle atlases, HDRI + PMREM, tree textures); the big consumers were already the road/grass PBR photo textures. Rough GPU estimate 100–120 MB total (unmeasured on a real
+phone). `?trees=max` memory was NOT measured (software renderer too slow at 2.4M triangles; estimate: +~6 MB of tree textures, the cost there is frame time, not memory).
+Cheap further saving if wanted: halve the crowd atlas (assets/people/atlas.png 1536x1024 → 768x512, ≈ -6 MB). The existing test "rebuilding the track … does not leak GPU memory" covers the leak check.
+Probe used: `preview-src/blender/` has fps/triangle probes; the memory probe is the CDP `Performance.getMetrics` + `renderer.info.memory` pattern described here.
+
 ## 6. NOT done yet (owner asked, or planned)
 1. Collision animation ("looks weird") — untouched. 2. Engine sound upgrade: needs real loops; the muted.io CC0 pack (68 field recordings, no labels anywhere) is
 analysed but **my labels are guesses** (38 of 68 "unclear"); owner must listen at `/preview-sounds/`. Nothing from it is in the game. 3. Roadside poles/signs, replay,
