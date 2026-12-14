@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Sculta Racer</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0b1020">
@@ -211,6 +211,8 @@
   #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
   #garage .gbox { width: min(640px, 58vw); }
   @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
+  /* phones with curved / rounded screens: keep the HUD and the buttons ~3.5 % of the width away from the left and right edges (and honour the cut-out insets if the browser gives them) */
+  @media (pointer: coarse) { #info { left: max(10px, 3.5vw, env(safe-area-inset-left)); } #speed { right: max(10px, 3.5vw, env(safe-area-inset-right)) !important; } #mini { right: max(8px, 3.2vw, env(safe-area-inset-right)) !important; } #touch { padding-left: max(14px, 3.5vw, env(safe-area-inset-left)); padding-right: max(14px, 3.5vw, env(safe-area-inset-right)); } #hamb { left: max(10px, 3vw, env(safe-area-inset-left)); } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
