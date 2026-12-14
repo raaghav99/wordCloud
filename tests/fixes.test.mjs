@@ -572,3 +572,24 @@ test('weather: rebuilding the track again and again does not leak GPU memory or 
     noErrors(g, assert);
   } finally { await g.close(); }
 });
+
+test('billboards: every sign faces the track (its front, where the text reads correctly, looks at the road) on both tracks', async () => {
+  for (const track of [1, 4]) {
+    const g = await openGame(env, { track });
+    try {
+      const r = await g.ev(sr => {
+        const out = []; const P = sr.track.pts;
+        sr.scene.traverse(o => {
+          if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 16 && o.geometry.parameters.height === 6) {
+            const pos = new sr.camera.position.constructor(), dir = new sr.camera.position.constructor(); o.getWorldPosition(pos); o.getWorldDirection(dir);
+            let best = null, bd = 1e12; for (const p of P) { const d = (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2; if (d < bd) { bd = d; best = p; } }
+            out.push(dir.x * (best.x - pos.x) + dir.z * (best.z - pos.z));
+          }
+        });
+        return out;
+      });
+      assert.ok(r.length >= 6, 'signs found on track ' + track + ': ' + r.length);
+      assert.ok(r.every(v => v > 0), 'every sign faces the road on track ' + track + ': ' + JSON.stringify(r.map(v => +v.toFixed(1))));
+    } finally { await g.close(); }
+  }
+});
