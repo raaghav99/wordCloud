@@ -204,3 +204,20 @@ describe('speedometer dial (rev counter with needle)', () => {
     const t = await g.ev(() => document.getElementById('speed').textContent); assert.match(t, /\d+km\/h/); assert.match(t, /[DM]\d|CVT/);
   });
 });
+
+describe('trees: eight designs and a level of detail', () => {
+  const count = async (gg) => gg.ev(sr => { const by = {}; sr.scene.traverse(o => { if (o.isInstancedMesh && /^(tl_|th_)/.test(o.name)) by[o.name] = (by[o.name] || 0) + o.count; }); const lo = Object.entries(by).filter(([k]) => k.startsWith('tl_')), hi = Object.entries(by).filter(([k]) => k.startsWith('th_')); return { kinds: lo.filter(([, n]) => n > 0).length, lo: lo.reduce((a, [, n]) => a + n, 0), hi: hi.reduce((a, [, n]) => a + n, 0) }; });
+  test('the forest uses all eight designs; trees near the camera swap to the full-detail version, the rest stay light', async () => {
+    await g.reset(); await g.race(); await g.place(200, { speed: 5 }); await new Promise(r => setTimeout(r, 1500)); await g.tick(6);
+    const r = await count(g);
+    assert.ok(r.kinds >= 7, 'designs in use: ' + JSON.stringify(r)); assert.ok(r.hi > 0 && r.hi <= 40, 'a few full-detail trees near the camera: ' + JSON.stringify(r)); assert.ok(r.lo > 300, 'most trees stay light: ' + JSON.stringify(r));
+  });
+  test('?trees=max makes every tree full detail (to compare; heavy)', async () => {
+    const gm = await openGame(env, { track: 1, query: 'trees=max' });
+    try { await gm.race(); await gm.tick(6); await new Promise(r => setTimeout(r, 800)); await gm.tick(6); const r = await count(gm); assert.equal(r.lo, 0, JSON.stringify(r)); assert.ok(r.hi > 300, JSON.stringify(r)); } finally { await gm.close(); }
+  });
+  test('tree files are small: light ones under 70 KB, full ones under 600 KB', async () => {
+    const fs = await import('node:fs');
+    for (const k of 'abcdefgh') { const lo = fs.statSync(new URL(`../assets/valley/trees/tl_${k}.glb`, import.meta.url)).size, hi = fs.statSync(new URL(`../assets/valley/trees/th_${k}.glb`, import.meta.url)).size; assert.ok(lo < 70 * 1024 && hi < 600 * 1024, `${k}: ${lo} / ${hi}`); }
+  });
+});

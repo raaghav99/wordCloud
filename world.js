@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=75';
+import { addSpectators, tickCrowd } from './spectators.js?v=76';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -57,7 +57,13 @@ let hdrBuild = 0;
 // the grass and the detailed trees only exist along the start stretch: they are drawn only while the camera is within ~110 m of them (the instanced meshes are never frustum-culled, so without this they cost triangles all lap long)
 let nearMeshes = [];
 // preview 9+: ALL the forest is made of the natural Quaternius trees (the three light ones below, ~250 triangles each); the detailed nt_* ones stand near the start
-const TREE_LITE = [['tl_a', 12, .34], ['tl_b', 12, .33], ['tl_c', 12, .33]];
+// eight designs from the Quaternius pack: five common (broadleaf) trees and three twisted ones; each has a light tl_ and a full th_ version
+const TREE_LITE = [['tl_a', 12, .176], ['tl_b', 12, .176], ['tl_c', 12, .176], ['tl_d', 12, .176], ['tl_e', 12, .176], ['tl_f', 12, .04], ['tl_g', 12, .04], ['tl_h', 12, .04]];
+// tree level of detail: the LIGHT trees (tl_*, ~200 triangles) make the forest; trees near the camera swap to the FULL-detail versions (th_*, ~1000-1800 triangles,
+// every leaf card kept). ?trees=max makes EVERY tree full detail (to see the difference; heavy).
+const TREE_HI = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(k => ['th_' + k, 12, 0]);
+const TREES_MAX = new URLSearchParams(location.search).get('trees') === 'max';
+let lods = [], lodT = 9;
 const HERO_TREES = true;   // the detailed natural trees near the start (preview 9); false = only the original low-poly trees (preview 8)
 const HDR_MAX = 3;
 let waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
@@ -416,7 +422,7 @@ export function build(idx) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
   const scatter = (count, tries, minD, area, place) => { area = th.area || area; let c = 0; for (let t = 0; t < tries && c < count; t++) { const x = (rnd() - 0.5) * area[0], z = (rnd() - 0.5) * area[1]; if (!far(x, z, minD) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
   if (th.deco === 'forest') {
-    nearMeshes = []; const mine = group, cones = () => {   // the original trees: a brown trunk and a green cone
+    nearMeshes = []; lods = []; lodT = 9; const mine = group, cones = () => {   // the original trees: a brown trunk and a green cone
       const cnt = mobile ? 130 : 260;
       const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.7, 3, 6), new THREE.MeshStandardMaterial({ color: 0x6d4c2f }), cnt);
       const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 8, 7), new THREE.MeshStandardMaterial({ color: 0x2e6b34 }), cnt);
@@ -424,10 +430,10 @@ export function build(idx) {
       trunks.count = leaves.count = c; trunks.castShadow = leaves.castShadow = true; group.add(trunks, leaves);
     };
     if (!th.trees) cones();
-    else loadTrees(HERO_TREES ? th.trees.filter(t => /^(nt_|gr_)/.test(t[0])).concat(TREE_LITE) : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(models => {
+    else loadTrees(HERO_TREES ? th.trees.filter(t => /^(nt_|gr_)/.test(t[0])).concat(TREE_LITE, TREE_HI) : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(models => {
       if (group !== mine) return;   // another track was built meanwhile
       // phones: the natural trees are ~200 triangles each, so there are fewer of them (210 / 150 instead of 380 / 260)
-      const hero = m => m.name.startsWith('nt_') || m.name.startsWith('gr_'), cnt = th.treesNear ? (mobile ? (HERO_TREES ? 210 : 380) : 760) : (mobile ? (HERO_TREES ? 150 : 260) : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
+      const hero = m => /^(nt_|gr_|th_)/.test(m.name), cnt = th.treesNear ? (mobile ? (HERO_TREES ? 210 : 380) : 760) : (mobile ? (HERO_TREES ? 150 : 260) : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
       // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
       const near = (count, minD, maxD, place) => { let c = 0; for (let t = 0; t < count * 10 && c < count; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = minD + (maxD - minD) * Math.pow(rnd(), 1.7), x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 6, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 6; if (!far(x, z, minD) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
       (th.treesNear ? (cb => near(cnt, BARRIER + 8, 95, cb)) : (cb => scatter(cnt, 4000, BARRIER + 8, [900, 700], cb)))((k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && (r > models[i].w || hero(models[i]))) { if (!hero(models[i])) r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
@@ -440,8 +446,9 @@ export function build(idx) {
         for (let t = 0; t < want * 8 && put < want && gi.length; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = rnd() < 0.6 ? HALF_W + 3 + rnd() * Math.max(0.5, BARRIER - HALF_W - 4.2) : BARRIER + 1.4 + Math.pow(rnd(), 1.5) * 14, x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 2, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 2;
           if (!far(x, z, HALF_W + 2.6) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 2) ** 2)) continue;
           for (let c = 0; c < 3 && put < want; c++) { spots[gi[mobile || rnd() < 0.7 ? 0 : gi.length - 1]].push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd(), rnd()]); put++; } } }
+      const lodRec = {};
       models.forEach((m, i) => {
-        const all = spots[i]; if (!all.length) return;
+        const all = spots[i]; if (m.name.startsWith('th_') || !all.length) return;
         // grass is spread over the whole lap, in 160 m cells: one small instanced mesh per cell, drawn only while the camera is near it
         const cells = new Map(); if (m.name.startsWith('gr_')) { for (const sp of all) { const key = Math.floor(sp[0] / 160) + ',' + Math.floor(sp[1] / 160); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); } } else cells.set('all', all);
         [...cells.values()].forEach(list => {
@@ -452,18 +459,23 @@ export function build(idx) {
             m4.compose(V(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), V(sc, sc, sc)); m4.multiply(part.matrix); mesh.setMatrixAt(k, m4);
             mesh.setColorAt(k, col.setScalar(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1)));   // each tree a little lighter / darker
           });
-          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) {   // trees move in the wind (the higher a leaf, the more it moves); grass tufts sway much more and a little faster
-            mt.userData.sway = true; const GK = m.name.startsWith('gr_') ? 9.0 : 1.0;
-            mt.onBeforeCompile = sh => { sh.uniforms.uWind = windU;
-              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
-              { float sc = length(instanceMatrix[0].xyz); float h = max(0.0, (instanceMatrix * vec4(transformed, 1.0)).y); float ph = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07;
-                transformed.x += (sin(uWind * 1.3 * ${GK > 1 ? '1.6' : '1.0'} + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc * ${GK.toFixed(1)}; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc * ${GK.toFixed(1)}; }`); };
-            mt.customProgramCacheKey = () => 'tree-sway' + GK;
-          }
-          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; group.add(mesh); if (/^(gr_|nt_)/.test(m.name)) { let cx = 0, cz = 0; const e = mesh.instanceMatrix.array; for (let k = 0; k < list.length; k++) { cx += e[k * 16 + 12]; cz += e[k * 16 + 14]; } cx /= list.length; cz /= list.length; let r = 0; for (let k = 0; k < list.length; k++) r = Math.max(r, Math.hypot(e[k * 16 + 12] - cx, e[k * 16 + 14] - cz)); nearMeshes.push({ mesh, cx, cz, r: r + 110 }); }   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
+          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) swayMaterial(mt, m.name.startsWith('gr_') ? 9.0 : 1.0);   // trees move in the wind (the higher a leaf, the more it moves); grass tufts sway much more and a little faster
+          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; group.add(mesh); if (m.name.startsWith('tl_')) (lodRec[m.name] ||= { list, loMeshes: [], loParts: m.parts, m }).loMeshes.push(mesh); if (/^(gr_|nt_)/.test(m.name)) { let cx = 0, cz = 0; const e = mesh.instanceMatrix.array; for (let k = 0; k < list.length; k++) { cx += e[k * 16 + 12]; cz += e[k * 16 + 14]; } cx /= list.length; cz /= list.length; let r = 0; for (let k = 0; k < list.length; k++) r = Math.max(r, Math.hypot(e[k * 16 + 12] - cx, e[k * 16 + 14] - cz)); nearMeshes.push({ mesh, cx, cz, r: r + 110 }); }   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
         });
         });
       });
+      // the full-detail tier for every light tree model: hiCap instances at most, filled every 0.2 s with the trees nearest to the camera
+      for (const lo of Object.values(lodRec)) {
+        const hm = models.find(x => x.name === lo.m.name.replace('tl_', 'th_')); if (!hm) continue;
+        const n = lo.list.length, hiCap = TREES_MAX ? n : (mobile ? 8 : 40), rec = { list: lo.list, loMeshes: lo.loMeshes, loParts: lo.loParts, hiParts: hm.parts, hiMeshes: [], hiCap, base: new Float32Array(n * 16), cols: new Float32Array(n) };
+        lo.list.forEach(([x, z, r1, r2], k) => { const sc = lo.m.h / lo.m.sizeY * (0.85 + 0.4 * r1); m4.compose(V(x, -lo.m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), V(sc, sc, sc)); m4.toArray(rec.base, k * 16); rec.cols[k] = 0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1); });
+        hm.parts.forEach(part => {
+          const mesh = new THREE.InstancedMesh(part.geo, part.mat, hiCap); mesh.name = hm.name; mesh.setColorAt(0, col.setScalar(1)); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = !mobile; group.add(mesh); rec.hiMeshes.push(mesh);
+          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) swayMaterial(mt, 1.0);
+        });
+        lods.push(rec);
+      }
+      lodT = 9;
     }).catch(e => { console.error('trees failed', e); if (group === mine) cones(); });
   } else if (th.deco === 'desert') {
     const cnt = mobile ? 70 : 130, cmat = new THREE.MeshStandardMaterial({ color: 0x3f7d3c, roughness: 0.9 });
@@ -497,12 +509,36 @@ export function build(idx) {
   }
 }
 
+function swayMaterial(mt, GK) {
+  mt.userData.sway = true;
+  mt.onBeforeCompile = sh => { sh.uniforms.uWind = windU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    { float sc = length(instanceMatrix[0].xyz); float h = max(0.0, (instanceMatrix * vec4(transformed, 1.0)).y); float ph = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07;
+      transformed.x += (sin(uWind * 1.3 * ${GK > 1 ? '1.6' : '1.0'} + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc * ${GK.toFixed(1)}; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc * ${GK.toFixed(1)}; }`); };
+  mt.customProgramCacheKey = () => 'tree-sway' + GK;
+}
+const _lm = new THREE.Matrix4(), _lm2 = new THREE.Matrix4(), _lc = new THREE.Color();
+function lodUpdate(cam) {
+  const R2 = TREES_MAX ? Infinity : (ctx && ctx.mobile ? 45 * 45 : 75 * 75);
+  for (const L of lods) {
+    let hi = 0, lo = 0;
+    for (let k = 0; k < L.list.length; k++) {
+      const dx = L.list[k][0] - cam.position.x, dz = L.list[k][1] - cam.position.z, useHi = hi < L.hiCap && dx * dx + dz * dz < R2;
+      _lm.fromArray(L.base, k * 16); _lc.setScalar(L.cols[k]);
+      const meshes = useHi ? L.hiMeshes : L.loMeshes, parts = useHi ? L.hiParts : L.loParts, at = useHi ? hi++ : lo++;
+      for (let p = 0; p < meshes.length; p++) { _lm2.multiplyMatrices(_lm, parts[p].matrix); meshes[p].setMatrixAt(at, _lm2); meshes[p].setColorAt(at, _lc); }
+    }
+    for (const m of L.hiMeshes) { m.count = hi; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const m of L.loMeshes) { m.count = lo; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+}
 // call every frame
 export function update(dt, cam, t) {
   if (!sky) return;
   sky.position.copy(cam.position);
   if (cloudGroup) { cloudGroup.position.set(cam.position.x, 0, cam.position.z); cloudGroup.rotation.y += dt * 0.004; }
   waveT += dt; tickCrowd(waveT); windU.value = waveT;
+  if ((lodT += dt) >= 0.2 && lods.length) { lodT = 0; lodUpdate(cam); }
   for (const n of nearMeshes) n.mesh.visible = (cam.position.x - n.cx) ** 2 + (cam.position.z - n.cz) ** 2 < n.r * n.r;
   if (sunSprite) sunSprite.position.copy(cam.position).addScaledVector(sunSprite.userData.dir, 1000);
   if (ringClouds) { ringClouds.rotation.y += dt * (0.016 + 0.007 * Math.sin(waveT * 0.25)); ringClouds.material.map.offset.y = Math.sin(waveT * 0.13) * 0.012; }   // the clouds drift in slow waves (visibly, over a lap)
