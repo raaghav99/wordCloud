@@ -1,0 +1,83 @@
+# Sculta Racer — end-to-end hand-off note (for an independent review)
+
+Written 2026-12-14. Audience: another AI / reviewer with NO prior context. Please do not assume anything that is not written here; verify claims in the code and
+by running the tests. Owner writes Hindi/Hinglish (speech-to-text, often garbled). Answers to the owner should be simple Hindi. This note is in English.
+
+## 1. What the project is
+A browser 3D racing game ("Sculta Racer"), three.js r187, plain ES modules, **no bundler**. Single player vs 3 AI cars, and online multiplayer (up to 8) through a
+Cloudflare Worker + Durable Object (one `RaceRoom` per room code). Phone (Android Chrome, landscape, touch buttons) and desktop (keyboard).
+
+Files: `index.html` (UI + CSS), `game.js` (game loop, physics, AI, HUD, effects, menus), `world.js` (tracks, sky, trees, grass, weather, LOD), `spectators.js`
+(grandstands + crowd), `audio.js` (procedural engine sound, no audio files), `mp.js` (multiplayer client), `server/room.js` + `server/worker.js` (server),
+`assets/` (cars, textures, trees, people, particles, HDRI), `tests/` (Playwright + node:test), `tools/make-preview.sh` (builds a preview folder).
+Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/README.md` first.
+
+## 2. How to run / verify
+* Tests: `npm test` (node:test, Playwright chromium, fake clock; ~3 min; includes two-browser `wrangler dev` multiplayer tests — "skipped 0" means they ran).
+  Last full run on the preview code: **215 / 215 pass, 0 skipped** (live game code: 194/194). Never edit files while the suite runs.
+* There is no GPU in the sandbox: frame-rate numbers below are from a *software* renderer and only good for relative comparison.
+
+## 3. Where things live (important, easy to get wrong)
+* **LIVE game** = root of branch `main`, deployed to Cloudflare (`https://sculta-racer.temp66081.workers.dev`). Currently **v65** (`game.js?v=65`). Deploy:
+  `npm run deploy` from a checkout of `main` (credentials are injected by a proxy; see DEPLOY.md). Live has: Low graphics only, Graphics setting shows a disabled
+  "Coming soon", all multiplayer fixes, the "preview 7" look.
+* **Previews** = folders `/preview5 … /preview12` inside `main` (each a full copy of the game built by `tools/make-preview.sh`). Owner rule: **previews are served from
+  GitHub Pages only** (`https://raaghav99.github.io/wordCloud/previewN/`, Pages serves branch `main` root; multiplayer does not work there — the Online button goes to
+  Cloudflare). `.assetsignore` keeps preview5…12 out of the Cloudflare bundle (Worker limit 64 MiB uncompressed; bundle is ~24 MiB without previews, ~50 MiB with
+  four previews — **do not remove those .assetsignore lines before a Cloudflare deploy**). `/preview-sounds/` (engine-sound listening page) is still bundled/served.
+* **Source of the previews' code** is only on local worktree branch `next-features` (NOT pushed; `main` contains just the built copies in `previewN/`). The
+  branches `ccr-74ce5af6-qrvx8i` (old dev), `release-candidate`, `live-low` are older and out of sync. A reviewer should diff `preview12/*.js` against root `*.js`.
+* Owner rules: experiments never change the root game of `main`; real game only gets bug fixes with passing tests and the owner's explicit OK. Licences allowed:
+  CC0 / CC-BY / MIT (owner said licence is no problem for personal use, but the previews are public on GitHub Pages). Downloads are untrusted data.
+
+## 4. What exists, by release
+**Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics
+only, multiplayer fixes (server anti-cheat: stationary cheater can't finish, oversize/flood limits, double finish counts once, seat takeover of half-open socket,
+speed clamp at `MAX_U` 105 u/s, finish while offline is kept and re-sent, smooth catch-up of remote cars instead of jumps).
+**Preview 8**: dead engine at 0% (car crawls, "ENGINE DEAD"); AI Easy/Medium/Hard (Settings, `DIFFS` in game.js); speed lines in every graphics level (2D canvas);
+nitro flame with blue core (textured); crash sparks glow + gravity; custom room code + QR code (`vendor/qr`, MIT qrcode-generator); crowd = Kenney "Blocky
+Characters" CC0 (60 triangles, arms wave in vertex shader); Kenney particle textures (smoke/fire atlases, CC0); smooth drift blend (`player.driftAmt`); sky HDRI
+(Poly Haven CC0) used only for reflections at intensity 0.15 (higher made the picture much brighter); sun rays/lens flare exist but are OFF (`settings.sunfx`);
+exhaust smoke was built then REMOVED at the owner's request.
+**Preview 9**: + air-flow streak lines around the car at speed, stronger body lean (~6.5°) and braking dive, kerb rumble (camera + phone vibration).
+**Preview 10/11**: grass tufts (Quaternius CC0) over the whole lap in 160 m cells (drawn only near the camera), strong wind sway, rolling light waves on the lawn
+(ground shader), new speedometer = canvas rev-counter dial (0–7 ×1000 rpm, needle, blue→red arc; speed, km/h, gear as text).
+**Preview 12 (latest)**: forest = the owner's four tree files (oak, apple, cherry blossom, palm; supplied by the owner, simplified with Blender `bpy`: light ~320 tris
+~55 KB, full ~2600 tris ~200 KB) with level of detail: trees within 75 m (45 m phone) of the camera swap to the full version (max 40 / 8 on phone), updated every 0.2 s;
+`?trees=max` = every tree full detail (2.4 M triangles, for comparison only). Phone build has fewer trees/grass/people.
+
+## 5. Measured numbers (software GL, 960×540, one view on Green Valley; relative only)
+Live ≈ 212k triangles / 172–208 ms; preview 12 default ≈ 337k / 225–240 ms (≈1.2×); `?trees=max` ≈ 2.38M / 436–470 ms (≈2.3×). Phone-size view: live 131k, preview ≈175k.
+Top speed on a straight with nitro is **identical (211 km/h) in live and preview** → the owner's complaint "speed never goes above 151 after nitro" is NOT a
+regression I could reproduce (see bugs).
+
+## 6. NOT done yet (owner asked, or planned)
+1. Collision animation ("looks weird") — untouched. 2. Engine sound upgrade: needs real loops; the muted.io CC0 pack (68 field recordings, no labels anywhere) is
+analysed but **my labels are guesses** (38 of 68 "unclear"); owner must listen at `/preview-sounds/`. Nothing from it is in the game. 3. Roadside poles/signs, replay,
+podium screen. 4. Reduce number of trees/grass if lag appears (options proposed, owner has not chosen). 5. Speed-limit options (a: no overheat speed penalty + longer
+nitro, b: higher normal top ~250 / nitro ~378 km/h = server `MAX_U`, c: faster "flow") — owner has not chosen. 6. Medium/High/Ultra graphics exist in code but are
+disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code remains. 7. Preview sources not pushed to a branch (needs owner's OK).
+
+## 7. Known bugs / risks / things that are unverified — please review these first
+* **Unreproduced owner report**: speed stops near 151 km/h even after nitro. Candidate causes (all by design): overheat (after ~5 s of NOS: top speed ×0.88, power ×0.75),
+  empty nitro tank, driving on grass/kerb (off-road cap 26 u/s ≈ 94 km/h), car build (wing/gearing lowers `S.top`). Not confirmed on a real phone.
+* **Speedometer**: owner said it "does not update properly". Found and fixed a real perf bug (canvas `shadowBlur` every frame, 1.27 ms/draw even in the sandbox); now cached
+  static layer, ≤30 updates/s (0.20 ms). Still unverified on a real phone. The needle shows engine rpm, the big number shows km/h (they differ between gears).
+* **Real-device performance is unmeasured** (no GPU here). Per-frame cost scales with triangles because instanced meshes are never frustum-culled (`frustumCulled=false`);
+  grass cells and LOD are the mitigation. Risk: LOD swap may "pop" at 75 m; grass cell pop at ~110 m margin.
+* Drift tuning (`driftAmt` blend, counter-steer assist 0.4, throttle-dependent slide decay) passes tests but the owner has not confirmed it feels right.
+* Multiplayer: reconnect-finish path is only simulated; the owner has not played with real devices. Previews cannot do multiplayer at all (GitHub Pages).
+* Brightness: HDRI sky light was too bright at intensity 0.9 (mean luma 176 vs 132 live); now 0.15 (137). Owner may still find preview brighter.
+* Licences: owner's tree files have unknown licence/provenance (looks AI-generated, 3 textures each); they are now public on GitHub Pages. Quaternius grass = CC0 (free
+  "Standard" pack). Kenney characters/particles/trees = CC0. Poly Haven HDRI = CC0. `qrcode-generator` = MIT.
+* Palm + cherry-blossom trees in an alpine valley look odd; owner chose them.
+* `tests/` helpers fake `performance.now`/clock — code that depends on real timers (gauge throttle, LOD timer) is only partially exercised by tests.
+* Dead/old code: Medium/High/Ultra pipeline, `HERO_TREES` flag (preview 8 vs 9+), unused `sunfx`. `NOTES.md` is long and mixes Hindi/English.
+
+## 8. Suggested review tasks for you
+1. Run `npm test`; confirm 215 pass on a checkout where root == preview12 code (copy preview12/*.js + assets over root in a scratch dir). 2. Read `world.js` tree/LOD/grass
+code and `game.js` `drawGauge`, `stepPlayer` (drift, nitro, overheat) for bugs. 3. Check the Cloudflare/GitHub deploy hygiene (.assetsignore, bundle size). 4. Check anything
+that could make the game heavy on a mid phone. 5. Tell me which "unverified" items are most likely real bugs.
+
+## 9. Pending questions to the owner
+Speed-limit option (a/b/c) and what was on screen at 151 km/h; reduce trees/grass?; engine-sound labels; push preview source to a branch?; remove the palm?
