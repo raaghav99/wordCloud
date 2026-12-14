@@ -225,3 +225,30 @@ test('SEC-3 server: a finish sent after reconnecting counts once, and the race s
   await say(room, ann, { t: 'finish', lap: 3 });
   assert.equal(room.meta.results.filter(r => r.id === annId).length, 1, 'a repeated finish was counted twice');
 });
+
+test('MP-17 server: a player coming back with the key takes over a half-open old socket (keeps seat, colour and place in the race)', async () => {
+  const { room, ann, ben, annId, benId } = await race();
+  const key = ben.out.find(m => m.t === 'welcome').key, slot = ben.out.find(m => m.t === 'welcome').slot;
+  await pass(3000);
+  // Ben's phone slept: the server still thinks the old socket is connected. He reconnects on a new socket.
+  const ben2 = new Client(); room.ctx.acceptWebSocket(ben2); ben2.serializeAttachment({});
+  await say(room, ben2, { t: 'join', name: 'Ben', paint: 1, resume: { id: benId, key } });
+  const w = ben2.out.find(m => m.t === 'welcome');
+  assert.ok(w, 'no welcome for the returning player');
+  assert.equal(w.id, benId, 'he got a NEW player id instead of his own seat back');
+  assert.equal(w.slot, slot, 'he got another grid slot');
+  assert.ok(w.resumed && w.race, 'the room did not treat it as a resume of the running race: ' + JSON.stringify(w));
+  assert.ok(ben.closed, 'the old socket was not closed');
+  assert.equal(room.people().filter(x => x.p.id === benId).length, 1, 'the seat exists twice');
+  assert.ok(ann.out.every(m => m.t !== 'left' || m.id !== benId), 'Ann was told Ben left although he is back');
+});
+
+test('MP-18 server: a car reported faster than any car can go is kept (speed clamped), not dropped', async () => {
+  const { room, ann, ben, annId } = await race();
+  await pass(3000);
+  const before = relayed(ben, annId);
+  await say(room, ann, { t: 'state', x: 10, z: 0, h: 0, vf: 130, st: 0, pg: 4, lap: 0, n: 0 });
+  assert.equal(relayed(ben, annId), before + 1, 'the report was dropped');
+  const last = ben.out.filter(m => m.t === 's').at(-1).s[0];
+  assert.ok(Math.abs(last[4]) <= 105, 'the speed was relayed as ' + last[4]);
+});

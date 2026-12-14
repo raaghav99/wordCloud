@@ -108,9 +108,13 @@ export class RaceRoom extends DurableObject {
   async join(ws, me, m) {
     const M = this.meta;
     if (me.id) return;
-    const ppl = this.people(), live = new Set(ppl.map(x => x.p.id));
-    // reconnect: the same seat (id, slot, colour) if the key matches and that player is not connected any more
+    // reconnect: the same seat (id, slot, colour) if the key matches. The old socket may still look connected (a half-open
+    // connection after the phone slept): the player coming back with the key takes the seat over and the old socket is closed.
     const rs = m.resume && typeof m.resume === 'object' ? m.resume : null, seat = rs && M.seats[rs.id];
+    if (seat && typeof rs.key === 'string' && rs.key === seat.key) {
+      for (const x of this.people()) if (x.p.id === rs.id && x.ws !== ws) { x.ws.serializeAttachment({}); try { x.ws.close(4001, 'replaced'); } catch { /* already closed */ } }
+    }
+    const ppl = this.people(), live = new Set(ppl.map(x => x.p.id));
     let p = null;
     if (seat && typeof rs.key === 'string' && rs.key === seat.key && !live.has(rs.id)) {
       p = { id: rs.id, key: seat.key, name: seat.name, paint: this.freePaint(seat.paint, rs.id), look: seat.look | 0, slot: seat.slot };
@@ -149,7 +153,8 @@ export class RaceRoom extends DurableObject {
     const s = [m.x, m.z, m.h, m.vf, m.st, m.pg, m.lap].map(num);
     if (s.some(v => v === null)) return;
     const [x, z, , vf, , pg, lap] = s, now = Date.now();
-    if (Math.abs(x) > 1e4 || Math.abs(z) > 1e4 || Math.abs(vf) > MAX_U || lap < 0 || lap > LAPS + 1) return;
+    if (Math.abs(x) > 1e4 || Math.abs(z) > 1e4 || Math.abs(vf) > MAX_U * 2 || lap < 0 || lap > LAPS + 1) return;   // absurd
+    s[3] = Math.max(-MAX_U, Math.min(MAX_U, vf));   // a slightly too fast speed (lag, a boost peak) is clamped, not dropped: a dropped report makes the car stutter for the others
     let run = this.runs.get(me.id);
     if (!run) { run = { pg, pg0: pg, moved: 0, t: now, x: null, z: null }; this.runs.set(me.id, run); }   // the room restarted mid-race: start from here
     const dt = Math.max(0, now - Math.max(run.t, M.startAt)) / 1000;

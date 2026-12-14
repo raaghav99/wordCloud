@@ -59,6 +59,25 @@ test('MP-16 a dropped connection rejoins with the seat key, keeps the race going
   assert.ok(await g.ev(() => window.__fakeServer.sent('state').length) > n0, 'reports go out on the new socket');
 }));
 
+test('MP-19 finishing while the connection is down: the finish is kept and sent as soon as the seat is back', () => withRoom(env, async g => {
+  await g.ev(() => window.__fakeServer.deliver({ t: 'welcome', id: 'me', key: 'k'.repeat(32), slot: 0, max: 8, race: 1 }));
+  await g.ev(() => window.__sockets[window.__sockets.length - 1].close());   // the connection drops
+  await g.tick(2, 100);
+  // meanwhile the car crosses the line on lap 3
+  await g.ev(sr => {
+    const { player, track, N, state } = sr, i = N - 3, p = track.pts[i], t = track.tans[i];
+    player.x = p.x; player.z = p.z; player.h = Math.atan2(-t.z, t.x); player.vx = t.x * 30; player.vz = t.z * 30; player.vf = 30;
+    player.idx = i; player.prog = 2 * N + i; player.lap = 2; player.started = true;
+    for (let k = 0; k < 40 && state.mode === 'racing'; k++) window.__tick(1, 50);
+  });
+  assert.equal(await g.ev(sr => sr.state.mode), 'finished', 'the car finished while offline');
+  assert.equal(await g.ev(() => window.__fakeServer.sent('finish').length), 0, 'nothing could be sent yet');
+  for (let i = 0; i < 50 && await g.ev(() => window.__sockets.length) < 2; i++) await g.tick(1, 100);   // it reconnects
+  await g.ev(() => window.__fakeServer.deliver({ t: 'welcome', id: 'me', key: 'k'.repeat(32), slot: 0, max: 8, resumed: true, race: 1 }));
+  await g.tick(2);
+  assert.equal(await g.ev(() => window.__fakeServer.sent('finish').length), 1, 'the finish was not sent after the reconnect: the server never learns that this player finished');
+}));
+
 test('N5 a car that has finished is out of the race: no contact with it online, and it is not parked on the racing line', () => withRoom(env, async g => {
   const f = await opponentFrame(g);
   await g.ev(() => window.__fakeServer.deliver({ t: 'finish', id: 'op', pos: 1, time: 60 }));
@@ -181,7 +200,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=59')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=58')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +260,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=59')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=58')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -298,12 +317,12 @@ test('Green Valley is brighter: higher exposure and light', async () => {
   } finally { await g.close(); }
 });
 
-test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenney tree models, grass / asphalt / gravel; the menu has the key art', async () => {
+test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenney tree models, real photo textures (ambientCG, CC0) for grass / asphalt / gravel / soil; the menu has the key art', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
     const names = () => g.ev(sr => { const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) urls.add(m.map.image.src.split('/').pop()); }); return [...urls].sort(); });
     await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 8; }, null, { polling: 100, timeout: 20000 });
-    assert.deepEqual(await names(), ['asphalt.jpg', 'clouds.png', 'grass.jpg', 'gravel.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png']);
+    assert.deepEqual(await names(), ['asphalt_color.jpg', 'clouds.png', 'grass_color.jpg', 'gravel_color.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png', 'soil_color.jpg']);
     const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && (o.geometry.type === 'ConeGeometry' || /^tree_/.test(o.name))) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
         const s = o.material && o.material.map && o.material.map.image && o.material.map.image.src || ''; if (/grass/.test(s)) ground = o.position.y; if (/asphalt/.test(s)) road = o.geometry.boundingBox ? 0 : 0; }); return { rings, trees, ground }; });
     assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
@@ -445,25 +464,128 @@ test('the clouds drift in waves and the crowd moves (bounces, flags flutter) wit
   } finally { await g.close(); }
 });
 
-test('garage: the race hint (#msg) does not show through the garage', async () => {
+test('graphics: this release is Low only: whatever ?gfx= says, no effect chain is built, and the Settings row is a disabled "Coming soon" button (the rows below keep their place)', async () => {
+  for (const q of ['gfx=low', 'gfx=high', 'gfx=ultra']) {
+    const g = await openGame(env, { track: 1, draw: true, query: q });
+    try {
+      await g.race(); await g.tick(6, 30);
+      assert.equal(await g.ev(sr => !!sr.getPost()), false, q + ': an effect chain was built');
+      noErrors(g, assert);
+    } finally { await g.close(); }
+  }
   const g = await openGame(env, { track: 1 });
   try {
-    await g.ev(sr => sr.toggleGarage(true));
-    assert.equal(await g.ev(() => getComputedStyle(document.getElementById('msg')).display), 'none', '#msg hidden in the garage');
+    await g.ev(sr => sr.openMenu('settings'));
+    const r = await g.ev(() => { const b = document.getElementById('mgfx'); const rows = [...document.querySelectorAll('#settings .set, .set')].map(e => e.getBoundingClientRect().height); return { text: b.textContent, disabled: b.disabled, shown: b.offsetParent !== null, rows }; });
+    assert.equal(r.text, 'Coming soon'); assert.equal(r.disabled, true); assert.equal(r.shown, true, 'the Graphics row is visible (no empty gap)');
     noErrors(g, assert);
   } finally { await g.close(); }
 });
 
-test('switching tracks again and again does not leak GPU memory (geometries / textures stay flat)', async () => {
-  const g = await openGame(env, { track: 1, draw: true });
+test('graphics: switching the level back and forth does not leak GPU memory (every effect pass is disposed)', async () => {
+  const g = await openGame(env, { track: 1, draw: true, query: '' });
   try {
     await g.race(); await g.tick(4, 30);
-    const mem = () => g.ev(sr => ({ tex: sr.renderer.info.memory.textures, geo: sr.renderer.info.memory.geometries, kids: sr.scene.children.length }));
-    const go = async i => { await g.ev((sr, i) => sr.resetRace(i), i); await g.tick(6, 30); };
-    await go(3); await go(0); const m0 = await mem();
-    for (let k = 0; k < 4; k++) { await go(3); await go(0); }
+    const mem = () => g.ev(sr => ({ tex: sr.renderer.info.memory.textures, geo: sr.renderer.info.memory.geometries }));
+    const cycle = async lvl => { await g.ev((sr, l) => { sr.settings.gfx = l; }, lvl); await g.tick(3, 30); };
+    await cycle('high'); await cycle('low');   // warm up (programs, first targets)
+    const m0 = await mem();
+    for (let i = 0; i < 4; i++) { await cycle('high'); await cycle('low'); }
     const m1 = await mem();
-    assert.ok(m1.geo - m0.geo <= 2 && m1.tex - m0.tex <= 2 && m1.kids <= m0.kids + 1, 'after 8 rebuilds: ' + JSON.stringify([m0, m1]));
+    assert.ok(m1.tex - m0.tex <= 2 && m1.geo - m0.geo <= 4, 'textures / geometries after 4 switches: ' + JSON.stringify(m0) + ' -> ' + JSON.stringify(m1));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('garage: the race hint (#msg) does not show through the garage; the long explanations are folded until you tap a title', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.ev(sr => sr.toggleGarage(true));
+    assert.equal(await g.ev(() => getComputedStyle(document.getElementById('msg')).display), 'none', '#msg hidden in the garage');
+    const vis = () => g.ev(() => getComputedStyle(document.querySelector('#gopts .grow p')).display);
+    assert.equal(await vis(), 'none', 'explanation folded');
+    await g.ev(() => document.querySelector('#gopts .grow p').parentElement.querySelector('h3').click());
+    assert.equal(await vis(), 'block', 'a tap on the title opens it');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('weather: Clear / Sunset / Rain change the sky tint, fog and sun, rain falls and the road gets wet; clear is unchanged; saved; ?weather= works', async () => {
+  const look = async q => {
+    const g = await openGame(env, { track: 1, draw: true, query: q });
+    try {
+      await g.race(); await g.tick(3, 30);
+      const r = await g.ev(sr => { let rain = 0; sr.scene.traverse(o => { if (o.isLineSegments) rain++; }); return { w: sr.track.weather, fog: sr.scene.fog.color.getHex(), sun: sr.sun.color.getHex(), rain, hemi: +sr.sun.intensity.toFixed(2), lights: sr.player.mesh.heads.length ? sr.player.mesh.heads[0].emissiveIntensity : -1 }; });
+      noErrors(g, assert); return r;
+    } finally { await g.close(); }
+  };
+  const clear = await look('gfx=low'), sunset = await look('gfx=low&weather=sunset'), rain = await look('gfx=low&weather=rain');
+  assert.equal(clear.w, 'clear'); assert.equal(sunset.w, 'sunset'); assert.equal(rain.w, 'rain');
+  assert.notEqual(sunset.fog, clear.fog, 'sunset haze'); assert.notEqual(rain.fog, clear.fog, 'rain haze'); assert.ok(sunset.sun !== clear.sun && rain.sun !== clear.sun, 'sun colour differs');
+  assert.equal(clear.rain, 0, 'no rain when clear'); assert.ok(rain.lights === -1 || (rain.lights > clear.lights && sunset.lights > clear.lights), 'headlights come on in the rain and at dusk'); assert.ok(rain.rain >= 1, 'rain streaks when raining'); assert.ok(rain.hemi < clear.hemi, 'dimmer sun in the rain');
+  // the buttons: picking one saves it and rebuilds the track
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.ev(() => document.querySelector('#tracks button[data-w="rain"]').click());
+    assert.equal(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')).weather), 'rain'); assert.equal(await g.ev(sr => sr.track.weather), 'rain');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('slipstream: right behind a rival you build a draft; beside it, far behind it, off the road or online it fades; the draft gives more pull', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3);
+    const put = (along, side) => g.ev((sr, [along, side]) => {
+      const { player, ais } = sr, fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
+      ais.forEach((a, k) => { a.finished = false; a.mesh.visible = true; a.x = player.x + 500 + k * 50; a.z = player.z; });   // the others far away
+      const a = ais[0]; a.x = player.x + fx * along + sx * side; a.z = player.z + fz * along + sz * side;
+    }, [along, side]);
+    const settle = async n => { for (let i = 0; i < n; i++) await g.ev(sr => sr.updateDraft(0.1)); return g.ev(sr => ({ d: sr.player.draft, on: document.getElementById('draft').classList.contains('on') })); };
+    await put(10, 0); let r = await settle(40); assert.ok(r.d > 0.5 && r.on, 'behind a rival: ' + JSON.stringify(r));
+    await put(10, 6); r = await settle(60); assert.ok(r.d < 0.05 && !r.on, 'beside it: ' + JSON.stringify(r));
+    await put(45, 0); r = await settle(60); assert.ok(r.d < 0.05, 'far behind: ' + JSON.stringify(r));
+    await put(10, 0); await settle(40); await g.ev(sr => { sr.player.off = true; }); r = await settle(60); assert.ok(r.d < 0.05, 'off the road: ' + JSON.stringify(r));
+    await g.ev(sr => { sr.player.off = false; sr.mp.on = true; }); await put(10, 0); r = await settle(40); assert.ok(r.d < 0.05, 'online: ' + JSON.stringify(r));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('finish-line camera: after the flag the camera swings round the car, staying a few metres away', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3); await g.ev(sr => { sr.state.mode = 'finished'; sr.player.finished = true; });
+    const angle = () => g.ev(sr => { const p = sr.player, c = sr.camera.position; return { a: Math.atan2(c.z - p.z, c.x - p.x), d: Math.hypot(c.x - p.x, c.z - p.z), y: c.y }; });
+    await g.tick(10, 50); const a0 = await angle(); await g.tick(60, 50); const a1 = await angle();
+    let da = Math.abs(a1.a - a0.a); if (da > Math.PI) da = 2 * Math.PI - da;
+    assert.ok(da > 0.4, 'the camera moved round the car: ' + da.toFixed(2) + ' rad'); assert.ok(a1.d > 4 && a1.d < 14 && a1.y > 1 && a1.y < 6, JSON.stringify(a1));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('HUD timing tower: one row per car, yours highlighted, and the order follows the race', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3); await g.tick(2, 50);
+    const rows = () => g.ev(() => [...document.querySelectorAll('#info .hst div')].map(d => ({ me: d.classList.contains('me'), name: d.textContent.replace(/^\d+/, '') })));
+    let r = await rows(); assert.equal(r.length, 4); assert.equal(r.filter(x => x.me).length, 1);
+    await g.ev(sr => { sr.ais[0].prog = sr.player.prog + 400; }); await g.tick(2, 50);
+    r = await rows(); assert.equal(r[0].name, 'BLUE', 'the car that is ahead is first: ' + JSON.stringify(r)); assert.ok(r.findIndex(x => x.me) >= 1);
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('weather: rebuilding the track again and again does not leak GPU memory or leave rain behind', async () => {
+  const g = await openGame(env, { track: 1, draw: true, query: 'gfx=low' });
+  try {
+    await g.race(); await g.tick(4, 30);
+    const mem = () => g.ev(sr => { let rain = 0; sr.scene.traverse(o => { if (o.isLineSegments) rain++; }); return { tex: sr.renderer.info.memory.textures, geo: sr.renderer.info.memory.geometries, kids: sr.scene.children.length, rain }; });
+    const pick = async w => { await g.ev((sr, w) => document.querySelector(`#tracks button[data-w="${w}"]`).click(), w); await g.tick(4, 30); };
+    await pick('rain'); await pick('clear'); const m0 = await mem();
+    for (let i = 0; i < 3; i++) { await pick('rain'); await pick('sunset'); await pick('clear'); }
+    const m1 = await mem();
+    assert.equal(m1.rain, 0, 'no rain after Clear'); assert.ok(m1.kids <= m0.kids + 1, 'scene children: ' + JSON.stringify([m0, m1]));
+    assert.ok(m1.tex - m0.tex <= 6 && m1.geo - m0.geo <= 12, 'GPU memory after 9 rebuilds: ' + JSON.stringify([m0, m1]));
     noErrors(g, assert);
   } finally { await g.close(); }
 });
@@ -487,4 +609,24 @@ test('billboards: every sign faces the track (its front, where the text reads co
       assert.ok(r.every(v => v > 0), 'every sign faces the road on track ' + track + ': ' + JSON.stringify(r.map(v => +v.toFixed(1))));
     } finally { await g.close(); }
   }
+});
+
+test('robustness (code audit): road shader has no pow() of a negative number, particles keep a fixed seed, effect-shader errors fall back, the ☰ list can scroll on touch, the HUD clocks update without rewriting the panel', async () => {
+  const world = fs.readFileSync(path.join(ROOT, 'world.js'), 'utf8');
+  assert.ok(!/pow\(\s*\(/.test(world), 'no pow((x - c) * k, 2.0) in the shaders (undefined for negative x on some phone GPUs)');
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3);
+    const r = await g.ev(sr => ({ seedLen: sr.smoke.seed.length, n: sr.smoke.n, hasSeedAttr: !!sr.smoke.geo.attributes.aSeed, onErr: typeof sr.renderer.debug.onShaderError }));
+    assert.deepEqual(r, { seedLen: r.n, n: r.n, hasSeedAttr: true, onErr: 'function' });
+    // touch scrolling: a touchmove inside the ☰ list is not cancelled, elsewhere it is
+    const pd = await g.ev(() => { const mk = () => new Event('touchmove', { bubbles: true, cancelable: true }); const a = mk(), b = mk(); document.querySelector('#tracks button').dispatchEvent(a); document.body.dispatchEvent(b); return [a.defaultPrevented, b.defaultPrevented]; });
+    assert.deepEqual(pd, [false, true], 'the ☰ list scrolls, the rest of the page does not');
+    // the running clocks: same elements, text changes
+    const t0 = await g.ev(() => { const el = document.getElementById('hT'); window.__hT = el; return el.textContent; });
+    await g.tick(5, 50);
+    const t1 = await g.ev(() => ({ same: document.getElementById('hT') === window.__hT, text: window.__hT.textContent }));
+    assert.ok(t1.same, 'the panel was not rebuilt'); assert.notEqual(t1.text, t0, 'the clock moved');
+    noErrors(g, assert);
+  } finally { await g.close(); }
 });

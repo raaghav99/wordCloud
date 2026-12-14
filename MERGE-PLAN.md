@@ -34,3 +34,11 @@ For each step: copy the code from the dev branch (`git diff 8aeb958 ccr-74ce5af6
 * Ultra renders at the full device pixel ratio with 8x MSAA: a phone will get hot and lag. That is why Auto must not pick Ultra on phones.
 * The sound change and the phone frame rate could not be judged in this cloud session (no speakers / no phone): please test on your phone.
 * Cloudflare refuses a deploy if the gzipped source map is over 15 MiB: `wrangler.deploy.jsonc` has `upload_source_maps: false`; a preview with new assets adds about 7 MB to the bundle.
+
+## Measured cost (software renderer, one frame incl. the shadow pass)
+| Scene | Draw calls | Triangles |
+|---|---|---|
+| Green Valley, phone, Medium | ~206 | ~356 k |
+| Eifel Ring, phone, Medium | ~126 | ~254 k |
+| Eifel Ring, computer, High | ~247 | ~737 k |
+The release candidate lets trees cast shadows only on computers (a second pass over all trees is heavy on a phone). If a phone still stutters: set Graphics to Low in Settings, or lower `th.treesNear` counts in world.js.
