@@ -41,9 +41,10 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
 | **11** | 10 + new speedometer dial + grass over the whole lap with wind (v75: cheaper dial, lighter phone build) | v75 |
 | **12** | 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
 | **13** | 12 + frame-rate work, same picture: forest + grass cells are frustum-culled (Green Valley PC 337k → 216k triangles, phone 147k → 112k), idle particle pools skipped, minimap outline cached, speed lines from one pre-drawn streak, sky HDRI 512×256 (375 KB, was 1.4 MB) read once per visit, LOD slots go to the nearest trees | v78 |
-| **14** | **latest**: 13 + race feel (HTML overlay only, no GPU cost): F1-style 5 start lights, lap banner (lap time, green/red split vs your best, NEW BEST LAP), position pop-up (▲/▼, after the place holds 0.4 s), garage warning when a short Final drive caps top speed (the "stuck at ~150 km/h" case), Settings → Vibration on/off | v79 |
-Source of the newest preview and its tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched; `PREVIEW=previewN` picks another folder). Checks of the newest previews: `preview-src/tests/perf13.test.mjs` (13), `feel14.test.mjs` (14).
-Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–14 and `preview-src` are in `.assetsignore`.
+| **14** | 13 + race feel (HTML overlay only, no GPU cost): F1-style 5 start lights, lap banner (lap time, green/red split vs your best, NEW BEST LAP), position pop-up (▲/▼, after the place holds 0.4 s), garage warning when a short Final drive caps top speed (the "stuck at ~150 km/h" case), Settings → Vibration on/off | v79 |
+| **15** | **latest**: 14 + light car body for rivals > 65 m from the camera (back to full under 55 m): vertex-coloured, ~4k instead of ~28k triangles, same paint/livery shader on the vertex colours; dents, repairs and clean-up always switch back to the car's own body first (the light one is shared). Example view with two far rivals: 312k → 265k triangles. Tools in `preview-src/tools/` | v80 |
+Source of the newest preview and its tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched; `PREVIEW=previewN` picks another folder). Checks of the newest previews: `preview-src/tests/perf13.test.mjs` (13), `feel14.test.mjs` (14), `lod15.test.mjs` (15).
+Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–15 and `preview-src` are in `.assetsignore`.
 
 ## 4. What exists, by release
 **Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics
@@ -86,8 +87,7 @@ nitro, b: higher normal top ~250 / nitro ~378 km/h = server `MAX_U`, c: faster "
 disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code remains. 7. (done) Preview 12 source + tests are now in `main/preview-src`; the git history branch `next-features` is still local only.
 
 ## 6b. Frame-rate work still open (measured on preview 13, Green Valley, one view)
-* **Car bodies are now the biggest cost**: ~28k triangles each, 4 cars = ~112k (≈ 75% of the phone scene after the culling of preview 13). A light body for rivals
-  further than ~60 m needs a decimated car model; the dent system edits the `body` geometry in place, so the swap must keep dents (or skip dents on far cars).
+* (done in preview 15) Car bodies were the biggest cost (~28k triangles each); far rivals now use a ~4k light body.
 * Phone: `antialias: true` at pixel ratio up to 2 is expensive; turning MSAA off on phones (or capping the ratio at 1.5) is the next big lever, but changes the look: owner to decide.
 * Smoke overdraw while drifting (big soft particles), and the full-screen nitro glow (`#fx`, inset box-shadow) on phones.
 * "Speed stops near 151 km/h": with the Final drive slider at the far "short" end, 6th gear's redline is ~149 km/h and torque is 0 at the redline, so nitro cannot pass it.
