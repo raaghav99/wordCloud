@@ -1,8 +1,8 @@
 // Dogfight server: static files (bundled) + one Durable Object per multiplayer room at /room/<CODE> (WebSocket).
-import { FILES } from './static.gen.js';
+import { FILES, PREVIEW } from './static.gen.js';
 export { DogfightRoom } from './room.js';
 
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', json: 'application/json', png: 'image/png', glb: 'model/gltf-binary', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 const CODE_RE = /^[A-Za-z0-9]{3,12}$/;
 const cache = new Map();
 const body = p => { if (!cache.has(p)) { const [k, d] = FILES[p]; cache.set(p, k === 'b64' ? Uint8Array.from(atob(d), c => c.charCodeAt(0)) : d); } return cache.get(p); };
@@ -21,6 +21,6 @@ export default {
     if (p.endsWith('/')) p += 'index.html';
     if (!FILES[p]) return new Response('Not found', { status: 404 });
     const ext = p.split('.').pop();
-    return new Response(request.method === 'HEAD' ? null : body(p), { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': ext === 'html' ? 'no-cache' : 'public, max-age=300' } });
+    return new Response(request.method === 'HEAD' ? null : body(p), { headers: { 'content-type': TYPES[ext] || 'application/octet-stream', 'cache-control': ext === 'html' || PREVIEW ? 'no-cache' : 'public, max-age=300', ...(PREVIEW ? { 'x-robots-tag': 'noindex' } : {}) } });
   },
 };

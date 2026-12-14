@@ -1,0 +1,25 @@
+# Dogfight: work loop (owner: "recursively: brainstorm → build → test → improve quality")
+
+Rules (from the owner)
+- New work goes to the PREVIEW Worker first: `./deploy-preview.sh` → https://depth-dogfight-preview.temp66081.workers.dev (red PREVIEW badge, noindex).
+- The LIVE Worker (`./deploy-live.sh`, https://depth-dogfight.temp66081.workers.dev, linked from the Depth Arcade hub) is updated only when the owner says "launch".
+- Free assets only (CC0 / CC-BY / MIT): OpenGameArt, Quaternius, Poly Haven, Freesound (CC0). Convert .blend with `pip install bpy` in a venv (works here). Record every asset in `public/CREDITS.txt`.
+- Match Sculta's visual quality. Test every step in headless Chromium (swiftshader: no GPU, so judge relative speed only). No secrets in chat.
+
+Done
+- v1 live: AI practice, online rooms (relay DO), homing missiles, day/sunset/night + moon/stars, aerobatics (double-tap), gamepad, touch.
+- preview: real CC0 jet models (Phantom-type + MiG-15) replacing the procedural jet.
+
+Ideas / backlog (pick the next unchecked, build, test, deploy to preview, tick it)
+- [ ] Engine / gun / missile / explosion sounds from real CC0 samples (OpenGameArt/Freesound) instead of the WebAudio synth
+- [ ] Paint the jets: textures/decals per team (the GLBs are untextured grey); separate canopy material
+- [ ] Wingtip vapour trails at high G; afterburner cone; damage smoke + fire from the engine; debris on death
+- [ ] Better terrain look: Sculta's PBR textures (ambientCG CC0), snow line, more trees LOD, water foam
+- [ ] Game modes: deathmatch (done), team deathmatch, "first to N kills" end screen + rematch
+- [ ] Flares / chaff against missiles; missile warning tone; lock-on beep
+- [ ] AI levels (Easy/Normal/Hard are only a response scale now); AI wingmen; difficulty tuning
+- [ ] Controls: touch flick detection tuning, gyro option, sensitivity setting, invert saved in localStorage
+- [ ] Online: server-side hit validation (anti-cheat), room list/invite QR (reuse Sculta's qrcode-generator), reconnect
+- [ ] Performance: instanced trees LOD, particle cap on phones, resolution scale setting
+- [ ] Tests: Playwright smoke test for menu → practice → fire → missile → maneuvers (like Sculta's tests/)
+- [ ] Then: Brawl Arena (game 3), Carrom 3D, Road Rash-style bikes, Mutant Tactics

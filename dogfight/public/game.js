@@ -2,6 +2,7 @@
 // Everything is simulated on the client; the room only relays state. Plain ES modules, no build step for the browser.
 import * as THREE from 'three';
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -190,8 +191,16 @@ const wingGeo = (() => {
 })();
 const finGeo = new THREE.BoxGeometry(0.18, 3.4, 3.2);
 const canopyGeo = new THREE.SphereGeometry(1, 16, 10);
-function makePlane(color) {
+function makePlane(color, jetIdx = 0) {
   const g = new THREE.Group();
+  if (JETS.length) {
+    const J = JETS[jetIdx % JETS.length], m = J.wrap.clone(true);
+    const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.4, flatShading: false });
+    m.traverse(o => { if (o.isMesh) { o.material = mat; } });
+    g.add(m);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(0, 0, J.tail); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
+    return g;
+  }
   const body = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.38 }), dark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.45), metalness: 0.5, roughness: 0.5 });
   g.add(new THREE.Mesh(fusGeo, body));
   const w = new THREE.Mesh(wingGeo, dark); w.position.y = -0.2; g.add(w);
@@ -201,6 +210,23 @@ function makePlane(color) {
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(0, 0, 8.6); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
   return g;
 }
+// real jet models (CC0, see CREDITS.txt): normalised to ~16 m, nose toward -z; a procedural jet is the fallback
+const JETS = [];
+const jetsReady = (async () => {
+  const L = new GLTFLoader();
+  for (const [file, len] of [['jet-phantom.glb', 17], ['jet-mig.glb', 14]]) {
+    try {
+      const g = await L.loadAsync('/models/' + file), root = g.scene;
+      const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+      let top = null; root.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position, mw = o.matrixWorld; o.updateWorldMatrix(true, false); for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (!top || v.y > top.y) top = v; } } });
+      const wrap = new THREE.Group(); root.position.sub(c); wrap.add(root);
+      if (top) wrap.rotation.y = -Math.atan2(top.x - c.x, top.z - c.z);   // the tall tail fin is on the fuselage axis, behind the centre: turn it to +z (nose at -z)
+      wrap.updateMatrixWorld(true); const zl = new THREE.Box3().setFromObject(wrap).getSize(new THREE.Vector3()).z;
+      wrap.scale.setScalar(len / zl); wrap.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(wrap); JETS.push({ wrap, tail: bb.max.z + 0.8, name: file });
+    } catch (e) { console.warn('jet model failed', file, e); }
+  }
+})();
 const nameTags = new Map();
 
 // ───────────────────────── bullets
@@ -241,7 +267,7 @@ function newPlane(id, name, colorIdx, opts = {}) {
   const p = {
     id, name, color: colorIdx, isBot: !!opts.bot, isRemote: !!opts.remote, skill: opts.skill || 0.7,
     pos: new THREE.Vector3(), q: new THREE.Quaternion(), speed: T.CRUISE, hp: T.HP, boost: 100, alive: false, respawnAt: 0, invuln: 0, fireCd: 0, lastHit: 0,
-    inp: { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }, missiles: T.MISSILES, mReload: 0, mCd: 0, mv: null, mvCd: 0, lock: null, lockT: 0, mesh: makePlane(TEAM[colorIdx % TEAM.length]), tgt: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, tTrail: 0, burst: 0, rest: 0, aiT: 0, steer: { p: 0, r: 0, y: 0 },
+    inp: { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }, missiles: T.MISSILES, mReload: 0, mCd: 0, mv: null, mvCd: 0, lock: null, lockT: 0, mesh: makePlane(TEAM[colorIdx % TEAM.length], opts.jet ?? (colorIdx + 1) % 2), tgt: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, tTrail: 0, burst: 0, rest: 0, aiT: 0, steer: { p: 0, r: 0, y: 0 },
   };
   p.mesh.visible = false; scene.add(p.mesh); G.planes.push(p); scoreOf(id).name = name; return p;
 }
@@ -514,7 +540,7 @@ function startGame(kind, o = {}) {
   if (kind === 'online') history.replaceState(null, '', '?room=' + G.mp.code);
 }
 function toMenu() { if (G.mp) { const m = G.mp; G.mp = null; try { m.ws.close(); } catch { /* */ } } clearPlanes(); G.mode = 'menu'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; $('back').hidden = true; history.replaceState(null, '', location.pathname); }
-$('bPractice').onclick = () => startGame('practice');
+$('bPractice').onclick = () => jetsReady.then(() => startGame('practice'));
 $('bCreate').onclick = () => { const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); G.mp = null; connect(c); };
 $('bJoin').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,12}$/.test(c)) connect(c); else $('err').textContent = 'Enter a room code (3–12 letters/numbers).'; };
 $('name').value = localStorage.getItem('df-name') || '';
@@ -573,7 +599,7 @@ function updateVisuals(dt) {
   for (const p of G.planes) {
     if (!p.alive) continue;
     p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.q);
-    const gl = p.mesh.userData.glow; const boosting = p.inp.boost && p.boost > 3; gl.scale.setScalar(boosting ? 6.5 : 2.6 + (p.speed - 55) * 0.01); gl.material.opacity = p.invuln > 0 && Math.sin(G.time * 30) > 0 ? 0.3 : 1;
+    const gl = p.mesh.userData.glow; const boosting = p.inp.boost && p.boost > 3; gl.scale.setScalar(boosting ? 5 : 1.8 + (p.speed - 55) * 0.008); gl.material.opacity = p.invuln > 0 && Math.sin(G.time * 30) > 0 ? 0.3 : 1;
     p.mesh.visible = !(p.invuln > 0 && Math.sin(G.time * 24) > 0.4 && p === G.me);
     if (p.isRemote) p.inp.boost = p.speed > 120;
   }
