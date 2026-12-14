@@ -40,9 +40,10 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
 | **10** | 9 + grass/hero trees drawn only near the camera (performance) | v73 |
 | **11** | 10 + new speedometer dial + grass over the whole lap with wind (v75: cheaper dial, lighter phone build) | v75 |
 | **12** | 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
-| **13** | **latest**: 12 + frame-rate work, same picture: forest + grass cells are frustum-culled (Green Valley PC 337k → 216k triangles, phone 147k → 112k), idle particle pools skipped, minimap outline cached, speed lines from one pre-drawn streak, sky HDRI 512×256 (375 KB, was 1.4 MB) read once per visit, LOD slots go to the nearest trees | v78 |
-Source of the newest preview (13) and its tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched; `PREVIEW=previewN` picks another folder). Preview 13's own checks: `preview-src/tests/perf13.test.mjs`.
-Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–13 and `preview-src` are in `.assetsignore`.
+| **13** | 12 + frame-rate work, same picture: forest + grass cells are frustum-culled (Green Valley PC 337k → 216k triangles, phone 147k → 112k), idle particle pools skipped, minimap outline cached, speed lines from one pre-drawn streak, sky HDRI 512×256 (375 KB, was 1.4 MB) read once per visit, LOD slots go to the nearest trees | v78 |
+| **14** | **latest**: 13 + race feel (HTML overlay only, no GPU cost): F1-style 5 start lights, lap banner (lap time, green/red split vs your best, NEW BEST LAP), position pop-up (▲/▼, after the place holds 0.4 s), garage warning when a short Final drive caps top speed (the "stuck at ~150 km/h" case), Settings → Vibration on/off | v79 |
+Source of the newest preview and its tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched; `PREVIEW=previewN` picks another folder). Checks of the newest previews: `preview-src/tests/perf13.test.mjs` (13), `feel14.test.mjs` (14).
+Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–14 and `preview-src` are in `.assetsignore`.
 
 ## 4. What exists, by release
 **Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics

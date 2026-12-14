@@ -272,7 +272,7 @@ function speedLinesInit() {
   SL.c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';
   canvas.after(SL.c); SL.x = SL.c.getContext('2d');
   { SL.spr = document.createElement('canvas'); SL.spr.width = 128; SL.spr.height = 8; const o = SL.spr.getContext('2d'), g = o.createLinearGradient(0, 0, 128, 0);   // the streak: clear at the inner end, bright at the outer end, rounded
-    g.addColorStop(0, 'rgba(235,245,255,0)'); g.addColorStop(1, 'rgba(235,245,255,1)'); o.fillStyle = g; o.beginPath(); o.moveTo(0, 4); o.lineTo(124, 2); o.arc(124, 4, 2, -Math.PI / 2, Math.PI / 2); o.lineTo(0, 4); o.closePath(); o.fill(); }
+    g.addColorStop(0, 'rgba(235,245,255,0)'); g.addColorStop(1, 'rgba(235,245,255,1)'); o.fillStyle = g; o.beginPath(); o.moveTo(0, 0); o.lineTo(124, 0); o.arc(124, 4, 4, -Math.PI / 2, Math.PI / 2); o.lineTo(0, 8); o.closePath(); o.fill(); }   // a bar as thick as the old stroked line, same fade, rounded outer end
   for (let i = 0; i < 46; i++) SL.lines.push({ a: Math.random() * 6.2832, r: 0.4 + Math.random() * 0.6, v: 0.7 + Math.random() * 0.6, l: 0.5 + Math.random() * 0.8, w: 0.6 + Math.random() * 1.1 });
   const fit = () => { SL.W = SL.c.width = Math.max(2, Math.round(innerWidth * 0.75)); SL.H = SL.c.height = Math.max(2, Math.round(innerHeight * 0.75)); };
   fit(); addEventListener('resize', fit);
@@ -292,7 +292,7 @@ function speedLinesStep(t) {
     const al = Math.min(1, (s.r - 0.38) * 4) * (1.12 - s.r > 0.1 ? 1 : (1.12 - s.r) * 10) * Math.min(0.42, 0.1 + 0.3 * kk);
     if (al < 0.004 || r1 - r0 < 0.5) continue;
     const lw = s.w * (0.8 + kk);   // (preview 13) one pre-drawn tapered streak, turned and stretched: no new gradient object per line per frame
-    x.globalAlpha = al; x.setTransform(ca, sa, -sa, ca, cx + ca * r0, cy + sa * r0); x.drawImage(SL.spr, 0, -lw, r1 - r0, lw * 2);
+    x.globalAlpha = al; x.setTransform(ca, sa, -sa, ca, cx + ca * r0, cy + sa * r0); x.drawImage(SL.spr, 0, -lw / 2, r1 - r0 + lw / 2, lw);
   }
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1;
 }
