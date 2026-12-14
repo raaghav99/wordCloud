@@ -132,7 +132,7 @@ resize();
 
 // ---------- picture quality: post-processing (soft glow, contact shadows, film-like colour) ----------
 // low = the plain render; medium = glow + colour grade + smooth edges; high = + ambient occlusion (soft dark corners where things meet)
-const AUTO_GFX = 'medium';   // the safe automatic choice: phones medium, computers high (Ultra stays a manual choice in Settings)
+const AUTO_GFX = 'low';   // Auto = Low everywhere (the look that runs smoothly on every device); Medium, High and Ultra stay manual choices in Settings
 const GFX_PARAM = new URLSearchParams(location.search).get('gfx');   // read once (not on every frame)
 let gfxFailed = false;   // (also set by renderer.debug.onShaderError below: three.js reports a shader that fails to compile on this GPU through console.error, it does not throw)   // set if an effect fails to compile / render: the game then falls back to the plain render for good
 const GFX_LEVEL = () => { if (gfxFailed) return 'low'; const g = GFX_PARAM || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
@@ -217,8 +217,21 @@ function updatePostFrame(t) {
     post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = !shed.fx && post.rays.uniforms.uStrength.value > 0.01;
   }
 }
+// a far-away rival is a tiny shape: it does not need to be drawn into the shadow map as well (each car body is ~28k triangles, drawn twice otherwise)
+const _shadowCars = [];
+function shadowLOD() {
+  _shadowCars.length = 0;
+  for (const a of ais) if (a.mesh && a.mesh.visible) _shadowCars.push(a.mesh);
+  for (const r of remotes.values()) if (r.mesh && r.mesh.visible) _shadowCars.push(r.mesh);
+  for (const m of _shadowCars) {
+    const far = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z) > 80;
+    if (m.userData.shFar === far) continue;
+    m.userData.shFar = far; m.traverse(o => { if (o.isMesh) { if (o.userData.sc === undefined) o.userData.sc = o.castShadow; o.castShadow = far ? false : o.userData.sc; } });
+  }
+}
 function renderFrame() {
   const level = GFX_LEVEL();
+  shadowLOD();
   if (level !== postLevel) { try { buildPost(level); } catch (e) { console.warn('could not build the effects, using the plain render:', e); gfxFailed = true; post = null; postLevel = 'low'; renderer.toneMapping = THREE.ACESFilmicToneMapping; } }
   if (!post) { updatePostFrame(performance.now() * 0.001); renderer.render(scene, camera); return; }
   updatePostFrame(performance.now() * 0.001);
