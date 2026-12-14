@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=66';
+import { addSpectators, tickCrowd } from './spectators.js?v=67';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -34,6 +34,26 @@ export const THEMES = [
 ];
 
 
+// REAL SKY LIGHT: a Radiance .hdr picture of a sunny sky (Poly Haven, CC0) lights the car paint, rims and wet road with real sky reflections.
+// (Small RGBE reader, no extra library. The painted dome you see is unchanged; only the reflections / ambient light come from the HDRI.)
+async function loadHDR(url) {
+  const buf = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  let pos = 0; const line = () => { let s = ''; while (pos < buf.length && buf[pos] !== 10) s += String.fromCharCode(buf[pos++]); pos++; return s; };
+  if (!line().startsWith('#?')) throw new Error('not a Radiance HDR file');
+  let l; while ((l = line()) !== '') { /* header lines */ }
+  const m = /-Y (\d+) \+X (\d+)/.exec(line()); if (!m) throw new Error('bad HDR size');
+  const h = +m[1], w = +m[2], rgbe = new Uint8Array(w * 4), out = new Uint16Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    if (buf[pos] !== 2 || buf[pos + 1] !== 2 || (buf[pos + 2] & 0x80)) throw new Error('unsupported HDR encoding');
+    pos += 4;
+    for (let c = 0; c < 4; c++) { let x = 0; while (x < w) { let n = buf[pos++]; if (n > 128) { n -= 128; const v = buf[pos++]; while (n-- > 0) rgbe[(x++) * 4 + c] = v; } else while (n-- > 0) rgbe[(x++) * 4 + c] = buf[pos++]; } }
+    for (let x = 0; x < w; x++) { const e = rgbe[x * 4 + 3], f = e ? Math.pow(2, e - 136) : 0, o = (y * w + x) * 4;
+      out[o] = THREE.DataUtils.toHalfFloat(rgbe[x * 4] * f); out[o + 1] = THREE.DataUtils.toHalfFloat(rgbe[x * 4 + 1] * f); out[o + 2] = THREE.DataUtils.toHalfFloat(rgbe[x * 4 + 2] * f); out[o + 3] = THREE.DataUtils.toHalfFloat(1); }
+  }
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
+}
+let hdrBuild = 0;
 let waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
 export function initWorld(c) { ctx = c; }
 
@@ -167,6 +187,14 @@ export function build(idx) {
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
     const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = W ? W.env : (th.night ? 0.55 : 0.8); }
+  if (!W && !th.night && ctx.renderer) {   // clear daytime: swap the plain gradient reflections for the real sky HDRI (when it has loaded)
+    const my = ++hdrBuild;
+    loadHDR(new URL('./assets/sky/day.hdr', import.meta.url).href).then(tex => {
+      if (my !== hdrBuild) { tex.dispose(); return; }
+      const pm = new THREE.PMREMGenerator(ctx.renderer), rt = pm.fromEquirectangular(tex); pm.dispose(); tex.dispose();
+      if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.9;
+    }).catch(() => { /* keep the gradient reflections */ });
+  } else hdrBuild++;
   cloudGroup = null; ringClouds = null;
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
     group.remove(sky); sky.geometry.dispose(); sky.material.dispose();   // (the gradient dome is replaced by the painted sky: free it; the reflections were already made from it)

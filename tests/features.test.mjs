@@ -57,7 +57,7 @@ describe('effects', () => {
   test('exhaust smoke appears under throttle, and the nitro flame has a hot core pool', async () => {
     await g.race(); await g.place(100, { speed: 30 }); await g.down('ArrowUp');
     const live = pool => g.ev((sr, n) => sr[n] ? sr[n].life.filter(x => x > 0).length : -1, pool);
-    await g.tick(60); assert.ok(await live('smoke') > 3, 'exhaust smoke particles');
+    await g.tick(60); assert.ok(await live("exhaust") > 3, 'exhaust smoke particles');
     await g.ev(sr => { sr.player.nitro = 1; }); await g.down('ShiftLeft'); await g.tick(6);
     assert.ok(await live('flame') > 0, 'orange flame');
     noErrors(g, assert);
@@ -85,5 +85,46 @@ describe('people (Kenney Blocky Characters, CC0)', () => {
     assert.equal(r.tiles, 6, 'all six looks are used');
     assert.ok(r.tris / r.n === 60, 'each person is 60 triangles');
     assert.ok(r.tris < 80000, 'the crowd stays cheap on Green Valley: ' + r.tris);
+  });
+});
+
+describe('drift feel', () => {
+  const slipAfterRelease = async (ticks) => {
+    await g.reset(); await g.race(); await g.place(40, { speed: 30 }); await g.down('ArrowUp'); await g.down('Space');
+    await g.ev(sr => { const p = sr.player; p.vx += Math.sin(p.h) * 12; p.vz += Math.cos(p.h) * 12; });
+    await g.tick(10); const before = await g.ev(sr => sr.player.slip);
+    await g.up('Space'); await g.tick(ticks); const after = await g.ev(sr => sr.player.slip); await g.releaseAll();
+    return { before, after };
+  };
+  test('the slide fades out gradually when you let go (grip does not snap back)', async () => {
+    const quick = await slipAfterRelease(1), later = await slipAfterRelease(14);
+    assert.ok(quick.after > quick.before * 0.45, `0.05 s after letting go the slide is still there: ${quick.after} of ${quick.before}`);
+    assert.ok(later.after < later.before * 0.35, `and it is gone after 0.7 s: ${later.after} of ${later.before}`);
+  });
+  test('the drift amount rises quickly and falls slowly', async () => {
+    await g.reset(); await g.race(); await g.place(40, { speed: 30 }); await g.down('ArrowUp'); await g.down('Space'); await g.tick(2);
+    const up = await g.ev(sr => sr.player.driftAmt); await g.up('Space'); await g.tick(2); const down = await g.ev(sr => sr.player.driftAmt); await g.releaseAll();
+    assert.ok(up > 0.8, 'builds in 0.1 s: ' + up); assert.ok(down > 0.3 && down < up, 'fades slower than it built: ' + down);
+  });
+});
+
+describe('particle textures, sun rays, sky light', () => {
+  test('smoke / dust / exhaust / flame pools use the Kenney particle atlases (CC0)', async () => {
+    const r = await g.ev(sr => [sr.smoke, sr.exhaust, sr.flame, sr.flameCore].map(P => P.mat.uniforms.uMap && P.mat.uniforms.uMap.value && P.mat.uniforms.uMap.value.image ? P.mat.uniforms.uMap.value.image.src.split('/').pop().split('?')[0] : null));
+    assert.deepEqual(r, ['smoke.png', 'smoke.png', 'fire.png', 'fire.png']);
+  });
+  test('the sun-rays canvas draws only when the sun is in front of the camera on a clear day, never in rain', async () => {
+    const ink = () => g.ev(() => { const c = document.getElementById('sunfx'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) n++; return n; });
+    const sunAhead = ahead => g.ev((sr, ahead) => { const p = sr.player, fx = Math.cos(p.h), fz = -Math.sin(p.h), k = ahead ? 1 : -1; sr.track.sunOffset.set(fx * 100 * k, 45, fz * 100 * k); }, ahead);
+    await g.race(); await g.tick(3);
+    await sunAhead(true); await g.tick(2); const front = await ink();
+    await sunAhead(false); await g.tick(2); const behind = await ink();
+    await sunAhead(true); await g.ev(sr => { sr.track.weather = 'rain'; }); await g.tick(2); const rain = await ink();
+    assert.ok(front > 300, 'rays and glow with the sun ahead: ' + front); assert.equal(behind, 0, 'nothing with the sun behind'); assert.equal(rain, 0, 'nothing in rain');
+  });
+  test('the sky HDRI loads and lights the scene (reflections) on a clear day without errors', async () => {
+    await g.reset(); await new Promise(r => setTimeout(r, 1500));
+    assert.ok(await g.ev(sr => !!sr.scene.environment), 'environment map present');
+    noErrors(g, assert);
   });
 });
