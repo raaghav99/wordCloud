@@ -1,0 +1,8 @@
+{
+  // Depth Arcade: the hub site for the 3D games. Separate Worker; the Sculta Racer worker is untouched.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "depth-arcade",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "observability": { "enabled": true }
+}
