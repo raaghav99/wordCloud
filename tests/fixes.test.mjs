@@ -181,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=55')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=57')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=55')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=57')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -466,4 +466,25 @@ test('switching tracks again and again does not leak GPU memory (geometries / te
     assert.ok(m1.geo - m0.geo <= 2 && m1.tex - m0.tex <= 2 && m1.kids <= m0.kids + 1, 'after 8 rebuilds: ' + JSON.stringify([m0, m1]));
     noErrors(g, assert);
   } finally { await g.close(); }
+});
+
+test('billboards: every sign faces the track (its front, where the text reads correctly, looks at the road) on both tracks', async () => {
+  for (const track of [1, 4]) {
+    const g = await openGame(env, { track });
+    try {
+      const r = await g.ev(sr => {
+        const out = []; const P = sr.track.pts;
+        sr.scene.traverse(o => {
+          if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 16 && o.geometry.parameters.height === 6) {
+            const pos = new sr.camera.position.constructor(), dir = new sr.camera.position.constructor(); o.getWorldPosition(pos); o.getWorldDirection(dir);
+            let best = null, bd = 1e12; for (const p of P) { const d = (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2; if (d < bd) { bd = d; best = p; } }
+            out.push(dir.x * (best.x - pos.x) + dir.z * (best.z - pos.z));
+          }
+        });
+        return out;
+      });
+      assert.ok(r.length >= 6, 'signs found on track ' + track + ': ' + r.length);
+      assert.ok(r.every(v => v > 0), 'every sign faces the road on track ' + track + ': ' + JSON.stringify(r.map(v => +v.toFixed(1))));
+    } finally { await g.close(); }
+  }
 });

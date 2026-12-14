@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=55';
+import { addSpectators, tickCrowd } from './spectators.js?v=57';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -296,7 +296,7 @@ export function build(idx) {
       for (const dx of [-6, 6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), new THREE.MeshStandardMaterial({ color: 0x444a52 })); p.position.set(dx, 3, 0); bg.add(p); }
       bg.position.set(pts[i].x + nors[i].x * s * off, 0, pts[i].z + nors[i].z * s * off);
       bg.rotation.y = Math.atan2(-tans[i].z, tans[i].x) + Math.PI; // face into the track
-      if (s < 0) bg.rotation.y += 0; group.add(bg);
+      if (s < 0) bg.rotation.y += Math.PI; group.add(bg);   // (the sign stands on the left of the road: turn it round, or its text reads mirrored from the track)
     }); }
 
   // --- scenery ---
