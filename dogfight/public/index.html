@@ -46,10 +46,10 @@ input{width:220px;text-align:center;user-select:text}
  <input id="name" maxlength="14" placeholder="Your pilot name">
  <div class="row"><button id="bPractice">Practice vs AI</button></div>
  <div class="row"><label>AI pilots <input id="nbots" type="number" min="1" max="7" value="3" style="width:70px;padding:8px"></label>
-  <label>Sky <select id="sky" style="font:inherit;color:inherit;background:#17223f;border:1px solid #6ea8ff88;border-radius:12px;padding:8px"><option value="random" selected>Random</option><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night (moon)</option></select></label>
+  <select id="sky" hidden><option value="day" selected>Day</option></select>
   <label>Skill <select id="skill" style="font:inherit;color:inherit;background:#17223f;border:1px solid #6ea8ff88;border-radius:12px;padding:8px"><option value="0.45">Easy</option><option value="0.7" selected>Normal</option><option value="1">Hard</option></select></label></div>
  <div class="row"><button id="bCreate">Online: new room</button><input id="code" maxlength="8" placeholder="Room code"><button id="bJoin" style="min-width:0">Join</button></div>
  <div class="help" id="err"></div>
 </div>
-<script type="module" src="/game.js?v=4"></script>
+<script type="module" src="/game.js?v=5"></script>
 </body></html>

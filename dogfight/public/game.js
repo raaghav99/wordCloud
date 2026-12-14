@@ -69,7 +69,9 @@ const SKIES = {
   sunset: { name: 'Sunset', hor: 0xeea27a, top: 0x2b3c78, sun: [0.8, 0.1, 0.3], sunOn: 1, light: 0xff9a55, li: 2.2, hemiSky: 0xffb890, hemiGnd: 0x4a3a30, hi: 0.6, stars: 0.25, moon: 0.75, exp: 0.95, cloud: 0xffb48c },
   night:  { name: 'Night',  hor: 0x1a2646, top: 0x040918, sun: [-0.5, 0.42, -0.62], sunOn: 0, light: 0x9db8ff, li: 1.1, hemiSky: 0x3a4f86, hemiGnd: 0x10141f, hi: 0.5, stars: 1, moon: 1, exp: 1.15, cloud: 0x6a7aa8 },
 };
+const SKIES_ON = ['day'];   // owner: day only for now (night was too dark); add 'sunset' / 'night' to switch them back on
 function applySky(key) {
+  if (!SKIES_ON.includes(key)) key = 'day';
   if (key === 'random') key = ['day', 'sunset', 'night'][Math.random() * 3 | 0];
   const k = SKIES[key]; G.sky = key;
   skyMat.uniforms.hor.value.set(k.hor); skyMat.uniforms.top.value.set(k.top); SUN.set(...k.sun).normalize(); skyMat.uniforms.sunOn.value = k.sunOn;
