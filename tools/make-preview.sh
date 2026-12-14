@@ -2,7 +2,7 @@
 # Builds the hidden preview copy of the game (the experimental version) into <target>/preview/ .
 # The real game (the files in the root of <target>) is not touched. The preview is reachable at /preview/ on the live site and on
 # GitHub Pages, is not linked from anywhere, and asks search engines not to index it.
-#   usage: tools/make-preview.sh /path/to/checkout-of-main [name]      name = preview (default), preview2, preview3 ... (several candidates side by side)
+#   usage: tools/make-preview.sh /path/to/checkout-of-main [name] [low]      name = preview (default), preview2, preview3 ... (several candidates side by side)
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"; TARGET="${1:?usage: make-preview.sh <target checkout> [name]}"; NAME="${2:-preview}"
 OUT="$TARGET/$NAME"; rm -rf "$OUT"; mkdir -p "$OUT"
@@ -28,5 +28,19 @@ badge = '<div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50
 s = s.replace('</body>', badge + '\n</body>', 1)
 open(p, 'w', encoding='utf-8').write(s)
 PY
+# optional 3rd argument "low": a Low-graphics-only preview (no Graphics switch, ?gfx= ignored, no effect chain)
+if [ "${3:-}" = "low" ]; then
+python3 - "$OUT" <<'PY'
+import sys, re
+d = sys.argv[1]
+s = open(d + '/game.js').read()
+s = s.replace("const GFX_LEVEL = () => { if (gfxFailed) return 'low';", "const GFX_LEVEL = () => { return 'low'; /* Low only */ if (gfxFailed) return 'low';", 1)
+s = s.replace("$m('mgfx').onclick = () => {", "$m('mgfx').onclick = () => { return; /* Low only */", 1)
+open(d + '/game.js', 'w').write(s)
+h = open(d + '/index.html').read()
+h = re.sub(r'<div class="set"><div>✨ Graphics.*?id="mgfx".*?</button></div>', '<div class="set" style="display:none"><button id="mgfx" class="tog" type="button">Low</button></div>', h, count=1, flags=re.S)
+open(d + '/index.html', 'w').write(h)
+PY
+fi
 printf 'User-agent: *\nDisallow: /preview\n' > "$TARGET/robots.txt"   # (a prefix: also /preview2, /preview3 ...)
 echo "preview built in $OUT ($(du -sh "$OUT" | cut -f1))"
