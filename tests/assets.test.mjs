@@ -84,3 +84,9 @@ test('helpers DEFAULT_BUILD mirrors the one in game.js', () => {
   assert.ok(m, 'DEFAULT_BUILD not found in game.js');
   assert.deepEqual(Function('return ' + m[1])(), DEFAULT_BUILD);
 });
+
+test('assets/valley/pbr: the CC0 photo textures are there (colour + normal + roughness where used) with their licence note', () => {
+  for (const f of ['asphalt_color.jpg', 'asphalt_normal.jpg', 'asphalt_rough.jpg', 'grass_color.jpg', 'grass_normal.jpg', 'soil_color.jpg', 'gravel_color.jpg', 'gravel_normal.jpg', 'LICENSE.txt'])
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/valley/pbr', f)), f + ' missing');
+  assert.match(read('assets/valley/pbr/LICENSE.txt'), /CC0/);
+});

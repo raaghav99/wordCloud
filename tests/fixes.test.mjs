@@ -298,12 +298,12 @@ test('Green Valley is brighter: higher exposure and light', async () => {
   } finally { await g.close(); }
 });
 
-test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenney tree models, grass / asphalt / gravel; the menu has the key art', async () => {
+test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenney tree models, real photo textures (ambientCG, CC0) for grass / asphalt / gravel / soil; the menu has the key art', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
     const names = () => g.ev(sr => { const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) urls.add(m.map.image.src.split('/').pop()); }); return [...urls].sort(); });
     await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 8; }, null, { polling: 100, timeout: 20000 });
-    assert.deepEqual(await names(), ['asphalt.jpg', 'clouds.png', 'grass.jpg', 'gravel.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png']);
+    assert.deepEqual(await names(), ['asphalt_color.jpg', 'clouds.png', 'grass_color.jpg', 'gravel_color.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png', 'soil_color.jpg']);
     const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && (o.geometry.type === 'ConeGeometry' || /^tree_/.test(o.name))) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
         const s = o.material && o.material.map && o.material.map.image && o.material.map.image.src || ''; if (/grass/.test(s)) ground = o.position.y; if (/asphalt/.test(s)) road = o.geometry.boundingBox ? 0 : 0; }); return { rings, trees, ground }; });
     assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
