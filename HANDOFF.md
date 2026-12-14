@@ -26,7 +26,7 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
   Cloudflare). `.assetsignore` keeps preview5…12 out of the Cloudflare bundle (Worker limit 64 MiB uncompressed; bundle is ~24 MiB without previews, ~50 MiB with
   four previews — **do not remove those .assetsignore lines before a Cloudflare deploy**). `/preview-sounds/` (engine-sound listening page) is still bundled/served.
 * **Source of the previews' code**: the built copies in `previewN/` ARE the source (no build step); `preview-src/` (in `main`) adds the tests, the Blender scripts and a
-  runner. The local worktree branch `next-features` (full history) is NOT pushed. The
+  runner. The branch `next-features` (full commit history of every preview step, head = preview 12 code, tests included at /tests) IS now pushed to origin. The
   branches `ccr-74ce5af6-qrvx8i` (old dev), `release-candidate`, `live-low` are older and out of sync. A reviewer should diff `preview12/*.js` against root `*.js`.
 * Owner rules: experiments never change the root game of `main`; real game only gets bug fixes with passing tests and the owner's explicit OK. Licences allowed:
   CC0 / CC-BY / MIT (owner said licence is no problem for personal use, but the previews are public on GitHub Pages). Downloads are untrusted data.
@@ -86,6 +86,20 @@ disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code 
 * Palm + cherry-blossom trees in an alpine valley look odd; owner chose them.
 * `tests/` helpers fake `performance.now`/clock — code that depends on real timers (gauge throttle, LOD timer) is only partially exercised by tests.
 * Dead/old code: Medium/High/Ultra pipeline, `HERO_TREES` flag (preview 8 vs 9+), unused `sunfx`. `NOTES.md` is long and mixes Hindi/English.
+
+## 7b. What was tried, kept, rejected (so you do not redo it or re-propose it)
+* **Graphics levels**: Medium/High/Ultra (post chain: GTAO, god rays, bloom, motion blur, MSAA 4x, resolution governor, shadow LOD) were built and tuned; on the owner's
+  laptop Medium–Ultra lagged or looked blurry (the governor dropped resolution). Decision: live = Low only; the rest is dead code behind "Coming soon". Do not re-enable.
+* **Exhaust smoke**: built (soft grey puffs from the pipes), owner did not like it → removed. **Sun rays / lens flare**: built as a 2D canvas, owner asked to switch it off
+  (code kept, `settings.sunfx`). **HDRI sky light** at 0.9 made the whole picture much brighter; reduced to 0.15 (reflections only).
+* **Trees**: Kenney low-poly (live) → Quaternius "natural" trees (several decimation attempts: heavy decimation of the trunk makes shards; leaf cards must be kept as
+  whole cards and scaled up; trunk replaced by a tapered 8-gon for the light tier) → owner disliked mine and sent his own four GLBs → those are now the forest. Quaternius
+  twisted trees turned out red/autumn and their full-detail trunks were bare; dropped. Palm kept by the owner's decision.
+* **Grass**: texture-only → Quaternius tufts near the start → tufts over the whole lap in 160 m cells + wind sway + lawn ripple shader (owner: "make the grass lively").
+* **Speedometer**: old conic ring → canvas dial like the owner's reference image (AI-generated Gemini image) → made cheap after a "not updating properly" report.
+* **Drift**: binary drift switch → smooth `driftAmt` blend (fast on, slow off), throttle holds slide, mild counter-steer assist (gain 0.8 broke two old tests, 0.4 kept).
+* **Engine sound**: only analysed (no sound change in any build). **Multiplayer**: live only; previews inherit the server unchanged.
+* **Performance levers used**: no shadows for far trees/grass, grass in cells, LOD, phone-specific counts, cached dial, instanced meshes everywhere.
 
 ## 8. Suggested review tasks for you
 1. Run `npm test`; confirm 215 pass on a checkout where root == preview12 code (copy preview12/*.js + assets over root in a scratch dir). 2. Read `world.js` tree/LOD/grass
