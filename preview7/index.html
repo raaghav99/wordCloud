@@ -3,33 +3,23 @@
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
-<meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Sculta Racer (preview7)</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0b1020">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="./assets/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #87b9e8; font-family: system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
   canvas#game { display: block; width: 100%; height: 100%; }
   .hud { position: fixed; text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; font-weight: 700; }
-  #draft { position: fixed; left: 50%; top: 58px; transform: translateX(-50%) scale(.9); padding: 3px 14px; border-radius: 14px; font: 700 13px system-ui, sans-serif; letter-spacing: .14em; color: #fff; background: linear-gradient(90deg, rgba(0,160,255,.0), rgba(0,170,255,.75), rgba(0,160,255,.0)); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; text-shadow: 0 1px 4px #000a; }
-  #draft.on { opacity: 1; transform: translateX(-50%) scale(1); }
-  #speed { right: 18px; bottom: 16px; width: 168px; height: 168px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 50px; text-align: center; line-height: 1; --p: 0; --rc: #4fc3f7; }
-  #speed::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; background: conic-gradient(from 225deg, var(--rc) 0, var(--rc) calc(var(--p) * 2.7deg), rgba(255,255,255,.16) calc(var(--p) * 2.7deg), rgba(255,255,255,.16) 270deg, transparent 270deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); filter: drop-shadow(0 0 6px rgba(0,0,0,.5)); }
-  #speed::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; z-index: -2; background: radial-gradient(circle, rgba(8,14,28,.55), rgba(8,14,28,.25)); }
+  #speed { right: 20px; bottom: 18px; font-size: 54px; text-align: right; line-height: 1; }
   #speed small { font-size: 18px; opacity: .85; }
   #speed small.flow { color: #ffb74d; opacity: 1; }
-  #info { left: 16px; top: 14px; font-size: 16px; line-height: 1.4; padding: 10px 14px 10px 12px; min-width: 150px; border-radius: 12px; border-left: 3px solid #ff5252; background: linear-gradient(135deg, rgba(8,14,28,.72), rgba(8,14,28,.38)); backdrop-filter: blur(3px); }
-  #info .hlap { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; opacity: .8; }
-  #info .hpos { font-size: 38px; font-style: italic; font-weight: 800; line-height: 1.05; letter-spacing: -.01em; }
-  #info .hpos small { font-size: 14px; font-style: normal; font-weight: 600; opacity: .75; letter-spacing: 0; }
-  #info .hst { margin: 6px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .05em; } #info .hst div { display: flex; align-items: center; gap: 7px; padding: 1px 0; opacity: .8; } #info .hst div.me { opacity: 1; color: #ffd54f; }
-  #info .hst b { width: 14px; text-align: right; font-variant-numeric: tabular-nums; } #info .hst i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
-  #info span i, #info span em { font-style: normal; }
-  #info span { display: block; opacity: .85; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid rgba(255,255,255,.14); padding-top: 4px; }
+  #info { left: 20px; top: 16px; font-size: 22px; line-height: 1.5; }
+  #info span { opacity: .8; font-weight: 500; font-size: 15px; }
   #mini { position: fixed; right: 14px; top: 14px; width: 150px; height: 150px; background: rgba(0,0,0,.35); border-radius: 10px; }
   #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; text-shadow: 0 4px 12px rgba(0,0,0,.7); }
   #msg .big { font-size: 96px; font-weight: 800; }
@@ -41,11 +31,11 @@
   #touch button { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   #touch button:active, #touch button.on { background: rgba(255,255,255,.35); }
   #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; background: rgba(10,20,40,.92); font-size: 22px; font-weight: 700; z-index: 10; padding: 30px; }
-  @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: auto; top: auto; right: 16px; bottom: 100px; font-size: 38px; width: 132px; height: 132px; } }
+  @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: auto; top: auto; right: 16px; bottom: 100px; font-size: 40px; } }
   @media (max-height: 520px) {
-    #info { font-size: 11px; left: 10px; top: 6px; padding: 4px 8px 4px 8px; min-width: 0; border-radius: 9px; } #info .hlap { font-size: 9px; letter-spacing: .12em; } #info .hpos { font-size: 21px; } #info .hpos small { font-size: 10px; } #info span { font-size: 10px; padding-top: 2px; } #info span em.nm { display: none; } #info .hst { font-size: 10px; margin: 2px 0 2px; line-height: 1.15; } #info .hst div { padding: 0; gap: 5px; } #info .hst i { width: 7px; height: 7px; }
+    #info { font-size: 16px; left: 12px; top: 8px; } #info span { font-size: 12px; }
     #mini { width: 100px; height: 100px; right: 8px; top: 8px; }
-    #speed { font-size: 30px; right: 10px; bottom: 90px; width: 118px; height: 118px; } #speed small { font-size: 12px; }
+    #speed { font-size: 32px; right: 12px; bottom: 96px; } #speed small { font-size: 13px; }
     #touch { padding: 10px 16px; } #touch button { width: 68px; height: 68px; }
   }
   @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
@@ -171,7 +161,7 @@
   .mrow { display: flex; gap: 10px; } .mrow > .big { flex: 1; margin-top: 8px; }
   #menu .big small { display: block; font-weight: 400; opacity: .8; font-size: 12px; }
   #msettings h1 .sub { display: block; font-size: 13px; font-style: normal; font-weight: 400; letter-spacing: 0; margin: 2px 0 0; }
-  .sets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 2px; }
+  .sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 2px; }
   .sets .set { flex-direction: column; align-items: stretch; text-align: center; margin: 0 !important; gap: 6px; }
   .sets .set small { min-height: 2.6em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
@@ -184,21 +174,21 @@
   @media (max-height: 520px) {
     .gbox { padding: 8px 14px; } .gbox h2 { font-size: 17px; margin-bottom: 4px; padding-right: 30px; } .gbox h2 small { display: none; }
     #menu h1 { font-size: 22px; } #menu .sub { font-size: 12px; margin-bottom: 2px; } #menu .big { font-size: 15px; padding: 8px; }
-    #menu .big small { font-size: 11px; } .sets .set { padding: 4px 8px; gap: 3px; font-size: 13px; } .sets .set small { font-size: 10px; min-height: 0; line-height: 1.15; } .sets { margin: 4px 0 0; }
-    #menu .tog { padding: 3px 9px; min-width: 0; } #mloading, #menu .tip { margin: 4px 0 0; font-size: 11px; }
+    #menu .big small { font-size: 11px; } .sets .set { padding: 6px 8px; font-size: 13px; } .sets .set small { font-size: 10.5px; }
+    #menu .tog { padding: 5px 10px; min-width: 0; } #mloading, #menu .tip { margin: 4px 0 0; font-size: 11px; }
     #mp label { font-size: 10px; } #mp input, #mp select { padding: 6px 8px; margin: 2px 0 6px; font-size: 15px; }
     #mp .big { font-size: 14px; padding: 7px; margin-top: 4px; } #mproomcode { font-size: 22px !important; letter-spacing: 4px; }
     #mppaint { margin: 2px 0 6px; gap: 6px; } #mppaint .sw { width: 26px; height: 26px; } #mpwait { font-size: 12px; } #mpmsg { margin: 2px 0 0; }
     #gopts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } .grow { margin-bottom: 6px; }
   }
   /* start menu over the key art: the car is on the left, the home menu sits on the right */
-  #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
+  #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(../assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
   #menu .gbox.home { width: min(400px, 50vw); margin-left: auto; margin-right: 4vw; background: rgba(15,22,36,.82); backdrop-filter: blur(4px); }
   #menu .gbox.home .mrow { flex-direction: column; gap: 0; }
   @media (max-width: 520px) { #menu .gbox.home { width: 92vw; margin: 0 auto; } }
   /* online panel over the lobby art; a 1st-place finish over the trophy art */
-  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
-  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(assets/win-bg.jpg) left center / cover no-repeat; }
+  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(../assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
+  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(../assets/win-bg.jpg) left center / cover no-repeat; }
   #msg.win .card { margin-left: auto; margin-right: 4vw; }
   #garage { touch-action: none; }
   #gview { position: absolute; right: 2vw; bottom: 12px; display: flex; align-items: center; gap: 6px; }
@@ -206,15 +196,11 @@
   #gview button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(10,16,28,.78); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 7px 14px; cursor: pointer; }
   @media (max-width: 700px) { #gview { display: none; } }
   @media (max-width: 1000px) { #gview span { display: none; } }
-  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the 'Arrows / WASD drive ...' hint must not show through the garage) */
-  /* garage: the long explanations fold away; tap a title to read one (less scrolling, calmer panel) */
-  #gopts .grow p { display: none; margin-top: 4px; } #gopts .grow.open p { display: block; } #gopts .grow > h3 { cursor: pointer; } #gopts .grow > h3::after { content: ' ⓘ'; opacity: .45; font-size: .85em; } #gopts .grow.open > h3::after { content: ' ▾'; }
+  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the countdown hint must not show through the garage) */
   /* garage: the panel on the left, your real car turning on the right */
   #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
   #garage .gbox { width: min(640px, 58vw); }
   @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
-  /* phones with curved / rounded screens: keep the HUD and the buttons ~3.5 % of the width away from the left and right edges (and honour the cut-out insets if the browser gives them) */
-  @media (pointer: coarse) { #info { left: max(10px, 3.5vw, env(safe-area-inset-left)); } #speed { right: max(10px, 3.5vw, env(safe-area-inset-right)) !important; } #mini { right: max(8px, 3.2vw, env(safe-area-inset-right)) !important; } #touch { padding-left: max(14px, 3.5vw, env(safe-area-inset-left)); padding-right: max(14px, 3.5vw, env(safe-area-inset-right)); } #hamb { left: max(10px, 3vw, env(safe-area-inset-left)); } }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
@@ -224,7 +210,6 @@
 <canvas id="game"></canvas>
 <div id="info" class="hud"></div>
 <div id="speed" class="hud">0 <small>km/h</small></div>
-<div id="draft" class="hud" aria-live="off">SLIPSTREAM</div>
 <canvas id="mini" width="300" height="300"></canvas>
 <div id="fx"></div>
 <div id="drift" class="hud"></div>
@@ -259,8 +244,7 @@
     <div class="sets">
     <div class="set"><div>🎮 Tilt steering<small id="mtiltnote">Steer by tilting your phone</small></div><button id="mtilt" class="tog" type="button">Off</button></div>
     <div class="set"><div>⚡ Auto accelerate<small>The car drives forward by itself: you steer, brake, drift</small></div><button id="mauto" class="tog" type="button">Off</button></div>
-    <div class="set"><div>🎵 Race music<small>Soft music while you race</small></div><button id="mmusic" class="tog" type="button">On</button></div>
-    <div class="set" style="display:none"><button id="mgfx" class="tog" type="button">Low</button></div></div>
+    <div class="set"><div>🎵 Race music<small>Soft music while you race</small></div><button id="mmusic" class="tog" type="button">On</button></div></div>
     <div class="mrow"><button id="mback" class="big alt" type="button">← Back</button><button id="mplay" class="big" type="button">▶ Play</button></div></div>
 </div></div>
 <div id="msg"></div>
@@ -269,7 +253,7 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=58"></script>
+<script type="module" src="./game.js?v=59"></script>
 <div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW7 BUILD</div>
 </body>
 </html>
