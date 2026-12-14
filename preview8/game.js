@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=66';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=67';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=66';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=66';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=67';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=67';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -200,6 +200,44 @@ const moteTex = (() => { const c = document.createElement('canvas'); c.width = c
 const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ map: moteTex, size: 0.22, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d0 }));
 motes.frustumCulled = false; motes.visible = false; scene.add(motes);
 const _sunV = new THREE.Vector3(), _fwd = new THREE.Vector3();
+// SUN RAYS + LENS FLARE: when the sun is in front of the camera (clear weather, daytime) soft light shafts fan out from it, a warm glow washes
+// over the view and a few faint flare ghosts line up toward the middle of the screen. A cheap 2D canvas (blended with "screen"), so it works in
+// the Low level, where the heavy post-processing chain of the higher levels (god rays) does not exist.
+const SUNFX = { c: null, x: null, W: 0, H: 0, on: false }, _sfv = new THREE.Vector3(), _sff = new THREE.Vector3();
+function sunFxStep(t) {
+  if (!SUNFX.c) {
+    SUNFX.c = document.createElement('canvas'); SUNFX.c.id = 'sunfx';
+    SUNFX.c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;mix-blend-mode:screen';
+    canvas.after(SUNFX.c); SUNFX.x = SUNFX.c.getContext('2d');
+    const fit = () => { SUNFX.W = SUNFX.c.width = Math.max(2, Math.round(innerWidth * 0.5)); SUNFX.H = SUNFX.c.height = Math.max(2, Math.round(innerHeight * 0.5)); };
+    fit(); addEventListener('resize', fit);
+  }
+  const dim = state.mode === 'loading' || track.weather === 'rain' || (track.theme && track.theme.night);
+  _sfv.copy(track.sunOffset).normalize(); camera.getWorldDirection(_sff);
+  const facing = _sfv.dot(_sff), str = dim ? 0 : Math.max(0, Math.min(1, (facing - 0.3) / 0.5));
+  if (str < 0.02) { if (SUNFX.on) { SUNFX.x.clearRect(0, 0, SUNFX.W, SUNFX.H); SUNFX.on = false; } return; }
+  _sfv.multiplyScalar(1000).add(camera.position).project(camera);
+  const x = SUNFX.x, W = SUNFX.W, H = SUNFX.H, sx = (_sfv.x * 0.5 + 0.5) * W, sy = (0.5 - _sfv.y * 0.5) * H;
+  const edge = Math.max(0, Math.min(1, 1.7 - Math.max(Math.abs(_sfv.x), Math.abs(_sfv.y)))), a = str * edge;   // fades as the sun leaves the screen
+  if (a < 0.02) { if (SUNFX.on) { x.clearRect(0, 0, W, H); SUNFX.on = false; } return; }
+  SUNFX.on = true; x.clearRect(0, 0, W, H);
+  const R = Math.hypot(W, H);
+  let g = x.createRadialGradient(sx, sy, 0, sx, sy, R * 0.55);   // warm glow
+  g.addColorStop(0, `rgba(255,238,190,${(0.5 * a).toFixed(3)})`); g.addColorStop(0.25, `rgba(255,214,150,${(0.16 * a).toFixed(3)})`); g.addColorStop(1, 'rgba(255,200,120,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 11; i++) {   // light shafts, drifting slowly
+    const ang = i * 0.5712 + 0.4 + Math.sin(t * 0.11 + i * 1.7) * 0.07 + t * 0.012, w = 0.035 + 0.03 * ((i * 7) % 5) / 4, len = R * (0.55 + 0.4 * ((i * 3) % 4) / 3);
+    const ex = sx + Math.cos(ang) * len, ey = sy + Math.sin(ang) * len, nx = -Math.sin(ang) * len * w, ny = Math.cos(ang) * len * w;
+    g = x.createLinearGradient(sx, sy, ex, ey); g.addColorStop(0, `rgba(255,236,190,${(0.20 * a).toFixed(3)})`); g.addColorStop(1, 'rgba(255,236,190,0)');
+    x.fillStyle = g; x.beginPath(); x.moveTo(sx, sy); x.lineTo(ex + nx, ey + ny); x.lineTo(ex - nx, ey - ny); x.closePath(); x.fill();
+  }
+  const cx = W / 2, cy = H / 2;   // flare ghosts along the line through the screen centre
+  [[0.45, 0.05, '255,200,120'], [0.8, 0.09, '140,200,255'], [1.25, 0.04, '255,240,200'], [1.7, 0.12, '170,255,200']].forEach(([f, r, col], i) => {
+    const px = sx + (cx - sx) * f, py = sy + (cy - sy) * f, rr = R * r;
+    g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, `rgba(${col},${(0.22 * a).toFixed(3)})`); g.addColorStop(0.6, `rgba(${col},${(0.07 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${col},0)`);
+    x.fillStyle = g; x.beginPath(); x.arc(px, py, rr, 0, 6.2832); x.fill();
+  });
+}
 // SPEED LINES: thin tapered streaks that fly outward from the middle of the screen when the car is fast. A plain 2D canvas over the 3D one,
 // so it costs almost nothing and works in every graphics level (Low has no post-processing for the shader version).
 const SL = { c: null, x: null, W: 0, H: 0, lines: [], last: 0, on: false };
@@ -240,7 +278,7 @@ function updatePostFrame(t) {
     }
     moteGeo.attributes.position.needsUpdate = true;
   }
-  speedLinesStep(t);
+  speedLinesStep(t); sunFxStep(t);
   if (!post) return;
   post.grade.uniforms.uTime.value = t % 100;
   if (post.ao) post.ao.enabled = !shed.ao;
@@ -281,7 +319,10 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); });   // 
 canvas.addEventListener('webglcontextrestored', () => { postLevel = '?'; });
 
 // ---------- effects: particles + skid marks ----------
-function makePool(n, color, additive) {
+// particle textures: Kenney Particle Pack (CC0), four sprites per 512 px atlas. The picture's brightness is the density (it is black around the puff).
+const fxLoader = new THREE.TextureLoader(), fxTex = {};
+const fxAtlas = name => fxTex[name] || (fxTex[name] = (() => { const t = fxLoader.load('./assets/fx/' + name + '.png'); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; })());
+function makePool(n, color, additive, atlas, fixedTile = -1) {
   const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(n * 3).fill(-999), size = new Float32Array(n), alpha = new Float32Array(n);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -290,15 +331,16 @@ function makePool(n, color, additive) {
   const seed = new Float32Array(n).map(() => Math.random()); geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));   // a fixed random number per particle (the puff's rotation / noise: must not change as it moves)
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uScale: { value: 400 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uScale: { value: 400 }, uMap: { value: atlas ? fxAtlas(atlas) : null }, uTile: { value: fixedTile } },
     vertexShader: 'attribute float aSize; attribute float aAlpha; attribute float aSeed; varying float vA; varying float vS; uniform float uScale; void main(){ vA=aAlpha; vS=aSeed; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=min(aSize*uScale/max(0.5,-mv.z), 256.0); gl_Position=projectionMatrix*mv; }',
-    fragmentShader: additive ? 'uniform vec3 uColor; varying float vA; varying float vS; void main(){ float d=length(gl_PointCoord-0.5)*2.0; float a=smoothstep(1.0,0.0,d)*vA; if(a<0.01) discard; gl_FragColor=vec4(uColor,a); }'
+    fragmentShader: atlas ? 'uniform vec3 uColor; uniform sampler2D uMap; uniform float uTile; varying float vA; varying float vS; void main(){ vec2 q=gl_PointCoord-0.5; if(dot(q,q)>0.25) discard; float ang=vS*6.28318, c=cos(ang), s=sin(ang); q=mat2(c,-s,s,c)*q*0.98; vec2 uv=q+0.5; float tile=uTile>=0.0?uTile:floor(fract(vS*7.31)*4.0); vec2 o=vec2(mod(tile,2.0),floor(tile/2.0)); vec3 t=texture2D(uMap,(clamp(uv,0.0,1.0)+o)*0.5).rgb; float d=max(t.r,max(t.g,t.b)); float a=min(1.0,d*vA*1.6); if(a<0.012) discard; gl_FragColor=vec4(uColor*(0.72+0.5*d),a); }'
+      : additive ? 'uniform vec3 uColor; varying float vA; varying float vS; void main(){ float d=length(gl_PointCoord-0.5)*2.0; float a=smoothstep(1.0,0.0,d)*vA; if(a<0.01) discard; gl_FragColor=vec4(uColor,a); }'
       : 'uniform vec3 uColor; varying float vA; varying float vS; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); } void main(){ vec2 q=gl_PointCoord-0.5; float c=cos(vS*6.28), s=sin(vS*6.28); q=mat2(c,-s,s,c)*q; float d=length(q)*2.0; float t=n(q*5.0+vS*20.0)*0.6+n(q*11.0+vS*7.0)*0.4; float a=smoothstep(1.0,0.15,d+ (t-0.5)*0.9)*vA*1.15; if(a<0.01) discard; vec3 col=uColor*(0.78+0.3*t); gl_FragColor=vec4(col,a); }'
   });
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; scene.add(obj);
   return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0 };
 }
-const smoke = makePool(900, 0xe8e8e8, false), dust = makePool(700, 0xb89c6c, false), flame = makePool(400, 0xffa030, true), flameCore = makePool(300, 0xcfe6ff, true), spark = makePool(400, 0xffd27a, true);
+const smoke = makePool(900, 0xe8e8e8, false, 'smoke'), dust = makePool(700, 0xb89c6c, false, 'smoke'), flame = makePool(400, 0xffa030, true, 'fire'), flameCore = makePool(300, 0xcfe6ff, true, 'fire', 3), exhaust = makePool(320, 0xe4e8ec, false, 'smoke'), spark = makePool(400, 0xffd27a, true);
 function emit(P, x, y, z, vx, vy, vz, life, size, grow) {
   const i = P.head; P.head = (P.head + 1) % P.n;
   P.pos[i*3] = x; P.pos[i*3+1] = y; P.pos[i*3+2] = z; P.vel[i*3] = vx; P.vel[i*3+1] = vy; P.vel[i*3+2] = vz;
@@ -417,7 +459,7 @@ function makeCar(model, color) {
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
   nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, newRecord: false, hitT: 0,
-  draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
+  draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
 const ais = [];
 // clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
 // goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
@@ -446,7 +488,7 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
+    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
@@ -721,12 +763,21 @@ function stepPlayer(dt) {
   const porp = S.porp * clamp01((sp - 40) / 16), ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
   const scrape = (player.off || player.onKerb) ? S.porp : 0;   // low car bottoms out on the kerb / grass
   if (scrape > 0 && sp > 6) { vf -= vf * 3.5 * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
-  const yaw = player.steer * 1.9 * Math.min(1, sp / 9) / (1 + sp / (70 * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (drift ? 1.55 : 1);
+  // DRIFT BLEND: the slide does not switch on and off. It builds over ~0.12 s when the rear lets go and fades over ~0.4 s when you stop (grip comes back
+  // gradually, so there is no snap), and every number below is a blend between "gripping" and "sliding" by driftAmt (0..1).
+  player.driftAmt = (player.driftAmt || 0) + ((drift ? 1 : 0) - (player.driftAmt || 0)) * Math.min(1, (drift ? 16 : 2.6) * dt);
+  const dA = player.driftAmt;
+  let yaw = player.steer * 1.9 * Math.min(1, sp / 9) / (1 + sp / (70 * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (1 + 0.55 * dA);
+  // a steady, controllable slide: the nose is gently pulled back toward where the car is really going (like a driver's counter-steer), less so
+  // while you steer into the corner. Without it a slide at the wrong angle just spins out; with it you hold an angle with the steering.
+  if (dA > 0.05 && sp > 8) yaw -= 0.4 * dA * (1 - 0.7 * Math.abs(player.steer)) * Math.max(-0.7, Math.min(0.7, Math.atan2(vl, Math.abs(vf))));
   player.h += yaw * dt;
   // part of the velocity stays in the old direction when the nose turns (all of it would be ice, none of it = no drifting)
-  { const a = yaw * dt, k = drift ? 0.6 : (c.hand ? 0.4 : 0.1), vl2 = vl * Math.cos(a) + vf * Math.sin(a), vf2 = vf * Math.cos(a) - vl * Math.sin(a);
+  { const a = yaw * dt, k0 = c.hand ? 0.4 : 0.1, k = k0 + (0.6 - k0) * dA, vl2 = vl * Math.cos(a) + vf * Math.sin(a), vf2 = vf * Math.cos(a) - vl * Math.sin(a);
     vl += k * (vl2 - vl); vf += k * (vf2 - vf); }
-  vl *= Math.exp(-(drift ? 1.6 * S.driftK : (c.hand ? 3 : S.grip * (1 + ClEff * 0.55 * Math.min(2.2, (sp / 56) ** 2)))) * dt);
+  // sideways grip: while sliding, throttle holds the slide (the rear is pushed out), lifting off lets it straighten
+  const gripDecay = c.hand ? 3 : S.grip * (1 + ClEff * 0.55 * Math.min(2.2, (sp / 56) ** 2)), slideDecay = 1.6 * S.driftK * (thr ? 0.8 : 1.2);
+  vl *= Math.exp(-(gripDecay + (slideDecay - gripDecay) * dA) * dt);
   const nfx = Math.cos(player.h), nfz = -Math.sin(player.h), nsx = Math.sin(player.h), nsz = Math.cos(player.h);
   player.vx = nfx * vf + nsx * vl; player.vz = nfz * vf + nsz * vl;
   player.x += player.vx * dt; player.z += player.vz * dt;
@@ -1084,10 +1135,12 @@ function animatePlayer(dt) {
   if ((player.heat > 0.8 && Math.random() < 0.6) || (player.damage > 0.3 && Math.random() < player.damage * 0.25)) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
   // nitro flames: a thin blue-white core inside an orange tongue that shrinks as it streams back (not a fat orange blob)
   if (player.nitroOn) for (let k = 0; k < 2; k++) nitroFlame(player.x, player.z, fx, fz, sx, sz, 1, dt);
-  // exhaust: a thin, pale wisp of smoke from the pipes when the throttle is down (a little more when pulling hard); none at a standstill
-  if (state.mode === 'racing' && sp > 2 && !player.nitroOn && player.throttle && Math.random() < 0.35 + 0.25 * player.spool) {
-    const side = Math.random() < 0.5 ? -0.5 : 0.5;
-    emit(smoke, player.x - fx * 2.4 + sx * side, 0.38, player.z - fz * 2.4 + sz * side, -fx * 1.2 + (Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, -fz * 1.2 + (Math.random() - 0.5) * 0.4, 0.55 + Math.random() * 0.3, 0.16, 0.7);
+  // exhaust: a soft grey trail from the two tail pipes while the throttle is down (thicker when pulling hard or on a cold start); none when stopped
+  if (state.mode === 'racing' && sp > 1.5 && player.throttle) {
+    const pull = 0.45 + 0.55 * Math.max(player.spool, 1 - Math.min(1, sp / 40));
+    for (const side of [-0.3, 0.3]) if (Math.random() < pull) {
+      emit(exhaust, player.x - fx * 2.3 + sx * side, 0.5, player.z - fz * 2.3 + sz * side, -fx * 2 + player.vx * 0.12 + (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.9, -fz * 2 + player.vz * 0.12 + (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.5, 0.4, 2.3);
+    }
   }
   // rain: a fine spray of water thrown up behind the wheels when fast
   if (track.weather === 'rain' && sp > 22 && !player.off && state.mode !== 'countdown') for (const wx of [-1, 1]) for (let k = 0; k < 2; k++)
@@ -1443,7 +1496,7 @@ function frame(now) {
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(total);
-  updPool(smoke, total); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(spark, total); stepDebris(total);
+  updPool(smoke, total); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(exhaust, total); updPool(spark, total); stepDebris(total);
   updateCamera(total); updateWorld(total, camera, simT); updateHud(total); drawMini();
   renderFrame();
 }
@@ -1641,7 +1694,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=66`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=67`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
@@ -1665,4 +1718,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { exhaust, flameCore, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
