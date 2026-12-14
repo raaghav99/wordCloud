@@ -145,3 +145,24 @@ describe('natural trees (Quaternius, CC0)', () => {
     assert.ok(r.tris < 40000, 'cheap: ' + r.tris);
   });
 });
+
+describe('air lines around the car', () => {
+  test('thin air streaks flow past the car when it is fast, and are hidden when slow or stopped', async () => {
+    const vis = () => g.ev(sr => { let v = null; sr.scene.traverse(o => { if (o.isLineSegments && o.geometry.attributes.position.count === 80) v = o; }); return v ? v.visible : null; });
+    await g.race(); await g.place(100, { speed: 10 }); await g.tick(2); assert.equal(await vis(), false, 'hidden when slow');
+    await g.place(100, { speed: 60 }); await g.down('ArrowUp'); await g.tick(2); assert.equal(await vis(), true, 'visible when fast');
+    const near = await g.ev(sr => { let o2; sr.scene.traverse(o => { if (o.isLineSegments && o.geometry.attributes.position.count === 80) o2 = o; }); const a = o2.geometry.attributes.position.array, p = sr.player; let max = 0; for (let i = 0; i < a.length; i += 3) max = Math.max(max, Math.hypot(a[i] - p.x, a[i + 2] - p.z)); return max; });
+    assert.ok(near < 16, 'the streaks stay around the car: ' + near);
+  });
+});
+
+describe('body lean', () => {
+  test('the car leans into corners (outside dips) clearly more than a degree or two, and the nose dives under braking', async () => {
+    await g.race(); await g.place(100, { speed: 45 }); await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.tick(8);
+    const a = await g.ev(sr => Math.abs(sr.player.mesh.roll)); await g.releaseAll();
+    assert.ok(a > 0.07, 'roll at full steering: ' + a + ' rad');
+    await g.place(100, { speed: 55 }); await g.down('ArrowDown'); await g.tick(6);
+    const p = await g.ev(sr => sr.player.mesh.pitch); await g.releaseAll();
+    assert.ok(Math.abs(p) > 0.03, 'pitch under hard braking: ' + p);
+  });
+});
