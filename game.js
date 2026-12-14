@@ -453,9 +453,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) clear
 const touch = {};
 document.querySelectorAll('#touch button[data-k]').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); b.setPointerCapture(e.pointerId); if (k === 'gas') gasTap(); if (k === 'shiftup') shiftReq = 1; if (k === 'shiftdn') shiftReq = -1; });
+  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); try { b.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ } if (k === 'gas') gasTap(); if (k === 'shiftup') shiftReq = 1; if (k === 'shiftdn') shiftReq = -1; });
   const up = () => { touch[k] = false; b.classList.remove('on'); };
-  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);   // (also when the buttons are hidden mid-press: no stuck gas / steering)
 });
 let auto = false;
 const autoBtn = document.getElementById('autobtn');
