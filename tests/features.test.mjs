@@ -77,3 +77,13 @@ describe('room code + QR', () => {
     assert.ok(r.n >= 21 && r.dark > 100, JSON.stringify(r));
   });
 });
+
+describe('people (Kenney Blocky Characters, CC0)', () => {
+  test('the crowd is made of the baked 60-triangle characters in one texture atlas, with a sane triangle budget', async () => {
+    const r = await g.ev(sr => { let n = 0, meshes = 0, tiles = new Set(), tris = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.attributes.aPart) { n += o.count; meshes++; tris += o.count * o.geometry.index.count / 3; for (let k = 0; k < o.count; k++) tiles.add(o.geometry.attributes.aTile.array[k]); } }); return { n, meshes, tiles: tiles.size, tris }; });
+    assert.ok(r.n > 400, 'a crowd: ' + r.n);
+    assert.equal(r.tiles, 6, 'all six looks are used');
+    assert.ok(r.tris / r.n === 60, 'each person is 60 triangles');
+    assert.ok(r.tris < 80000, 'the crowd stays cheap on Green Valley: ' + r.tris);
+  });
+});

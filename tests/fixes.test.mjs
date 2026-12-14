@@ -200,7 +200,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=65')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=66')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -260,7 +260,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=65')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=66')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -322,7 +322,7 @@ test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenne
   try {
     const names = () => g.ev(sr => { const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) urls.add(m.map.image.src.split('/').pop()); }); return [...urls].sort(); });
     await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 8; }, null, { polling: 100, timeout: 20000 });
-    assert.deepEqual(await names(), ['asphalt_color.jpg', 'clouds.png', 'grass_color.jpg', 'gravel_color.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png', 'soil_color.jpg']);
+    assert.deepEqual(await names(), ['asphalt_color.jpg', 'atlas.png', 'clouds.png', 'grass_color.jpg', 'gravel_color.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png', 'soil_color.jpg']);
     const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && (o.geometry.type === 'ConeGeometry' || /^tree_/.test(o.name))) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
         const s = o.material && o.material.map && o.material.map.image && o.material.map.image.src || ''; if (/grass/.test(s)) ground = o.position.y; if (/asphalt/.test(s)) road = o.geometry.boundingBox ? 0 : 0; }); return { rings, trees, ground }; });
     assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
@@ -428,7 +428,7 @@ test('Eifel Ring: a ~3.4 km Nurburgring-style circuit (no tight corner, no part 
       let minR = 1e9, minD = 1e9;
       for (let i = 0; i < N; i++) { const a = tans[i], b = tans[(i + 3) % N], ang = Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z)); if (ang > 1e-6) minR = Math.min(minR, 3 * spacing / ang); }
       for (let i = 0; i < N; i += 2) for (let j = i + 1; j < N; j += 2) { const k = Math.min(j - i, N - (j - i)); if (k * spacing < 120) continue; minD = Math.min(minD, Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z)); }
-      const people = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.2) people.push(o.count); });
+      const people = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.attributes.aPart) people.push(o.count); });
       return { name: theme.name, len: spacing * N, spacing, minR, minD, people: people.reduce((a, b) => a + b, 0), mode: sr.state.mode };
     });
     assert.equal(r.name, 'Eifel Ring'); assert.ok(r.len > 3000 && r.len < 4000, 'length ' + r.len); assert.ok(r.minR > 22, 'tightest corner radius ' + r.minR); assert.ok(r.minD > 70, 'closest approach ' + r.minD);
@@ -443,7 +443,7 @@ test('Green Valley has grandstands with a crowd too, and no tree stands inside a
   const g = await openGame(env, { track: 1 });
   try {
     const r = await g.ev(sr => {
-      const people = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.2) people.push(o.count); });
+      const people = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.attributes.aPart) people.push(o.count); });
       return people.reduce((a, b) => a + b, 0);
     });
     assert.ok(r > 400, 'people in the Valley: ' + r);
@@ -457,7 +457,7 @@ test('the clouds drift in waves and the crowd moves (bounces, flags flutter) wit
     await g.race();
     const a = await g.ev(sr => { let c = null; sr.scene.traverse(o => { if (o.name === 'clouds') c = o; }); return { rot: c.rotation.y, off: c.material.map.offset.y }; });
     await g.tick(120, 50);
-    const b = await g.ev(sr => { let c = null; sr.scene.traverse(o => { if (o.name === 'clouds') c = o; }); const fans = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.parameters && o.geometry.parameters.radiusTop === 0.2) fans.push(o.material); }); return { rot: c.rotation.y, off: c.material.map.offset.y, anim: fans.length > 0 && fans.every(m => m.onBeforeCompile.toString().includes('uTime')) }; });
+    const b = await g.ev(sr => { let c = null; sr.scene.traverse(o => { if (o.name === 'clouds') c = o; }); const fans = []; sr.scene.traverse(o => { if (o.isInstancedMesh && o.geometry.attributes.aPart) fans.push(o.material); }); return { rot: c.rotation.y, off: c.material.map.offset.y, anim: fans.length > 0 && fans.every(m => m.onBeforeCompile.toString().includes('uTime')) }; });
     assert.ok(b.rot - a.rot > 0.05, 'the clouds moved: ' + (b.rot - a.rot) + ' rad in 6 s'); assert.notEqual(a.off, b.off, 'and bob up and down');
     assert.ok(b.anim, 'the fans use the animated material');
     noErrors(g, assert);
