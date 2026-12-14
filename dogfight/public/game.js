@@ -241,7 +241,7 @@ function newPlane(id, name, colorIdx, opts = {}) {
   const p = {
     id, name, color: colorIdx, isBot: !!opts.bot, isRemote: !!opts.remote, skill: opts.skill || 0.7,
     pos: new THREE.Vector3(), q: new THREE.Quaternion(), speed: T.CRUISE, hp: T.HP, boost: 100, alive: false, respawnAt: 0, invuln: 0, fireCd: 0, lastHit: 0,
-    inp: { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }, missiles: T.MISSILES, mReload: 0, mCd: 0, lock: null, lockT: 0, mesh: makePlane(TEAM[colorIdx % TEAM.length]), tgt: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, tTrail: 0, burst: 0, rest: 0, aiT: 0, steer: { p: 0, r: 0, y: 0 },
+    inp: { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }, missiles: T.MISSILES, mReload: 0, mCd: 0, mv: null, mvCd: 0, lock: null, lockT: 0, mesh: makePlane(TEAM[colorIdx % TEAM.length]), tgt: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, tTrail: 0, burst: 0, rest: 0, aiT: 0, steer: { p: 0, r: 0, y: 0 },
   };
   p.mesh.visible = false; scene.add(p.mesh); G.planes.push(p); scoreOf(id).name = name; return p;
 }
@@ -252,7 +252,7 @@ function spawn(p, near) {
   const to = _v.set(-p.pos.x * 0.3, 0, -p.pos.z * 0.3).sub(new THREE.Vector3(p.pos.x - (near ? near.x : 0), 0, p.pos.z - (near ? near.z : 0)).multiplyScalar(0));
   if (near) to.set(near.x - p.pos.x, 0, near.z - p.pos.z); else to.set(-p.pos.x, 0, -p.pos.z);
   p.q.setFromUnitVectors(FWD, to.normalize()); p.q.premultiply(_q.setFromAxisAngle(AY, rnd(-0.4, 0.4)));
-  p.speed = T.CRUISE; p.hp = T.HP; p.boost = 100; p.alive = true; p.invuln = T.INVULN; p.mesh.visible = true; p.inp = { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }; p.missiles = T.MISSILES; p.mReload = 0; p.lock = null; p.lockT = 0;
+  p.speed = T.CRUISE; p.hp = T.HP; p.boost = 100; p.alive = true; p.invuln = T.INVULN; p.mesh.visible = true; p.inp = { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }; p.missiles = T.MISSILES; p.mReload = 0; p.lock = null; p.lockT = 0; p.mv = null; p.mvCd = 0;
   p.tgt.pos.copy(p.pos); p.tgt.q.copy(p.q); p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.q);
 }
 function kill(p, by, crash) {
@@ -269,6 +269,30 @@ function kill(p, by, crash) {
   }
 }
 
+// ───────────────────────── aerobatic manoeuvres (no buttons: a quick double-push of the same direction)
+//  roll twice  -> barrel roll (360° snap roll with a sideways dash: dodges bullets)
+//  pull twice  -> Immelmann (half loop up, roll upright: reverses direction and gains height)
+//  push twice  -> Split-S (roll inverted, half loop down: reverses direction, trades height for speed)
+const MOVES = {
+  roll: dir => ({ name: 'BARREL ROLL', cd: 1.6, segs: [{ ax: AZ, ang: -dir * Math.PI * 2, dur: 0.75, dash: dir * 70 }] }),
+  immelmann: () => ({ name: 'IMMELMANN', cd: 3, bleed: 10, segs: [{ ax: AX, ang: Math.PI, dur: 0.85 }, { ax: AZ, ang: Math.PI, dur: 0.5 }] }),
+  splits: () => ({ name: 'SPLIT-S', cd: 3, bleed: 8, segs: [{ ax: AZ, ang: Math.PI, dur: 0.5 }, { ax: AX, ang: Math.PI, dur: 0.85 }] }),
+};
+function startMove(p, kind, dir) {
+  if (p.mv || p.mvCd > 0 || !p.alive) return;
+  const m = MOVES[kind](dir); p.mv = { ...m, i: 0, t: 0 }; p.mvCd = m.cd;
+  if (p === G.me) say(m.name, 1);
+}
+function stepMove(p, dt) {   // returns true while a manoeuvre owns the plane's rotation
+  const m = p.mv; if (!m) return false;
+  const sg = m.segs[m.i], step = Math.min(dt, sg.dur - m.t);
+  p.q.multiply(_q2.setFromAxisAngle(sg.ax, sg.ang / sg.dur * step));
+  if (sg.dash) { _v3.copy(AX).applyQuaternion(p.q); p.pos.addScaledVector(_v3, sg.dash * step * 0.5); }
+  if (m.bleed) p.speed = Math.max(T.MIN_V + 5, p.speed - m.bleed * step);
+  m.t += step; if (m.t >= sg.dur - 1e-6) { m.i++; m.t = 0; if (m.i >= m.segs.length) p.mv = null; }
+  return true;
+}
+
 // ───────────────────────── flight model (same for player and AI)
 function stepFlight(p, dt) {
   const i = p.inp, q = p.q;
@@ -278,17 +302,19 @@ function stepFlight(p, dt) {
   p.boost = clamp(p.boost + (wantBoost ? -32 : 11) * dt, 0, 100);
   const target = wantBoost ? T.BOOST : T.CRUISE;
   p.speed += ((target - p.speed) * 0.9 - fwd.y * 55) * dt; p.speed = clamp(p.speed, T.MIN_V, T.MAX_V);
+  p.mvCd = Math.max(0, p.mvCd - dt); const busy = stepMove(p, dt);
   const slow = p.speed < 70 ? (p.speed - 50) / 20 : 1;   // controls get mushy near stall
   const k = 1 - 0.3 * clamp((p.speed - T.CRUISE) / 60, 0, 1);   // and a bit heavier at high speed
+  const agile = 1 + 0.5 * clamp((110 - p.speed) / 50, 0, 1);   // slower = tighter turns, but pulling hard bleeds speed
+  if (!busy) p.speed -= Math.abs(i.pitch) * 14 * dt;
   _q.identity();
-  _q.multiply(_q2.setFromAxisAngle(AX, i.pitch * T.PITCH * k * slow * dt));
-  _q.multiply(_q2.setFromAxisAngle(AZ, -i.roll * T.ROLL * k * dt));
-  _q.multiply(_q2.setFromAxisAngle(AY, i.yaw * T.YAW * dt));
+  if (busy) { _q.identity(); } else _q.multiply(_q2.setFromAxisAngle(AX, i.pitch * T.PITCH * k * slow * agile * dt));
+  if (!busy) { _q.multiply(_q2.setFromAxisAngle(AZ, -i.roll * T.ROLL * k * dt)); _q.multiply(_q2.setFromAxisAngle(AY, i.yaw * T.YAW * dt)); }
   q.multiply(_q);
   // bank-to-turn + gentle auto-level (assist)
   const bank = right.y;   // <0 means right wing down
-  q.premultiply(_q2.setFromAxisAngle(AY, bank * T.BANK_TURN * dt * (Math.abs(i.pitch) < 0.2 ? 0.6 : 1)));
-  if (G.assist && Math.abs(i.roll) < 0.05) q.multiply(_q2.setFromAxisAngle(AZ, -bank * 1.1 * dt));
+  if (!busy) q.premultiply(_q2.setFromAxisAngle(AY, bank * T.BANK_TURN * dt * (Math.abs(i.pitch) < 0.2 ? 0.6 : 1)));
+  if (!busy && G.assist && Math.abs(i.roll) < 0.05) q.multiply(_q2.setFromAxisAngle(AZ, -bank * 1.1 * dt));
   if (p.speed < 66) q.premultiply(_q2.setFromAxisAngle(_v3.copy(right).setY(0).normalize(), -0.5 * dt));   // stall: nose drops
   q.normalize();
   fwd.copy(FWD).applyQuaternion(q);
@@ -384,6 +410,7 @@ function aiThink(p, dt) {
     for (const o of G.planes) { if (o === p || !o.alive || o.isRemote && false) continue; let d = o.pos.distanceToSquared(p.pos); if (o === G.me) d *= 0.45; if (d < bd) { bd = d; best = o; } }
     p.target = best;
   }
+  for (const m of missiles) if (m.tid === p.id && !p.mv && p.mvCd <= 0 && m.p.distanceToSquared(p.pos) < 650 * 650 && Math.random() < 0.5 * sk) { startMove(p, 'roll', Math.random() < 0.5 ? 1 : -1); break; }
   const tg = p.target && p.target.alive ? p.target : null;
   // ground avoidance first
   const fwd = _v.copy(FWD).applyQuaternion(p.q), ahead = 2.4 * p.speed;
@@ -424,13 +451,28 @@ if (TOUCH) {
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
   for (const [id, k] of [['tfire', 'fire'], ['tboost', 'boost'], ['tmiss', 'missile']]) { const b = $(id); b.addEventListener('pointerdown', e => { touch[k] = true; b.setPointerCapture(e.pointerId); audioInit(); }); const up = () => { touch[k] = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); }
 }
+const push = { roll: { dir: 0, t: -9 }, pitch: { dir: 0, t: -9 } }, held = { roll: 0, pitch: 0 };
+function detectPush(me, axis, v, now) {   // an axis going from ~0 to a firm push twice within 0.3 s, same direction
+  const d = v > 0.7 ? 1 : v < -0.7 ? -1 : 0, prev = held[axis]; held[axis] = d || (Math.abs(v) < 0.3 ? 0 : prev);
+  if (d && d !== prev) { const ps = push[axis]; if (ps.dir === d && now - ps.t < 0.3) { ps.t = -9; return d; } ps.dir = d; ps.t = now; }
+  return 0;
+}
+function readPad() {
+  const gp = (navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected)); if (!gp) return null;
+  const dz = v => Math.abs(v) < 0.12 ? 0 : v, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed);
+  return { roll: dz(gp.axes[0] || 0), pitch: -dz(gp.axes[1] || 0), yaw: dz(gp.axes[2] || 0), fire: b(7) || b(5), boost: b(6) || b(0), missile: b(2) || b(1) };
+}
+let padMissile = false;
 function readInput(p) {
   const k = c => keys.has(c) ? 1 : 0;
   let pitch = (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')), roll = (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')), yaw = k('KeyQ') - k('KeyE');
   if (touch.x || touch.y) { pitch = -touch.y; roll = touch.x; }
+  const pad = readPad(); let padFire = false, padBoost = false;
+  if (pad) { if (pad.roll) roll = pad.roll; if (pad.pitch) pitch = pad.pitch; if (pad.yaw) yaw = pad.yaw; padFire = pad.fire; padBoost = pad.boost; if (pad.missile && !padMissile) p.inp.missile = true; padMissile = pad.missile; }
   if (G.invert) pitch = -pitch;
+  { const now = G.time, dr = detectPush(p, 'roll', roll, now), dp = detectPush(p, 'pitch', pitch, now); if (dr) startMove(p, 'roll', dr); else if (dp > 0) startMove(p, 'immelmann'); else if (dp < 0) startMove(p, 'splits'); }
   p.inp.pitch = clamp(pitch, -1, 1); p.inp.roll = clamp(roll, -1, 1); p.inp.yaw = yaw;
-  p.inp.fire = !!(k('Space') || mouseFire || touch.fire); if (touch.missile) { p.inp.missile = true; touch.missile = false; } p.inp.boost = !!(k('ShiftLeft') || k('ShiftRight') || touch.boost);
+  p.inp.fire = !!(k('Space') || mouseFire || touch.fire || padFire); if (touch.missile) { p.inp.missile = true; touch.missile = false; } p.inp.boost = !!(k('ShiftLeft') || k('ShiftRight') || touch.boost || padBoost);
 }
 
 // ───────────────────────── online
@@ -476,8 +518,8 @@ $('bPractice').onclick = () => startGame('practice');
 $('bCreate').onclick = () => { const c = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); G.mp = null; connect(c); };
 $('bJoin').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,12}$/.test(c)) connect(c); else $('err').textContent = 'Enter a room code (3–12 letters/numbers).'; };
 $('name').value = localStorage.getItem('df-name') || '';
-$('ctl').innerHTML = TOUCH ? 'Drag the stick to steer (up = climb). FIRE to shoot, BOOST to speed up. Keep enemies in the red brackets and shoot at the circle — it shows where to aim.'
-  : '<b>W/S</b> climb / dive · <b>A/D</b> roll &amp; turn · <b>Q/E</b> yaw · <b>Space</b> or click: fire · <b>Shift</b>: boost · <b>F</b> or right-click: homing missile · <b>I</b> invert pitch · <b>L</b> auto-level · <b>M</b> mute · <b>Esc</b> menu<br>Shoot at the circle on an enemy — it shows where to aim. Red arrows at the screen edge point to enemies.';
+$('ctl').innerHTML = TOUCH ? 'Drag the stick to steer (up = climb). Flick the stick twice to one side for a barrel roll, twice up/down for a reverse loop. FIRE to shoot, BOOST to speed up. Keep enemies in the red brackets and shoot at the circle — it shows where to aim.'
+  : '<b>W/S</b> climb / dive · <b>A/D</b> roll &amp; turn · <b>Q/E</b> yaw · <b>Space</b> or click: fire · <b>Shift</b>: boost · <b>F</b> or right-click: homing missile · <b>I</b> invert pitch · <b>L</b> auto-level · <b>M</b> mute · <b>Esc</b> menu<br>Moves (no buttons): <b>tap ← or → twice</b> = barrel roll dodge · <b>tap ↑ twice</b> = Immelmann (reverse upward) · <b>tap ↓ twice</b> = Split-S (reverse downward). Gamepad works too. Shoot at the circle on an enemy — it shows where to aim.';
 { const b = $('back'); b.href = 'https://depth-arcade.temp66081.workers.dev/'; b.textContent = '← Depth Arcade'; b.className = ''; const q = new URLSearchParams(location.search).get('room'); if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('code').value = q.toUpperCase(); } }
 document.querySelectorAll('#back').forEach(b => b.style.display = 'block');
 
