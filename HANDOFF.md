@@ -39,9 +39,10 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
 | **9** | 8 + air streaks around the car, body lean, kerb rumble (this folder was later rebuilt: it also has all-natural trees + grass) | v72 |
 | **10** | 9 + grass/hero trees drawn only near the camera (performance) | v73 |
 | **11** | 10 + new speedometer dial + grass over the whole lap with wind (v75: cheaper dial, lighter phone build) | v75 |
-| **12** | **latest**: 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
-Source of preview 12 and its 215 tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched).
-Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–12 and `preview-src` are in `.assetsignore`.
+| **12** | 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
+| **13** | **latest**: 12 + frame-rate work, same picture: forest + grass cells are frustum-culled (Green Valley PC 337k → 216k triangles, phone 147k → 112k), idle particle pools skipped, minimap outline cached, speed lines from one pre-drawn streak, sky HDRI 512×256 (375 KB, was 1.4 MB) read once per visit, LOD slots go to the nearest trees | v78 |
+Source of the newest preview (13) and its tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched; `PREVIEW=previewN` picks another folder). Preview 13's own checks: `preview-src/tests/perf13.test.mjs`.
+Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–13 and `preview-src` are in `.assetsignore`.
 
 ## 4. What exists, by release
 **Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics
@@ -82,6 +83,14 @@ analysed but **my labels are guesses** (38 of 68 "unclear"); owner must listen a
 podium screen. 4. Reduce number of trees/grass if lag appears (options proposed, owner has not chosen). 5. Speed-limit options (a: no overheat speed penalty + longer
 nitro, b: higher normal top ~250 / nitro ~378 km/h = server `MAX_U`, c: faster "flow") — owner has not chosen. 6. Medium/High/Ultra graphics exist in code but are
 disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code remains. 7. (done) Preview 12 source + tests are now in `main/preview-src`; the git history branch `next-features` is still local only.
+
+## 6b. Frame-rate work still open (measured on preview 13, Green Valley, one view)
+* **Car bodies are now the biggest cost**: ~28k triangles each, 4 cars = ~112k (≈ 75% of the phone scene after the culling of preview 13). A light body for rivals
+  further than ~60 m needs a decimated car model; the dent system edits the `body` geometry in place, so the swap must keep dents (or skip dents on far cars).
+* Phone: `antialias: true` at pixel ratio up to 2 is expensive; turning MSAA off on phones (or capping the ratio at 1.5) is the next big lever, but changes the look: owner to decide.
+* Smoke overdraw while drifting (big soft particles), and the full-screen nitro glow (`#fx`, inset box-shadow) on phones.
+* "Speed stops near 151 km/h": with the Final drive slider at the far "short" end, 6th gear's redline is ~149 km/h and torque is 0 at the redline, so nitro cannot pass it.
+  Likely cause of the owner's report; the garage could warn about it (not changed: gameplay).
 
 ## 7. Known bugs / risks / things that are unverified — please review these first
 * **Unreproduced owner report**: speed stops near 151 km/h even after nitro. Candidate causes (all by design): overheat (after ~5 s of NOS: top speed ×0.88, power ×0.75),
