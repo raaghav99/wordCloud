@@ -1,0 +1,11 @@
+{
+  // Depth Arcade game #2: Dogfight. Static files are bundled into the Worker (build.mjs) because asset upload 401s here.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "depth-dogfight",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "durable_objects": { "bindings": [{ "name": "DOGFIGHT_ROOM", "class_name": "DogfightRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DogfightRoom"] }],
+  "observability": { "enabled": true },
+  "upload_source_maps": false
+}
