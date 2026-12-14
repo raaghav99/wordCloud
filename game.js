@@ -1589,4 +1589,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

@@ -47,3 +47,23 @@ test('engine pitch follows rpm (firing frequency rises with revs)', async () => 
     assert.ok(res[1] < res[0], `period at high rpm (${res[1]} samples) should be shorter than at low rpm (${res[0]})`);
   } finally { await g.close(); }
 });
+
+test('crash sound: finite, below clipping, audible; a hard hit is louder than a scrape', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    const res = await g.page.evaluate(async () => {
+      const out = {};
+      for (const [name, power] of [['soft', 0.2], ['hard', 1.6]]) {
+        let inst; window.AudioContext = function () { inst = new OfflineAudioContext(1, 44100, 44100); return inst; };
+        const m = await import('/audio.js?t=' + Math.random());
+        m.startAudio(); m.crash(power);
+        const d = (await inst.startRendering()).getChannelData(0); let pk = 0, s = 0, nan = 0;
+        for (let i = 0; i < d.length; i++) { if (Number.isNaN(d[i])) nan++; pk = Math.max(pk, Math.abs(d[i])); s += d[i] * d[i]; }
+        out[name] = { pk, rms: Math.sqrt(s / d.length), nan };
+      }
+      return out;
+    });
+    for (const [k, r] of Object.entries(res)) { assert.equal(r.nan, 0, k); assert.ok(r.pk < 0.95, `${k} peak ${r.pk}`); assert.ok(r.rms > 0.002, `${k} too quiet (${r.rms})`); }
+    assert.ok(res.hard.rms > res.soft.rms * 1.5, `hard ${res.hard.rms} vs soft ${res.soft.rms}`);
+  } finally { await g.close(); }
+});

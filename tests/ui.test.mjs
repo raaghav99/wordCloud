@@ -52,9 +52,8 @@ describe('HUD at runtime', () => {
     assert.ok(parseInt(r.nitro) <= 30);
   });
   test('countdown message shows 3-2-1 then GO!', async () => {
-    const seen = [];
-    for (let k = 0; k < 70; k++) { await g.tick(1); seen.push(await g.ev(() => document.querySelector('#msg .big')?.textContent || '')); }
-    const uniq = [...new Set(seen)].filter(Boolean);
+    // sampled inside ONE page call: no real time passes between frames (the game blanks 'GO!' with a real 900 ms timer, so many separate round trips made this flaky)
+    const uniq = await g.ev(() => { const seen = []; for (let k = 0; k < 70; k++) { window.__tick(1, 50); seen.push(document.querySelector('#msg .big')?.textContent || ''); } return [...new Set(seen)].filter(Boolean); });
     assert.deepEqual(uniq.slice(0, 4), ['3', '2', '1', 'GO!']);
   });
   test('mini-map canvas is drawn (not blank)', async () => {

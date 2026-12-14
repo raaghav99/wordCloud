@@ -42,7 +42,7 @@ function disposeGroup(g) {
     if (o.isInstancedMesh) o.dispose();
     if (o.geometry) o.geometry.dispose();
     const m = o.material; if (!m) return;
-    for (const mm of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) if (mm[k]) mm[k].dispose(); mm.dispose(); }
+    for (const mm of Array.isArray(m) ? m : [m]) { for (const k in mm) if (mm[k] && mm[k].isTexture) mm[k].dispose(); mm.dispose(); }   // every texture the material holds (colour, normal, roughness, bump ...)
   });
   ctx.scene.remove(g);
 }
@@ -169,7 +169,8 @@ export function build(idx) {
     scene.environment = envRT.texture; scene.environmentIntensity = W ? W.env : (th.night ? 0.55 : 0.8); }
   cloudGroup = null; ringClouds = null;
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
-    group.remove(sky); const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
+    group.remove(sky); sky.geometry.dispose(); sky.material.dispose();   // (the gradient dome is replaced by the painted sky: free it; the reflections were already made from it)
+    const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
     scene.background = new THREE.Color(W ? W.fog : th.skyHorizon); scene.fog.color.set(W ? W.fog : th.skyHorizon);   // far ground fades into the haze
     ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 }); ringClouds.name = 'clouds';
     group.add(ringClouds,

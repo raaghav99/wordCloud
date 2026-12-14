@@ -514,3 +514,61 @@ test('weather: Clear / Sunset / Rain change the sky tint, fog and sun, rain fall
     noErrors(g, assert);
   } finally { await g.close(); }
 });
+
+test('slipstream: right behind a rival you build a draft; beside it, far behind it, off the road or online it fades; the draft gives more pull', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3);
+    const put = (along, side) => g.ev((sr, [along, side]) => {
+      const { player, ais } = sr, fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
+      ais.forEach((a, k) => { a.finished = false; a.mesh.visible = true; a.x = player.x + 500 + k * 50; a.z = player.z; });   // the others far away
+      const a = ais[0]; a.x = player.x + fx * along + sx * side; a.z = player.z + fz * along + sz * side;
+    }, [along, side]);
+    const settle = async n => { for (let i = 0; i < n; i++) await g.ev(sr => sr.updateDraft(0.1)); return g.ev(sr => ({ d: sr.player.draft, on: document.getElementById('draft').classList.contains('on') })); };
+    await put(10, 0); let r = await settle(40); assert.ok(r.d > 0.5 && r.on, 'behind a rival: ' + JSON.stringify(r));
+    await put(10, 6); r = await settle(60); assert.ok(r.d < 0.05 && !r.on, 'beside it: ' + JSON.stringify(r));
+    await put(45, 0); r = await settle(60); assert.ok(r.d < 0.05, 'far behind: ' + JSON.stringify(r));
+    await put(10, 0); await settle(40); await g.ev(sr => { sr.player.off = true; }); r = await settle(60); assert.ok(r.d < 0.05, 'off the road: ' + JSON.stringify(r));
+    await g.ev(sr => { sr.player.off = false; sr.mp.on = true; }); await put(10, 0); r = await settle(40); assert.ok(r.d < 0.05, 'online: ' + JSON.stringify(r));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('finish-line camera: after the flag the camera swings round the car, staying a few metres away', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3); await g.ev(sr => { sr.state.mode = 'finished'; sr.player.finished = true; });
+    const angle = () => g.ev(sr => { const p = sr.player, c = sr.camera.position; return { a: Math.atan2(c.z - p.z, c.x - p.x), d: Math.hypot(c.x - p.x, c.z - p.z), y: c.y }; });
+    await g.tick(10, 50); const a0 = await angle(); await g.tick(60, 50); const a1 = await angle();
+    let da = Math.abs(a1.a - a0.a); if (da > Math.PI) da = 2 * Math.PI - da;
+    assert.ok(da > 0.4, 'the camera moved round the car: ' + da.toFixed(2) + ' rad'); assert.ok(a1.d > 4 && a1.d < 14 && a1.y > 1 && a1.y < 6, JSON.stringify(a1));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('HUD timing tower: one row per car, yours highlighted, and the order follows the race', async () => {
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3); await g.tick(2, 50);
+    const rows = () => g.ev(() => [...document.querySelectorAll('#info .hst div')].map(d => ({ me: d.classList.contains('me'), name: d.textContent.replace(/^\d+/, '') })));
+    let r = await rows(); assert.equal(r.length, 4); assert.equal(r.filter(x => x.me).length, 1);
+    await g.ev(sr => { sr.ais[0].prog = sr.player.prog + 400; }); await g.tick(2, 50);
+    r = await rows(); assert.equal(r[0].name, 'BLUE', 'the car that is ahead is first: ' + JSON.stringify(r)); assert.ok(r.findIndex(x => x.me) >= 1);
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('weather: rebuilding the track again and again does not leak GPU memory or leave rain behind', async () => {
+  const g = await openGame(env, { track: 1, draw: true, query: 'gfx=low' });
+  try {
+    await g.race(); await g.tick(4, 30);
+    const mem = () => g.ev(sr => { let rain = 0; sr.scene.traverse(o => { if (o.isLineSegments) rain++; }); return { tex: sr.renderer.info.memory.textures, geo: sr.renderer.info.memory.geometries, kids: sr.scene.children.length, rain }; });
+    const pick = async w => { await g.ev((sr, w) => document.querySelector(`#tracks button[data-w="${w}"]`).click(), w); await g.tick(4, 30); };
+    await pick('rain'); await pick('clear'); const m0 = await mem();
+    for (let i = 0; i < 3; i++) { await pick('rain'); await pick('sunset'); await pick('clear'); }
+    const m1 = await mem();
+    assert.equal(m1.rain, 0, 'no rain after Clear'); assert.ok(m1.kids <= m0.kids + 1, 'scene children: ' + JSON.stringify([m0, m1]));
+    assert.ok(m1.tex - m0.tex <= 6 && m1.geo - m0.geo <= 12, 'GPU memory after 9 rebuilds: ' + JSON.stringify([m0, m1]));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
