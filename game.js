@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=52';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=52';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=52';
+import { track, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=55';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=55';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=55';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -332,9 +332,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) clear
 const touch = {};
 document.querySelectorAll('#touch button[data-k]').forEach(b => {
   const k = b.dataset.k;
-  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); b.setPointerCapture(e.pointerId); if (k === 'gas') gasTap(); if (k === 'shiftup') shiftReq = 1; if (k === 'shiftdn') shiftReq = -1; });
+  b.addEventListener('pointerdown', e => { touch[k] = true; b.classList.add('on'); startAudio(); try { b.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ } if (k === 'gas') gasTap(); if (k === 'shiftup') shiftReq = 1; if (k === 'shiftdn') shiftReq = -1; });
   const up = () => { touch[k] = false; b.classList.remove('on'); };
-  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);   // (also when the buttons are hidden mid-press: no stuck gas / steering)
 });
 let auto = false;
 const autoBtn = document.getElementById('autobtn');
@@ -1399,7 +1399,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=52`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=55`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered

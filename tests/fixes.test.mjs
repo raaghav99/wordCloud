@@ -181,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=52')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=55')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=52')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=55')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -450,6 +450,20 @@ test('garage: the race hint (#msg) does not show through the garage', async () =
   try {
     await g.ev(sr => sr.toggleGarage(true));
     assert.equal(await g.ev(() => getComputedStyle(document.getElementById('msg')).display), 'none', '#msg hidden in the garage');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('switching tracks again and again does not leak GPU memory (geometries / textures stay flat)', async () => {
+  const g = await openGame(env, { track: 1, draw: true });
+  try {
+    await g.race(); await g.tick(4, 30);
+    const mem = () => g.ev(sr => ({ tex: sr.renderer.info.memory.textures, geo: sr.renderer.info.memory.geometries, kids: sr.scene.children.length }));
+    const go = async i => { await g.ev((sr, i) => sr.resetRace(i), i); await g.tick(6, 30); };
+    await go(3); await go(0); const m0 = await mem();
+    for (let k = 0; k < 4; k++) { await go(3); await go(0); }
+    const m1 = await mem();
+    assert.ok(m1.geo - m0.geo <= 2 && m1.tex - m0.tex <= 2 && m1.kids <= m0.kids + 1, 'after 8 rebuilds: ' + JSON.stringify([m0, m1]));
     noErrors(g, assert);
   } finally { await g.close(); }
 });

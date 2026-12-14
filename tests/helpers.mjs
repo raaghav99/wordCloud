@@ -92,7 +92,7 @@ export async function openGame(env, opts = {}) {
   if (!opts.menu) await page.evaluate(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
   const held = new Set();
   const g = {
-    page, ctx, errors, base: env.base,
+    page, ctx, errors, allErrors: [], base: env.base,   // allErrors: what reset() cleared (so a final 'no console errors' test sees the whole session)
     /** run fn(sr, arg) inside the page with window.__sr (fn must be self-contained: it is serialised) */
     ev: (fn, arg) => page.evaluate(([src, a]) => (new Function('sr', 'arg', `return (${src})(sr, arg)`))(window.__sr, a), [fn.toString(), arg]),
     tick: (n = 1, ms = 50) => page.evaluate(([n, ms]) => window.__tick(n, ms), [n, ms]),
@@ -115,7 +115,7 @@ export async function openGame(env, opts = {}) {
         document.body.classList.toggle('manual', sr.build.gearbox === 'manual');
         sr.resetRace(a.track);
       }, { track, build, defaults: DEFAULT_BUILD });
-      g.errors.length = 0;
+      g.allErrors.push(...g.errors); g.errors.length = 0;
     },
     /** Teleport the player onto track sample i (lateral offset lat, forward speed), pointing along the road; AIs are moved far away. */
     place: (i, o = {}) => g.ev((sr, o) => {
@@ -144,7 +144,7 @@ export async function openGame(env, opts = {}) {
 }
 
 /** Assert no browser errors were collected (use at the end of a test). */
-export function noErrors(g, assert) { assert.deepEqual(g.errors, [], 'browser errors:\n' + g.errors.join('\n')); }
+export function noErrors(g, assert) { const all = [...(g.allErrors || []), ...g.errors]; assert.deepEqual(all, [], 'browser errors:\n' + all.join('\n')); }
 
 /** Parse a GLB file -> { json, binLength }. Throws on a malformed container. */
 export function parseGlb(file) {

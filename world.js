@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=52';
+import { addSpectators, tickCrowd } from './spectators.js?v=55';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -154,7 +154,8 @@ export function build(idx) {
     scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
   cloudGroup = null; ringClouds = null;
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
-    group.remove(sky); const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
+    group.remove(sky); sky.geometry.dispose(); sky.material.dispose();   // (the gradient dome is replaced by the painted sky: free it; the reflections were already made from it)
+    const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
     scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the haze
     ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 }); ringClouds.name = 'clouds';
     group.add(ringClouds,
