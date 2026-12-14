@@ -172,7 +172,7 @@ function buildPost(level) {
   motes.visible = ultra;
   if (level === 'low') return;
   const size = renderer.getSize(new THREE.Vector2()), pxr = renderer.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: ultra ? Math.min(4, renderer.capabilities.maxSamples || 4) : (level === 'high' ? 4 : 2) });
+  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: ultra ? Math.min(4, renderer.capabilities.maxSamples || 4) : 4 });   // 4x at every level (2x made the car's edges jagged on Medium)
   const composer = new EffectComposer(renderer, rt); composer.setPixelRatio(pxr); composer.setSize(size.x, size.y);
   composer.addPass(new RenderPass(scene, camera));
   let ao = null, rays = null, blur = null;
