@@ -130,7 +130,7 @@ resize();
 
 // ---------- picture quality: post-processing (soft glow, contact shadows, film-like colour) ----------
 // low = the plain render; medium = glow + colour grade + smooth edges; high = + ambient occlusion (soft dark corners where things meet)
-const AUTO_GFX = mobile ? 'medium' : 'high';   // the safe automatic choice: phones medium, computers high (Ultra stays a manual choice in Settings)
+const AUTO_GFX = 'medium';   // the safe automatic choice: medium everywhere (a weak laptop lags on High, hangs on Ultra; both stay manual choices in Settings)
 const GFX_PARAM = new URLSearchParams(location.search).get('gfx');   // read once (not on every frame)
 let gfxFailed = false;   // (also set by renderer.debug.onShaderError below: three.js reports a shader that fails to compile on this GPU through console.error, it does not throw)   // set if an effect fails to compile / render: the game then falls back to the plain render for good
 const GFX_LEVEL = () => { if (gfxFailed) return 'low'; const g = GFX_PARAM || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
