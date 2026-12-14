@@ -43,6 +43,12 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
 Source of preview 12 and its 215 tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched).
 Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–12 and `preview-src` are in `.assetsignore`.
 
+## 3c. Other work in the same repo (added by another Claude session on 2026-12-14, not by this thread)
+`main` also contains `depth-arcade/`, `arcade-hub/`, `dogfight/`, `brawl/` (a separate "Depth Arcade" game hub: dogfight + Brawl Arena, own Pages build / own worker). It says Sculta
+is untouched; verified: the root game files (`game.js world.js mp.js audio.js spectators.js index.html`) are byte-identical to what the live Cloudflare site serves (v65).
+`.assetsignore` was extended by that session (`depth-arcade`, `arcade-hub`); `dogfight/` and `brawl/` are NOT ignored, so a Sculta Cloudflare deploy would also bundle them (small, a
+few hundred KB, but check the bundle size line of `npm run deploy`). Two sessions pushing to `main`: always `git fetch` + merge before pushing; never force-push.
+
 ## 4. What exists, by release
 **Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics
 only, multiplayer fixes (server anti-cheat: stationary cheater can't finish, oversize/flood limits, double finish counts once, seat takeover of half-open socket,

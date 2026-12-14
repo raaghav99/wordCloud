@@ -110,3 +110,4 @@ Findings / bugs:
 - 2026-12-14 20:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200). Owner idle; all open questions unchanged (speed-limit option, sound labels, delete previews 9-11, atlas halving, grass files).
 - 2026-12-14 21:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200). Owner still idle; open questions unchanged.
 - 2026-12-15 (ticks 20:34-23:34 UTC, 4 ticks read together after a worker restart) — health check only (live: 200 game.js?v=65 pages12=200). Owner still silent; nothing changed; open questions as before.
+- 2026-12-15 00:35 UTC — push of my notes was rejected: ANOTHER Claude session pushed Depth Arcade / dogfight / Brawl Arena to main (new folders only + .assetsignore additions). Fetched, merged (no conflicts), pushed. Verified root Sculta files == live v65 byte for byte (sha1 of game/world/mp/audio/spectators/index). HANDOFF.md section 3c documents this. Nothing else changed.
