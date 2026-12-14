@@ -58,7 +58,7 @@ function animate(mat, kind) {
 export function addSpectators(o) {
   const { group, pts, tans, nors, N, BARRIER, spacing, mobile, rnd, count } = o;
   const keepOut = [], up = new THREE.Vector3(0, 1, 0);
-  const dens = mobile ? 0.6 : 1;
+  const dens = mobile ? 0.45 : 1;
 
   // ----- where do the stands go? on the straightest stretches, with nothing else of the track close behind them -----
   const heading = i => Math.atan2(tans[(i + N) % N].z, tans[(i + N) % N].x);

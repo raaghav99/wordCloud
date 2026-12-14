@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=74';
+import { addSpectators, tickCrowd } from './spectators.js?v=75';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -426,7 +426,8 @@ export function build(idx) {
     if (!th.trees) cones();
     else loadTrees(HERO_TREES ? th.trees.filter(t => /^(nt_|gr_)/.test(t[0])).concat(TREE_LITE) : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(models => {
       if (group !== mine) return;   // another track was built meanwhile
-      const hero = m => m.name.startsWith('nt_') || m.name.startsWith('gr_'), cnt = th.treesNear ? (mobile ? 380 : 760) : (mobile ? 260 : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
+      // phones: the natural trees are ~200 triangles each, so there are fewer of them (210 / 150 instead of 380 / 260)
+      const hero = m => m.name.startsWith('nt_') || m.name.startsWith('gr_'), cnt = th.treesNear ? (mobile ? (HERO_TREES ? 210 : 380) : 760) : (mobile ? (HERO_TREES ? 150 : 260) : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
       // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
       const near = (count, minD, maxD, place) => { let c = 0; for (let t = 0; t < count * 10 && c < count; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = minD + (maxD - minD) * Math.pow(rnd(), 1.7), x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 6, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 6; if (!far(x, z, minD) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
       (th.treesNear ? (cb => near(cnt, BARRIER + 8, 95, cb)) : (cb => scatter(cnt, 4000, BARRIER + 8, [900, 700], cb)))((k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && (r > models[i].w || hero(models[i]))) { if (!hero(models[i])) r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
@@ -435,10 +436,10 @@ export function build(idx) {
         for (let t = 0; t < want * 30 && put < want && heroIdx.length; t++) { const i = ((Math.floor(-10 + rnd() * 70) % N) + N) % N, sd = rnd() < 0.5 ? -1 : 1, off = BARRIER + 5 + rnd() * 26, x = pts[i].x + nors[i].x * sd * off, z = pts[i].z + nors[i].z * sd * off;
           if (!far(x, z, BARRIER + 4) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 4) ** 2)) continue; spots[heroIdx[put % heroIdx.length]].push([x, z, rnd(), rnd()]); put++; } }
       // grass tufts (Quaternius, CC0, 155 / 326 triangles): all around the lap, on the strip between the kerb and the guard rail and just outside the rail, in loose clumps
-      { const gi = models.map((m, i) => m.name.startsWith('gr_') ? i : -1).filter(i => i >= 0); const want = mobile ? 700 : 1700; let put = 0;
+      { const gi = models.map((m, i) => m.name.startsWith('gr_') ? i : -1).filter(i => i >= 0); const want = mobile ? 220 : 1700; let put = 0;   // phones: fewer tufts, and only the short ones
         for (let t = 0; t < want * 8 && put < want && gi.length; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = rnd() < 0.6 ? HALF_W + 3 + rnd() * Math.max(0.5, BARRIER - HALF_W - 4.2) : BARRIER + 1.4 + Math.pow(rnd(), 1.5) * 14, x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 2, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 2;
           if (!far(x, z, HALF_W + 2.6) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 2) ** 2)) continue;
-          for (let c = 0; c < 3 && put < want; c++) { spots[gi[rnd() < 0.7 ? 0 : gi.length - 1]].push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd(), rnd()]); put++; } } }
+          for (let c = 0; c < 3 && put < want; c++) { spots[gi[mobile || rnd() < 0.7 ? 0 : gi.length - 1]].push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd(), rnd()]); put++; } } }
       models.forEach((m, i) => {
         const all = spots[i]; if (!all.length) return;
         // grass is spread over the whole lap, in 160 m cells: one small instanced mesh per cell, drawn only while the camera is near it

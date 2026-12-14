@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=74';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=75';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=74';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=74';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=75';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=75';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1234,31 +1234,37 @@ function liveBoard() {
   return rows.slice(0, 8).map((r, i) => `<div class="${r.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.color}"></i>${mpEsc(String(r.name).toUpperCase())}</div>`).join('');
 }
 // SPEEDOMETER DIAL (a rev counter): 0 to 7.5 (x1000 rpm) around 270 degrees, minor ticks, numbers, a blue arc that turns red over 6, a glowing needle.
-// Drawn on a small canvas, only when the needle has moved (a few hundred drawing calls).
-let gaugeKey = '';
+// Cheap on phones: the fixed parts (disc, ticks, numbers, rings) are drawn ONCE into an off-screen canvas; each update only copies that picture and draws the
+// arc and the needle (no blur / shadow effects: the glow is a wider, fainter line under the real one). At most ~30 updates a second, and only when the needle moved.
+let gaugeKey = '', gaugeStatic = null, gaugeT = 0, gaugeGrad = null;
 function drawGauge(rpmK, nitro) {
-  const v = Math.max(0, Math.min(7.5, rpmK)), key = Math.round(v * 40) + (nitro ? 'n' : '');
-  if (key === gaugeKey || !$gauge) return; gaugeKey = key;
+  if (!$gauge) return;
+  const v = Math.max(0, Math.min(7.5, rpmK)), key = Math.round(v * 30) + (nitro ? 'n' : '');
+  if (key === gaugeKey) return;
+  const now = performance.now(); if (now - gaugeT < 30 && gaugeKey !== '') return; gaugeT = now; gaugeKey = key;
   const c = $gauge.getContext('2d'), S = $gauge.width, R = S * 0.43, ang = val => (-135 + val / 7.5 * 270) * Math.PI / 180, pt = (val, r) => [S / 2 + Math.sin(ang(val)) * r, S / 2 - Math.cos(ang(val)) * r];
-  c.clearRect(0, 0, S, S);
-  let g = c.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.5); g.addColorStop(0, 'rgba(6,14,30,.78)'); g.addColorStop(0.8, 'rgba(6,14,30,.5)'); g.addColorStop(1, 'rgba(6,14,30,0)');
-  c.fillStyle = g; c.beginPath(); c.arc(S / 2, S / 2, S * 0.5, 0, 6.2832); c.fill();
-  const arc = (a0, a1, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'butt'; c.beginPath(); c.arc(S / 2, S / 2, R, ang(a0) - Math.PI / 2, ang(a1) - Math.PI / 2); c.stroke(); };
-  arc(0, 7.5, 'rgba(255,255,255,.10)', S * 0.05);                                        // the empty track of the dial
-  c.shadowBlur = S * 0.03;
-  if (v > 0.02) { g = c.createLinearGradient(S * 0.15, S * 0.8, S * 0.5, S * 0.15); g.addColorStop(0, '#2c6bff'); g.addColorStop(1, '#5fd4ff'); c.shadowColor = '#4fb8ff'; arc(0, Math.min(v, 6), g, S * 0.05); }
-  if (v > 6) { c.shadowColor = '#ff4d4d'; arc(6, v, '#ff4a4a', S * 0.05); }
-  c.shadowBlur = 0;
-  for (let t = 0; t <= 7.5001; t += 0.25) {   // ticks
-    const major = Math.abs(t - Math.round(t)) < 0.01, red = t >= 6; c.strokeStyle = red ? '#ff6b6b' : '#a9e4ff'; c.lineWidth = major ? S * 0.012 : S * 0.006; c.globalAlpha = major ? 1 : 0.6;
-    const [x0, y0] = pt(t, R + S * (major ? 0.045 : 0.034)), [x1, y1] = pt(t, R - S * (major ? 0.02 : 0)); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  const arc = (x, a0, a1, col, w) => { x.strokeStyle = col; x.lineWidth = w; x.lineCap = 'butt'; x.beginPath(); x.arc(S / 2, S / 2, R, ang(a0) - Math.PI / 2, ang(a1) - Math.PI / 2); x.stroke(); };
+  if (!gaugeStatic) {
+    const o = document.createElement('canvas'); o.width = o.height = S; const x = o.getContext('2d');
+    let g = x.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.5); g.addColorStop(0, 'rgba(6,14,30,.78)'); g.addColorStop(0.8, 'rgba(6,14,30,.5)'); g.addColorStop(1, 'rgba(6,14,30,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(S / 2, S / 2, S * 0.5, 0, 6.2832); x.fill();
+    arc(x, 0, 7.5, 'rgba(255,255,255,.10)', S * 0.05);                                      // the empty track of the dial
+    for (let t = 0; t <= 7.5001; t += 0.25) {                                                // ticks
+      const major = Math.abs(t - Math.round(t)) < 0.01, red = t >= 6; x.strokeStyle = red ? '#ff6b6b' : '#a9e4ff'; x.lineWidth = major ? S * 0.012 : S * 0.006; x.globalAlpha = major ? 1 : 0.6;
+      const [x0, y0] = pt(t, R + S * (major ? 0.045 : 0.034)), [x1, y1] = pt(t, R - S * (major ? 0.02 : 0)); x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke();
+    }
+    x.globalAlpha = 1; x.font = `600 ${Math.round(S * 0.07)}px system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (let n = 0; n <= 7; n++) { const [px, py] = pt(n, R - S * 0.085); x.fillStyle = n >= 6 ? '#ff6b6b' : '#a9e4ff'; x.fillText(String(n), px, py); }
+    x.strokeStyle = 'rgba(150,215,255,.28)'; x.lineWidth = S * 0.007; for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(S / 2, S / 2, S * 0.285, (k * 90 + 14) * Math.PI / 180, (k * 90 + 70) * Math.PI / 180); x.stroke(); }
+    x.strokeStyle = 'rgba(150,215,255,.16)'; x.lineWidth = S * 0.004; x.beginPath(); x.arc(S / 2, S / 2, S * 0.325, 0, 6.2832); x.stroke();
+    gaugeStatic = o; gaugeGrad = c.createLinearGradient(S * 0.15, S * 0.8, S * 0.5, S * 0.15); gaugeGrad.addColorStop(0, '#2c6bff'); gaugeGrad.addColorStop(1, '#5fd4ff');
   }
-  c.globalAlpha = 1; c.font = `600 ${Math.round(S * 0.07)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (let n = 0; n <= 7; n++) { const [x, y] = pt(n, R - S * 0.085); c.fillStyle = n >= 6 ? '#ff6b6b' : '#a9e4ff'; c.fillText(String(n), x, y); }
-  c.strokeStyle = 'rgba(150,215,255,.28)'; c.lineWidth = S * 0.007; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(S / 2, S / 2, S * 0.285, (k * 90 + 14) * Math.PI / 180, (k * 90 + 70) * Math.PI / 180); c.stroke(); }   // the thin broken inner ring
-  c.strokeStyle = 'rgba(150,215,255,.16)'; c.lineWidth = S * 0.004; c.beginPath(); c.arc(S / 2, S / 2, S * 0.325, 0, 6.2832); c.stroke();
-  const [nx, ny] = pt(v, R + S * 0.02), [bx, by] = pt(v, S * 0.2);   // needle
-  c.shadowColor = nitro ? '#ffb040' : '#9ae6ff'; c.shadowBlur = S * 0.035; c.strokeStyle = nitro ? '#ffd9a0' : '#e8fbff'; c.lineWidth = S * 0.014; c.lineCap = 'round'; c.beginPath(); c.moveTo(bx, by); c.lineTo(nx, ny); c.stroke(); c.shadowBlur = 0;
+  c.clearRect(0, 0, S, S); c.drawImage(gaugeStatic, 0, 0);
+  if (v > 0.02) { arc(c, 0, Math.min(v, 6), 'rgba(79,184,255,.22)', S * 0.085); arc(c, 0, Math.min(v, 6), gaugeGrad, S * 0.05); }   // (the wide faint pass is the glow)
+  if (v > 6) { arc(c, 6, v, 'rgba(255,77,77,.25)', S * 0.085); arc(c, 6, v, '#ff4a4a', S * 0.05); }
+  const [nx, ny] = pt(v, R + S * 0.02), [bx, by] = pt(v, S * 0.2); c.lineCap = 'round'; c.beginPath(); c.moveTo(bx, by); c.lineTo(nx, ny);
+  c.strokeStyle = nitro ? 'rgba(255,176,64,.35)' : 'rgba(154,230,255,.35)'; c.lineWidth = S * 0.04; c.stroke();                      // needle glow
+  c.strokeStyle = nitro ? '#ffd9a0' : '#e8fbff'; c.lineWidth = S * 0.014; c.stroke();
 }
 function updateHud(dt) {
   for (const b of $tracks.children) { if (b.dataset.w) { b.classList.toggle('on', b.dataset.w === track.weather); b.style.display = track.theme.img ? '' : 'none'; } else b.classList.toggle('on', +b.dataset.i === track.idx); }   // (weather only exists on the tracks with painted scenery)
@@ -1747,7 +1753,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=74`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=75`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
@@ -1771,4 +1777,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
