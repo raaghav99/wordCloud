@@ -22,6 +22,14 @@ const FLOW_BASE_S = 1.6, FLOW_GROW = 1.12, FLOW_GAIN = 1 / 3.6;
 const AI_COUNT = 3;
 const AI_COLORS = [0x2979ff, 0xffc107, 0x43a047];
 const AI_PACE = [0.94, 0.9, 0.86];
+// AI difficulty: pace = top-speed multiplier, corner = how much the AI slows for bends (lower = braver), rubber = [slow-down when far ahead,
+// speed-up when far behind], mistakes = how often a driver slips. Medium is the old behaviour.
+const DIFFS = {
+  easy:   { name: 'Easy',   pace: 0.88, corner: 0.62, rubber: [0.10, 0.04], mistakes: 2.2 },
+  medium: { name: 'Medium', pace: 1.0,  corner: 0.5,  rubber: [0.07, 0.08], mistakes: 1 },
+  hard:   { name: 'Hard',   pace: 1.08, corner: 0.36, rubber: [0.02, 0.15], mistakes: 0.25 },
+};
+const diffNow = () => DIFFS[settings.diff] || DIFFS.medium;
 const AI_NAMES = ['Blue', 'Yellow', 'Green'];
 // tracks you can race on (world.js THEMES). Only Green Valley for now: Desert Dusk and Neon Night are kept for later.
 const TRACKS_ON = [0, 3];
@@ -42,7 +50,7 @@ const store = {
 for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } catch { /* ignore */ }   // the ghost car is gone: drop old saved laps
 
 // player settings (start menu → Settings page); tilt is a phone-only feature
-const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto', weather: 'clear' }, store.get('settings', {}));
+const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto', weather: 'clear', diff: 'medium' }, store.get('settings', {}));
 if (!['clear', 'sunset', 'rain'].includes(settings.weather)) settings.weather = 'clear';
 let WEATHER_PARAM = new URLSearchParams(location.search).get('weather');   // (a button press overrides it for the rest of the visit)
 if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(settings.gfx)) settings.gfx = 'auto';
@@ -192,6 +200,35 @@ const moteTex = (() => { const c = document.createElement('canvas'); c.width = c
 const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ map: moteTex, size: 0.22, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d0 }));
 motes.frustumCulled = false; motes.visible = false; scene.add(motes);
 const _sunV = new THREE.Vector3(), _fwd = new THREE.Vector3();
+// SPEED LINES: thin tapered streaks that fly outward from the middle of the screen when the car is fast. A plain 2D canvas over the 3D one,
+// so it costs almost nothing and works in every graphics level (Low has no post-processing for the shader version).
+const SL = { c: null, x: null, W: 0, H: 0, lines: [], last: 0, on: false };
+function speedLinesInit() {
+  SL.c = document.createElement('canvas'); SL.c.id = 'speedlines';
+  SL.c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';
+  canvas.after(SL.c); SL.x = SL.c.getContext('2d');
+  for (let i = 0; i < 46; i++) SL.lines.push({ a: Math.random() * 6.2832, r: 0.4 + Math.random() * 0.6, v: 0.7 + Math.random() * 0.6, l: 0.5 + Math.random() * 0.8, w: 0.6 + Math.random() * 1.1 });
+  const fit = () => { SL.W = SL.c.width = Math.max(2, Math.round(innerWidth * 0.75)); SL.H = SL.c.height = Math.max(2, Math.round(innerHeight * 0.75)); };
+  fit(); addEventListener('resize', fit);
+}
+function speedLinesStep(t) {
+  if (!SL.c) speedLinesInit();
+  const dt = Math.min(0.1, Math.max(0.001, t - SL.last)); SL.last = t;
+  const sp = Math.hypot(player.vx, player.vz), k = Math.max(0, Math.min(1, (sp - 34) / 52)) * (state.mode === 'racing' || state.mode === 'finished' ? 1 : 0);
+  const kk = k * (player.nitroOn ? 1.35 : 1);
+  if (kk < 0.02) { if (SL.on) { SL.x.clearRect(0, 0, SL.W, SL.H); SL.on = false; } return; }
+  SL.on = true; const x = SL.x, W = SL.W, H = SL.H, cx = W / 2, cy = H * 0.47, R = Math.hypot(W, H) / 2;
+  x.clearRect(0, 0, W, H); x.lineCap = 'round';
+  for (const s of SL.lines) {
+    s.r += dt * s.v * (0.55 + 1.7 * kk);
+    if (s.r > 1.12) { s.r = 0.38 + Math.random() * 0.2; s.a = Math.random() * 6.2832; s.l = 0.5 + Math.random() * 0.8; }
+    const len = (0.03 + 0.16 * kk) * s.l, r1 = s.r * R, r0 = Math.max(0.3 * R, (s.r - len) * R), ca = Math.cos(s.a), sa = Math.sin(s.a);
+    const al = Math.min(1, (s.r - 0.38) * 4) * (1.12 - s.r > 0.1 ? 1 : (1.12 - s.r) * 10) * Math.min(0.42, 0.1 + 0.3 * kk);
+    const g = x.createLinearGradient(cx + ca * r0, cy + sa * r0, cx + ca * r1, cy + sa * r1);
+    g.addColorStop(0, 'rgba(235,245,255,0)'); g.addColorStop(1, 'rgba(235,245,255,' + al.toFixed(3) + ')');
+    x.strokeStyle = g; x.lineWidth = s.w * (0.8 + kk); x.beginPath(); x.moveTo(cx + ca * r0, cy + sa * r0); x.lineTo(cx + ca * r1, cy + sa * r1); x.stroke();
+  }
+}
 function updatePostFrame(t) {
   if (motes.visible) {
     const a = moteGeo.attributes.position.array;
@@ -203,6 +240,7 @@ function updatePostFrame(t) {
     }
     moteGeo.attributes.position.needsUpdate = true;
   }
+  speedLinesStep(t);
   if (!post) return;
   post.grade.uniforms.uTime.value = t % 100;
   if (post.ao) post.ao.enabled = !shed.ao;
@@ -260,11 +298,17 @@ function makePool(n, color, additive) {
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; scene.add(obj);
   return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0 };
 }
-const smoke = makePool(900, 0xe8e8e8, false), dust = makePool(700, 0xb89c6c, false), flame = makePool(400, 0xffa030, true), spark = makePool(400, 0xffd27a, true);
+const smoke = makePool(900, 0xe8e8e8, false), dust = makePool(700, 0xb89c6c, false), flame = makePool(400, 0xffa030, true), flameCore = makePool(300, 0xcfe6ff, true), spark = makePool(400, 0xffd27a, true);
 function emit(P, x, y, z, vx, vy, vz, life, size, grow) {
   const i = P.head; P.head = (P.head + 1) % P.n;
   P.pos[i*3] = x; P.pos[i*3+1] = y; P.pos[i*3+2] = z; P.vel[i*3] = vx; P.vel[i*3+1] = vy; P.vel[i*3+2] = vz;
   P.life[i] = P.max[i] = life; P.base[i] = size; P.grow[i] = grow; P.seed[i] = Math.random(); P.seedDirty = true;
+}
+function nitroFlame(x, z, fx, fz, sx, sz, k, dt) {
+  const side = Math.random() < 0.5 ? -0.45 : 0.45, back = 2.35 + Math.random() * 0.5, sp = 12 + Math.random() * 8;
+  const px = x - fx * back + sx * side, pz = z - fz * back + sz * side, j = () => (Math.random() - 0.5) * 1.4;
+  emit(flame, px, 0.32 + Math.random() * 0.06, pz, -fx * sp + j(), Math.random() * 0.8, -fz * sp + j(), 0.24, 0.95, -0.35);
+  emit(flameCore, px, 0.33, pz, -fx * (sp + 6), Math.random() * 0.4, -fz * (sp + 6), 0.15, 0.6, -0.45);
 }
 function updPool(P, dt) {
   for (let i = 0; i < P.n; i++) {
@@ -373,7 +417,7 @@ function makeCar(model, color) {
 
 const player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, idx: 0, prog: 0, lap: 0, lapStart: 0, started: false, best: null, off: false, mesh: null, finished: false, lat: 0, braking: false,
   nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, throttle: 0, newRecord: false, hitT: 0,
-  draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
+  draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 };
 const ais = [];
 // clock: simulated seconds (every physics step adds its dt). A local race starts at goClock (sim time); an online race at
 // goAt (performance.now ms), so its countdown and race clock follow real time like the server's.
@@ -402,7 +446,7 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
+    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
@@ -638,8 +682,8 @@ function stepPlayer(dt) {
 
   updateDraft(dt);
   const dr = 1 + 0.07 * player.draft;   // slipstream: less air resistance right behind another car (local races only)
-  const maxV = dr * (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage) * (player.mesh && player.mesh.wheelsOff ? 0.86 : 1);
-  const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage);
+  const maxV = dr * (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - 0.8 * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.86 : 1);
+  const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage - 0.6 * player.damage ** 4);   // engine 0% = dead: the car crawls to a stop (damage^4 keeps small damage gentle)
   if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
   const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
@@ -663,6 +707,7 @@ function stepPlayer(dt) {
     if (player.flowT >= need) { player.flowT -= need; player.flowTop = (player.flowTop > 0 ? player.flowTop : vf) + FLOW_GAIN; player.flowN++; }
   } else if (!flat) player.flowT = 0;
   if (player.off) player.flowTop = 0;
+  if (player.damage > 0.95) { player.flowTop = 0; player.deadT = (player.deadT || 0) + dt; if (player.deadT > 1.4 && !player.deadWarned) { player.deadWarned = true; flashWarn('🔧 ENGINE DEAD: 0%', 2600, true); } } else player.deadT = 0;
   if (!player.flowTop) player.flowN = 0;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
   const pull = player.mesh && player.mesh.wheelsOff ? 0.12 * Math.sign(player.mesh.sagX || 1) : 0;   // a missing wheel drags the car to that side
@@ -926,8 +971,9 @@ function stepAI(dt) {
     const cur = Math.abs(Math.atan2(tans[i].x * tans[i2].z - tans[i].z * tans[i2].x, tans[i].x * tans[i2].x + tans[i].z * tans[i2].z));
     // rubber-banding keeps the race close, plus the odd mistake
     const gap = (a.prog - player.prog) * spacing;
-    let f = 1 - Math.max(-0.07, Math.min(0.08, gap / 500));
-    a.mistake -= dt; if (a.mistake <= -3 && Math.random() < dt * 0.04) a.mistake = 1.1;
+    const D = diffNow();
+    let f = 1 - Math.max(-D.rubber[1], Math.min(D.rubber[0], gap / 500));
+    a.mistake -= dt; if (a.mistake <= -3 && Math.random() < dt * 0.04 * D.mistakes) a.mistake = 1.1;
     if (a.mistake > 0) f *= 0.72;
     // overtake / avoid other cars: pick a clear side
     let targetLat = a.finished ? Math.sign(a.lat || a.side || 1) * (HALF_W - 2.2) : a.side * 0.9;   // finished: pull over to the edge
@@ -949,7 +995,7 @@ function stepAI(dt) {
     const lim = BARRIER - 1.3;   // guard rail
     if (Math.abs(a.lat) > lim) { a.lat = Math.sign(a.lat) * lim; if (a.vlat * a.lat > 0) a.vlat *= -0.3; a.speed *= Math.exp(-1.5 * dt); }
     const offRoad = Math.abs(a.lat) > HALF_W + 1.4;
-    let want = racing && !a.finished ? AI_PACE[k] * 49 * f * (1 - Math.min(0.35, cur * 0.5)) : 0;
+    let want = racing && !a.finished ? AI_PACE[k] * D.pace * 49 * f * (1 - Math.min(0.35, cur * D.corner)) : 0;
     if (a.stun > 0) want *= 0.55;
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
     if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
@@ -1036,10 +1082,12 @@ function animatePlayer(dt) {
   headSpot.position.set(player.x + fx * 2.2, 0.8, player.z + fz * 2.2);
   headSpot.target.position.set(player.x + fx * 30, 0, player.z + fz * 30);
   if ((player.heat > 0.8 && Math.random() < 0.6) || (player.damage > 0.3 && Math.random() < player.damage * 0.25)) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
-  // nitro flames
-  if (player.nitroOn) for (let k = 0; k < 2; k++) {
-    const side = (Math.random() < 0.5 ? -0.45 : 0.45);
-    emit(flame, player.x - fx * 2.35 + sx * side, 0.32, player.z - fz * 2.35 + sz * side, -fx * (10 + Math.random() * 8) + (Math.random() - 0.5) * 2, Math.random() * 1.2, -fz * (10 + Math.random() * 8) + (Math.random() - 0.5) * 2, 0.28, 1.5, 1.4);
+  // nitro flames: a thin blue-white core inside an orange tongue that shrinks as it streams back (not a fat orange blob)
+  if (player.nitroOn) for (let k = 0; k < 2; k++) nitroFlame(player.x, player.z, fx, fz, sx, sz, 1, dt);
+  // exhaust: a thin, pale wisp of smoke from the pipes when the throttle is down (a little more when pulling hard); none at a standstill
+  if (state.mode === 'racing' && sp > 2 && !player.nitroOn && player.throttle && Math.random() < 0.35 + 0.25 * player.spool) {
+    const side = Math.random() < 0.5 ? -0.5 : 0.5;
+    emit(smoke, player.x - fx * 2.4 + sx * side, 0.38, player.z - fz * 2.4 + sz * side, -fx * 1.2 + (Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.4, -fz * 1.2 + (Math.random() - 0.5) * 0.4, 0.55 + Math.random() * 0.3, 0.16, 0.7);
   }
   // rain: a fine spray of water thrown up behind the wheels when fast
   if (track.weather === 'rain' && sp > 22 && !player.off && state.mode !== 'countdown') for (const wx of [-1, 1]) for (let k = 0; k < 2; k++)
@@ -1245,7 +1293,7 @@ function stepRemotes(dt) {
     for (const m of car.tails) m.emissiveIntensity = 1 + (g.moving && (s.f & 1) ? 3 : 0);
     for (const m of car.heads) m.emissiveIntensity = dim ? 4 : 1.2;
     const fx = Math.cos(r.h), fz = -Math.sin(r.h), sx = Math.sin(r.h), sz = Math.cos(r.h);
-    if (car.visible && g.moving && s.n && Math.random() < 0.7) emit(flame, r.x - fx * 2.35, 0.32, r.z - fz * 2.35, -fx * 12, Math.random(), -fz * 12, 0.25, 1.3, 1.2);
+    if (car.visible && g.moving && s.n && Math.random() < 0.7) nitroFlame(r.x, r.z, fx, fz, Math.sin(r.h), Math.cos(r.h), 1, dt);
     if (car.visible && (drift || (off && sp > 8))) for (const wx of [-1, 1]) {
       const px = r.x - fx * 1.3 + sx * wx * 0.95, pz = r.z - fz * 1.3 + sz * wx * 0.95;
       for (let k = 0; k < 2; k++) if (Math.random() < 0.8) emit(off ? dust : smoke, px + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.3, pz + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 3 - fx * 2.5, 0.8 + Math.random() * 1.6, (Math.random() - 0.5) * 3 - fz * 2.5, 1.0 + Math.random() * 0.6, 1.5 + Math.random() * 0.8, off ? 3.4 : 5.2);
@@ -1395,7 +1443,7 @@ function frame(now) {
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(total);
-  updPool(smoke, total); updPool(dust, total); updPool(flame, total); updPool(spark, total); stepDebris(total);
+  updPool(smoke, total); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(spark, total); stepDebris(total);
   updateCamera(total); updateWorld(total, camera, simT); updateHud(total); drawMini();
   renderFrame();
 }
@@ -1537,6 +1585,7 @@ function menuPage(p) {
     $m('mplay').textContent = menuNext === 'online' ? '▶ Play online' : '▶ Play';
     const t = $m('mtilt'); t.disabled = !mobile; t.classList.toggle('on', mobile && !!settings.tilt); t.textContent = !mobile ? 'Phone only' : settings.tilt ? 'On' : 'Off';
     $m('mtiltnote').textContent = mobile ? 'Steer by tilting your phone' : 'Only on phones / tablets (off on desktop)';
+    $m('mdiff').textContent = diffNow().name; $m('mdiff').classList.toggle('on', settings.diff !== 'easy'); $m('mdiff').disabled = menuNext === 'online'; $m('mdiffnote').textContent = menuNext === 'online' ? 'Only vs the AI' : 'How fast and brave the rivals are';
     const a = $m('mauto'); a.classList.toggle('on', !!settings.auto); a.textContent = settings.auto ? 'On' : 'Off';
     const mu = $m('mmusic'), on = settings.music !== false; mu.classList.toggle('on', on); mu.textContent = on ? 'On' : 'Off';
     const gf = $m('mgfx'); gf.textContent = 'Coming soon'; gf.classList.remove('on'); gf.disabled = true;
@@ -1564,6 +1613,7 @@ $m('mlocal').onclick = () => { menuNext = 'local'; menuPage('settings'); };
 $m('monline').onclick = () => { if (staticHost) return goOfficial(); menuNext = 'online'; menuPage('settings'); };
 $m('mback').onclick = () => menuPage('home');
 $m('mplay').onclick = () => play();
+$m('mdiff').onclick = () => { const o = Object.keys(DIFFS); settings.diff = o[(o.indexOf(settings.diff) + 1) % o.length]; saveSettings(); menuPage('settings'); };
 $m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
 $m('mmusic').onclick = () => { settings.music = settings.music === false; saveSettings(); menuPage('settings'); };
 // (the Graphics row is a disabled "Coming soon" button for now)

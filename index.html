@@ -170,7 +170,7 @@
   .mrow { display: flex; gap: 10px; } .mrow > .big { flex: 1; margin-top: 8px; }
   #menu .big small { display: block; font-weight: 400; opacity: .8; font-size: 12px; }
   #msettings h1 .sub { display: block; font-size: 13px; font-style: normal; font-weight: 400; letter-spacing: 0; margin: 2px 0 0; }
-  .sets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 2px; }
+  .sets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 10px 0 2px; }
   .sets .set { flex-direction: column; align-items: stretch; text-align: center; margin: 0 !important; gap: 6px; }
   .sets .set small { min-height: 2.6em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
@@ -180,6 +180,9 @@
   #mpplayers { display: flex; flex-wrap: wrap; gap: 4px 6px; } #mpplayers li { background: #1c2638; border-radius: 14px; padding: 3px 10px !important; font-size: 13px !important; }
   #mpstart, #mpleave { margin-top: 6px !important; }
   @media (max-width: 520px) { .cols { grid-template-columns: 1fr; } .sets { grid-template-columns: 1fr; } .sets .set { flex-direction: row; align-items: center; text-align: left; } .sets .set small { min-height: 0; } }
+  @media (max-height: 300px) { #menu .sets .set small { display: none; } }
+  @media (max-height: 520px) { #mpqr { width: 88px !important; height: 88px !important; } }
+  @media (max-height: 300px) { #mpqrbox { display: none !important; } }   /* a phone in landscape does not need to show a QR code: the link button is enough */   /* very short phone screens: the one-line notes make way so all five settings fit */
   @media (max-height: 520px) {
     .gbox { padding: 8px 14px; } .gbox h2 { font-size: 17px; margin-bottom: 4px; padding-right: 30px; } .gbox h2 small { display: none; }
     #menu h1 { font-size: 22px; } #menu .sub { font-size: 12px; margin-bottom: 2px; } #menu .big { font-size: 15px; padding: 8px; }
@@ -238,11 +241,13 @@
 <div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
   <div id="mpjoin" class="cols">
     <div><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
+      <label for="mpnewcode">Room code <small>(optional: pick your own, or leave empty)</small></label><input id="mpnewcode" maxlength="12" placeholder="e.g. RAAGHAV" autocapitalize="characters" autocomplete="off">
       <button id="mpcreate" class="big" type="button">Create a room</button></div>
     <div><label for="mpcode">Or join a friend's room</label><input id="mpcode" maxlength="12" placeholder="ROOM CODE" autocapitalize="characters">
       <button id="mpjoinbtn" class="big alt" type="button">Join</button></div></div>
   <div id="mproom" class="cols" style="display:none">
     <div><label>Room code</label><div class="row" style="align-items:center"><div id="mproomcode"></div><button id="mpcopy" class="big alt" type="button" style="margin:0">🔗 Copy link</button></div>
+      <div id="mpqrbox" style="margin:8px 0;display:flex;align-items:center;gap:10px"><canvas id="mpqr" width="132" height="132" style="background:#fff;border-radius:8px;image-rendering:pixelated"></canvas><small>Scan with a phone camera to join this room</small></div>
       <ul id="mpplayers"></ul><p id="mpwait"></p><div id="mpresults"></div></div>
     <div><label>Your car colour</label><div id="mppaint"></div>
       <div class="row"><select id="mptrack" aria-label="Track"><option value="0">☀️ Green Valley</option><option value="3">🏁 Eifel Ring</option></select><button id="mpgarage" class="big alt" type="button">🔧 Customise car</button></div>
@@ -259,6 +264,7 @@
     <div class="set"><div>🎮 Tilt steering<small id="mtiltnote">Steer by tilting your phone</small></div><button id="mtilt" class="tog" type="button">Off</button></div>
     <div class="set"><div>⚡ Auto accelerate<small>The car drives forward by itself: you steer, brake, drift</small></div><button id="mauto" class="tog" type="button">Off</button></div>
     <div class="set"><div>🎵 Race music<small>Soft music while you race</small></div><button id="mmusic" class="tog" type="button">On</button></div>
+    <div class="set"><div>🤖 AI difficulty<small id="mdiffnote">How fast and brave the rivals are</small></div><button id="mdiff" class="tog" type="button">Medium</button></div>
     <div class="set"><div>✨ Graphics<small>More levels (Medium, High, Ultra) coming soon</small></div><button id="mgfx" class="tog" type="button" disabled>Coming soon</button></div></div>
     <div class="mrow"><button id="mback" class="big alt" type="button">← Back</button><button id="mplay" class="big" type="button">▶ Play</button></div></div>
 </div></div>

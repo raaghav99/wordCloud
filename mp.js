@@ -15,13 +15,30 @@ export function mpSend(o) {
   if (mp.ws && mp.ws.readyState === 1) mp.ws.send(JSON.stringify(o));
   else if (o.t === 'finish') mp.pendingFinish = o;   // connection is down: send it as soon as we are back
 }
+// QR code of the invite link (qrcode-generator, MIT): any phone camera can scan it to join the room.
+let qrLib = null, qrFor = '';
+async function drawQR(url) {
+  const cv = $('mpqr'); if (!cv || qrFor === url) return; qrFor = url;
+  try {
+    if (!qrLib) qrLib = (await import('./vendor/qr/qrcode.mjs')).default;
+    const q = qrLib(0, 'M'); q.addData(url); q.make();
+    const n = q.getModuleCount(), px = Math.max(1, Math.floor(132 / (n + 2))), size = px * (n + 2); cv.width = cv.height = size;
+    const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect((c + 1) * px, (r + 1) * px, px, px);
+  } catch { $('mpqrbox').style.display = 'none'; }
+}
 export const isHost = () => !!(mp.lobby && mp.lobby.host === mp.id);
 
 export function initMP(callbacks) {
   api = callbacks;
   $('mpclose').onclick = () => { showPanel(false); api.closed(); };
   $('mpgarage').onclick = () => api.garage();
-  $('mpcreate').onclick = () => join(newCode());
+  $('mpnewcode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mpcreate').click(); e.stopPropagation(); });
+  $('mpcreate').onclick = () => {
+    const c = $('mpnewcode').value.trim().toUpperCase();
+    if (c && !/^[A-Z0-9]{3,12}$/.test(c)) return setMsg('Room code: 3-12 letters or digits, or leave it empty for a random one');
+    join(c || newCode());
+  };
   $('mpjoinbtn').onclick = () => { const c = $('mpcode').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,12}$/.test(c)) join(c); else setMsg('Enter a room code (3-12 letters / digits)'); };
   $('mpcode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mpjoinbtn').click(); e.stopPropagation(); });
   $('mpname').addEventListener('keydown', e => e.stopPropagation());
@@ -130,6 +147,7 @@ function render() {
   if (!inRoom) return;
   const L = mp.lobby, host = isHost();
   $('mproomcode').textContent = mp.code;
+  drawQR(`${location.origin}${location.pathname}?room=${mp.code}`);
   $('mpplayers').innerHTML = L.players.map(p => `<li><i style="background:#${api.paintHex(p.paint)}"></i>${esc(p.name)}${p.id === L.host ? ' ⭐' : ''}${p.id === mp.id ? ' <em>(you)</em>' : ''}${p.racing ? ' 🏁' : ''}</li>`).join('');
   const mine = (L.players.find(p => p.id === mp.id) || {}).paint, taken = new Set(L.players.filter(p => p.id !== mp.id).map(p => p.paint));
   $('mppaint').innerHTML = '';
