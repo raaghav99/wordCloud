@@ -3,14 +3,14 @@
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Sculta Racer (preview)</title>
+<meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sculta Racer (preview6)</title>
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0b1020">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #87b9e8; font-family: system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
   canvas#game { display: block; width: 100%; height: 100%; }
@@ -191,13 +191,13 @@
     #gopts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } .grow { margin-bottom: 6px; }
   }
   /* start menu over the key art: the car is on the left, the home menu sits on the right */
-  #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(../assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
+  #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
   #menu .gbox.home { width: min(400px, 50vw); margin-left: auto; margin-right: 4vw; background: rgba(15,22,36,.82); backdrop-filter: blur(4px); }
   #menu .gbox.home .mrow { flex-direction: column; gap: 0; }
   @media (max-width: 520px) { #menu .gbox.home { width: 92vw; margin: 0 auto; } }
   /* online panel over the lobby art; a 1st-place finish over the trophy art */
-  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(../assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
-  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(../assets/win-bg.jpg) left center / cover no-repeat; }
+  #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
+  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(assets/win-bg.jpg) left center / cover no-repeat; }
   #msg.win .card { margin-left: auto; margin-right: 4vw; }
   #garage { touch-action: none; }
   #gview { position: absolute; right: 2vw; bottom: 12px; display: flex; align-items: center; gap: 6px; }
@@ -205,11 +205,15 @@
   #gview button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(10,16,28,.78); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 7px 14px; cursor: pointer; }
   @media (max-width: 700px) { #gview { display: none; } }
   @media (max-width: 1000px) { #gview span { display: none; } }
-  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx { display: none !important; }
+  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the 'Arrows / WASD drive ...' hint must not show through the garage) */
+  /* garage: the long explanations fold away; tap a title to read one (less scrolling, calmer panel) */
+  #gopts .grow p { display: none; margin-top: 4px; } #gopts .grow.open p { display: block; } #gopts .grow > h3 { cursor: pointer; } #gopts .grow > h3::after { content: ' ⓘ'; opacity: .45; font-size: .85em; } #gopts .grow.open > h3::after { content: ' ▾'; }
   /* garage: the panel on the left, your real car turning on the right */
   #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
   #garage .gbox { width: min(640px, 58vw); }
   @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
+  /* phones with curved / rounded screens: keep the HUD and the buttons ~3.5 % of the width away from the left and right edges (and honour the cut-out insets if the browser gives them) */
+  @media (pointer: coarse) { #info { left: max(10px, 3.5vw, env(safe-area-inset-left)); } #speed { right: max(10px, 3.5vw, env(safe-area-inset-right)) !important; } #mini { right: max(8px, 3.2vw, env(safe-area-inset-right)) !important; } #touch { padding-left: max(14px, 3.5vw, env(safe-area-inset-left)); padding-right: max(14px, 3.5vw, env(safe-area-inset-right)); } #hamb { left: max(10px, 3vw, env(safe-area-inset-left)); } }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
@@ -264,7 +268,7 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=50"></script>
-<div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW2 BUILD</div>
+<script type="module" src="./game.js?v=56"></script>
+<div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW6 BUILD</div>
 </body>
 </html>

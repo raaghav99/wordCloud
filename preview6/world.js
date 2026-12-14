@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=50';
+import { addSpectators, tickCrowd } from './spectators.js?v=56';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -13,7 +13,7 @@ export const THEMES = [
     ctrl: [[0,-120],[90,-110],[160,-40],[140,50],[70,90],[20,40],[-40,20],[-90,70],[-170,40],[-170,-50],[-100,-100]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1300, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: '../assets/valley/', skyHorizon: 0xb9cfc0, stands: 2,
+    img: 'assets/valley/', pbr: true, skyHorizon: 0xb9cfc0, stands: 2,
     // trees: Kenney Nature Kit (CC0), assets/valley/trees/*.glb: [file, height in m, share of the trees]
     trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1]] },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
@@ -29,7 +29,7 @@ export const THEMES = [
     ctrl: [[-225,-248],[-25,-248],[195,-253],[295,-288],[355,-358],[425,-383],[500,-343],[520,-268],[475,-198],[395,-173],[320,-118],[250,-48],[280,27],[215,87],[120,77],[70,137],[105,217],[205,242],[285,287],[255,362],[165,382],[65,312],[-105,282],[-285,292],[-425,262],[-510,182],[-520,82],[-445,7],[-360,-3],[-290,-78],[-335,-163],[-295,-213]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1400, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: '../assets/valley/', skyHorizon: 0xb9cfc0,
+    img: 'assets/valley/', pbr: true, skyHorizon: 0xb9cfc0,
     trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08]] },
 ];
 
@@ -42,7 +42,7 @@ function disposeGroup(g) {
     if (o.isInstancedMesh) o.dispose();
     if (o.geometry) o.geometry.dispose();
     const m = o.material; if (!m) return;
-    for (const mm of Array.isArray(m) ? m : [m]) { for (const k of ['map', 'emissiveMap']) if (mm[k]) mm[k].dispose(); mm.dispose(); }
+    for (const mm of Array.isArray(m) ? m : [m]) { for (const k in mm) if (mm[k] && mm[k].isTexture) mm[k].dispose(); mm.dispose(); }   // every texture the material holds (colour, normal, roughness, bump ...)
   });
   ctx.scene.remove(g);
 }
@@ -52,6 +52,13 @@ const mgr = new THREE.LoadingManager(); let pending = 0;
 mgr.onStart = mgr.onProgress = (url, loaded, total) => { pending = total - loaded; };
 mgr.onLoad = () => { pending = 0; };
 mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file must not block the start
+// Weather (a visual variant of a track with painted scenery): read each time a track is built.
+//   tint: multiplies the painted sky / clouds / hills; fog / hemi / sun: replace the theme's; wet: shiny dark road + wet ground; rain: falling rain
+export const weather = { mode: 'clear' };
+const WEATHER = {
+  sunset: { tint: [1.0, 0.8, 0.66], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd9b0, 0x9a6a46, 1.35], sun: [0xff9a50, 2.6, [150, 38, 70]], exposure: 1.25, env: 0.85 },
+  rain: { tint: [0.6, 0.64, 0.7], fog: 0x939eab, fogNear: 90, fogFar: 700, hemi: [0xc4d0e0, 0x58646f, 1.4], sun: [0xcfd9e8, 1.25, [80, 140, 60]], exposure: 1.15, env: 0.85, wet: true, rain: true, noSun: true },
+};
 export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
   const t0 = performance.now();
@@ -61,7 +68,12 @@ const texLoader = new THREE.TextureLoader(mgr);
 // an image texture that repeats; `size` = world units one copy covers (with world-space UVs pass 1 and scale the UVs)
 function imgTex(url, repeat = 1) {
   const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
-  t.anisotropy = ctx.renderer ? Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()) : 4; return t;
+  t.anisotropy = ctx.renderer ? Math.min(16, ctx.renderer.capabilities.getMaxAnisotropy()) : 4; return t;
+}
+// a data texture (normal / roughness map): linear, repeating
+function dataTex(url, repeat = 1) {
+  const t = texLoader.load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
+  t.anisotropy = ctx.renderer ? Math.min(16, ctx.renderer.capabilities.getMaxAnisotropy()) : 4; return t;
 }
 // Sharp sky: a sphere coloured from a 1 x 64 strip (assets/valley/skygrad.png: zenith at the top, horizon at the bottom), so it
 // never looks blurry at any resolution. The painted layers (clouds, mountains, hills) are rings in front of it.
@@ -131,11 +143,13 @@ export function build(idx) {
   const { pts, tans, nors } = track;
 
   // --- atmosphere ---
-  scene.background = new THREE.Color(th.fog);
-  scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
-  hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
-  sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; track.sunOffset.set(...th.sun[2]);
-  if (ctx.renderer) ctx.renderer.toneMappingExposure = th.exposure || 1.05;   // per-track overall brightness
+  const W = th.img ? WEATHER[weather.mode] || null : null; track.weather = W ? weather.mode : 'clear';   // (only the tracks with painted scenery have weather)
+  const hemiC = W ? W.hemi : th.hemi, sunC = W ? W.sun : th.sun, fogC = W ? W.fog : th.fog;
+  scene.background = new THREE.Color(fogC);
+  scene.fog = new THREE.Fog(fogC, W ? W.fogNear : th.fogNear, W ? W.fogFar : th.fogFar);
+  hemi.color.set(hemiC[0]); hemi.groundColor.set(hemiC[1]); hemi.intensity = hemiC[2];
+  sun.color.set(sunC[0]); sun.intensity = sunC[1]; track.sunOffset.set(...sunC[2]);
+  if (ctx.renderer) ctx.renderer.toneMappingExposure = W ? W.exposure : (th.exposure || 1.05);   // per-track overall brightness
 
   sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -152,23 +166,25 @@ export function build(idx) {
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
     const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
-    scene.environment = envRT.texture; scene.environmentIntensity = th.night ? 0.55 : 0.8; }
+    scene.environment = envRT.texture; scene.environmentIntensity = W ? W.env : (th.night ? 0.55 : 0.8); }
   cloudGroup = null; ringClouds = null;
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
-    group.remove(sky); const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
-    scene.background = new THREE.Color(th.skyHorizon); scene.fog.color.set(th.skyHorizon);   // far ground fades into the haze
+    group.remove(sky); sky.geometry.dispose(); sky.material.dispose();   // (the gradient dome is replaced by the painted sky: free it; the reflections were already made from it)
+    const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
+    scene.background = new THREE.Color(W ? W.fog : th.skyHorizon); scene.fog.color.set(W ? W.fog : th.skyHorizon);   // far ground fades into the haze
     ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 }); ringClouds.name = 'clouds';
     group.add(ringClouds,
       ringLayer(th.img + 'mountains.png', { R: 1050, copies: 4, yBase: -4, vScale: 1.5, order: -8 }),
       ringLayer(th.img + 'hills-mid.png', { R: 950, copies: 4, yBase: -4, vScale: 1.5, order: -7 }),
       ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
+    if (W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
   }
 
   sunSprite = null;
-  if (th.img) {   // the sun itself: a bright disc with a warm halo (the glow pass spreads it)
+  if (th.img && !(W && W.noSun)) {   // the sun itself: a bright disc with a warm halo (the glow pass spreads it)
     const tex = canvasTex(256, 256, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,245,1)'); g.addColorStop(0.07, 'rgba(255,250,225,1)'); g.addColorStop(0.16, 'rgba(255,225,160,.55)'); g.addColorStop(0.45, 'rgba(255,200,120,.16)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
     sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
-    sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...th.sun[2]).normalize(); group.add(sunSprite);
+    sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...sunC[2]).normalize(); group.add(sunSprite);
   }
   if (th.night) { // stars
     const n = 600, p = new Float32Array(n * 3);
@@ -201,13 +217,14 @@ export function build(idx) {
   // --- ground ---
   const gt = canvasTex(64, 64, (c) => { c.fillStyle = th.ground; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${th.speck[0] + Math.random()*30},${th.speck[1] + Math.random()*40},${th.speck[2] + Math.random()*20},.5)`; c.fillRect(Math.random()*64, Math.random()*64, 2, 2); } });
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(200, 200);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), th.img ? new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'grass.jpg', 300), roughness: 1 }) : new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), th.img ? (th.pbr ? new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'pbr/grass_color.jpg', 1100), normalMap: dataTex(th.img + 'pbr/grass_normal.jpg', 1100), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1 }) : new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'grass.jpg', 300), roughness: 1 })) : new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
   if (th.img) {
     gt.dispose();
-    const gm = ground.material; gm.bumpMap = gm.map; gm.bumpScale = 0.9;   // little blades / clods catch the sun
+    const gm = ground.material; if (!th.pbr) { gm.bumpMap = gm.map; gm.bumpScale = 0.9; }   // little blades / clods catch the sun
     gm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 g2 = texture2D(map, vMapUv * 0.043 + vec2(0.31, 0.17)).rgb; diffuseColor.rgb *= 0.70 + 0.66 * dot(g2, vec3(0.333));   // a second, much bigger copy of the grass multiplied in: no repeating pattern
         diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027); }`); };
+    if (W) gm.color.setRGB(...W.tint.map(v => Math.min(1, v + 0.15)));   // weather: wet / warm ground
     gm.customProgramCacheKey = () => 'ground-detail';
   }
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; group.add(ground);   // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
@@ -219,16 +236,18 @@ export function build(idx) {
     pos.push(p.x + n.x * HALF_W, 0.03, p.z + n.z * HALF_W, p.x - n.x * HALF_W, 0.03, p.z - n.z * HALF_W);
     const a = i * 2, b = ((i + 1) % N) * 2; index.push(a, a + 1, b, b, a + 1, b + 1);
   }
-  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * 0.12, pos[i + 2] * 0.12); // world-space mapping, no seams
+  const uvk = th.pbr ? 0.3 : 0.12;   // photo textures are scaled so one tile is about 3 m of road
+  const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * uvk, pos[i + 2] * uvk); // world-space mapping, no seams
   const side = []; for (let i = 0; i < N; i++) side.push(1, -1);   // across the road: +1 one edge, -1 the other (rubber lines, dusty edges)
   const rg = new THREE.BufferGeometry(); rg.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
   const asphalt = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v},${v},${0.35 + Math.random() * 0.4})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6); } }, false);
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.anisotropy = 8;
-  const road = new THREE.Mesh(rg, th.img ? new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide })
+  const road = new THREE.Mesh(rg, th.img ? (th.pbr ? new THREE.MeshStandardMaterial({ color: 0xf0f0f0, map: imgTex(th.img + 'pbr/asphalt_color.jpg'), normalMap: dataTex(th.img + 'pbr/asphalt_normal.jpg'), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: dataTex(th.img + 'pbr/asphalt_rough.jpg'), roughness: 1, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide }))
     : new THREE.MeshStandardMaterial({ color: th.road, map: asphalt, roughness: th.rough, metalness: th.night ? 0.25 : 0, side: THREE.DoubleSide }));
   if (th.img) asphalt.dispose();
+  if (W && W.wet) { road.material.roughness = 0.34; road.material.metalness = 0.0; road.material.color.setHex(0xc8c8c8); }   // rain: dark, shiny asphalt
   if (th.img) {   // a lived-in road:
-    road.material.bumpMap = road.material.map; road.material.bumpScale = 1.3;   // the grain of the asphalt catches the sun dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
+    if (!th.pbr) { road.material.bumpMap = road.material.map; road.material.bumpScale = 1.3; }   // the grain of the asphalt catches the sun dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
     road.material.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSide; varying float vSide; varying vec2 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSide = aSide; vWp = position.xz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -261,7 +280,7 @@ export function build(idx) {
       }
     }
     const vg = new THREE.BufferGeometry(); vg.setAttribute('position', new THREE.Float32BufferAttribute(vp, 3)); vg.setAttribute('uv', new THREE.Float32BufferAttribute(vu, 2)); vg.setAttribute('aA', new THREE.Float32BufferAttribute(va, 1)); vg.setIndex(vi); vg.computeVertexNormals();
-    const vm = new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'gravel.jpg'), color: 0xc9a77a, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const vm = new THREE.MeshStandardMaterial({ map: imgTex(th.img + (th.pbr ? 'pbr/soil_color.jpg' : 'gravel.jpg')), color: th.pbr ? 0xffffff : 0xc9a77a, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     vm.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aA; varying float vAA;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAA = aA;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAA;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vAA;');
@@ -281,7 +300,7 @@ export function build(idx) {
       gi.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); v += 4;
     }
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2)); gg.setIndex(gi); gg.computeVertexNormals();
-    const gravel = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'gravel.jpg'), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+    const gravel = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ map: imgTex(th.img + (th.pbr ? 'pbr/gravel_color.jpg' : 'gravel.jpg')), normalMap: th.pbr ? dataTex(th.img + 'pbr/gravel_normal.jpg') : null, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
     gravel.receiveShadow = true; group.add(gravel);
   }
 
@@ -416,8 +435,8 @@ export function build(idx) {
 
   // --- rain ---
   rain = null;
-  if (th.rain) {
-    const n = mobile ? 350 : 800, off = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
+  if (th.rain || (W && W.rain)) {
+    const n = W && W.rain ? (mobile ? 900 : 2200) : (mobile ? 350 : 800), off = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
     for (let i = 0; i < n; i++) { off[i*3] = (Math.random() - 0.5) * 80; off[i*3+1] = Math.random() * 40; off[i*3+2] = (Math.random() - 0.5) * 80; }
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaacbff, transparent: true, opacity: 0.4, depthWrite: false }));
