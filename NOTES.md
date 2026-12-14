@@ -109,3 +109,4 @@ Findings / bugs:
 - 2026-12-14 19:00 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 branch=f147ba9). Waiting for the owner: speed-limit option (a/b/c) + what the screen showed at 151 km/h; engine-sound labels; delete previews 9-11?; crowd atlas halving (-6 MB)?; grass files?
 - 2026-12-14 20:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200). Owner idle; all open questions unchanged (speed-limit option, sound labels, delete previews 9-11, atlas halving, grass files).
 - 2026-12-14 21:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200). Owner still idle; open questions unchanged.
+- 2026-12-15 (ticks 20:34-23:34 UTC, 4 ticks read together after a worker restart) — health check only (live: 200 game.js?v=65 pages12=200). Owner still silent; nothing changed; open questions as before.
