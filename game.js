@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=56';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=58';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=56';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=56';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=58';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=58';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -44,7 +44,7 @@ for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } ca
 // player settings (start menu → Settings page); tilt is a phone-only feature
 const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto', weather: 'clear' }, store.get('settings', {}));
 if (!['clear', 'sunset', 'rain'].includes(settings.weather)) settings.weather = 'clear';
-const WEATHER_PARAM = new URLSearchParams(location.search).get('weather');
+let WEATHER_PARAM = new URLSearchParams(location.search).get('weather');   // (a button press overrides it for the rest of the visit)
 if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(settings.gfx)) settings.gfx = 'auto';
 const saveSettings = () => store.set('settings', { tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx, weather: settings.weather });
 
@@ -90,7 +90,7 @@ const torque = r => r >= 1 ? 0 : Math.min(1, 0.7 + r * 2.2) * (1 - 0.35 * Math.m
 // ---------- renderer / scene ----------
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-const basePR = Math.min(devicePixelRatio, 3);   // full sharpness (max-quality build): the frame-rate governor below is off at the Ultra level
+const basePR = Math.min(devicePixelRatio, mobile ? 2 : 3);   // full sharpness (max-quality build): the frame-rate governor below is off at the Ultra level
 let pr = basePR;
 renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled = true;
@@ -125,14 +125,14 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 50));
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.gbox'))) e.preventDefault(); }, { passive: false });   // the garage list must still scroll
+document.addEventListener('touchmove', e => { if (!(e.target.closest && e.target.closest('.gbox, #tracks'))) e.preventDefault(); }, { passive: false });   // the garage list must still scroll
 resize();
 
 // ---------- picture quality: post-processing (soft glow, contact shadows, film-like colour) ----------
 // low = the plain render; medium = glow + colour grade + smooth edges; high = + ambient occlusion (soft dark corners where things meet)
 const AUTO_GFX = 'ultra';   // this experimental build goes for the maximum everywhere; for the real game this becomes: phone = medium, computer = high
 const GFX_PARAM = new URLSearchParams(location.search).get('gfx');   // read once (not on every frame)
-let gfxFailed = false;   // set if an effect fails to compile / render: the game then falls back to the plain render for good
+let gfxFailed = false;   // (also set by renderer.debug.onShaderError below: three.js reports a shader that fails to compile on this GPU through console.error, it does not throw)   // set if an effect fails to compile / render: the game then falls back to the plain render for good
 const GFX_LEVEL = () => { if (gfxFailed) return 'low'; const g = GFX_PARAM || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
 const GRADE = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -165,12 +165,12 @@ const MOTION = { uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 } },
 function buildPost(level) {
   if (post) { for (const p of post.composer.passes) if (p.dispose) p.dispose(); post.composer.dispose(); post = null; }   // (every pass owns render targets / textures: free them all)
   postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
-  const ultra = level === 'ultra', ss = ultra ? 4096 : (mobile ? 1024 : 2048);   // sharper, softer shadows at the top level
+  const ultra = level === 'ultra', ss = ultra ? (mobile ? 2048 : 4096) : (mobile ? 1024 : 2048);   // sharper, softer shadows at the top level
   if (sun.shadow.mapSize.x !== ss) { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(ss, ss); }
   motes.visible = ultra;
   if (level === 'low') return;
   const size = renderer.getSize(new THREE.Vector2()), pxr = renderer.getPixelRatio();
-  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: ultra ? Math.min(8, renderer.capabilities.maxSamples || 4) : (level === 'high' ? 4 : 2) });
+  const rt = new THREE.WebGLRenderTarget(size.x * pxr, size.y * pxr, { type: THREE.HalfFloatType, samples: ultra ? Math.min(mobile ? 4 : 8, renderer.capabilities.maxSamples || 4) : (level === 'high' ? 4 : 2) });
   const composer = new EffectComposer(renderer, rt); composer.setPixelRatio(pxr); composer.setSize(size.x, size.y);
   composer.addPass(new RenderPass(scene, camera));
   let ao = null, rays = null, blur = null;
@@ -186,7 +186,7 @@ function buildPost(level) {
 const MOTE_N = 420, motePos = new Float32Array(MOTE_N * 3);
 for (let i = 0; i < MOTE_N; i++) { motePos[i * 3] = (Math.random() - 0.5) * 60; motePos[i * 3 + 1] = Math.random() * 16; motePos[i * 3 + 2] = (Math.random() - 0.5) * 60; }
 const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTE_N * 3), 3));
-const moteTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,245,220,1)'); g.addColorStop(1, 'rgba(255,245,220,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const moteTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,245,220,1)'); g.addColorStop(1, 'rgba(255,245,220,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ map: moteTex, size: 0.22, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xfff1d0 }));
 motes.frustumCulled = false; motes.visible = false; scene.add(motes);
 const _sunV = new THREE.Vector3(), _fwd = new THREE.Vector3();
@@ -202,15 +202,16 @@ function updatePostFrame(t) {
     moteGeo.attributes.position.needsUpdate = true;
   }
   if (!post) return;
+  post.grade.uniforms.uTime.value = t % 100;
   const speed = Math.hypot(player.vx, player.vz), fast = Math.max(0, Math.min(1, (speed - 28) / 55));
   post.grade.uniforms.uSpeed.value = fast * (player.nitroOn ? 1.3 : 1);
-  if (post.blur) post.blur.uniforms.uAmt.value = fast * (player.nitroOn ? 0.10 : 0.06);
+  if (post.blur) { post.blur.uniforms.uAmt.value = fast * (player.nitroOn ? 0.10 : 0.06); post.blur.enabled = post.blur.uniforms.uAmt.value > 0.002; }   // (a pass that has nothing to do is skipped)
   if (post.rays) {
     _sunV.copy(track.sunOffset).normalize(); camera.getWorldDirection(_fwd);
     const facing = _sunV.dot(_fwd);
     _sunV.multiplyScalar(1000).add(camera.position).project(camera);
     post.rays.uniforms.uSun.value.set(_sunV.x * 0.5 + 0.5, _sunV.y * 0.5 + 0.5);
-    post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' ? 0 : 1);
+    post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = post.rays.uniforms.uStrength.value > 0.01;
   }
 }
 function renderFrame() {
@@ -221,7 +222,8 @@ function renderFrame() {
   try { post.composer.render(); } catch (e) { console.warn('post-processing failed, using the plain render:', e); gfxFailed = true; buildPost('low'); renderer.render(scene, camera); }
 }
 // a lost GPU context (phone tab in the background, GPU reset): stop drawing, then rebuild the effects when it is back
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); postLevel = '?'; });
+renderer.debug.onShaderError = () => { if (postLevel !== 'low') gfxFailed = true; };   // an effect shader failed on this GPU: fall back to the plain render
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); });   // (the effects are rebuilt when the context is back)
 canvas.addEventListener('webglcontextrestored', () => { postLevel = '?'; });
 
 // ---------- effects: particles + skid marks ----------
@@ -231,21 +233,22 @@ function makePool(n, color, additive) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
   geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+  const seed = new Float32Array(n).map(() => Math.random()); geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));   // a fixed random number per particle (the puff's rotation / noise: must not change as it moves)
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { uColor: { value: new THREE.Color(color) }, uScale: { value: 400 } },
-    vertexShader: 'attribute float aSize; attribute float aAlpha; varying float vA; varying float vS; uniform float uScale; void main(){ vA=aAlpha; vS=fract(sin(dot(position.xz, vec2(12.9898, 78.233)) + position.y * 3.7) * 43758.5453); vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=aSize*uScale/-mv.z; gl_Position=projectionMatrix*mv; }',
+    vertexShader: 'attribute float aSize; attribute float aAlpha; attribute float aSeed; varying float vA; varying float vS; uniform float uScale; void main(){ vA=aAlpha; vS=aSeed; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=min(aSize*uScale/max(0.5,-mv.z), 256.0); gl_Position=projectionMatrix*mv; }',
     fragmentShader: additive ? 'uniform vec3 uColor; varying float vA; varying float vS; void main(){ float d=length(gl_PointCoord-0.5)*2.0; float a=smoothstep(1.0,0.0,d)*vA; if(a<0.01) discard; gl_FragColor=vec4(uColor,a); }'
       : 'uniform vec3 uColor; varying float vA; varying float vS; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); } void main(){ vec2 q=gl_PointCoord-0.5; float c=cos(vS*6.28), s=sin(vS*6.28); q=mat2(c,-s,s,c)*q; float d=length(q)*2.0; float t=n(q*5.0+vS*20.0)*0.6+n(q*11.0+vS*7.0)*0.4; float a=smoothstep(1.0,0.15,d+ (t-0.5)*0.9)*vA*1.15; if(a<0.01) discard; vec3 col=uColor*(0.78+0.3*t); gl_FragColor=vec4(col,a); }'
   });
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; scene.add(obj);
-  return { n, pos, size, alpha, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0 };
+  return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0 };
 }
 const smoke = makePool(900, 0xe8e8e8, false), dust = makePool(700, 0xb89c6c, false), flame = makePool(400, 0xffa030, true), spark = makePool(400, 0xffd27a, true);
 function emit(P, x, y, z, vx, vy, vz, life, size, grow) {
   const i = P.head; P.head = (P.head + 1) % P.n;
   P.pos[i*3] = x; P.pos[i*3+1] = y; P.pos[i*3+2] = z; P.vel[i*3] = vx; P.vel[i*3+1] = vy; P.vel[i*3+2] = vz;
-  P.life[i] = P.max[i] = life; P.base[i] = size; P.grow[i] = grow;
+  P.life[i] = P.max[i] = life; P.base[i] = size; P.grow[i] = grow; P.seed[i] = Math.random(); P.seedDirty = true;
 }
 function updPool(P, dt) {
   for (let i = 0; i < P.n; i++) {
@@ -256,6 +259,7 @@ function updPool(P, dt) {
     if (P.life[i] <= 0) { P.alpha[i] = 0; P.pos[i*3+1] = -999; }
   }
   P.geo.attributes.position.needsUpdate = P.geo.attributes.aSize.needsUpdate = P.geo.attributes.aAlpha.needsUpdate = true;
+  if (P.seedDirty) { P.geo.attributes.aSeed.needsUpdate = true; P.seedDirty = false; }
   P.mat.uniforms.uScale.value = renderer.domElement.height * 0.4;
 }
 const SKID_N = 1400;
@@ -367,6 +371,7 @@ function gridSlot(k) { // k = 0 pole .. AI_COUNT
 }
 
 function loadTrack(idx) {
+  camInit = false; camSwing = 0;   // the camera starts at the car on the new track (no sweep across the map)
   weather.mode = ['clear', 'sunset', 'rain'].includes(WEATHER_PARAM) ? WEATHER_PARAM : settings.weather;   // (the visual variant is read when the track is built)
   buildWorld(idx);
   const { pts } = track;
@@ -407,7 +412,7 @@ addEventListener('pointerdown', e => { if ($tracks.classList.contains('open') &&
 // weather buttons (in the ☰ list): Clear / Sunset / Rain change how the painted tracks look; not while online (it would rebuild the track mid-race)
 function setWeather(w) {
   if (mp.on || settings.weather === w) return;
-  settings.weather = w; saveSettings(); loadTrack(track.idx); resetRace(track.idx);
+  settings.weather = w; WEATHER_PARAM = null; saveSettings(); loadTrack(track.idx); resetRace(track.idx);
 }
 for (const [w, label] of [['clear', '☀️ Clear'], ['sunset', '🌇 Sunset'], ['rain', '🌧 Rain']]) {
   const b = document.createElement('button'); b.textContent = label; b.dataset.w = w; b.className = 'wbtn';
@@ -1078,7 +1083,7 @@ function followSun(px, pz) {
   sun.target.updateMatrixWorld();
 }
 
-let lastInfo = '', lastSpd = '';
+let lastInfo = '', lastSpd = '', hT = null, hL = null;
 // the live order of the race, as a small list (like a TV timing tower)
 function liveBoard() {
   let rows;
@@ -1087,7 +1092,7 @@ function liveBoard() {
   return rows.slice(0, 8).map((r, i) => `<div class="${r.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.color}"></i>${mpEsc(String(r.name).toUpperCase())}</div>`).join('');
 }
 function updateHud(dt) {
-  for (const b of $tracks.children) b.classList.toggle('on', b.dataset.w ? b.dataset.w === settings.weather : +b.dataset.i === track.idx);
+  for (const b of $tracks.children) { if (b.dataset.w) { b.classList.toggle('on', b.dataset.w === track.weather); b.style.display = track.theme.img ? '' : 'none'; } else b.classList.toggle('on', +b.dataset.i === track.idx); }   // (weather only exists on the tracks with painted scenery)
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
   const gl = build.gearbox === 'cvt' ? 'CVT' : (build.gearbox === 'manual' ? 'M' : 'D') + player.gear;
   const flowK = Math.round(player.flowTop * 3.6), flowTxt = flowK > 160 ? `<small class="flow">🔥 ${flowK}</small> ` : '';
@@ -1115,8 +1120,9 @@ function updateHud(dt) {
   const ml = mp.inRace ? '🚪 Leave race' : '🏠 Main menu'; if (menuBtn.textContent !== ml) menuBtn.textContent = ml;
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
-  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rank())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}</small></div><div class="hst">${liveBoard()}</div><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time ${fmt(state.raceTime)}<br>Lap ${fmt(cur)}<br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
-  if (info !== lastInfo) { lastInfo = info; $info.innerHTML = info; }
+  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rank())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}${mp.on ? ` · 🌐 ${mp.code}` : ''}</small></div><div class="hst">${liveBoard()}</div><span>${track.theme.name}<br>Drift ${player.driftTotal}<br>Time <i id="hT"></i><br>Lap <i id="hL"></i><br>Best ${fmt(best)}${player.damage > 0 ? `<br>🔧 Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
+  if (info !== lastInfo) { lastInfo = info; $info.innerHTML = info; hT = $info.querySelector('#hT'); hL = $info.querySelector('#hL'); }
+  if (hT) { const a = fmt(state.raceTime), b = fmt(cur); if (hT.textContent !== a) hT.textContent = a; if (hL.textContent !== b) hL.textContent = b; }   // the two running clocks change every frame: only their own text is rewritten, not the whole panel
   updateAudio(player.rpm, player.throttle, player.slip, player.nitroOn, engineOn(), dt, player.spool, Math.min(1, Math.abs(player.vf) / NITRO_MAX), player.gear, build.gearbox);
 }
 
@@ -1565,7 +1571,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=56`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=58`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered

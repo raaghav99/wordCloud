@@ -181,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=56')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=58')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=56')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=58')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -592,4 +592,24 @@ test('billboards: every sign faces the track (its front, where the text reads co
       assert.ok(r.every(v => v > 0), 'every sign faces the road on track ' + track + ': ' + JSON.stringify(r.map(v => +v.toFixed(1))));
     } finally { await g.close(); }
   }
+});
+
+test('robustness (code audit): road shader has no pow() of a negative number, particles keep a fixed seed, effect-shader errors fall back, the ☰ list can scroll on touch, the HUD clocks update without rewriting the panel', async () => {
+  const world = fs.readFileSync(path.join(ROOT, 'world.js'), 'utf8');
+  assert.ok(!/pow\(\s*\(/.test(world), 'no pow((x - c) * k, 2.0) in the shaders (undefined for negative x on some phone GPUs)');
+  const g = await openGame(env, { track: 1 });
+  try {
+    await g.race(); await g.sim(0.3);
+    const r = await g.ev(sr => ({ seedLen: sr.smoke.seed.length, n: sr.smoke.n, hasSeedAttr: !!sr.smoke.geo.attributes.aSeed, onErr: typeof sr.renderer.debug.onShaderError }));
+    assert.deepEqual(r, { seedLen: r.n, n: r.n, hasSeedAttr: true, onErr: 'function' });
+    // touch scrolling: a touchmove inside the ☰ list is not cancelled, elsewhere it is
+    const pd = await g.ev(() => { const mk = () => new Event('touchmove', { bubbles: true, cancelable: true }); const a = mk(), b = mk(); document.querySelector('#tracks button').dispatchEvent(a); document.body.dispatchEvent(b); return [a.defaultPrevented, b.defaultPrevented]; });
+    assert.deepEqual(pd, [false, true], 'the ☰ list scrolls, the rest of the page does not');
+    // the running clocks: same elements, text changes
+    const t0 = await g.ev(() => { const el = document.getElementById('hT'); window.__hT = el; return el.textContent; });
+    await g.tick(5, 50);
+    const t1 = await g.ev(() => ({ same: document.getElementById('hT') === window.__hT, text: window.__hT.textContent }));
+    assert.ok(t1.same, 'the panel was not rebuilt'); assert.notEqual(t1.text, t0, 'the clock moved');
+    noErrors(g, assert);
+  } finally { await g.close(); }
 });
