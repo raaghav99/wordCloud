@@ -17,6 +17,11 @@ The loop for this work (owner's words):
 - Sky: day only until the owner says otherwise (night was too dark; the reference is a well-lit night: when night returns it must look like that).
 - Previews only; live changes only on the owner's word.
 
+## OWNER'S ORDER (2026-12-14 late): build ALL the games, QUALITY = PEAK
+Games to build: Dogfight (v1 done, now to reference quality), **Brawl Arena**, **Carrom 3D** (both are simple games: build them next, with AI/bot mode first, online later), Mutant (Year Zero-like tactics: the owner said "tomorrow"; it needs more thought, start only after the other three are playable).
+Every game must reach "peak" quality (the owner's word): photoreal / polished look like the reference screenshot, smooth controls, good sound, touch + keyboard. No placeholder look.
+Hosting: GitHub Pages first, as a SEPARATE project at https://raaghav99.github.io/wordCloud/depth-arcade/ (folder `depth-arcade/` on main = built static site; sources in `arcade-hub/` and `dogfight/`). It must never change Sculta Racer (separate folder; Sculta's files are not touched). Build the Pages copy with `arcade-hub/build-pages.sh depth-arcade` and push to main. Cloudflare is used only later, for online multiplayer.
+
 ## Which game gets the pass (decision)
 Round-robin, so every game improves a little every cycle instead of one game racing ahead:
 1. A game that is **not playable yet** comes first until it has a playable v0 (order: Dogfight → Brawl Arena → Carrom 3D → Road Rash bikes → Mutant Tactics).
