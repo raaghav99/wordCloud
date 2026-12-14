@@ -29,7 +29,7 @@ export const THEMES = [
     ctrl: [[-225,-248],[-25,-248],[195,-253],[295,-288],[355,-358],[425,-383],[500,-343],[520,-268],[475,-198],[395,-173],[320,-118],[250,-48],[280,27],[215,87],[120,77],[70,137],[105,217],[205,242],[285,287],[255,362],[165,382],[65,312],[-105,282],[-285,292],[-425,262],[-510,182],[-520,82],[-445,7],[-360,-3],[-290,-78],[-335,-163],[-295,-213]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1400, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: 'assets/valley/', pbr: true, skyHorizon: 0xb9cfc0,
+    img: 'assets/valley/', pbr: true, treesNear: true, skyHorizon: 0xb9cfc0,
     trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08]] },
 ];
 
@@ -370,7 +370,7 @@ export function build(idx) {
       for (const dx of [-6, 6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), new THREE.MeshStandardMaterial({ color: 0x444a52 })); p.position.set(dx, 3, 0); bg.add(p); }
       bg.position.set(pts[i].x + nors[i].x * s * off, 0, pts[i].z + nors[i].z * s * off);
       bg.rotation.y = Math.atan2(-tans[i].z, tans[i].x) + Math.PI; // face into the track
-      if (s < 0) bg.rotation.y += 0; group.add(bg);
+      if (s < 0) bg.rotation.y += Math.PI; group.add(bg);   // (the sign stands on the left of the road: turn it round, or its text reads mirrored from the track)
     }); }
 
   // --- scenery ---
@@ -389,8 +389,10 @@ export function build(idx) {
     if (!th.trees) cones();
     else loadTrees(th.trees, th.img).then(models => {
       if (group !== mine) return;   // another track was built meanwhile
-      const cnt = mobile ? 260 : 420, spots = models.map(() => []), wsum = models.reduce((t, m) => t + m.w, 0), col = new THREE.Color();
-      scatter(cnt, 4000, BARRIER + 8, [900, 700], (k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && r > models[i].w) { r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
+      const cnt = th.treesNear ? (mobile ? 380 : 760) : (mobile ? 260 : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + m.w, 0), col = new THREE.Color();
+      // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
+      const near = (count, minD, maxD, place) => { let c = 0; for (let t = 0; t < count * 10 && c < count; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = minD + (maxD - minD) * Math.pow(rnd(), 1.7), x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 6, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 6; if (!far(x, z, minD) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
+      (th.treesNear ? (cb => near(cnt, BARRIER + 8, 95, cb)) : (cb => scatter(cnt, 4000, BARRIER + 8, [900, 700], cb)))((k, x, z) => { let r = rnd() * wsum, i = 0; while (i < models.length - 1 && r > models[i].w) { r -= models[i].w; i++; } spots[i].push([x, z, rnd(), rnd()]); });
       models.forEach((m, i) => {
         const list = spots[i]; if (!list.length) return;
         m.parts.forEach((part, pi) => {
