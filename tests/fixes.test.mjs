@@ -200,7 +200,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=71')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=72')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -260,7 +260,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=71')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=72')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -323,7 +323,7 @@ test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenne
     const names = () => g.ev(sr => { const urls = new Set(); sr.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) urls.add(m.map.image.src.split('/').pop()); }); return [...urls].sort(); });
     await g.page.waitForFunction(() => { const s = window.__sr.scene; let n = 0; s.traverse(o => { const m = o.material; if (m && m.map && m.map.image && m.map.image.naturalWidth) n++; }); return n >= 8; }, null, { polling: 100, timeout: 20000 });
     assert.deepEqual(await names(), ['asphalt_color.jpg', 'atlas.png', 'clouds.png', 'grass_color.jpg', 'gravel_color.jpg', 'hills-mid.png', 'hills-near.png', 'mountains.png', 'skygrad.png', 'soil_color.jpg']);
-    const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && (o.geometry.type === 'ConeGeometry' || /^tree_/.test(o.name))) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
+    const r = await g.ev(sr => { let rings = 0, trees = 0, ground = null, road = null; sr.scene.traverse(o => { if (o.isInstancedMesh && (o.geometry.type === 'ConeGeometry' || /^(tree_|tl_)/.test(o.name))) trees += o.count; if (o.material && o.material.map && o.material.map.wrapS === 1002 && o.material.transparent) rings++;
         const s = o.material && o.material.map && o.material.map.image && o.material.map.image.src || ''; if (/grass/.test(s)) ground = o.position.y; if (/asphalt/.test(s)) road = o.geometry.boundingBox ? 0 : 0; }); return { rings, trees, ground }; });
     assert.equal(r.rings, 4, 'clouds + mountains + two hill rings'); assert.ok(r.trees > 60, 'trees: ' + r.trees); assert.ok(r.ground < 0, 'ground sits below the road');
     assert.match(await g.ev(() => getComputedStyle(document.getElementById('menu')).backgroundImage), /menu-bg\.jpg/);
@@ -389,13 +389,13 @@ test('garage: Front / 3/4 / Side / Rear buttons and dragging show your car from 
   } finally { await g.close(); }
 });
 
-test('trees: 8 CC0 low-poly tree models (Kenney Nature Kit) fill the Valley in natural greens, each type under 500 triangles', async () => {
+test('trees: CC0 tree models fill the Valley (this build: 3 natural Quaternius trees, ~200 triangles each; the older Kenney set when HERO_TREES is off), each type under 500 triangles', async () => {
   const g = await openGame(env, { track: 1 });
   try {
-    await g.page.waitForFunction(() => { let n = 0; window.__sr.scene.traverse(o => { if (o.isInstancedMesh && /^tree_/.test(o.name)) n++; }); return n >= 6; }, null, { polling: 100, timeout: 20000 });
-    const r = await g.ev(sr => { const types = {}; let leaf = null; sr.scene.traverse(o => { if (o.isInstancedMesh && /^tree_/.test(o.name)) { types[o.name] = (types[o.name] || 0) + o.count; const m = [].concat(o.material)[0]; if (m.color.g > m.color.r * 1.15 && m.color.g > m.color.b) leaf = true; } });
-      let maxTris = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && /^tree_/.test(o.name)) maxTris = Math.max(maxTris, (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3); }); return { types, maxTris, leafGreen: leaf }; });
-    assert.ok(Object.keys(r.types).length >= 6, 'tree kinds: ' + JSON.stringify(r.types)); assert.ok(r.maxTris < 500, 'triangles per tree: ' + r.maxTris); assert.ok(r.leafGreen, 'leaves are green');
+    await g.page.waitForFunction(() => { let n = 0; window.__sr.scene.traverse(o => { if (o.isInstancedMesh && /^(tree_|tl_)/.test(o.name)) n++; }); return n >= 3; }, null, { polling: 100, timeout: 20000 });
+    const r = await g.ev(sr => { const types = {}; let leaf = null; sr.scene.traverse(o => { if (o.isInstancedMesh && /^(tree_|tl_)/.test(o.name)) { types[o.name] = (types[o.name] || 0) + o.count; const m = [].concat(o.material)[0]; if ((m.color.g > m.color.r * 1.15 && m.color.g > m.color.b) || m.map) leaf = true; } });
+      let maxTris = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && /^(tree_|tl_)/.test(o.name)) maxTris = Math.max(maxTris, (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3); }); return { types, maxTris, leafGreen: leaf }; });
+    assert.ok(Object.keys(r.types).length >= 3, 'tree kinds: ' + JSON.stringify(r.types)); assert.ok(r.maxTris < 500, 'triangles per tree: ' + r.maxTris); assert.ok(r.leafGreen, 'leaves are green');
     assert.ok(Object.values(r.types).reduce((a, b) => a + b, 0) > 100, 'enough trees');
     noErrors(g, assert);
   } finally { await g.close(); }

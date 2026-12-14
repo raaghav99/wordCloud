@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=71';
+import { addSpectators, tickCrowd } from './spectators.js?v=72';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -54,6 +54,8 @@ async function loadHDR(url) {
   t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
 }
 let hdrBuild = 0;
+// preview 9+: ALL the forest is made of the natural Quaternius trees (the three light ones below, ~250 triangles each); the detailed nt_* ones stand near the start
+const TREE_LITE = [['tl_a', 12, .34], ['tl_b', 12, .33], ['tl_c', 12, .33]];
 const HERO_TREES = true;   // the detailed natural trees near the start (preview 9); false = only the original low-poly trees (preview 8)
 const HDR_MAX = 3;
 let waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
@@ -418,7 +420,7 @@ export function build(idx) {
       trunks.count = leaves.count = c; trunks.castShadow = leaves.castShadow = true; group.add(trunks, leaves);
     };
     if (!th.trees) cones();
-    else loadTrees(HERO_TREES ? th.trees : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(models => {
+    else loadTrees(HERO_TREES ? th.trees.filter(t => /^(nt_|gr_)/.test(t[0])).concat(TREE_LITE) : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(models => {
       if (group !== mine) return;   // another track was built meanwhile
       const hero = m => m.name.startsWith('nt_') || m.name.startsWith('gr_'), cnt = th.treesNear ? (mobile ? 380 : 760) : (mobile ? 260 : 420), spots = models.map(() => []), wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
       // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
@@ -450,10 +452,10 @@ export function build(idx) {
                 transformed.x += (sin(uWind * 1.3 + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc; }`); };
             mt.customProgramCacheKey = () => 'tree-sway';
           }
-          mesh.castShadow = !mobile && !m.name.startsWith('gr_'); mesh.frustumCulled = false; group.add(mesh);
+          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; group.add(mesh);   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
         });
       });
-    }).catch(() => { if (group === mine) cones(); });
+    }).catch(e => { console.error('trees failed', e); if (group === mine) cones(); });
   } else if (th.deco === 'desert') {
     const cnt = mobile ? 70 : 130, cmat = new THREE.MeshStandardMaterial({ color: 0x3f7d3c, roughness: 0.9 });
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 0.65, 6, 8), cmat, cnt), arm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.4, 2.4, 8), cmat, cnt);
