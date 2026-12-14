@@ -41,6 +41,7 @@ export class DogfightRoom extends DurableObject {
     if (!me || !me.id) return;
     if (m.t === 's' && arr(m.p, 3) && arr(m.q, 4) && fin(m.v)) this.broadcast({ t: 's', id: me.id, p: m.p, q: m.q, v: m.v, hp: fin(m.hp) ? m.hp : 100 }, ws);
     else if (m.t === 'f' && arr(m.p, 3) && arr(m.d, 3)) this.broadcast({ t: 'f', id: me.id, p: m.p, d: m.d }, ws);
+    else if (m.t === 'm' && arr(m.p, 3) && arr(m.d, 3) && fin(m.v) && fin(m.tid)) this.broadcast({ t: 'm', id: me.id, p: m.p, d: m.d, v: m.v, tid: m.tid }, ws);
     else if (m.t === 'dead' && fin(m.by)) this.broadcast({ t: 'dead', id: me.id, by: m.by }, ws);
     else if (m.t === 'spawn') this.broadcast({ t: 'spawn', id: me.id }, ws);
   }

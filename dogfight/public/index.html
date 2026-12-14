@@ -31,14 +31,14 @@ input{width:220px;text-align:center;user-select:text}
 #stick{position:absolute;left:28px;bottom:28px;width:150px;height:150px;border-radius:50%;background:#ffffff14;border:2px solid #ffffff44;pointer-events:auto}
 #knob{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#6ea8ffaa}
 .tb{position:absolute;right:28px;width:92px;height:92px;border-radius:50%;pointer-events:auto;padding:0;min-width:0;font-weight:700;background:#ff5d5d66;border:2px solid #ffffff66}
-#tfire{bottom:40px}#tboost{bottom:150px;background:#ffb84d66;width:76px;height:76px;right:36px}
+#tfire{bottom:40px}#tmiss{bottom:40px;right:140px;background:#5d8dff66;width:76px;height:76px;font-size:.7rem}#tboost{bottom:150px;background:#ffb84d66;width:76px;height:76px;right:36px}
 @media (max-height:520px){#menu{gap:6px;padding:8px}#menu h1{font-size:1.6rem}button,input{padding:7px 14px}.help{font-size:.75rem}}
 #back{position:fixed;left:12px;top:12px;z-index:5;padding:6px 12px;min-width:0;font-size:.85rem}
 </style></head><body>
 <canvas id="gl"></canvas>
 <div id="hud"><canvas id="hc"></canvas>
  <div class="pill" id="score"></div><div id="hpbar"><i></i></div><div class="pill" id="stat"></div><div class="pill" id="msg"></div></div>
-<div id="touch"><div id="stick"><div id="knob"></div></div><button class="tb" id="tboost">BOOST</button><button class="tb" id="tfire">FIRE</button></div>
+<div id="touch"><div id="stick"><div id="knob"></div></div><button class="tb" id="tboost">BOOST</button><button class="tb" id="tmiss">MISSILE</button><button class="tb" id="tfire">FIRE</button></div>
 <a href="/" id="back" hidden></a>
 <div id="menu">
  <h1>DOG<span>FIGHT</span></h1>
@@ -46,9 +46,10 @@ input{width:220px;text-align:center;user-select:text}
  <input id="name" maxlength="14" placeholder="Your pilot name">
  <div class="row"><button id="bPractice">Practice vs AI</button></div>
  <div class="row"><label>AI pilots <input id="nbots" type="number" min="1" max="7" value="3" style="width:70px;padding:8px"></label>
+  <label>Sky <select id="sky" style="font:inherit;color:inherit;background:#17223f;border:1px solid #6ea8ff88;border-radius:12px;padding:8px"><option value="random" selected>Random</option><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night (moon)</option></select></label>
   <label>Skill <select id="skill" style="font:inherit;color:inherit;background:#17223f;border:1px solid #6ea8ff88;border-radius:12px;padding:8px"><option value="0.45">Easy</option><option value="0.7" selected>Normal</option><option value="1">Hard</option></select></label></div>
  <div class="row"><button id="bCreate">Online: new room</button><input id="code" maxlength="8" placeholder="Room code"><button id="bJoin" style="min-width:0">Join</button></div>
  <div class="help" id="err"></div>
 </div>
-<script type="module" src="/game.js?v=1"></script>
+<script type="module" src="/game.js?v=2"></script>
 </body></html>

@@ -14,6 +14,7 @@ const T = {
   PITCH: 1.5, ROLL: 3.2, YAW: 0.5, BANK_TURN: 0.7,
   BULLET: 480, BULLET_LIFE: 1.7, FIRE_CD: 0.07, DMG: 7, HIT_R: 9, HP: 100, RESPAWN: 3, INVULN: 3,
   RADAR: 3200,
+  MISSILES: 4, M_RELOAD: 7, M_SPEED: 250, M_TURBO: 430, M_TURN: 2.4, M_LIFE: 6.5, M_DMG: 60, M_RADIUS: 32, LOCK_COS: 0.93, LOCK_RANGE: 2800, LOCK_TIME: 0.7,
 };
 
 // ───────────────────────── renderer, scene
@@ -32,12 +33,12 @@ const SUN = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
 // sky dome
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { hor: { value: new THREE.Color(FOG) }, top: { value: new THREE.Color(0x2a5fb0) }, sun: { value: SUN } },
+  uniforms: { hor: { value: new THREE.Color(FOG) }, top: { value: new THREE.Color(0x2a5fb0) }, sun: { value: SUN }, sunOn: { value: 1 } },
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `varying vec3 vD; uniform vec3 hor, top, sun;
+  fragmentShader: `varying vec3 vD; uniform vec3 hor, top, sun; uniform float sunOn;
     void main(){ float h = clamp(vD.y,0.0,1.0); vec3 c = mix(hor, top, pow(h,0.55));
       float s = max(dot(normalize(vD),sun),0.0);
-      c += vec3(1.0,0.82,0.55)*(pow(s,900.0)*6.0 + pow(s,12.0)*0.22);
+      c += vec3(1.0,0.82,0.55)*(pow(s,900.0)*6.0 + pow(s,12.0)*0.22)*sunOn;
       if(vD.y<0.0) c = mix(hor, hor*0.85, clamp(-vD.y*4.0,0.0,1.0));
       gl_FragColor = vec4(c,1.0);
       #include <tonemapping_fragment>
@@ -47,12 +48,35 @@ const skyMat = new THREE.ShaderMaterial({
 const sky = new THREE.Mesh(new THREE.SphereGeometry(20000, 32, 16), skyMat);
 sky.frustumCulled = false; sky.renderOrder = -10;
 scene.add(sky);
-{ // reflections for metal/glass/water from the sky itself
-  const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(new THREE.Mesh(sky.geometry, skyMat));
-  scene.environment = pm.fromScene(es, 0, 1, 30000).texture; scene.environmentIntensity = 0.75;
-}
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x4a5a38, 0.9));
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x4a5a38, 0.9); scene.add(hemi);
 const sunLight = new THREE.DirectionalLight(0xfff0d8, 2.4); sunLight.position.copy(SUN).multiplyScalar(1000); scene.add(sunLight);
+const pmrem = new THREE.PMREMGenerator(renderer); let envRT = null;
+// stars + moon (the moon is visible faintly by day too)
+const MOON = new THREE.Vector3(-0.5, 0.42, -0.62).normalize();
+const starGeo = new THREE.BufferGeometry(); { const a = new Float32Array(1800 * 3); for (let i = 0; i < 1800; i++) { const v = new THREE.Vector3(rnd(-1, 1), rnd(-0.05, 1), rnd(-1, 1)).normalize().multiplyScalar(19000); a.set([v.x, v.y, v.z], i * 3); } starGeo.setAttribute('position', new THREE.BufferAttribute(a, 3)); }
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false })); stars.frustumCulled = false; scene.add(stars);
+const moonTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const h = g.createRadialGradient(128, 128, 40, 128, 128, 128); h.addColorStop(0, 'rgba(200,220,255,.55)'); h.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = h; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#eef1f6'; g.beginPath(); g.arc(128, 128, 50, 0, 7); g.fill();
+  g.fillStyle = 'rgba(150,160,180,.35)'; for (const [x, y, r] of [[112, 112, 13], [142, 128, 9], [120, 148, 11], [146, 104, 6], [104, 134, 6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: false, transparent: true, depthWrite: false, toneMapped: false }));
+moon.position.copy(MOON).multiplyScalar(18500); moon.scale.set(4200, 4200, 1); moon.renderOrder = -5; scene.add(moon);
+const cloudMats = [];
+const SKIES = {
+  day:    { name: 'Day',    hor: 0xbcd3ec, top: 0x2a5fb0, sun: [0.55, 0.5, 0.35], sunOn: 1, light: 0xfff0d8, li: 2.4, hemiSky: 0xcfe3ff, hemiGnd: 0x4a5a38, hi: 0.9, stars: 0, moon: 0.45, exp: 0.95, cloud: 0xffffff },
+  sunset: { name: 'Sunset', hor: 0xeea27a, top: 0x2b3c78, sun: [0.8, 0.1, 0.3], sunOn: 1, light: 0xff9a55, li: 2.2, hemiSky: 0xffb890, hemiGnd: 0x4a3a30, hi: 0.6, stars: 0.25, moon: 0.75, exp: 0.95, cloud: 0xffb48c },
+  night:  { name: 'Night',  hor: 0x1a2646, top: 0x040918, sun: [-0.5, 0.42, -0.62], sunOn: 0, light: 0x9db8ff, li: 1.1, hemiSky: 0x3a4f86, hemiGnd: 0x10141f, hi: 0.5, stars: 1, moon: 1, exp: 1.15, cloud: 0x6a7aa8 },
+};
+function applySky(key) {
+  if (key === 'random') key = ['day', 'sunset', 'night'][Math.random() * 3 | 0];
+  const k = SKIES[key]; G.sky = key;
+  skyMat.uniforms.hor.value.set(k.hor); skyMat.uniforms.top.value.set(k.top); SUN.set(...k.sun).normalize(); skyMat.uniforms.sunOn.value = k.sunOn;
+  scene.fog.color.set(k.hor); sunLight.color.set(k.light); sunLight.intensity = k.li; sunLight.position.copy(SUN).multiplyScalar(1000);
+  hemi.color.set(k.hemiSky); hemi.groundColor.set(k.hemiGnd); hemi.intensity = k.hi; stars.material.opacity = k.stars; moon.material.opacity = k.moon; renderer.toneMappingExposure = k.exp;
+  for (const m of cloudMats) m.color.set(k.cloud);
+  if (envRT) envRT.dispose(); const es = new THREE.Scene(); es.add(new THREE.Mesh(sky.geometry, skyMat)); envRT = pmrem.fromScene(es, 0, 1, 30000); scene.environment = envRT.texture; scene.environmentIntensity = key === 'night' ? 0.35 : 0.75;
+}
 
 // ───────────────────────── terrain
 const sn = new SimplexNoise();
@@ -108,7 +132,7 @@ function heightAt(x, z) { return Math.max(0, rawHeight(x, z)); }   // sea is fla
   for (let i = 0; i < 70; i++) {
     const cx = rnd(-7000, 7000), cz = rnd(-7000, 7000), cy = rnd(1500, 2700), n = 4 + (Math.random() * 5 | 0);
     for (let j = 0; j < n; j++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: rnd(0.55, 0.9), depthWrite: false, color: 0xffffff }));
+      const cm = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: rnd(0.55, 0.9), depthWrite: false, color: 0xffffff }); cloudMats.push(cm); const sp = new THREE.Sprite(cm);
       const sz = rnd(500, 1200); sp.scale.set(sz, sz * 0.55, 1); sp.position.set(cx + rnd(-700, 700), cy + rnd(-80, 80), cz + rnd(-700, 700)); scene.add(sp);
     }
   }
@@ -208,7 +232,7 @@ const sndShot = () => blip(1400, 0.06, 0.07), sndHit = () => blip(2400, 0.05, 0.
 
 // ───────────────────────── game state
 const G = {
-  mode: 'menu', planes: [], me: null, mp: null, nextBot: 101, time: 0, skill: 0.7, invert: false, assist: true, msg: '', msgT: 0, shake: 0, hitFlash: 0, score: new Map(), camDead: new THREE.Vector3(), hitMark: 0,
+  sky: 'day', mode: 'menu', planes: [], me: null, mp: null, nextBot: 101, time: 0, skill: 0.7, invert: false, assist: true, msg: '', msgT: 0, shake: 0, hitFlash: 0, score: new Map(), camDead: new THREE.Vector3(), hitMark: 0,
 };
 function say(t, secs = 2.5) { G.msg = t; G.msgT = secs; }
 function scoreOf(id) { let s = G.score.get(id); if (!s) { s = { name: '?', kills: 0, deaths: 0 }; G.score.set(id, s); } return s; }
@@ -217,7 +241,7 @@ function newPlane(id, name, colorIdx, opts = {}) {
   const p = {
     id, name, color: colorIdx, isBot: !!opts.bot, isRemote: !!opts.remote, skill: opts.skill || 0.7,
     pos: new THREE.Vector3(), q: new THREE.Quaternion(), speed: T.CRUISE, hp: T.HP, boost: 100, alive: false, respawnAt: 0, invuln: 0, fireCd: 0, lastHit: 0,
-    inp: { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false }, mesh: makePlane(TEAM[colorIdx % TEAM.length]), tgt: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, tTrail: 0, burst: 0, rest: 0, aiT: 0, steer: { p: 0, r: 0, y: 0 },
+    inp: { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }, missiles: T.MISSILES, mReload: 0, mCd: 0, lock: null, lockT: 0, mesh: makePlane(TEAM[colorIdx % TEAM.length]), tgt: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, tTrail: 0, burst: 0, rest: 0, aiT: 0, steer: { p: 0, r: 0, y: 0 },
   };
   p.mesh.visible = false; scene.add(p.mesh); G.planes.push(p); scoreOf(id).name = name; return p;
 }
@@ -228,7 +252,7 @@ function spawn(p, near) {
   const to = _v.set(-p.pos.x * 0.3, 0, -p.pos.z * 0.3).sub(new THREE.Vector3(p.pos.x - (near ? near.x : 0), 0, p.pos.z - (near ? near.z : 0)).multiplyScalar(0));
   if (near) to.set(near.x - p.pos.x, 0, near.z - p.pos.z); else to.set(-p.pos.x, 0, -p.pos.z);
   p.q.setFromUnitVectors(FWD, to.normalize()); p.q.premultiply(_q.setFromAxisAngle(AY, rnd(-0.4, 0.4)));
-  p.speed = T.CRUISE; p.hp = T.HP; p.boost = 100; p.alive = true; p.invuln = T.INVULN; p.mesh.visible = true; p.inp = { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false };
+  p.speed = T.CRUISE; p.hp = T.HP; p.boost = 100; p.alive = true; p.invuln = T.INVULN; p.mesh.visible = true; p.inp = { pitch: 0, roll: 0, yaw: 0, fire: false, boost: false, missile: false }; p.missiles = T.MISSILES; p.mReload = 0; p.lock = null; p.lockT = 0;
   p.tgt.pos.copy(p.pos); p.tgt.q.copy(p.q); p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.q);
 }
 function kill(p, by, crash) {
@@ -287,6 +311,65 @@ function shoot(p, dt) {
 }
 const r2 = v => Math.round(v * 10) / 10;
 
+// ───────────────────────── homing "turbo" missiles
+const missiles = [];
+const mGeo = (() => { const g = new THREE.CylinderGeometry(0.35, 0.35, 5, 8).rotateX(Math.PI / 2); const n = new THREE.ConeGeometry(0.35, 1.4, 8).rotateX(-Math.PI / 2).translate(0, 0, -3.2); const f = new THREE.BoxGeometry(2.2, 0.08, 0.9).translate(0, 0, 1.8); const f2 = new THREE.BoxGeometry(0.08, 2.2, 0.9).translate(0, 0, 1.8); return [g, n, f, f2]; })();
+const mMat = new THREE.MeshStandardMaterial({ color: 0xe8ecf4, metalness: 0.4, roughness: 0.4 }), mNose = new THREE.MeshStandardMaterial({ color: 0xd04030, metalness: 0.3, roughness: 0.5 });
+function addMissile(owner, p, dir, speed, tid) {
+  const m = { owner, p: new THREE.Vector3(...p), d: new THREE.Vector3(...dir).normalize(), speed, tid, life: T.M_LIFE, age: 0, mesh: new THREE.Group() };
+  m.mesh.add(new THREE.Mesh(mGeo[0], mMat), new THREE.Mesh(mGeo[1], mNose), new THREE.Mesh(mGeo[2], mMat), new THREE.Mesh(mGeo[3], mMat));
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xffaa55 })); fl.position.z = 3.2; fl.scale.set(5, 5, 1); m.mesh.add(fl);
+  m.mesh.position.copy(m.p); scene.add(m.mesh); if (missiles.length > 24) removeMissile(missiles[0]); missiles.push(m); return m;
+}
+function removeMissile(m) { scene.remove(m.mesh); const i = missiles.indexOf(m); if (i >= 0) missiles.splice(i, 1); }
+function fireMissile(p) {
+  if (p.missiles <= 0 || p.mCd > 0 || !p.alive) return;
+  p.missiles--; p.mCd = 0.6; const tid = p.lock && p.lock.alive && p.lockT >= T.LOCK_TIME ? p.lock.id : -1;
+  _v.copy(FWD).applyQuaternion(p.q); _v2.copy(AY).applyQuaternion(p.q).multiplyScalar(-2).addScaledVector(_v, 3).add(p.pos);
+  addMissile(p.id, _v2.toArray(), _v.toArray(), p.speed + 60, tid);
+  if (G.mp && p === G.me) G.mp.send({ t: 'm', p: _v2.toArray().map(r2), d: _v.toArray().map(r2), v: r2(p.speed + 60), tid });
+  blip(500, 0.5, 0.12, 'lp', 0.15);
+}
+function stepMissiles(dt) {
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const m = missiles[i]; m.age += dt; m.life -= dt; let boom = m.life <= 0;
+    const tg = m.tid >= 0 ? G.planes.find(p => p.id === m.tid && p.alive) : null;
+    if (tg && m.age > 0.35) {   // arm, then steer: turn rate limited, so a hard break can shake it
+      _v.copy(tg.pos).sub(m.p).normalize(); const ang = Math.acos(clamp(m.d.dot(_v), -1, 1)), step = Math.min(ang, T.M_TURN * dt);
+      if (ang > 1e-4) { _v2.crossVectors(m.d, _v).normalize(); if (_v2.lengthSq() > 0.5) m.d.applyAxisAngle(_v2, step); }
+    }
+    m.speed = Math.min(T.M_TURBO, m.speed + (m.age > 0.3 ? 260 : 60) * dt);
+    m.p.addScaledVector(m.d, m.speed * dt);
+    m.mesh.position.copy(m.p); m.mesh.quaternion.setFromUnitVectors(FWD, m.d);
+    _v.copy(m.d).multiplyScalar(-m.speed * 0.15);
+    smoke.emit(m.p.x, m.p.y, m.p.z, _v.x * 0.2, _v.y * 0.2, _v.z * 0.2, 5, 16, 1.6, 0.92, 0.92, 0.95, 0.5);
+    fire.emit(m.p.x - m.d.x * 3, m.p.y - m.d.y * 3, m.p.z - m.d.z * 3, _v.x * 0.3, _v.y * 0.3, _v.z * 0.3, 7, -5, 0.25, 1, 0.65, 0.25, 0.9);
+    if (m.p.y < heightAt(m.p.x, m.p.z) + 2) boom = true;
+    if (!boom) for (const p of G.planes) { if (!p.alive || p.id === m.owner || p.invuln > 0 && !p.isRemote) continue; if (m.p.distanceToSquared(p.pos) < 22 * 22) { boom = true; break; } }
+    if (boom) {
+      explosion(m.p, 0.6); const near = G.me ? m.p.distanceTo(G.me.pos) : 1e9; sndBoom(clamp(1 - near / 2500, 0.05, 0.5));
+      for (const p of G.planes) {
+        if (!p.alive || p.id === m.owner || p.isRemote || p.invuln > 0) continue;   // damage is decided by the victim's own client
+        const d = p.pos.distanceTo(m.p); if (d > T.M_RADIUS) continue;
+        p.hp -= T.M_DMG * (1 - d / (T.M_RADIUS * 1.4)); p.lastHit = m.owner;
+        if (p === G.me) { G.hitFlash = 0.4; G.shake = 1; } if (p.hp <= 0) kill(p, m.owner, false);
+      }
+      if (G.me && m.owner === G.me.id) G.hitMark = 0.2;
+      removeMissile(m);
+    }
+  }
+}
+function updateLock(p, dt) {   // best enemy inside the cone in front of the nose; lock builds up while it stays there
+  let best = null, bs = 0; _v.copy(FWD).applyQuaternion(p.q);
+  for (const o of G.planes) {
+    if (o === p || !o.alive) continue; _v2.copy(o.pos).sub(p.pos); const d = _v2.length(); if (d > T.LOCK_RANGE || d < 80) continue;
+    const c = _v2.divideScalar(d).dot(_v); if (c > T.LOCK_COS && c > bs) { bs = c; best = o; }
+  }
+  if (best && best === p.lock) p.lockT += dt; else { p.lock = best; p.lockT = 0; }
+  p.mReload += dt; if (p.missiles < T.MISSILES && p.mReload >= T.M_RELOAD) { p.missiles++; p.mReload = 0; }
+  p.mCd -= dt;
+}
+
 // ───────────────────────── AI
 function leadPoint(from, fromSpeed, tp, out) {
   const tv = _v3.copy(FWD).applyQuaternion(tp.q).multiplyScalar(tp.speed), bs = fromSpeed + T.BULLET;
@@ -316,6 +399,7 @@ function aiThink(p, dt) {
   else if (ang > 0.5) { pitch = clamp(pitch + 0.6 * Math.sign(d.y || 1), -1, 1); }
   const resp = 0.5 + 0.5 * sk; i.pitch = pitch * resp; i.roll = roll * resp; i.yaw = yaw * resp * 0.5;
   i.boost = dist > 900 && p.boost > 40 || (behind && dist < 500 && p.boost > 30);
+  i.missile = !behind && dist > 500 && dist < 2200 && ang < 0.3 && p.lock === tg && p.lockT > T.LOCK_TIME + 0.3 && p.missiles > 0 && p.mCd <= 0 && Math.random() < 0.02 * sk;
   // fire in short bursts when lined up
   p.rest -= dt;
   const cone = (0.045 + 0.03 * (1 - sk)) * (1 + 300 / Math.max(dist, 150));
@@ -325,11 +409,11 @@ function aiThink(p, dt) {
 
 // ───────────────────────── input
 const keys = new Set(); let mouseFire = false;
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'KeyI') { G.invert = !G.invert; say(G.invert ? 'Pitch: inverted (flight stick)' : 'Pitch: normal', 1.5); } if (e.code === 'KeyM') { A.muted = !A.muted; if (A.g) A.g.gain.value = A.muted ? 0 : 0.7; } if (e.code === 'KeyL') { G.assist = !G.assist; say(G.assist ? 'Auto-level ON' : 'Auto-level OFF', 1.5); } if (e.code === 'Escape' && G.mode === 'play') toMenu(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'KeyI') { G.invert = !G.invert; say(G.invert ? 'Pitch: inverted (flight stick)' : 'Pitch: normal', 1.5); } if (e.code === 'KeyF' && !e.repeat && G.me) G.me.inp.missile = true; if (e.code === 'KeyM') { A.muted = !A.muted; if (A.g) A.g.gain.value = A.muted ? 0 : 0.7; } if (e.code === 'KeyL') { G.assist = !G.assist; say(G.assist ? 'Auto-level ON' : 'Auto-level OFF', 1.5); } if (e.code === 'Escape' && G.mode === 'play') toMenu(); });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); mouseFire = false; });
-canvas.addEventListener('mousedown', () => { mouseFire = true; audioInit(); }); addEventListener('mouseup', () => { mouseFire = false; });
-const touch = { x: 0, y: 0, fire: false, boost: false };
+canvas.addEventListener('mousedown', e => { audioInit(); if (e.button === 2) { if (G.me) G.me.inp.missile = true; } else mouseFire = true; }); canvas.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('mouseup', () => { mouseFire = false; });
+const touch = { x: 0, y: 0, fire: false, boost: false, missile: false };
 if (TOUCH) {
   $('touch').style.display = 'block';
   const st = $('stick'), kn = $('knob'); let sid = null;
@@ -338,7 +422,7 @@ if (TOUCH) {
   st.addEventListener('pointermove', e => { if (e.pointerId === sid) move(e); });
   const end = e => { if (e.pointerId === sid) { sid = null; touch.x = touch.y = 0; kn.style.transform = ''; } };
   st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
-  for (const [id, k] of [['tfire', 'fire'], ['tboost', 'boost']]) { const b = $(id); b.addEventListener('pointerdown', e => { touch[k] = true; b.setPointerCapture(e.pointerId); audioInit(); }); const up = () => { touch[k] = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); }
+  for (const [id, k] of [['tfire', 'fire'], ['tboost', 'boost'], ['tmiss', 'missile']]) { const b = $(id); b.addEventListener('pointerdown', e => { touch[k] = true; b.setPointerCapture(e.pointerId); audioInit(); }); const up = () => { touch[k] = false; }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); }
 }
 function readInput(p) {
   const k = c => keys.has(c) ? 1 : 0;
@@ -346,7 +430,7 @@ function readInput(p) {
   if (touch.x || touch.y) { pitch = -touch.y; roll = touch.x; }
   if (G.invert) pitch = -pitch;
   p.inp.pitch = clamp(pitch, -1, 1); p.inp.roll = clamp(roll, -1, 1); p.inp.yaw = yaw;
-  p.inp.fire = !!(k('Space') || mouseFire || touch.fire); p.inp.boost = !!(k('ShiftLeft') || k('ShiftRight') || touch.boost);
+  p.inp.fire = !!(k('Space') || mouseFire || touch.fire); if (touch.missile) { p.inp.missile = true; touch.missile = false; } p.inp.boost = !!(k('ShiftLeft') || k('ShiftRight') || touch.boost);
 }
 
 // ───────────────────────── online
@@ -363,6 +447,7 @@ function connect(code) {
     else if (m.t === 'left') { const p = G.planes.find(x => x.id === m.id && x.isRemote); if (p) { say(p.name + ' left', 2); removePlane(p); } }
     else if (m.t === 's') { const p = G.planes.find(x => x.id === m.id && x.isRemote); if (p) { p.tgt.pos.fromArray(m.p); p.tgt.q.set(...m.q); p.speed = m.v; p.hp = m.hp; if (!p.alive) { spawn(p); p.pos.copy(p.tgt.pos); p.q.copy(p.tgt.q); } } }
     else if (m.t === 'f') addBullet(m.id, m.p, m.d);
+    else if (m.t === 'm') addMissile(m.id, m.p, m.d, m.v || 200, m.tid);
     else if (m.t === 'dead') { const p = G.planes.find(x => x.id === m.id && x.isRemote); if (p) { if (p.alive) { p.alive = false; p.mesh.visible = false; explosion(p.pos); sndBoom(0.3); } scoreOf(p.id).deaths++; scoreOf(m.by).kills++; if (m.by === mp.id) say('You shot down ' + p.name, 2.5); } }
   };
   ws.onclose = () => { clearInterval(mp.ping); if (G.mp === mp) { toMenu(); $('err').textContent = 'Disconnected from the room.'; } else if (!mp.ready) $('err').textContent = 'Could not connect to the room.'; };
@@ -372,7 +457,7 @@ function connect(code) {
 function addRemote(id, name) { if (G.planes.some(p => p.id === id)) return; const p = newPlane(id, name, id, { remote: true }); p.alive = false; return p; }
 
 // ───────────────────────── game flow
-function clearPlanes() { for (const p of [...G.planes]) removePlane(p); G.me = null; bullets.length = 0; G.score.clear(); }
+function clearPlanes() { for (const p of [...G.planes]) removePlane(p); G.me = null; bullets.length = 0; for (const m of [...missiles]) removeMissile(m); G.score.clear(); }
 function startGame(kind, o = {}) {
   clearPlanes(); G.mp = null;
   const name = ($('name').value || 'Pilot').slice(0, 14); localStorage.setItem('df-name', name);
@@ -381,7 +466,7 @@ function startGame(kind, o = {}) {
     G.me = newPlane(0, name, 0); const n = clamp(+$('nbots').value || 3, 1, 7); G.skill = +$('skill').value;
     for (let k = 0; k < n; k++) { const b = newPlane(G.nextBot++, ['Viper', 'Falcon', 'Maverick', 'Ghost', 'Raptor', 'Nomad', 'Havoc'][k], k + 1, { bot: true, skill: G.skill * rnd(0.85, 1.1) }); }
   }
-  spawn(G.me); for (const p of G.planes) if (p.isBot) spawn(p, G.me.pos);
+  applySky(G.mp ? ($('sky').value === 'random' ? 'day' : $('sky').value) : $('sky').value); spawn(G.me); for (const p of G.planes) if (p.isBot) spawn(p, G.me.pos);
   G.mode = 'play'; $('menu').style.display = 'none'; $('hud').style.display = 'block'; $('back').hidden = false; audioInit();
   say(kind === 'online' ? `Room ${G.mp.code} — share this code or the link` : (TOUCH ? 'Stick: steer · FIRE shoots · BOOST' : 'W/S pitch · A/D roll · Space fire · Shift boost'), 6);
   if (kind === 'online') history.replaceState(null, '', '?room=' + G.mp.code);
@@ -392,7 +477,7 @@ $('bCreate').onclick = () => { const c = Array.from({ length: 4 }, () => 'ABCDEF
 $('bJoin').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,12}$/.test(c)) connect(c); else $('err').textContent = 'Enter a room code (3–12 letters/numbers).'; };
 $('name').value = localStorage.getItem('df-name') || '';
 $('ctl').innerHTML = TOUCH ? 'Drag the stick to steer (up = climb). FIRE to shoot, BOOST to speed up. Keep enemies in the red brackets and shoot at the circle — it shows where to aim.'
-  : '<b>W/S</b> climb / dive · <b>A/D</b> roll &amp; turn · <b>Q/E</b> yaw · <b>Space</b> or click: fire · <b>Shift</b>: boost · <b>I</b> invert pitch · <b>L</b> auto-level · <b>M</b> mute · <b>Esc</b> menu<br>Shoot at the circle on an enemy — it shows where to aim. Red arrows at the screen edge point to enemies.';
+  : '<b>W/S</b> climb / dive · <b>A/D</b> roll &amp; turn · <b>Q/E</b> yaw · <b>Space</b> or click: fire · <b>Shift</b>: boost · <b>F</b> or right-click: homing missile · <b>I</b> invert pitch · <b>L</b> auto-level · <b>M</b> mute · <b>Esc</b> menu<br>Shoot at the circle on an enemy — it shows where to aim. Red arrows at the screen edge point to enemies.';
 { const b = $('back'); b.href = 'https://depth-arcade.temp66081.workers.dev/'; b.textContent = '← Depth Arcade'; b.className = ''; const q = new URLSearchParams(location.search).get('room'); if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('code').value = q.toUpperCase(); } }
 document.querySelectorAll('#back').forEach(b => b.style.display = 'block');
 
@@ -409,13 +494,14 @@ function update(dt) {
     if (!p.alive) { if (G.time >= p.respawnAt) { if (p === me) { spawn(p); if (G.mp) G.mp.send({ t: 'spawn' }); say('Go!', 1); } else spawn(p, me.pos); } continue; }
     p.invuln = Math.max(0, p.invuln - dt);
     if (p === me) readInput(p); else aiThink(p, dt);
-    stepFlight(p, dt); shoot(p, dt);
+    stepFlight(p, dt); shoot(p, dt); updateLock(p, dt); if (p.inp.missile) { fireMissile(p); if (p === me) p.inp.missile = false; }
     const gy = heightAt(p.pos.x, p.pos.z);
     if (p.pos.y < gy + 3) { kill(p, null, true); }
     // smoke trail: thin contrail always, black smoke when damaged
     p.tTrail -= dt;
     if (p.tTrail <= 0) { p.tTrail = 0.035; _v.copy(AZ).applyQuaternion(p.q).multiplyScalar(8).add(p.pos); const dmg = p.hp < 45; smoke.emit(_v.x, _v.y, _v.z, 0, dmg ? 6 : 0, 0, dmg ? 7 : 4, dmg ? 26 : 12, dmg ? 2.2 : 1.5, dmg ? 0.12 : 0.95, dmg ? 0.12 : 0.97, dmg ? 0.12 : 1, dmg ? 0.7 : 0.35); }
   }
+  stepMissiles(dt);
   // bullets
   for (let b = bullets.length - 1; b >= 0; b--) {
     const bl = bullets[b]; _v.copy(bl.p); bl.p.addScaledVector(bl.v, dt); bl.life -= dt; let dead = bl.life <= 0;
@@ -502,6 +588,12 @@ function drawHud() {
     leadPoint(me.pos, me.speed, nearest, _v2); proj(_v2, _p);
     if (_p.z < 1) { const x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H; hx.strokeStyle = '#ffe14d'; hx.beginPath(); hx.arc(x, y, 8, 0, 7); hx.stroke(); }
   }
+  if (me.alive && me.lock && me.lock.alive) {
+    proj(me.lock.pos, _p); if (_p.z < 1) { const x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H, ok = me.lockT >= T.LOCK_TIME, s = ok ? 22 : 34 - me.lockT / T.LOCK_TIME * 12;
+      hx.strokeStyle = ok ? '#5dff9a' : '#ffe14d'; hx.beginPath(); hx.moveTo(x, y - s); hx.lineTo(x + s, y); hx.lineTo(x, y + s); hx.lineTo(x - s, y); hx.closePath(); hx.stroke(); hx.fillStyle = hx.strokeStyle; hx.fillText(ok ? 'LOCKED — F / right-click' : 'locking…', x, y + s + 16); }
+  }
+  // incoming missile warning
+  for (const m of missiles) if (m.tid === me.id && me.alive) { hx.fillStyle = `rgba(255,60,60,${0.5 + 0.5 * Math.sin(G.time * 18)})`; hx.font = 'bold 22px system-ui'; hx.fillText('⚠ MISSILE INCOMING — break turn!', W / 2, H * 0.3); hx.font = '13px system-ui'; break; }
   // radar (heading up)
   const rr = 62, cx = 78, cy = 140; hx.fillStyle = '#0a1226aa'; hx.strokeStyle = '#6ea8ff66'; hx.beginPath(); hx.arc(cx, cy, rr, 0, 7); hx.fill(); hx.stroke(); hx.beginPath(); hx.arc(cx, cy, rr / 2, 0, 7); hx.stroke();
   _iq.copy(me.q).invert();
@@ -512,7 +604,7 @@ function drawHud() {
     hx.fillStyle = dy > 150 ? '#ff9a9a' : dy < -150 ? '#a02020' : '#ff4d4d'; hx.beginPath(); hx.arc(cx + ux, cy + uy, 3.5, 0, 7); hx.fill();
   }
   // text HUD
-  $('stat').innerHTML = `${Math.round(me.speed * 3.6)} km/h &nbsp; ALT ${Math.max(0, Math.round(me.pos.y))} m<br>BOOST <span style="display:inline-block;width:90px;height:7px;background:#1b2745;border-radius:4px;vertical-align:middle"><i style="display:block;height:100%;width:${me.boost}%;background:#ffb84d;border-radius:4px"></i></span>`;
+  $('stat').innerHTML = `${Math.round(me.speed * 3.6)} km/h &nbsp; ALT ${Math.max(0, Math.round(me.pos.y))} m<br>MISSILES ${'▮'.repeat(me.missiles)}${'▯'.repeat(T.MISSILES - me.missiles)} &nbsp; BOOST <span style="display:inline-block;width:90px;height:7px;background:#1b2745;border-radius:4px;vertical-align:middle"><i style="display:block;height:100%;width:${me.boost}%;background:#ffb84d;border-radius:4px"></i></span>`;
   $('hpbar').firstElementChild.style.width = clamp(me.hp, 0, 100) + '%';
   const rows = [...G.score.entries()].filter(([id]) => G.planes.some(p => p.id === id)).sort((a, b) => b[1].kills - a[1].kills).slice(0, 8);
   $('score').innerHTML = (G.mp ? `Room <b>${G.mp.code}</b><br>` : '') + rows.map(([id, s]) => `<span style="${id === me.id ? 'color:#ffe14d' : ''}">${s.name} ${s.kills}/${s.deaths}</span>`).join('<br>');
@@ -530,4 +622,5 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).get('room')) $('err').textContent = 'Room code filled in — press Join.';
-window.__df = { G, T, heightAt, startGame, camera, THREE, scene };   // for tests / debugging
+applySky('day');
+window.__df = { applySky, addMissile, missiles, G, T, heightAt, startGame, camera, THREE, scene };   // for tests / debugging
