@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=60';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=58';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=60';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=60';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=58';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=58';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -111,7 +111,8 @@ const headSpot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.6, 1.1);
 scene.add(headSpot, headSpot.target);
 initWorld({ scene, sun, hemi, mobile, renderer });
 
-let post = null, postLevel = 'low';   // (declared before the first resize() call)
+let post = null, postLevel = 'low';
+let shed = { ao: false, fx: false };   // effects the frame-rate governor switched off because this GPU is too slow (ambient occlusion first: it re-draws the whole scene)   // (declared before the first resize() call)
 function resize() {
   // the real visible height (on phones 100vh is taller than the screen while the address bar shows): panels use --vh
   document.documentElement.style.setProperty('--vh', (window.visualViewport ? visualViewport.height : innerHeight) / 100 + 'px');
@@ -131,7 +132,7 @@ resize();
 
 // ---------- picture quality: post-processing (soft glow, contact shadows, film-like colour) ----------
 // low = the plain render; medium = glow + colour grade + smooth edges; high = + ambient occlusion (soft dark corners where things meet)
-const AUTO_GFX = 'medium';   // the safe automatic choice: medium everywhere (a weak laptop lags on High, hangs on Ultra; both stay manual choices in Settings)
+const AUTO_GFX = 'medium';   // the safe automatic choice: phones medium, computers high (Ultra stays a manual choice in Settings)
 const GFX_PARAM = new URLSearchParams(location.search).get('gfx');   // read once (not on every frame)
 let gfxFailed = false;   // (also set by renderer.debug.onShaderError below: three.js reports a shader that fails to compile on this GPU through console.error, it does not throw)   // set if an effect fails to compile / render: the game then falls back to the plain render for good
 const GFX_LEVEL = () => { if (gfxFailed) return 'low'; const g = GFX_PARAM || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
@@ -165,7 +166,7 @@ const MOTION = { uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 } },
       gl_FragColor = vec4(acc / 10.0, 1.0); }` };
 function buildPost(level) {
   if (post) { for (const p of post.composer.passes) if (p.dispose) p.dispose(); post.composer.dispose(); post = null; }   // (every pass owns render targets / textures: free them all)
-  postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
+  shed = { ao: false, fx: false }; postLevel = level; renderer.toneMapping = level === 'low' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;   // the painted sky keeps its colours with the neutral curve (ACES washes a blue sky out)
   const ultra = level === 'ultra', ss = ultra ? (mobile ? 2048 : 4096) : (mobile ? 1024 : 2048);   // sharper, softer shadows at the top level
   if (sun.shadow.mapSize.x !== ss) { if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } sun.shadow.mapSize.set(ss, ss); }
   motes.visible = ultra;
@@ -204,15 +205,16 @@ function updatePostFrame(t) {
   }
   if (!post) return;
   post.grade.uniforms.uTime.value = t % 100;
+  if (post.ao) post.ao.enabled = !shed.ao;
   const speed = Math.hypot(player.vx, player.vz), fast = Math.max(0, Math.min(1, (speed - 28) / 55));
   post.grade.uniforms.uSpeed.value = fast * (player.nitroOn ? 1.3 : 1);
-  if (post.blur) { post.blur.uniforms.uAmt.value = fast * (player.nitroOn ? 0.10 : 0.06); post.blur.enabled = post.blur.uniforms.uAmt.value > 0.002; }   // (a pass that has nothing to do is skipped)
+  if (post.blur) { post.blur.uniforms.uAmt.value = fast * (player.nitroOn ? 0.10 : 0.06); post.blur.enabled = !shed.fx && post.blur.uniforms.uAmt.value > 0.002; }   // (a pass that has nothing to do is skipped)
   if (post.rays) {
     _sunV.copy(track.sunOffset).normalize(); camera.getWorldDirection(_fwd);
     const facing = _sunV.dot(_fwd);
     _sunV.multiplyScalar(1000).add(camera.position).project(camera);
     post.rays.uniforms.uSun.value.set(_sunV.x * 0.5 + 0.5, _sunV.y * 0.5 + 0.5);
-    post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = post.rays.uniforms.uStrength.value > 0.01;
+    post.rays.uniforms.uStrength.value = Math.max(0, facing) * (state.mode === 'loading' || track.weather === 'rain' ? 0 : 1); post.rays.enabled = !shed.fx && post.rays.uniforms.uStrength.value > 0.01;
   }
 }
 function renderFrame() {
@@ -1366,6 +1368,8 @@ function frame(now) {
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     if (GFX_LEVEL() === 'ultra' && mobile) { /* phones run Ultra well: no governor */ }   // computers: the governor lowers the resolution when the GPU is too slow
+    else if (avg > 0.026 && post && post.ao && !shed.ao) { shed.ao = true; }          // too slow: first drop ambient occlusion (the heaviest effect),
+    else if (avg > 0.026 && post && (post.rays || post.blur) && !shed.fx) { shed.fx = true; }   // then god rays + motion blur,
     else if (avg > 0.026 && pr > PR_FLOOR()) { pr = Math.max(PR_FLOOR(), pr - 0.2); resize(); }
     else if (avg < 0.0185 && pr < basePR) { pr = Math.min(basePR, pr + 0.1); resize(); }
   }
@@ -1572,7 +1576,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=60`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=58`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered

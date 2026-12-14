@@ -181,7 +181,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=60')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=58')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -241,7 +241,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=60')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=58')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -610,6 +610,20 @@ test('robustness (code audit): road shader has no pow() of a negative number, pa
     await g.tick(5, 50);
     const t1 = await g.ev(() => ({ same: document.getElementById('hT') === window.__hT, text: window.__hT.textContent }));
     assert.ok(t1.same, 'the panel was not rebuilt'); assert.notEqual(t1.text, t0, 'the clock moved');
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
+
+test('graphics: on a slow GPU the governor first drops ambient occlusion, then god rays + motion blur, then lowers the resolution', async () => {
+  const g = await openGame(env, { track: 1, draw: true, query: 'gfx=ultra' });
+  try {
+    await g.race(); await g.tick(6, 30);
+    const st = () => g.ev(sr => { const p = sr.getPost(); return { ao: p.ao.enabled, rays: p.rays ? p.rays.enabled : null, pr: sr.renderer.getPixelRatio() }; });
+    const a = await st(); assert.equal(a.ao, true, 'starts with ambient occlusion on');
+    await g.tick(100, 60);   // 60 ms frames = ~16 fps
+    const b = await st(); assert.equal(b.ao, false, 'ambient occlusion dropped first: ' + JSON.stringify(b)); assert.equal(b.pr, a.pr, 'resolution untouched at this point');
+    await g.tick(100, 60); await g.tick(100, 60);
+    const c = await st(); assert.ok(c.pr < a.pr || a.pr <= 1, 'after the effects, the resolution goes down: ' + JSON.stringify([a, c]));
     noErrors(g, assert);
   } finally { await g.close(); }
 });
