@@ -411,7 +411,7 @@ export function build(idx) {
                 transformed.x += (sin(uWind * 1.3 + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc; }`); };
             mt.customProgramCacheKey = () => 'tree-sway';
           }
-          mesh.castShadow = !mobile; mesh.frustumCulled = false; group.add(mesh);
+          mesh.castShadow = true; mesh.frustumCulled = false; group.add(mesh);
         });
       });
     }).catch(() => { if (group === mine) cones(); });
