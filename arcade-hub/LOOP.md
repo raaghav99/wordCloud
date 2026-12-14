@@ -42,7 +42,7 @@ Round-robin, so every game improves a little every cycle instead of one game rac
 |---|---|---|
 | Sculta Racer | live (v65), owner's | /HANDOFF.md |
 | Dogfight | live v1 + preview (real jets) | /dogfight/BACKLOG.md |
-| Brawl Arena | not started (next) | — |
+| Brawl Arena | v0 playable (Showdown vs bots) on Pages | /brawl/BACKLOG.md |
 | Carrom 3D | idea | — |
 | Road Rash bikes | idea | — |
 | Mutant Tactics | idea (owner has no design yet) | — |
