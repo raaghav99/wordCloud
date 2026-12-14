@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=67';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=69';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=67';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=67';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=69';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=69';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -212,7 +212,7 @@ function sunFxStep(t) {
     const fit = () => { SUNFX.W = SUNFX.c.width = Math.max(2, Math.round(innerWidth * 0.5)); SUNFX.H = SUNFX.c.height = Math.max(2, Math.round(innerHeight * 0.5)); };
     fit(); addEventListener('resize', fit);
   }
-  const dim = state.mode === 'loading' || track.weather === 'rain' || (track.theme && track.theme.night);
+  const dim = !settings.sunfx || state.mode === 'loading' || track.weather === 'rain' || (track.theme && track.theme.night);   // OFF by default (it brightened the whole picture); settings.sunfx = true turns it on
   _sfv.copy(track.sunOffset).normalize(); camera.getWorldDirection(_sff);
   const facing = _sfv.dot(_sff), str = dim ? 0 : Math.max(0, Math.min(1, (facing - 0.3) / 0.5));
   if (str < 0.02) { if (SUNFX.on) { SUNFX.x.clearRect(0, 0, SUNFX.W, SUNFX.H); SUNFX.on = false; } return; }
@@ -338,9 +338,10 @@ function makePool(n, color, additive, atlas, fixedTile = -1) {
       : 'uniform vec3 uColor; varying float vA; varying float vS; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); } void main(){ vec2 q=gl_PointCoord-0.5; float c=cos(vS*6.28), s=sin(vS*6.28); q=mat2(c,-s,s,c)*q; float d=length(q)*2.0; float t=n(q*5.0+vS*20.0)*0.6+n(q*11.0+vS*7.0)*0.4; float a=smoothstep(1.0,0.15,d+ (t-0.5)*0.9)*vA*1.15; if(a<0.01) discard; vec3 col=uColor*(0.78+0.3*t); gl_FragColor=vec4(col,a); }'
   });
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; scene.add(obj);
-  return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0 };
+  return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0, grav: 0 };
 }
-const smoke = makePool(900, 0xe8e8e8, false, 'smoke'), dust = makePool(700, 0xb89c6c, false, 'smoke'), flame = makePool(400, 0xffa030, true, 'fire'), flameCore = makePool(300, 0xcfe6ff, true, 'fire', 3), exhaust = makePool(320, 0xe4e8ec, false, 'smoke'), spark = makePool(400, 0xffd27a, true);
+const smoke = makePool(900, 0xe8e8e8, false, 'smoke'), dust = makePool(700, 0xb89c6c, false, 'smoke'), flame = makePool(400, 0xffa030, true, 'fire'), flameCore = makePool(300, 0xcfe6ff, true, 'fire', 3), spark = makePool(500, 0xffc35a, true, 'fire', 3);
+spark.grav = -17;   // sparks fly out and fall in an arc
 function emit(P, x, y, z, vx, vy, vz, life, size, grow) {
   const i = P.head; P.head = (P.head + 1) % P.n;
   P.pos[i*3] = x; P.pos[i*3+1] = y; P.pos[i*3+2] = z; P.vel[i*3] = vx; P.vel[i*3+1] = vy; P.vel[i*3+2] = vz;
@@ -356,6 +357,7 @@ function updPool(P, dt) {
   for (let i = 0; i < P.n; i++) {
     if (P.life[i] <= 0) { P.alpha[i] = 0; continue; }
     P.life[i] -= dt; const t = Math.max(0, P.life[i] / P.max[i]);
+    if (P.grav) P.vel[i*3+1] += P.grav * dt;
     P.pos[i*3] += P.vel[i*3] * dt; P.pos[i*3+1] += P.vel[i*3+1] * dt; P.pos[i*3+2] += P.vel[i*3+2] * dt;
     P.size[i] = P.base[i] + P.grow[i] * (1 - t); P.alpha[i] = t * 0.7;
     if (P.life[i] <= 0) { P.alpha[i] = 0; P.pos[i*3+1] = -999; }
@@ -824,7 +826,7 @@ function stepPlayer(dt) {
         camera.userData.hit = Math.min(1, vn / 20);
         const cx = player.x + dx * 1.1, cz = player.z + dz * 1.1;
         for (let k = 0; k < 12; k++) emit(flame, cx, 0.6, cz, (Math.random() - 0.5) * 14 - dx * 6, Math.random() * 6, (Math.random() - 0.5) * 14 - dz * 6, 0.35, 0.5, 0.2);
-        for (let k = 0; k < Math.min(40, 10 + vn * 2); k++) emit(spark, cx, 0.4 + Math.random() * 0.5, cz, (Math.random() - 0.5) * 16 - dx * 5 + player.vx * 0.4, 1 + Math.random() * 5, (Math.random() - 0.5) * 16 - dz * 5 + player.vz * 0.4, 0.5, 0.25, 0.5);
+        for (let k = 0; k < Math.min(70, 18 + vn * 3); k++) emit(spark, cx, 0.4 + Math.random() * 0.5, cz, (Math.random() - 0.5) * 16 - dx * 5 + player.vx * 0.4, 1 + Math.random() * 5, (Math.random() - 0.5) * 16 - dz * 5 + player.vz * 0.4, 0.7, 0.26, 0.1);
         damageCar(player.mesh, cx, cz, vn * 1.3, player.vx, player.vz);
         if (vn > 12) { player.damage = Math.min(1, player.damage + Math.min(0.15, 0.02 + 0.012 * (vn - 12))); flashWarn(`💥 Hit the rail! Engine ${Math.round((1 - player.damage) * 100)}%`, 1500, true); }
       }
@@ -832,7 +834,7 @@ function stepPlayer(dt) {
     // scraping along the rail: a stream of sparks and the paint wears
     const along = Math.hypot(player.vx, player.vz);
     if (along > 8) {
-      for (let k = 0; k < 3; k++) emit(spark, player.x + dx * 1.1, 0.35 + Math.random() * 0.3, player.z + dz * 1.1, -player.vx * 0.3 + (Math.random() - 0.5) * 6, 0.5 + Math.random() * 3, -player.vz * 0.3 + (Math.random() - 0.5) * 6, 0.3, 0.2, 0.3);
+      for (let k = 0; k < 3; k++) emit(spark, player.x + dx * 1.1, 0.35 + Math.random() * 0.3, player.z + dz * 1.1, -player.vx * 0.3 + (Math.random() - 0.5) * 6, 0.5 + Math.random() * 3, -player.vz * 0.3 + (Math.random() - 0.5) * 6, 0.5, 0.2, 0.05);
       if (player.mesh) scuff(player.mesh, Math.min(0.02, along * 0.0004 * dt * 20));
     }
   }
@@ -938,7 +940,7 @@ function damageCar(car, px, pz, power, vx, vz) {
   car.hits = (car.hits || 0) + power;
   dent(car, px, pz, Math.min(0.22, 0.02 + power * 0.009));
   scuff(car, Math.min(0.25, power * 0.012));
-  for (let k = 0; k < Math.min(14, power); k++) emit(spark, px, 0.5, pz, (Math.random() - 0.5) * 10 + vx * 0.5, 1 + Math.random() * 3, (Math.random() - 0.5) * 10 + vz * 0.5, 0.35, 0.25, 0.6);
+  for (let k = 0; k < Math.min(30, 8 + power * 1.5); k++) emit(spark, px, 0.5, pz, (Math.random() - 0.5) * 10 + vx * 0.5, 1 + Math.random() * 3, (Math.random() - 0.5) * 10 + vz * 0.5, 0.6, 0.24, 0.1);
   const out = (dx, dz) => { const d = _w.set(dx, 0, dz).applyQuaternion(car.getWorldQuaternion(_dq)); return [vx + d.x * 6, vz + d.z * 6]; };
   if (power > 8 && Math.abs(front) < 1.4) {   // side swipe: the mirror on that side snaps off
     const m = P.mirrors.filter(x => Math.sign(x.p.z) === Math.sign(side)); if (m.length) flyOff(car, m.map(x => x.o), ...out(0, Math.sign(side)), 4, false);
@@ -1135,13 +1137,6 @@ function animatePlayer(dt) {
   if ((player.heat > 0.8 && Math.random() < 0.6) || (player.damage > 0.3 && Math.random() < player.damage * 0.25)) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5), 1.8, (Math.random() - 0.5), 0.9, 0.8, 2.2);
   // nitro flames: a thin blue-white core inside an orange tongue that shrinks as it streams back (not a fat orange blob)
   if (player.nitroOn) for (let k = 0; k < 2; k++) nitroFlame(player.x, player.z, fx, fz, sx, sz, 1, dt);
-  // exhaust: a soft grey trail from the two tail pipes while the throttle is down (thicker when pulling hard or on a cold start); none when stopped
-  if (state.mode === 'racing' && sp > 1.5 && player.throttle) {
-    const pull = 0.45 + 0.55 * Math.max(player.spool, 1 - Math.min(1, sp / 40));
-    for (const side of [-0.3, 0.3]) if (Math.random() < pull) {
-      emit(exhaust, player.x - fx * 2.3 + sx * side, 0.5, player.z - fz * 2.3 + sz * side, -fx * 2 + player.vx * 0.12 + (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.9, -fz * 2 + player.vz * 0.12 + (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.5, 0.4, 2.3);
-    }
-  }
   // rain: a fine spray of water thrown up behind the wheels when fast
   if (track.weather === 'rain' && sp > 22 && !player.off && state.mode !== 'countdown') for (const wx of [-1, 1]) for (let k = 0; k < 2; k++)
     emit(smoke, player.x - fx * 1.5 + sx * wx * 0.95 + (Math.random() - 0.5) * 0.5, 0.15, player.z - fz * 1.5 + sz * wx * 0.95 + (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 2 - fx * sp * 0.12, 0.6 + Math.random() * 1.2, (Math.random() - 0.5) * 2 - fz * sp * 0.12, 0.45 + Math.random() * 0.35, 0.7, 2.2);
@@ -1496,7 +1491,7 @@ function frame(now) {
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(total);
-  updPool(smoke, total); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(exhaust, total); updPool(spark, total); stepDebris(total);
+  updPool(smoke, total); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(spark, total); stepDebris(total);
   updateCamera(total); updateWorld(total, camera, simT); updateHud(total); drawMini();
   renderFrame();
 }
@@ -1694,7 +1689,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=67`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=69`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered
@@ -1718,4 +1713,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { exhaust, flameCore, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
