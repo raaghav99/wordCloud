@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=76';
+import { addSpectators, tickCrowd } from './spectators.js?v=77';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -15,7 +15,7 @@ export const THEMES = [
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
     img: 'assets/valley/', pbr: true, skyHorizon: 0xb9cfc0, stands: 2,
     // trees: Kenney Nature Kit (CC0), assets/valley/trees/*.glb: [file, height in m, share of the trees]
-    trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1], ['nt_a', 11, .08], ['nt_c', 11, .08], ['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },   // painted sky + photo textures (assets/valley/*.jpg)
+    trees: [['tree_pineTallA', 13, .16], ['tree_pineTallC_detailed', 14, .12], ['tree_pineDefaultA', 12, .12], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .16], ['tree_oak', 9, .14], ['tree_tall', 13, .1], ['tree_fat', 8, .1], ['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },   // painted sky + photo textures (assets/valley/*.jpg)
   { name: 'Desert Dusk', scale: 1.7, deco: 'desert', night: false, rain: false, clouds: true,
     ctrl: [[0,-110],[100,-100],[170,-30],[150,60],[80,100],[0,80],[-50,110],[-130,90],[-170,20],[-140,-60],[-70,-90]],
     sky: [0x3a2f6e, 0xffb26e], fog: 0xeaa36a, fogNear: 200, fogFar: 850, ground: '#c79a52', speck: [170, 130, 70],
@@ -30,7 +30,7 @@ export const THEMES = [
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1400, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
     img: 'assets/valley/', pbr: true, treesNear: true, skyHorizon: 0xb9cfc0,
-    trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08], ['nt_a', 11, .08], ['nt_c', 11, .08], ['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
+    trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08], ['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
 ];
 
 
@@ -57,11 +57,11 @@ let hdrBuild = 0;
 // the grass and the detailed trees only exist along the start stretch: they are drawn only while the camera is within ~110 m of them (the instanced meshes are never frustum-culled, so without this they cost triangles all lap long)
 let nearMeshes = [];
 // preview 9+: ALL the forest is made of the natural Quaternius trees (the three light ones below, ~250 triangles each); the detailed nt_* ones stand near the start
-// eight designs from the Quaternius pack: five common (broadleaf) trees and three twisted ones; each has a light tl_ and a full th_ version
-const TREE_LITE = [['tl_a', 12, .176], ['tl_b', 12, .176], ['tl_c', 12, .176], ['tl_d', 12, .176], ['tl_e', 12, .176], ['tl_f', 12, .04], ['tl_g', 12, .04], ['tl_h', 12, .04]];
+// the forest is made of the owner's own four tree files (oak, apple, cherry blossom, palm); each has a light tl_ (~320 triangles) and a full th_ (~2600) version
+const TREE_LITE = [['tl_i', 12, .40], ['tl_j', 8, .22], ['tl_k', 9, .22], ['tl_l', 11, .16]];   // i = oak, j = apple, k = cherry blossom, l = palm: the owner's own files, simplified   // i = oak, j = apple, k = cherry blossom, l = palm (the owner's own files, simplified)
 // tree level of detail: the LIGHT trees (tl_*, ~200 triangles) make the forest; trees near the camera swap to the FULL-detail versions (th_*, ~1000-1800 triangles,
 // every leaf card kept). ?trees=max makes EVERY tree full detail (to see the difference; heavy).
-const TREE_HI = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(k => ['th_' + k, 12, 0]);
+const TREE_HI = [['i', 12], ['j', 8], ['k', 9], ['l', 11]].map(([k, h]) => ['th_' + k, h, 0]);
 const TREES_MAX = new URLSearchParams(location.search).get('trees') === 'max';
 let lods = [], lodT = 9;
 const HERO_TREES = true;   // the detailed natural trees near the start (preview 9); false = only the original low-poly trees (preview 8)
