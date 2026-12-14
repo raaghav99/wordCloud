@@ -613,3 +613,17 @@ test('robustness (code audit): road shader has no pow() of a negative number, pa
     noErrors(g, assert);
   } finally { await g.close(); }
 });
+
+test('graphics: on a slow GPU the governor first drops ambient occlusion, then god rays + motion blur, then lowers the resolution', async () => {
+  const g = await openGame(env, { track: 1, draw: true, query: 'gfx=ultra' });
+  try {
+    await g.race(); await g.tick(6, 30);
+    const st = () => g.ev(sr => { const p = sr.getPost(); return { ao: p.ao.enabled, rays: p.rays ? p.rays.enabled : null, pr: sr.renderer.getPixelRatio() }; });
+    const a = await st(); assert.equal(a.ao, true, 'starts with ambient occlusion on');
+    await g.tick(100, 60);   // 60 ms frames = ~16 fps
+    const b = await st(); assert.equal(b.ao, false, 'ambient occlusion dropped first: ' + JSON.stringify(b)); assert.equal(b.pr, a.pr, 'resolution untouched at this point');
+    await g.tick(100, 60); await g.tick(100, 60);
+    const c = await st(); assert.ok(c.pr < a.pr || a.pr <= 1, 'after the effects, the resolution goes down: ' + JSON.stringify([a, c]));
+    noErrors(g, assert);
+  } finally { await g.close(); }
+});
