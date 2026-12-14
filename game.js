@@ -135,7 +135,7 @@ resize();
 const AUTO_GFX = 'low';   // Auto = Low everywhere (the look that runs smoothly on every device); Medium, High and Ultra stay manual choices in Settings
 const GFX_PARAM = new URLSearchParams(location.search).get('gfx');   // read once (not on every frame)
 let gfxFailed = false;   // (also set by renderer.debug.onShaderError below: three.js reports a shader that fails to compile on this GPU through console.error, it does not throw)   // set if an effect fails to compile / render: the game then falls back to the plain render for good
-const GFX_LEVEL = () => { if (gfxFailed) return 'low'; const g = GFX_PARAM || settings.gfx; return g === 'auto' ? AUTO_GFX : g; };
+const GFX_LEVEL = () => 'low';   // this release runs the Low look only (Medium / High / Ultra are still being tuned: the Settings row says "Coming soon")
 const GRADE = { uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime; uniform float uSpeed; varying vec2 vUv;
@@ -1537,7 +1537,7 @@ function menuPage(p) {
     $m('mtiltnote').textContent = mobile ? 'Steer by tilting your phone' : 'Only on phones / tablets (off on desktop)';
     const a = $m('mauto'); a.classList.toggle('on', !!settings.auto); a.textContent = settings.auto ? 'On' : 'Off';
     const mu = $m('mmusic'), on = settings.music !== false; mu.classList.toggle('on', on); mu.textContent = on ? 'On' : 'Off';
-    const gf = $m('mgfx'); gf.textContent = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' }[settings.gfx]; gf.classList.toggle('on', settings.gfx !== 'low');
+    const gf = $m('mgfx'); gf.textContent = 'Coming soon'; gf.classList.remove('on'); gf.disabled = true;
   }
 }
 function openMenu(page = 'home') {
@@ -1564,7 +1564,7 @@ $m('mback').onclick = () => menuPage('home');
 $m('mplay').onclick = () => play();
 $m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
 $m('mmusic').onclick = () => { settings.music = settings.music === false; saveSettings(); menuPage('settings'); };
-$m('mgfx').onclick = () => { const order = ['auto', 'low', 'medium', 'high', 'ultra']; settings.gfx = order[(order.indexOf(settings.gfx) + 1) % order.length]; saveSettings(); menuPage('settings'); };
+// (the Graphics row is a disabled "Coming soon" button for now)
 // install as an app (Chrome: "Add to Home screen"): it then opens full screen, without the browser's address bar
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $m('minstall').style.display = ''; });
