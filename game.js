@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=73';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=74';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=73';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=73';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=74';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=74';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -642,6 +642,7 @@ addEventListener('pointerdown', () => startAudio(), { capture: true });
 
 // ---------- HUD ----------
 const $info = document.getElementById('info'), $speed = document.getElementById('speed'), $msg = document.getElementById('msg');
+const $spdtxt = document.getElementById('spdtxt'), $gauge = document.getElementById('gauge');
 const $nlbl = document.getElementById('nitrolbl'), $heat = document.getElementById('heat'), $warn = document.getElementById('warn');
 let warnUntil = 0, warnBad = false, warnTxt = '';
 function flashWarn(t, ms, bad) { warnTxt = t; warnUntil = performance.now() + ms; warnBad = bad; }
@@ -1232,12 +1233,40 @@ function liveBoard() {
   else rows = standings();
   return rows.slice(0, 8).map((r, i) => `<div class="${r.me ? 'me' : ''}"><b>${i + 1}</b><i style="background:${r.color}"></i>${mpEsc(String(r.name).toUpperCase())}</div>`).join('');
 }
+// SPEEDOMETER DIAL (a rev counter): 0 to 7.5 (x1000 rpm) around 270 degrees, minor ticks, numbers, a blue arc that turns red over 6, a glowing needle.
+// Drawn on a small canvas, only when the needle has moved (a few hundred drawing calls).
+let gaugeKey = '';
+function drawGauge(rpmK, nitro) {
+  const v = Math.max(0, Math.min(7.5, rpmK)), key = Math.round(v * 40) + (nitro ? 'n' : '');
+  if (key === gaugeKey || !$gauge) return; gaugeKey = key;
+  const c = $gauge.getContext('2d'), S = $gauge.width, R = S * 0.43, ang = val => (-135 + val / 7.5 * 270) * Math.PI / 180, pt = (val, r) => [S / 2 + Math.sin(ang(val)) * r, S / 2 - Math.cos(ang(val)) * r];
+  c.clearRect(0, 0, S, S);
+  let g = c.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S * 0.5); g.addColorStop(0, 'rgba(6,14,30,.78)'); g.addColorStop(0.8, 'rgba(6,14,30,.5)'); g.addColorStop(1, 'rgba(6,14,30,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(S / 2, S / 2, S * 0.5, 0, 6.2832); c.fill();
+  const arc = (a0, a1, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'butt'; c.beginPath(); c.arc(S / 2, S / 2, R, ang(a0) - Math.PI / 2, ang(a1) - Math.PI / 2); c.stroke(); };
+  arc(0, 7.5, 'rgba(255,255,255,.10)', S * 0.05);                                        // the empty track of the dial
+  c.shadowBlur = S * 0.03;
+  if (v > 0.02) { g = c.createLinearGradient(S * 0.15, S * 0.8, S * 0.5, S * 0.15); g.addColorStop(0, '#2c6bff'); g.addColorStop(1, '#5fd4ff'); c.shadowColor = '#4fb8ff'; arc(0, Math.min(v, 6), g, S * 0.05); }
+  if (v > 6) { c.shadowColor = '#ff4d4d'; arc(6, v, '#ff4a4a', S * 0.05); }
+  c.shadowBlur = 0;
+  for (let t = 0; t <= 7.5001; t += 0.25) {   // ticks
+    const major = Math.abs(t - Math.round(t)) < 0.01, red = t >= 6; c.strokeStyle = red ? '#ff6b6b' : '#a9e4ff'; c.lineWidth = major ? S * 0.012 : S * 0.006; c.globalAlpha = major ? 1 : 0.6;
+    const [x0, y0] = pt(t, R + S * (major ? 0.045 : 0.034)), [x1, y1] = pt(t, R - S * (major ? 0.02 : 0)); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  }
+  c.globalAlpha = 1; c.font = `600 ${Math.round(S * 0.07)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let n = 0; n <= 7; n++) { const [x, y] = pt(n, R - S * 0.085); c.fillStyle = n >= 6 ? '#ff6b6b' : '#a9e4ff'; c.fillText(String(n), x, y); }
+  c.strokeStyle = 'rgba(150,215,255,.28)'; c.lineWidth = S * 0.007; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(S / 2, S / 2, S * 0.285, (k * 90 + 14) * Math.PI / 180, (k * 90 + 70) * Math.PI / 180); c.stroke(); }   // the thin broken inner ring
+  c.strokeStyle = 'rgba(150,215,255,.16)'; c.lineWidth = S * 0.004; c.beginPath(); c.arc(S / 2, S / 2, S * 0.325, 0, 6.2832); c.stroke();
+  const [nx, ny] = pt(v, R + S * 0.02), [bx, by] = pt(v, S * 0.2);   // needle
+  c.shadowColor = nitro ? '#ffb040' : '#9ae6ff'; c.shadowBlur = S * 0.035; c.strokeStyle = nitro ? '#ffd9a0' : '#e8fbff'; c.lineWidth = S * 0.014; c.lineCap = 'round'; c.beginPath(); c.moveTo(bx, by); c.lineTo(nx, ny); c.stroke(); c.shadowBlur = 0;
+}
 function updateHud(dt) {
   for (const b of $tracks.children) { if (b.dataset.w) { b.classList.toggle('on', b.dataset.w === track.weather); b.style.display = track.theme.img ? '' : 'none'; } else b.classList.toggle('on', +b.dataset.i === track.idx); }   // (weather only exists on the tracks with painted scenery)
   const kmh = Math.round(Math.abs(player.vf || 0) * 3.6);
   const gl = build.gearbox === 'cvt' ? 'CVT' : (build.gearbox === 'manual' ? 'M' : 'D') + player.gear;
   const flowK = Math.round(player.flowTop * 3.6), flowTxt = flowK > 160 ? `<small class="flow">🔥 ${flowK}</small> ` : '';
-  const spd = `${kmh} <small>km/h</small><br>${flowTxt}<small>⚙ ${gl}</small>`; if (spd !== lastSpd) { lastSpd = spd; $speed.innerHTML = spd; }
+  const spd = `${kmh}<small class="u">km/h</small>${flowTxt}<small class="gear">⚙ ${gl}</small>`; if (spd !== lastSpd) { lastSpd = spd; $spdtxt.innerHTML = spd; }
+  drawGauge((400 + player.rpm * 6700) / 1000, !!player.nitroOn);
   const fill = Math.min(100, kmh / 3.2), rc = kmh < 120 ? '#4fc3f7' : kmh < 220 ? '#ffb74d' : '#ff5252';   // the ring around the speed number: fills up to 320 km/h, blue -> orange -> red
   $speed.style.setProperty('--p', fill.toFixed(1)); $speed.style.setProperty('--rc', rc);
   $nlbl.textContent = player.burstT > 0 ? `NITRO BURST ${player.burstT.toFixed(1)}s` : player.burstGap > 0 ? `NITRO COOLDOWN ${Math.ceil(player.burstGap)}s` : 'NITRO · double-tap ▲';
@@ -1718,7 +1747,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=73`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=74`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
 }, undefined, no));
 // the first car is needed to start; the others are loaded too, and a car that fails to load simply isn't offered

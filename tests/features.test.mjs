@@ -179,14 +179,28 @@ describe('kerb rumble', () => {
 });
 function sr10() { return 9.8; }   // HALF_W - 0.2: the kerb band starts at HALF_W - 0.4
 
-describe('grass and detailed trees are drawn only near the start stretch', () => {
-  test('visible next to the start line, hidden when the camera is far away (no triangles wasted all lap)', async () => {
-    const vis = () => g.ev(sr => { let on = 0, off = 0; sr.scene.traverse(o => { if (o.isInstancedMesh && /^(gr_|nt_)/.test(o.name)) { if (o.visible) on++; else off++; } }); return { on, off }; });
-    await g.reset(); await g.race(); await g.place(15, { speed: 5 }); await g.tick(3);
-    const near = await vis();
-    const fi = await g.ev(sr => { const P = sr.track.pts, s0 = P[0]; let far = 0, k = 0; P.forEach((p, i) => { const d = Math.hypot(p.x - s0.x, p.z - s0.z); if (d > far) { far = d; k = i; } }); return k; }); await g.place(fi, { speed: 5 }); await g.tick(3);
-    const far = await vis();
-    assert.ok(near.on > 0, 'visible near the start: ' + JSON.stringify(near));
-    assert.ok(far.off > 0 && far.on === 0, 'hidden far away: ' + JSON.stringify(far));
+describe('grass and detailed trees are drawn only near the camera', () => {
+  test('the detailed trees (start stretch) are hidden far away; the grass (all around the lap, in cells) shows only the cells near the camera', async () => {
+    const vis = () => g.ev(sr => { const r = { ntOn: 0, ntOff: 0, grOn: 0, grOff: 0 }; sr.scene.traverse(o => { if (o.isInstancedMesh) { if (o.name.startsWith('nt_')) r[o.visible ? 'ntOn' : 'ntOff']++; if (o.name.startsWith('gr_')) r[o.visible ? 'grOn' : 'grOff']++; } }); return r; });
+    await g.reset(); await g.race(); await g.place(15, { speed: 5 }); await g.tick(3); const near = await vis();
+    const fi = await g.ev(sr => { const P = sr.track.pts, s0 = P[0]; let far = 0, k = 0; P.forEach((p, i) => { const d = Math.hypot(p.x - s0.x, p.z - s0.z); if (d > far) { far = d; k = i; } }); return k; });
+    await g.place(fi, { speed: 5 }); await g.tick(3); const far = await vis();
+    assert.ok(near.ntOn > 0 && near.grOn > 0, 'visible near the start: ' + JSON.stringify(near));
+    assert.ok(far.ntOn === 0 && far.ntOff > 0, 'detailed trees hidden far away: ' + JSON.stringify(far));
+    assert.ok(far.grOff > far.grOn && far.grOn > 0, 'grass: only the nearby cells are drawn: ' + JSON.stringify(far));
+  });
+  test('the grass sways in the wind (strong sway for tufts) and the lawn has rolling light waves', async () => {
+    const r = await g.ev(sr => { let ok = false; sr.scene.traverse(o => { if (o.isInstancedMesh && o.name.startsWith('gr_')) ok = [].concat(o.material)[0].customProgramCacheKey().startsWith('tree-sway9'); }); return ok; });
+    assert.ok(r, 'grass material has its own stronger sway');
+  });
+});
+
+describe('speedometer dial (rev counter with needle)', () => {
+  test('the dial canvas is drawn, shows the speed, gear and km/h as text, and the needle moves with the revs', async () => {
+    const px = () => g.ev(() => { const c = document.getElementById('gauge'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { n++; h = (h * 31 + d[i - 3] + d[i - 2] * 3 + d[i - 1] * 7) >>> 0; } return { n, h }; });
+    await g.race(); await g.place(100, { speed: 5 }); await g.tick(3); const a = await px();
+    await g.place(100, { speed: 50 }); await g.down('ArrowUp'); await g.tick(6); const b = await px(); await g.releaseAll();
+    assert.ok(a.n > 5000, 'the dial has ink: ' + a.n); assert.notEqual(a.h, b.h, 'the needle / arc moved');
+    const t = await g.ev(() => document.getElementById('speed').textContent); assert.match(t, /\d+km\/h/); assert.match(t, /[DM]\d|CVT/);
   });
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=73';
+import { addSpectators, tickCrowd } from './spectators.js?v=74';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -255,11 +255,13 @@ export function build(idx) {
   if (th.img) {
     gt.dispose();
     const gm = ground.material; if (!th.pbr) { gm.bumpMap = gm.map; gm.bumpScale = 0.9; }   // little blades / clods catch the sun
-    gm.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    gm.onBeforeCompile = sh => { sh.uniforms.uWind = windU; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 g2 = texture2D(map, vMapUv * 0.043 + vec2(0.31, 0.17)).rgb; diffuseColor.rgb *= 0.70 + 0.66 * dot(g2, vec3(0.333));   // a second, much bigger copy of the grass multiplied in: no repeating pattern
-        diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027); }`); };
+        diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027);
+        float wv = sin((vMapUv.x * 0.6 + vMapUv.y * 0.4) * 0.9 - uWind * 1.3) * 0.5 + 0.5; wv *= 0.6 + 0.4 * sin(vMapUv.x * 0.21 + vMapUv.y * 0.17 + uWind * 0.5);   // gusts of wind rolling over the lawn: soft waves of lighter / darker green
+        diffuseColor.rgb *= vec3(0.955 + 0.10 * wv, 0.945 + 0.12 * wv, 0.96 + 0.06 * wv); }`); };
     if (W) gm.color.setRGB(...W.tint.map(v => Math.min(1, v + 0.15)));   // weather: wet / warm ground
-    gm.customProgramCacheKey = () => 'ground-detail';
+    gm.customProgramCacheKey = () => 'ground-detail-wind';
   }
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; group.add(ground);   // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
 
@@ -432,13 +434,16 @@ export function build(idx) {
       { const heroIdx = models.map((m, i) => m.name.startsWith('nt_') ? i : -1).filter(i => i >= 0); const want = mobile ? 14 : 30; let put = 0;
         for (let t = 0; t < want * 30 && put < want && heroIdx.length; t++) { const i = ((Math.floor(-10 + rnd() * 70) % N) + N) % N, sd = rnd() < 0.5 ? -1 : 1, off = BARRIER + 5 + rnd() * 26, x = pts[i].x + nors[i].x * sd * off, z = pts[i].z + nors[i].z * sd * off;
           if (!far(x, z, BARRIER + 4) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 4) ** 2)) continue; spots[heroIdx[put % heroIdx.length]].push([x, z, rnd(), rnd()]); put++; } }
-      // grass tufts (Quaternius, CC0, 155 / 326 triangles): along the verge of the first stretch after the start, outside the guard rail, in loose clumps
-      { const gi = models.map((m, i) => m.name.startsWith('gr_') ? i : -1).filter(i => i >= 0); const want = mobile ? 120 : 260; let put = 0;
-        for (let t = 0; t < want * 30 && put < want && gi.length; t++) { const i = ((Math.floor(-14 + rnd() * 90) % N) + N) % N, sd = rnd() < 0.5 ? -1 : 1, off = rnd() < 0.55 ? HALF_W + 3 + rnd() * Math.max(0.5, BARRIER - HALF_W - 4.2) : BARRIER + 1.4 + Math.pow(rnd(), 1.5) * 20, x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 2, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 2;
+      // grass tufts (Quaternius, CC0, 155 / 326 triangles): all around the lap, on the strip between the kerb and the guard rail and just outside the rail, in loose clumps
+      { const gi = models.map((m, i) => m.name.startsWith('gr_') ? i : -1).filter(i => i >= 0); const want = mobile ? 700 : 1700; let put = 0;
+        for (let t = 0; t < want * 8 && put < want && gi.length; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = rnd() < 0.6 ? HALF_W + 3 + rnd() * Math.max(0.5, BARRIER - HALF_W - 4.2) : BARRIER + 1.4 + Math.pow(rnd(), 1.5) * 14, x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 2, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 2;
           if (!far(x, z, HALF_W + 2.6) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 2) ** 2)) continue;
           for (let c = 0; c < 3 && put < want; c++) { spots[gi[rnd() < 0.7 ? 0 : gi.length - 1]].push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd(), rnd()]); put++; } } }
       models.forEach((m, i) => {
-        const list = spots[i]; if (!list.length) return;
+        const all = spots[i]; if (!all.length) return;
+        // grass is spread over the whole lap, in 160 m cells: one small instanced mesh per cell, drawn only while the camera is near it
+        const cells = new Map(); if (m.name.startsWith('gr_')) { for (const sp of all) { const key = Math.floor(sp[0] / 160) + ',' + Math.floor(sp[1] / 160); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); } } else cells.set('all', all);
+        [...cells.values()].forEach(list => {
         m.parts.forEach((part, pi) => {
           const mesh = new THREE.InstancedMesh(part.geo, part.mat, list.length); mesh.name = m.name;
           list.forEach(([x, z, r1, r2], k) => {
@@ -446,15 +451,16 @@ export function build(idx) {
             m4.compose(V(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), V(sc, sc, sc)); m4.multiply(part.matrix); mesh.setMatrixAt(k, m4);
             mesh.setColorAt(k, col.setScalar(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1)));   // each tree a little lighter / darker
           });
-          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) {   // trees move in the wind (the higher a leaf, the more it moves)
-            mt.userData.sway = true;
+          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) {   // trees move in the wind (the higher a leaf, the more it moves); grass tufts sway much more and a little faster
+            mt.userData.sway = true; const GK = m.name.startsWith('gr_') ? 9.0 : 1.0;
             mt.onBeforeCompile = sh => { sh.uniforms.uWind = windU;
               sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
               { float sc = length(instanceMatrix[0].xyz); float h = max(0.0, (instanceMatrix * vec4(transformed, 1.0)).y); float ph = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07;
-                transformed.x += (sin(uWind * 1.3 + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc; }`); };
-            mt.customProgramCacheKey = () => 'tree-sway';
+                transformed.x += (sin(uWind * 1.3 * ${GK > 1 ? '1.6' : '1.0'} + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc * ${GK.toFixed(1)}; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc * ${GK.toFixed(1)}; }`); };
+            mt.customProgramCacheKey = () => 'tree-sway' + GK;
           }
           mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; group.add(mesh); if (/^(gr_|nt_)/.test(m.name)) { let cx = 0, cz = 0; const e = mesh.instanceMatrix.array; for (let k = 0; k < list.length; k++) { cx += e[k * 16 + 12]; cz += e[k * 16 + 14]; } cx /= list.length; cz /= list.length; let r = 0; for (let k = 0; k < list.length; k++) r = Math.max(r, Math.hypot(e[k * 16 + 12] - cx, e[k * 16 + 14] - cz)); nearMeshes.push({ mesh, cx, cz, r: r + 110 }); }   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
+        });
         });
       });
     }).catch(e => { console.error('trees failed', e); if (group === mine) cones(); });
