@@ -22,6 +22,9 @@ Games to build: Dogfight (v1 done, now to reference quality), **Brawl Arena**, *
 Every game must reach "peak" quality (the owner's word): photoreal / polished look like the reference screenshot, smooth controls, good sound, touch + keyboard. No placeholder look.
 Hosting: GitHub Pages first, as a SEPARATE project at https://raaghav99.github.io/wordCloud/depth-arcade/ (folder `depth-arcade/` on main = built static site; sources in `arcade-hub/` and `dogfight/`). It must never change Sculta Racer (separate folder; Sculta's files are not touched). Build the Pages copy with `arcade-hub/build-pages.sh depth-arcade` and push to main. Cloudflare is used only later, for online multiplayer.
 
+- **DAY ONLY in every game** (owner: night is hard to see). No night/dusk scenes unless he asks.
+- Models: use GLB (download free CC0/CC-BY ones, or make them: Blender `bpy` venv, Sculta tool). Whatever gives peak quality.
+
 ## Which game gets the pass (decision)
 Round-robin, so every game improves a little every cycle instead of one game racing ahead:
 1. A game that is **not playable yet** comes first until it has a playable v0 (order: Dogfight → Brawl Arena → Carrom 3D → Road Rash bikes → Mutant Tactics).
