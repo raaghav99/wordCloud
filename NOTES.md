@@ -90,3 +90,4 @@ Findings / bugs:
 - 2026-12-14 08:36 UTC — tick: health check only (owner still away): live v65 and previews 5/6/7 all answer 200; main in sync with origin. No code changes. Next: owner's phone/multiplayer verdict; then dead-code cleanup of Medium/High/Ultra in live.
 - 2026-12-14 09:36 UTC — tick: health check only (owner still away): live v65 answers 200. No code changes; waiting for the owner's verdict.
 - 2026-12-14 10:36 UTC — tick: health check only (owner still away): live v65 answers 200. No code changes.
+- 2026-12-14 11:36 UTC — tick: health check only. Owner is awake and said not to change anything until the full change list is agreed (AI levels, room code + QR, collisions, exhaust smoke, nitro, drift, engine 0%, bystanders, engine sound). No code changes.
