@@ -86,3 +86,10 @@ test('label wording: equal attacker and guard strength reads as "=" (bounce), no
   for (const l of seen) { const m = l.match(/^(\d) vs (\d) guard$/); if (m) assert.notEqual(m[1], m[2], 'tie shown as vs: ' + l); }
   assert.deepEqual(page.errs, []);
 });
+test('steal preview: selecting an enemy-owned tile shows "N vs M guard" before lock in; empty/own tile shows nothing', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  const r = await page.evaluate(() => { const h = window.__hexgrab, t = h.valid[0]; h.previewSteal(t); const none = document.querySelectorAll('.lbl[data-preview]').length; h.state.owner[t] = 1; h.previewSteal(t); const txt = [...document.querySelectorAll('.lbl[data-preview]')].map(e => e.textContent); return { none, txt }; });
+  assert.equal(r.none, 0, 'empty tile: no preview'); assert.equal(r.txt.length, 1); assert.match(r.txt[0], /^\d (vs|=) \d guard: (you take it|bounces|too weak)$/);
+  assert.deepEqual(page.errs, []);
+});

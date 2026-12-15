@@ -38,3 +38,6 @@ Added: YOU chip + pulsing outline on your land, first-rounds coach line, strengt
 ## Round 3 (sequential loop, full cycle 2026-12-16)
 Ideas: (1) paid-off test debt for round-2 features (YOU chip, unique seat symbols, coach hint, real touch tap, mute, restart mid-match, rotate/resize), DONE; (2) fine-tune found by the tests: a tie on a guarded tile read "3 vs 3 guard" although ties bounce; now reads "3 = 3 guard", DONE; (3) steal preview (show the defence number on hover/tap before locking in), deferred; (4) Blotto troop-split second mode, deferred (large); (5) mp.js picks relay + hub card, needs owner approval; (6) end-screen stats, deferred.
 Tests: 17/17 pass (rules 7, smoke 10; 4 new). Label wording is now asserted against a regex across a whole match.
+
+## Round 4 (continuous window, 2026-12-16)
+Ideas: steal preview (shows "N vs M guard: you take it / bounces / too weak" on the selected enemy tile before lock in), DONE and tested. Note: `claimable()` only offers enemy tiles you can already beat, so the preview mostly confirms; showing the too-weak tiles as greyed targets is a possible next step. Deferred: Blotto troop-split mode, end-screen stats, mp.js (approval).

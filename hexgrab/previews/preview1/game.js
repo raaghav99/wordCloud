@@ -132,6 +132,14 @@ function revealSound(ev) {
   if (e && e.result === 'win') (e.prev >= 0 ? SFX.steal : SFX.win)(); else if (e && e.result === 'bounce') SFX.bounce();
   else if (ev.some(x => x.result === 'win' && x.prev === me)) SFX.lose();
 }
+// steal preview: when you select a tile somebody owns, show your strength against its guard BEFORE you lock in (rivals may still pick it too)
+function previewSteal(t) {
+  clearLabels(); if (G.owner[t] < 0 || G.owner[t] === me) return;
+  const mine = strengthOf(G, me, t), def = R.defence(G, t), ok = mine > def;
+  const el = document.createElement('div'); el.className = 'lbl ' + (ok ? 'ok' : 'bad'); el.dataset.preview = '1';
+  el.textContent = ok ? `${mine} vs ${def} guard: you take it` : mine === def ? `${mine} = ${def} guard: bounces` : `${mine} vs ${def} guard: too weak`;
+  const p = tileScreen(t, 1.3); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; $('lbls').appendChild(el);
+}
 function clearLabels() { $('lbls').innerHTML = ''; }
 // small numbers on contested / stolen tiles so the outcome is understandable: "2 vs 1" (attacker strength vs defence), "2 = 2" for ties
 function showLabels(ev) {
@@ -189,7 +197,7 @@ renderer.domElement.addEventListener('pointerdown', ev => {
   const t = hit.object.userData.t;
   if (!valid.includes(t)) { setHint(G.owner[t] === me ? 'That is your land. Pick a glowing tile' : 'Pick a glowing tile next to your land'); return; }
   if (t === pick) { lockIn(); return; }   // tap again = lock in
-  pick = t; SFX.pick(); $('go').disabled = false; setHint('Tap LOCK IN, tap it again, or wait');
+  pick = t; SFX.pick(); previewSteal(t); $('go').disabled = false; setHint('Tap LOCK IN, tap it again, or wait');
 });
 $('go').onclick = () => { if (pick >= 0) lockIn(); };
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
@@ -259,5 +267,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  tileScreen, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  tileScreen, previewSteal, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };
