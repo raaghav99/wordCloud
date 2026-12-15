@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:,"><meta name="robots" content="noindex"><title>PREVIEW · Mimic · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#12162a;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pill{position:fixed;padding:6px 14px;border-radius:14px;background:#0b1a2ecc;border:2px solid #ffffff3a;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0006}
+#hud{left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);display:none;white-space:nowrap;pointer-events:none;font-size:.9rem;gap:12px}
+#hud b{color:var(--gold)}
+#role{font-size:.72rem;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 44px);transform:translateX(-50%);display:none;pointer-events:none;max-width:92vw;text-align:center;white-space:normal;line-height:1.3}
+#toast{left:50%;top:38%;transform:translateX(-50%);font-size:1.5rem;display:none;pointer-events:none;background:none;border:0;text-shadow:0 3px 0 #000a,0 0 14px #000;text-align:center}
+#stick{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:#ffffff14;border:2px solid #ffffff44;display:none}
+#knob{position:absolute;left:41px;top:41px;width:48px;height:48px;border-radius:50%;background:#ffffffaa}
+#cd{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;display:none;align-items:center;justify-content:center;font-weight:900;font-size:.8rem;background:#b91c1caa;border:3px solid #fff8;text-align:center;pointer-events:none}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0a0e1fdd;text-align:center;padding:16px}
+.ov h1{margin:0;font-size:clamp(2.4rem,9vw,4rem);letter-spacing:.06em}.ov h1 span{color:#ff6b5a}
+.ov p{margin:0;max-width:34ch;line-height:1.45;opacity:.9}
+.btn{font:inherit;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:12px 22px;cursor:pointer;min-width:230px;font-weight:900;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a45a00}
+.btn.red{color:#fff;background:linear-gradient(#ff7a68,#c93524);box-shadow:0 5px 0 #7b1c10}
+.btn:active{transform:translateY(3px)}
+#how{font-size:.85rem;opacity:.75}
+a{color:#9fe8ff}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud" class="pill"><span id="tm">1:40</span><span>Beacons <b id="bc">0/3</b></span><span id="al">Hiders <b>7</b></span></div>
+<div id="role" class="pill"></div>
+<div id="toast" class="pill"></div>
+<div id="stick"><div id="knob"></div></div>
+<div id="cd">SHOT</div>
+<div style="position:fixed;right:0;top:0;z-index:9;background:#c0202a;color:#fff;font:700 11px system-ui;padding:3px 10px;border-radius:0 0 0 8px;pointer-events:none">PREVIEW 1</div><div id="menu" class="ov">
+ <h1>MI<span>MIC</span></h1>
+ <p>Blend into the crowd, charge three beacons, and do not get picked off by the Hunter.</p>
+ <button class="btn" id="goHider">Play as a Hider</button>
+ <button class="btn red" id="goHunter">Play as the Hunter</button>
+ <p id="how">8 players: 1 Hunter, 7 Hiders, 20 look-alike wanderers. Hiders stand still on a beacon to charge it, but standing still is the tell. The Hunter shoots (tap or click); shooting an innocent stuns him for 3 s.<br><br>Single-player prototype vs AI. <a href="../">All games</a></p>
+</div>
+<div id="over" class="ov" style="display:none"><h1 id="otitle"></h1><p id="osub"></p><button class="btn" id="again">Play again</button><button class="btn red" id="swap">Switch role</button></div>
+<script type="module" src="game.js"></script>
+</body></html>

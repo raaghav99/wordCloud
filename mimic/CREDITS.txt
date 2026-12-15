@@ -1,0 +1,4 @@
+Mimic (Depth Arcade, original design)
+- three.js (MIT), vendored from /vendor (see vendor/LICENSE-three).
+- All figures, beacons, arena and textures are generated procedurally with three.js primitives and a canvas texture: no external 3D assets, models or sounds are used.
+- Concept research was inspiration only (hunter-vs-hider and social-stealth design articles); no rules, art or code were copied.
