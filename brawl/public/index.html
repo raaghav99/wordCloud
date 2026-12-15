@@ -58,12 +58,16 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 .stats small{font-size:.72rem}
 .stats small{opacity:.8}
 /* touch controls */
-.stk{position:fixed;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55;display:none;pointer-events:none;z-index:3}
-.stk .kn{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#ffffffbb;box-shadow:0 3px 8px #0006}
-#sr .kn{background:#ffd23fdd}
+.stk{position:fixed;width:156px;height:156px;margin:-78px 0 0 -78px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55;display:none;pointer-events:none;z-index:3}
+.stk .kn{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#ffffffbb;box-shadow:0 3px 8px #0006}
+#sr .kn{background:#ffd23fdd;transition:background .1s}
+#sr{border:0;background:radial-gradient(circle closest-side,#ffffff1e 0 84%,#ffffffcc 84% 87%,#ff3b2f55 87% 97%,#ff5a4a 97%);box-shadow:0 0 0 1px #0005}
+#sr::after{content:'FIRE';position:absolute;left:0;right:0;top:-15px;text-align:center;font-size:.62rem;font-weight:900;color:#ffd2cc;letter-spacing:.1em;text-shadow:0 1px 2px #000}
+#sr.fire{background:radial-gradient(circle closest-side,#ffffff1e 0 84%,#ffffffcc 84% 87%,#ff3b2fcc 87% 97%,#ff2a1a 97%);box-shadow:0 0 22px #ff3b2fcc}
+#sr.fire .kn{background:#ff4a3a}
 .stk.idle{opacity:.45}
 .stk small{position:absolute;left:0;right:0;top:100%;margin-top:4px;font-size:.7rem;font-weight:700;opacity:.8;text-align:center;text-shadow:0 1px 2px #000}
-#tsup{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 150px);bottom:34px;width:78px;height:78px;border-radius:50%;display:none;z-index:4;font:900 .78rem system-ui;color:#2a1600;border:3px solid #fff;background:conic-gradient(#ffd23f var(--p,0%),#ffffff30 0);box-shadow:0 4px 0 #0005;touch-action:none;pointer-events:auto}
+#tsup{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 178px);bottom:34px;width:78px;height:78px;border-radius:50%;display:none;z-index:4;font:900 .78rem system-ui;color:#2a1600;border:3px solid #fff;background:conic-gradient(#ffd23f var(--p,0%),#ffffff30 0);box-shadow:0 4px 0 #0005;touch-action:none;pointer-events:auto}
 #tsup.ready{animation:glow .7s infinite alternate}
 @keyframes glow{to{box-shadow:0 0 22px #ffd23f,0 4px 0 #0005}}
 #tsup span{display:flex;align-items:center;justify-content:center;position:absolute;inset:7px;border-radius:50%;background:#1d3b73;color:#fff}
@@ -74,13 +78,13 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 #dsk .bar i{display:block;height:100%;background:linear-gradient(#5df58e,#16a34a);width:100%}
 #dsk .sup{padding:6px 12px;border-radius:12px;background:#0b1a2ecc;border:2px solid #ffffff44;font-weight:800;font-size:.85rem}
 #dsk .sup.ready{background:linear-gradient(#ffe45c,#ffb000);color:#2a1600;animation:glow .7s infinite alternate}
-@media (max-height:520px){.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.lang{margin-bottom:2px}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.2rem}.panel h2{font-size:1.2rem}#msg.big{font-size:3.4rem}.stk{width:112px;height:112px;margin:-56px 0 0 -56px}#tsup{width:66px;height:66px;bottom:20px;right:calc(max(20px,env(safe-area-inset-right)) + 128px)}}
+@media (max-height:520px){.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.lang{margin-bottom:2px}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.2rem}.panel h2{font-size:1.2rem}#msg.big{font-size:3.4rem}.stk{width:134px;height:134px;margin:-67px 0 0 -67px}.stk .kn{width:48px;height:48px;margin:-24px}#tsup{width:66px;height:66px;bottom:20px;right:calc(max(20px,env(safe-area-inset-right)) + 158px)}}
 </style></head><body>
 <canvas id="gl"></canvas><canvas id="hc" style="pointer-events:none"></canvas>
 <div id="vig"></div>
 <div class="pill" id="top"></div><div class="pill" id="msg"></div><div class="pill" id="tut"></div><div class="pill" id="warn">⚠ GET INSIDE THE SAFE ZONE!</div>
 <div id="dsk"><div class="bar"><i id="hpb"></i></div><div class="sup" id="supd">SUPER 0%</div></div>
-<div class="stk" id="sl"><div class="kn"></div><small>MOVE</small></div><div class="stk" id="sr"><div class="kn"></div><small>AIM · SHOOT</small></div>
+<div class="stk" id="sl"><div class="kn"></div><small>MOVE</small></div><div class="stk" id="sr"><div class="kn"></div><small>AIM · EDGE = FIRE</small></div>
 <button id="tsup"><span>SUPER</span></button>
 <button id="pbtn" title="Pause (Esc)">⏸</button>
 <a id="back" href="../">← Depth Arcade</a>
@@ -119,5 +123,5 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
   <button class="btn ghost" id="tomenu" style="min-width:230px">MENU</button>
  </div>
 </div></div>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=8"></script>
 </body></html>

@@ -1,6 +1,6 @@
 // Brawl Arena (Depth Arcade): 3D top-down Showdown (last brawler standing). Bots now; online rooms later.
 // three.js, no build step. Day only. Controls: WASD move, mouse aim + click fire, Space/E/right-click super, Esc pause;
-// touch: floating sticks (left half = move, right half = drag to aim, release to shoot, tap = auto-aim) + SUPER button.
+// touch: fixed sticks (left = move; right = inner ring aims, push to the outer FIRE ring = shoots until the 6 shots are used) + SUPER button.
 import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
@@ -8,8 +8,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const T = {
-  R: 34, ZONE0: 40, ZONE1: 6, ZONE_T0: 12, ZONE_T1: 130, ZONE_DPS: 9, UNIT_R: 0.62, SPEED: 7.4, HP: 100, AMMO: 3, RELOAD: 1.15, BULLET_V: 36, RANGE: 13.5, DMG: 26,
-  SUPER_NEED: 100, CUBE_BOOST: 0.1, BUSH_SEE: 2.8, FIRE_CD: 0.3, REGEN_DELAY: 3, REGEN: 0.13, REVEAL: 0.9, SIGHT: 17,
+  R: 34, ZONE0: 40, ZONE1: 6, ZONE_T0: 12, ZONE_T1: 130, ZONE_DPS: 9, UNIT_R: 0.62, SPEED: 7.4, HP: 100, AMMO: 6, RELOAD: 1.0, BULLET_V: 36, RANGE: 13.5, DMG: 26,
+  SUPER_NEED: 100, CUBE_BOOST: 0.1, BUSH_SEE: 2.8, FIRE_CD: 0.3, FIRE_ZONE: 0.8, AUTO_CD: 0.3, REGEN_DELAY: 3, REGEN: 0.13, REVEAL: 0.9, SIGHT: 17,
 };
 
 // ───────────────────────── renderer + scene
@@ -126,9 +126,11 @@ function moveUnit(u, dx, dz, dt) {
 }
 function fire(u, ang, spread = 0, n = 1, dmgMulX = 1, range = T.RANGE) {
   for (let i = 0; i < n; i++) { const a = ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)); const b = { x: u.x + Math.sin(a) * 0.9, z: u.z + Math.cos(a) * 0.9, vx: Math.sin(a) * T.BULLET_V, vz: Math.cos(a) * T.BULLET_V, life: range / T.BULLET_V, owner: u, dmg: T.DMG * dmgMul(u) * dmgMulX, mesh: new THREE.Mesh(bulletGeo, u === G.me ? bulletMatMe : bulletMat) }; b.mesh.position.set(b.x, 1.2, b.z); scene.add(b.mesh); bullets.push(b); }
-  u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04, 'bp', 0, u);
+  u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.fired = (u.fired || 0) + 1; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04, 'bp', 0, u);
 }
 // one shot: needs ammo AND the short cooldown between shots (holding the button no longer empties all 3 at once)
+// right stick pushed into its outer FIRE ring: keeps shooting while it stays there, but only the shots you have (6), then the normal reload
+function autoShoot(u, ang) { return shoot(u, ang); }
 function shoot(u, ang) { if (u.ammo < 1 || u.cd > 0 || !u.alive) return false; u.ammo -= 1; u.cd = T.FIRE_CD; fire(u, ang, 0.03); return true; }
 function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; fire(u, ang, 0, 7, 1.1, T.RANGE + 2); blip(500, 0.3, 0.12, 'lp', 0.3); if (u === G.me) G.shake = 0.25; return true; }
 function hurt(v, dmg, by) {
@@ -200,11 +202,11 @@ document.addEventListener('visibilitychange', () => { G.keys.clear(); if (docume
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // floating twin sticks: a touch on the left half becomes the MOVE stick where the finger lands, on the right half the AIM stick
 const stick = { l: { el: $('sl'), id: null, ox: 0, oy: 0, x: 0, y: 0 }, r: { el: $('sr'), id: null, ox: 0, oy: 0, x: 0, y: 0, aiming: false } };
-const SR = () => innerHeight < 520 ? 56 : 66;
-function stickHome() { const pad = innerHeight < 520 ? 80 : 100; stick.l.hx = pad + 10; stick.l.hy = innerHeight - pad; stick.r.hx = innerWidth - pad - 10; stick.r.hy = innerHeight - pad; for (const s of [stick.l, stick.r]) if (s.id === null) placeStick(s, s.hx, s.hy, 0, 0, true); }
+const SR = () => innerHeight < 520 ? 67 : 78;   // stick radius (bigger, owner)
+function stickHome() { const pad = innerHeight < 520 ? 92 : 112; stick.l.hx = pad + 10; stick.l.hy = innerHeight - pad; stick.r.hx = innerWidth - pad - 10; stick.r.hy = innerHeight - pad; for (const s of [stick.l, stick.r]) if (s.id === null) placeStick(s, s.hx, s.hy, 0, 0, true); }
 function placeStick(s, x, y, kx, ky, idle) { s.el.style.left = x + 'px'; s.el.style.top = y + 'px'; s.el.firstChild.style.transform = `translate(${kx}px,${ky}px)`; s.el.classList.toggle('idle', !!idle); }
 function showTouchUi() { const on = G.input === 'touch' && G.mode === 'play'; for (const s of [stick.l, stick.r]) s.el.style.display = on ? 'block' : 'none'; $('tsup').style.display = on ? 'block' : 'none'; $('dsk').style.display = !on && G.mode === 'play' ? 'flex' : 'none'; $('pbtn').style.display = G.mode === 'play' ? 'block' : 'none'; if (on) stickHome(); }
-function stickMove(s, e) { const R = SR(), dx = e.clientX - s.ox, dy = e.clientY - s.oy, d = Math.hypot(dx, dy), m = Math.min(1, d / R); s.x = d ? dx / d * m : 0; s.y = d ? dy / d * m : 0; placeStick(s, s.ox, s.oy, s.x * R * 0.62, s.y * R * 0.62); }
+function stickMove(s, e) { const R = SR(), dx = e.clientX - s.ox, dy = e.clientY - s.oy, d = Math.hypot(dx, dy), m = Math.min(1, d / R); s.x = d ? dx / d * m : 0; s.y = d ? dy / d * m : 0; placeStick(s, s.ox, s.oy, s.x * R * 0.64, s.y * R * 0.64); /* at full push the knob edge reaches the outer red FIRE circle */ }
 function releaseSticks() { for (const s of [stick.l, stick.r]) { s.id = null; s.x = s.y = 0; s.aiming = false; } G.aimPreview = null; if (G.input === 'touch') stickHome(); }
 canvas.addEventListener('pointerdown', e => {
   audioInit();
@@ -215,12 +217,12 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') { G.mouse.px = e.clientX; G.mouse.py = e.clientY; return; }
-  for (const s of [stick.l, stick.r]) if (e.pointerId === s.id) { stickMove(s, e); if (s === stick.r) s.aiming = s.aiming || Math.hypot(s.x, s.y) > 0.3; }
+  for (const s of [stick.l, stick.r]) if (e.pointerId === s.id) { stickMove(s, e); if (s === stick.r) s.aiming = Math.hypot(s.x, s.y) > 0.15; }
 });
 function touchUp(e) {
   if (e.pointerType === 'mouse') { G.mouse.down = false; return; }
   for (const s of [stick.l, stick.r]) if (e.pointerId === s.id) {
-    if (s === stick.r && playing()) { const m = Math.hypot(s.x, s.y); if (s.aiming && m > 0.2) shoot(G.me, assist(G.me, screenDir(G.me, s.x, s.y))); else if (!s.aiming) shoot(G.me, autoAim(G.me)); }
+    if (s === stick.r) s.el.classList.remove('fire');   // lifting the thumb just stops: no tap / release shot
     s.id = null; s.x = s.y = 0; s.aiming = false; placeStick(s, s.hx, s.hy, 0, 0, true);
   }
 }
@@ -242,7 +244,8 @@ function playerInput(u) {
   // camera looks toward -z, so screen-up = -z: matches W
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } u.wx = mx; u.wz = mz;
   let aim = null;
-  if (G.input === 'touch') { if (stick.r.id !== null && stick.r.aiming) { aim = screenDir(u, stick.r.x, stick.r.y); G.aimPreview = { a: aim }; } else if (!G.aimPreview || !G.aimPreview.sup) G.aimPreview = null; }
+  if (G.input === 'touch') { const firing = stick.r.id !== null && Math.hypot(stick.r.x, stick.r.y) >= T.FIRE_ZONE; stick.r.el.classList.toggle('fire', firing);
+    if (stick.r.id !== null && stick.r.aiming) { aim = screenDir(u, stick.r.x, stick.r.y); G.aimPreview = { a: aim, fire: firing }; if (firing) autoShoot(u, assist(u, aim)); } else if (!G.aimPreview || !G.aimPreview.sup) G.aimPreview = null; }
   else if (G.mouse.px !== undefined) { ndc.set(G.mouse.px / innerWidth * 2 - 1, -(G.mouse.py / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); if (ray.ray.intersectPlane(plane, hit)) aim = Math.atan2(hit.x - u.x, hit.z - u.z); if (aim !== null && (G.mouse.down || G.keys.has('KeyF'))) shoot(u, assist(u, aim)); }
   if (aim !== null) u.face = aim;
   else if (m > 0.2) u.face = Math.atan2(mx, mz);
@@ -250,10 +253,10 @@ function playerInput(u) {
 
 // ───────────────────────── screens: menu, how to play, pause, end
 const HOW = {
-  en: { mouse: [['🏃', '<b>Move</b>: W A S D or the arrow keys.'], ['🎯', '<b>Aim</b> with the mouse, <b>click</b> (or hold) to shoot. You have <b>3 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b>: hitting enemies charges it (purple bar). When it glows press <b>Space</b>, <b>E</b> or <b>right-click</b>: 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: each one = +10% HP and damage. Knocked-out brawlers drop theirs too.'], ['🌿', 'Stand in a <b>bush</b> to hide: enemies only see you up close. Shooting shows you for a moment.'], ['☠️', 'The red <b>storm</b> closes in after 12 s. Stay inside the circle or you lose HP fast.'], ['❤️', 'Don\'t shoot and don\'t get hit for 3 s and your <b>HP heals</b>.'], ['🏆', '<b>Last brawler standing wins.</b> Esc = pause, M = mute.']],
-    touch: [['👈', '<b>Left joystick</b> (bottom left): drag = <b>move</b>.'], ['👉', '<b>Right joystick</b> (bottom right): drag to <b>aim</b> (you see a line), <b>lift your thumb to shoot</b>. Just <b>tap</b> it = auto-aim at the nearest enemy.'], ['🔫', 'You have <b>3 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b> button fills when you hit enemies. Tap = auto-aim, or drag from it to aim. 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: +10% HP and damage each.'], ['🌿', 'Hide in <b>bushes</b>. Stay inside the circle: the red <b>storm</b> hurts. Not shooting for 3 s heals you.'], ['🏆', '<b>Last brawler standing wins.</b> ⏸ top right = pause.']] },
-  hi: { mouse: [['🏃', '<b>चलना</b>: W A S D या ऐरो की।'], ['🎯', '<b>माउस</b> से निशाना, <b>क्लिक</b> (या दबाकर रखो) = गोली। <b>3 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b>: दुश्मन को मारने से भरता है (बैंगनी पट्टी)। चमके तो <b>Space</b>, <b>E</b> या <b>राइट-क्लिक</b>: एक साथ 7 गोलियाँ!'], ['📦', '<b>लकड़ी के बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> मिलेगा: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो: दुश्मन पास आकर ही देख पाएगा। गोली चलाओगे तो थोड़ी देर दिख जाओगे।'], ['☠️', '12 सेकंड बाद लाल <b>तूफ़ान</b> अंदर आता है। गोले के अंदर रहो, वरना HP तेज़ी से घटेगा।'], ['❤️', '3 सेकंड तक न गोली चलाओ न चोट खाओ तो <b>HP वापस भरता</b> है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> Esc = रोकें, M = आवाज़ बंद।']],
-    touch: [['👈', '<b>बायाँ जॉयस्टिक</b> (नीचे बाएँ): खींचो = <b>चलना</b>।'], ['👉', '<b>दायाँ जॉयस्टिक</b> (नीचे दाएँ): खींचकर <b>निशाना</b> लगाओ (लाइन दिखेगी), <b>अंगूठा उठाओ = गोली</b>। उस पर सिर्फ़ <b>टैप</b> = सबसे पास वाले दुश्मन पर अपने आप निशाना।'], ['🔫', '<b>3 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b> बटन दुश्मन को मारने से भरता है। टैप = अपने आप निशाना, या बटन से खींचकर निशाना। एक साथ 7 गोलियाँ!'], ['📦', '<b>बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> लो: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो। गोले के अंदर रहो: लाल <b>तूफ़ान</b> चोट देता है। 3 सेकंड गोली न चलाओ तो HP भरता है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> ऊपर दाएँ ⏸ = रोकें।']] },
+  en: { mouse: [['🏃', '<b>Move</b>: W A S D or the arrow keys.'], ['🎯', '<b>Aim</b> with the mouse, <b>click</b> (or hold) to shoot. You have <b>6 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b>: hitting enemies charges it (purple bar). When it glows press <b>Space</b>, <b>E</b> or <b>right-click</b>: 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: each one = +10% HP and damage. Knocked-out brawlers drop theirs too.'], ['🌿', 'Stand in a <b>bush</b> to hide: enemies only see you up close. Shooting shows you for a moment.'], ['☠️', 'The red <b>storm</b> closes in after 12 s. Stay inside the circle or you lose HP fast.'], ['❤️', 'Don\'t shoot and don\'t get hit for 3 s and your <b>HP heals</b>.'], ['🏆', '<b>Last brawler standing wins.</b> Esc = pause, M = mute.']],
+    touch: [['👈', '<b>Left joystick</b> (bottom left): drag = <b>move</b>.'], ['👉', '<b>Right joystick</b> (bottom right) has 2 rings. <b>Inner ring</b> = only <b>aim</b> (you see a line). Push to the <b>outer red ring</b> = it <b>keeps shooting</b> that way. Pull back in a little = stop (move and aim without wasting shots).'], ['🔫', 'You have <b>6 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b> button fills when you hit enemies. Tap = auto-aim, or drag from it to aim. 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: +10% HP and damage each.'], ['🌿', 'Hide in <b>bushes</b>. Stay inside the circle: the red <b>storm</b> hurts. Not shooting for 3 s heals you.'], ['🏆', '<b>Last brawler standing wins.</b> ⏸ top right = pause.']] },
+  hi: { mouse: [['🏃', '<b>चलना</b>: W A S D या ऐरो की।'], ['🎯', '<b>माउस</b> से निशाना, <b>क्लिक</b> (या दबाकर रखो) = गोली। <b>6 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b>: दुश्मन को मारने से भरता है (बैंगनी पट्टी)। चमके तो <b>Space</b>, <b>E</b> या <b>राइट-क्लिक</b>: एक साथ 7 गोलियाँ!'], ['📦', '<b>लकड़ी के बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> मिलेगा: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो: दुश्मन पास आकर ही देख पाएगा। गोली चलाओगे तो थोड़ी देर दिख जाओगे।'], ['☠️', '12 सेकंड बाद लाल <b>तूफ़ान</b> अंदर आता है। गोले के अंदर रहो, वरना HP तेज़ी से घटेगा।'], ['❤️', '3 सेकंड तक न गोली चलाओ न चोट खाओ तो <b>HP वापस भरता</b> है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> Esc = रोकें, M = आवाज़ बंद।']],
+    touch: [['👈', '<b>बायाँ जॉयस्टिक</b> (नीचे बाएँ): खींचो = <b>चलना</b>।'], ['👉', '<b>दायाँ जॉयस्टिक</b> (नीचे दाएँ) में 2 घेरे हैं। <b>अंदर वाला घेरा</b> = सिर्फ़ <b>निशाना</b> (लाइन दिखेगी)। <b>बाहर लाल घेरे</b> तक खींचो = उस तरफ़ <b>लगातार गोलियाँ</b>। थोड़ा अंदर लाओ = गोली बंद (गोलियाँ बर्बाद नहीं होंगी)।'], ['🔫', '<b>6 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b> बटन दुश्मन को मारने से भरता है। टैप = अपने आप निशाना, या बटन से खींचकर निशाना। एक साथ 7 गोलियाँ!'], ['📦', '<b>बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> लो: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो। गोले के अंदर रहो: लाल <b>तूफ़ान</b> चोट देता है। 3 सेकंड गोली न चलाओ तो HP भरता है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> ऊपर दाएँ ⏸ = रोकें।']] },
 };
 let lang = localStorage.getItem('ba-lang') || ((navigator.language || '').startsWith('hi') ? 'hi' : 'en'), afterHow = null;
 function renderHow() { const k = G.input === 'touch' ? 'touch' : 'mouse'; $('steps').innerHTML = HOW[lang][k].map(([i, t]) => `<div class="step"><span class="ic">${i}</span>${t}</div>`).join(''); for (const b of document.querySelectorAll('.lang button')) b.classList.toggle('on', b.dataset.l === lang); }
@@ -305,14 +308,14 @@ const TUT = [
   { mouse: 'Walk to the <b>yellow circle</b>: keys <b>W A S D</b> (or arrows).', touch: 'Walk to the <b>yellow circle</b>: drag the <b>LEFT joystick</b> (bottom left).',
     hi_m: '<b>पीले गोले</b> तक चलो: <b>W A S D</b> (या ऐरो) दबाओ।', hi_t: '<b>पीले गोले</b> तक चलो: <b>बायाँ जॉयस्टिक</b> (नीचे बाएँ) खींचो।',
     setup: () => { G.tut.goal = { x: 0, z: -9 }; }, done: me => Math.hypot(me.x - G.tut.goal.x, me.z - G.tut.goal.z) < 1.6 },
-  { mouse: 'Break the <b>crate</b>: point the <b>mouse</b> at it and <b>click</b> (3 hits).', touch: 'Break the <b>crate</b>: drag the <b>RIGHT joystick</b> towards it and <b>lift</b> to shoot (3 hits). A quick <b>tap</b> on it also aims for you.',
-    hi_m: '<b>बक्सा</b> तोड़ो: <b>माउस</b> उस पर रखो और <b>क्लिक</b> करो (3 बार)।', hi_t: '<b>बक्सा</b> तोड़ो: <b>दाएँ जॉयस्टिक</b> को उसकी तरफ़ खींचो और <b>छोड़ो</b> = गोली (3 बार)। उस पर बस <b>टैप</b> करने से भी निशाना अपने आप लगता है।',
+  { mouse: 'Break the <b>crate</b>: point the <b>mouse</b> at it and <b>click</b> (3 hits).', touch: 'Break the <b>crate</b>: push the <b>RIGHT joystick</b> towards it all the way to the <b>red outer ring</b> = it keeps shooting.',
+    hi_m: '<b>बक्सा</b> तोड़ो: <b>माउस</b> उस पर रखो और <b>क्लिक</b> करो (3 बार)।', hi_t: '<b>बक्सा</b> तोड़ो: <b>दाएँ जॉयस्टिक</b> को उसकी तरफ़ पूरा <b>बाहर लाल घेरे</b> तक खींचो = लगातार गोलियाँ।',
     setup: () => { const me = G.me; G.tut.crate = tutCrate(me.x + 5, me.z - 4); G.tut.goal = G.tut.crate; }, done: () => G.tut.crate.k === 'gone' },
   { mouse: 'Grab the green <b>power cube</b>: walk over it. (+10% HP and damage)', touch: 'Grab the green <b>power cube</b>: walk over it. (+10% HP and damage)',
     hi_m: 'हरा <b>पावर क्यूब</b> उठाओ: उसके ऊपर से चलो। (+10% HP और डैमेज)', hi_t: 'हरा <b>पावर क्यूब</b> उठाओ: उसके ऊपर से चलो। (+10% HP और डैमेज)',
     setup: () => { G.tut.goal = cubes[0] || null; }, done: me => me.cubes > 0 },
-  { mouse: 'Knock out the <b>dummy</b>: aim and click. Shots refill by themselves (yellow bars).', touch: 'Knock out the <b>dummy</b>: <b>tap</b> the right joystick again and again, or drag-aim and lift. Shots refill (yellow bars).',
-    hi_m: '<b>डमी</b> को गिराओ: निशाना लगाकर क्लिक करो। गोलियाँ अपने आप भरती हैं (पीली पट्टियाँ)।', hi_t: '<b>डमी</b> को गिराओ: दाएँ जॉयस्टिक पर बार-बार <b>टैप</b> करो, या खींचकर छोड़ो। गोलियाँ अपने आप भरती हैं।',
+  { mouse: 'Knock out the <b>dummy</b>: aim and click. Shots refill by themselves (yellow bars).', touch: 'Knock out the <b>dummy</b>: right joystick to the <b>red outer ring</b> towards it. Inner ring = aim only.',
+    hi_m: '<b>डमी</b> को गिराओ: निशाना लगाकर क्लिक करो। गोलियाँ अपने आप भरती हैं (पीली पट्टियाँ)।', hi_t: '<b>डमी</b> को गिराओ: दायाँ जॉयस्टिक उसकी तरफ़ <b>बाहर लाल घेरे</b> तक। अंदर वाला घेरा = सिर्फ़ निशाना।',
     setup: () => { const me = G.me; G.tut.dummy = tutDummy(me.x - 6, me.z - 5); G.tut.goal = G.tut.dummy; }, done: () => !G.tut.dummy.alive },
   { mouse: 'Your <b>SUPER</b> is charged: press <b>Space</b> (or right-click) at the dummies: 7 bullets!', touch: 'Your <b>SUPER</b> is charged: <b>tap the SUPER button</b> (bottom right) near the dummies: 7 bullets!',
     hi_m: '<b>SUPER</b> भर गया: डमी की तरफ़ <b>Space</b> (या राइट-क्लिक) दबाओ: 7 गोलियाँ!', hi_t: '<b>SUPER</b> भर गया: डमी के पास <b>SUPER बटन</b> (नीचे दाएँ) दबाओ: 7 गोलियाँ!',
@@ -399,10 +402,10 @@ function visuals(dt) {
 const hc = $('hc'), hx = hc.getContext('2d'), _p = new THREE.Vector3();
 const proj = (x, y, z) => { _p.set(x, y, z).project(cam); return [(_p.x * 0.5 + 0.5) * innerWidth, (-_p.y * 0.5 + 0.5) * innerHeight]; };
 function outlined(t, x, y, fill = '#fff') { hx.strokeStyle = '#000b'; hx.lineWidth = 3; hx.strokeText(t, x, y); hx.fillStyle = fill; hx.fillText(t, x, y); }
-function aimLine(u, a, superShot) {
+function aimLine(u, a, superShot, firing) {
   const rays = superShot ? [-3, -2, -1, 0, 1, 2, 3].map(i => a + i * 0.16) : [a], L = superShot ? T.RANGE + 2 : T.RANGE;
   hx.lineCap = 'round';
-  for (const r of rays) { const [x0, y0] = proj(u.x + Math.sin(r) * 0.9, 1.2, u.z + Math.cos(r) * 0.9), [x1, y1] = proj(u.x + Math.sin(r) * L, 1.2, u.z + Math.cos(r) * L); hx.strokeStyle = superShot ? 'rgba(255,214,64,.75)' : 'rgba(255,255,255,.6)'; hx.lineWidth = superShot ? 4 : 7; hx.setLineDash(superShot ? [] : [2, 12]); hx.beginPath(); hx.moveTo(x0, y0); hx.lineTo(x1, y1); hx.stroke(); }
+  for (const r of rays) { const [x0, y0] = proj(u.x + Math.sin(r) * 0.9, 1.2, u.z + Math.cos(r) * 0.9), [x1, y1] = proj(u.x + Math.sin(r) * L, 1.2, u.z + Math.cos(r) * L); hx.strokeStyle = superShot ? 'rgba(255,214,64,.75)' : firing ? 'rgba(255,70,50,.85)' : 'rgba(255,255,255,.6)'; hx.lineWidth = superShot ? 4 : 7; hx.setLineDash(superShot ? [] : [2, 12]); hx.beginPath(); hx.moveTo(x0, y0); hx.lineTo(x1, y1); hx.stroke(); }
   hx.setLineDash([]);
 }
 function minimap(W) {
@@ -421,7 +424,7 @@ function drawHud() {
   // safe zone edge
   hx.strokeStyle = 'rgba(255,60,60,.95)'; hx.lineWidth = 3; hx.setLineDash([14, 8]); hx.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.283, [x, y] = proj(Math.sin(a) * G.zone, 0.05, Math.cos(a) * G.zone); i ? hx.lineTo(x, y) : hx.moveTo(x, y); } hx.stroke(); hx.setLineDash([]);
   if (G.me && G.me.alive && G.mode === 'play') { // aim line: always for the mouse, while dragging on touch
-    const m = G.me; if (G.aimPreview) aimLine(m, G.aimPreview.a, G.aimPreview.sup); else if (G.input === 'mouse') aimLine(m, m.face, false);
+    const m = G.me; if (G.aimPreview) aimLine(m, G.aimPreview.a, G.aimPreview.sup, G.aimPreview.fire); else if (G.input === 'mouse') aimLine(m, m.face, false);
   }
   for (const u of units) {
     if (!u.alive || !u.mesh.visible) continue; const me = u === G.me, [x, y] = proj(u.x, 2.7, u.z), w = me ? 70 : 60, ratio = clamp(u.hp / maxHp(u), 0, 1);

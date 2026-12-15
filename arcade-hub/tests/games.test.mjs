@@ -38,15 +38,15 @@ async function open(game, opts = {}) {
 // ───────────── Brawl Arena
 test('brawl: first PLAY shows How to play, then the match starts; no errors', async () => {
   const { page, errors, close } = await open('brawl');
-  await page.click('#play'); assert.ok(await page.isVisible('#how')); assert.ok((await page.textContent('#steps')).includes('3 shots'));
+  await page.click('#play'); assert.ok(await page.isVisible('#how')); assert.ok((await page.textContent('#steps')).includes('6 shots'));
   await page.click('.lang button[data-l="hi"]'); assert.ok((await page.textContent('#steps')).includes('गोली'));
   await page.click('#howok'); assert.equal(await page.evaluate(() => __ba.G.mode), 'play');
   await page.evaluate(() => __ba.sim(120)); assert.deepEqual(errors, []); await close();
 });
-test('brawl: holding fire does not empty all 3 shots in one go (fire cooldown)', async () => {
+test('brawl: holding fire does not empty all 6 shots in one go (fire cooldown)', async () => {
   const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
   const r = await page.evaluate(() => { __ba.sim(80); const me = __ba.G.me, n0 = __ba.bullets.filter(b => b.owner === me).length; __ba.shoot(me, 0); __ba.shoot(me, 0); __ba.shoot(me, 0); return { shots: __ba.bullets.filter(b => b.owner === me).length - n0, ammo: me.ammo }; });
-  assert.equal(r.shots, 1); assert.equal(r.ammo, 2); await close();
+  assert.equal(r.shots, 1); assert.equal(r.ammo, 5); await close();
 });
 test('brawl: tap auto-aim points at the nearest visible enemy', async () => {
   const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
@@ -70,20 +70,24 @@ test('brawl: end screen shows rank and stats; PLAY AGAIN restarts', async () => 
   await page.evaluate(() => { __ba.G.rank = 4; __ba.endGame(false); }); assert.ok(await page.isVisible('#end')); assert.ok((await page.textContent('#endt')).includes('#4'));
   await page.click('#again'); assert.equal(await page.evaluate(() => __ba.G.mode), 'play'); await close();
 });
-test('brawl: touch: fixed right joystick, drag aims, lift shoots; touches elsewhere do nothing', async () => {
+test('brawl: touch: fixed right joystick; inner ring only aims, outer FIRE ring keeps shooting until the 6 shots run out; lifting stops; touches elsewhere do nothing', async () => {
   const { page, errors, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
-  await page.evaluate(() => __ba.sim(80)); assert.ok(await page.isVisible('#sr')); assert.ok(await page.isVisible('#tsup'));
-  const cdp = await page.context().newCDPSession(page), tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await page.evaluate(() => { __ba.sim(80); for (const u of __ba.units) if (u !== __ba.G.me) { u.alive = false; } }); assert.ok(await page.isVisible('#sr')); assert.ok(await page.isVisible('#tsup'));
+  const cdp = await page.context().newCDPSession(page), tp = async (type, x, y) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await page.waitForTimeout(120); };
   const home = await page.evaluate(() => { const r = document.getElementById('sr').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-  const before = await page.evaluate(() => __ba.G.me.ammo);
-  await tp('touchStart', 460, 150); await tp('touchMove', 520, 150); await tp('touchEnd'); await page.waitForTimeout(50);
-  assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'a touch in the middle must not shoot');
-  await tp('touchStart', home[0], home[1]); await tp('touchMove', home[0] + 30, home[1]); await tp('touchMove', home[0] + 60, home[1]); await page.waitForTimeout(50);
-  assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'no shot while aiming');
+  const mine = () => page.evaluate(() => { const me = __ba.G.me; __ba.sim(20); return { n: me.fired || 0, face: me.face, ammo: me.ammo }; });
+  await tp('touchStart', 460, 150); await tp('touchMove', 520, 150); assert.equal((await mine()).n, 0, 'a touch in the middle must not shoot'); await tp('touchEnd');
+  await tp('touchStart', home[0], home[1]); await tp('touchMove', home[0] + 20, home[1]); await tp('touchMove', home[0] + 30, home[1]);
+  assert.equal((await mine()).n, 0, 'inner ring = aim only'); assert.equal(await page.evaluate(() => document.getElementById('sr').classList.contains('fire')), false);
   const r0 = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left);
-  await tp('touchEnd'); await page.waitForTimeout(50);
-  const r = await page.evaluate(() => ({ ammo: __ba.G.me.ammo, face: __ba.G.me.face, left: document.getElementById('sr').getBoundingClientRect().left }));
-  assert.equal(r.ammo, before - 1); assert.ok(Math.abs(r.face - Math.PI / 2) < 0.25, `face ${r.face}`); assert.ok(Math.abs(r.left - r0) < 2, 'joystick stays in place'); assert.deepEqual(errors, []); await close();
+  await tp('touchMove', home[0] + 90, home[1]); const a = await mine(); const b = await mine();
+  assert.ok(a.n >= 1 && b.n >= a.n + 1, `keeps shooting at the edge: ${a.n} then ${b.n}`); assert.ok(Math.abs(b.face - Math.PI / 2) < 0.25, `face ${b.face}`); assert.ok(b.ammo < 6, 'joystick fire uses the normal shots');
+  assert.ok(await page.evaluate(() => document.getElementById('sr').classList.contains('fire')));
+  { const h = await page.evaluate(() => { const me = __ba.G.me; me.ammo = 0; me.reload = 0; const f0 = me.fired; __ba.sim(10); return me.fired - f0; }); assert.equal(h, 0, 'no shots once the 6 are used (until reload)'); }
+  await tp('touchMove', home[0] + 25, home[1]); const c = await mine(), d = await mine(); assert.equal(d.n, c.n, 'pulling back in stops shooting');
+  await tp('touchMove', home[0] + 90, home[1]); await page.evaluate(() => __ba.sim(1)); await tp('touchEnd'); const e = await mine(), f = await mine(); assert.equal(f.n, e.n, 'lifting the thumb stops; no extra shot');
+  const left = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left); assert.ok(Math.abs(left - r0) < 2, 'joystick stays in place');
+  assert.deepEqual(errors, []); await close();
 });
 test('brawl: a diagonal drag on screen shoots along that same diagonal on screen (tilted camera corrected)', async () => {
   const { page, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');

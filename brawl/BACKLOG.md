@@ -25,3 +25,7 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - [x] Screen-correct aim (no "curved" shots from the tilted camera), faster bullets, assist on drag shots
 - [x] Phone performance: pixel ratio 1.25, smaller shadows, governor clamps long frames, sound throttle
 - [ ] Brawler / weapon choice
+
+## v1.3 (owner: aim stick = shoot stick)
+- [x] Right joystick has 2 concentric circles: inside = aim only (white line), knob touching the outer red FIRE circle = keeps shooting (red line); pull back in = stop. No tap / release shot.
+- [x] 6 shots (was 3), reload 1.0 s per shot (was 1.15); joysticks bigger
