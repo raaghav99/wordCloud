@@ -37,3 +37,4 @@ Photoreal grey jet (twin afterburner flames, wingtip nav lights red/green), dram
 - [ ] Mountains too smooth/grey: rock texture + steeper ridges
 - [ ] Water: reflections of sun/moon
 - [x] Jets 40% bigger; darker layered rock colouring on steep slopes (still looks light under sun: needs real rock normal-map texture)
+- [x] Sea glossier/deeper blue (no sun glint seen yet from this angle)

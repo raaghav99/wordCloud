@@ -114,7 +114,7 @@ function heightAt(x, z) { return Math.max(0, rawHeight(x, z)); }   // sea is fla
   const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }));
   scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x1b5f8f, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.93, envMapIntensity: 1.3 }));
+    new THREE.MeshStandardMaterial({ color: 0x1b5f8f, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.93, envMapIntensity: 1.3 }));
   sea.position.y = 0.2; scene.add(sea);
   // trees
   const treeGeo = new THREE.ConeGeometry(1, 3.4, 6).translate(0, 1.7, 0), TN = 14000, trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshStandardMaterial({ color: 0x1f4a22, roughness: 1, flatShading: true }), TN);
