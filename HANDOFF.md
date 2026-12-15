@@ -39,9 +39,20 @@ Read `README.md`, `DEPLOY.md`, `NOTES.md` (long log, partly Hindi), `tests/READM
 | **9** | 8 + air streaks around the car, body lean, kerb rumble (this folder was later rebuilt: it also has all-natural trees + grass) | v72 |
 | **10** | 9 + grass/hero trees drawn only near the camera (performance) | v73 |
 | **11** | 10 + new speedometer dial + grass over the whole lap with wind (v75: cheaper dial, lighter phone build) | v75 |
-| **12** | **latest**: 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
-Source of preview 12 and its 215 tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched).
-Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–12 and `preview-src` are in `.assetsignore`.
+| **12** | 11 + the owner's four tree files as the whole forest, with level of detail; `?trees=max` shows every tree full detail | v77 |
+| **13** | 12 + frame-rate work, same picture: forest + grass cells are frustum-culled (Green Valley PC 337k → 216k triangles, phone 147k → 112k), idle particle pools skipped, minimap outline cached, speed lines from one pre-drawn streak, sky HDRI 512×256 (375 KB, was 1.4 MB) read once per visit, LOD slots go to the nearest trees | v78 |
+| **14** | 13 + race feel (HTML overlay only, no GPU cost): F1-style 5 start lights, lap banner (lap time, green/red split vs your best, NEW BEST LAP), position pop-up (▲/▼, after the place holds 0.4 s), garage warning when a short Final drive caps top speed (the "stuck at ~150 km/h" case), Settings → Vibration on/off | v79 |
+| **15** | 14 + light car body for rivals > 65 m from the camera (back to full under 55 m): vertex-coloured, ~4k instead of ~28k triangles, same paint/livery shader on the vertex colours; dents, repairs and clean-up always switch back to the car's own body first (the light one is shared). Example view with two far rivals: 312k → 265k triangles. Tools in `preview-src/tools/` | v80 |
+| **16** | 15 + podium on the results card (2nd-1st-3rd steps, rises once per race, confetti when you win; hidden on screens under 300 px tall) and braking boards (150/100/50 m) before every real corner, outside the rail, facing the driver (13 boards on Green Valley; 4 instanced meshes). NOTE: a ghost car was tried for 16 and dropped: the game had one and it was removed on purpose (commit 3127dd6) | v81 |
+| **17** | **latest** (v82): 16 + camera choice: Chase / Far (higher, further back) / Bumper (low on the nose; your own car is not drawn). Cycle it with the C key or the ☰ button; the choice is saved. Fix: difficulty and vibration were not saved across visits (saveSettings listed only 5 fields). Tests: `cam17` (6). |
+Source of the newest preview and its tests: `preview-src/` (see its README; `preview-src/run-tests.sh` runs the suite on a temporary copy, live files untouched; `PREVIEW=previewN` picks another folder). Checks of the newest previews: `preview-src/tests/perf13.test.mjs` (13), `feel14.test.mjs` (14), `lod15.test.mjs` (15), `podium16.test.mjs` (16).
+Cloudflare still serves only the live game (+ `/preview-sounds/`); previews 5–17 and `preview-src` are in `.assetsignore`.
+
+## 3c. Other work in the same repo (added by another Claude session on 2026-12-14, not by this thread)
+`main` also contains `depth-arcade/`, `arcade-hub/`, `dogfight/`, `brawl/` (a separate "Depth Arcade" game hub: dogfight + Brawl Arena, own Pages build / own worker). It says Sculta
+is untouched; verified: the root game files (`game.js world.js mp.js audio.js spectators.js index.html`) are byte-identical to what the live Cloudflare site serves (v65).
+`.assetsignore` was extended by that session (`depth-arcade`, `arcade-hub`); `dogfight/` and `brawl/` are NOT ignored, so a Sculta Cloudflare deploy would also bundle them (small, a
+few hundred KB, but check the bundle size line of `npm run deploy`). Two sessions pushing to `main`: always `git fetch` + merge before pushing; never force-push.
 
 ## 4. What exists, by release
 **Live v65 (main)**: preview-7 look (ambientCG CC0 road/grass textures, Kenney CC0 trees, sway, weather buttons, new HUD, spectators, Eifel Ring track), Low graphics
@@ -82,6 +93,13 @@ analysed but **my labels are guesses** (38 of 68 "unclear"); owner must listen a
 podium screen. 4. Reduce number of trees/grass if lag appears (options proposed, owner has not chosen). 5. Speed-limit options (a: no overheat speed penalty + longer
 nitro, b: higher normal top ~250 / nitro ~378 km/h = server `MAX_U`, c: faster "flow") — owner has not chosen. 6. Medium/High/Ultra graphics exist in code but are
 disabled in live ("Coming soon": laggy/blurry on the owner's laptop); dead code remains. 7. (done) Preview 12 source + tests are now in `main/preview-src`; the git history branch `next-features` is still local only.
+
+## 6b. Frame-rate work still open (measured on preview 13, Green Valley, one view)
+* (done in preview 15) Car bodies were the biggest cost (~28k triangles each); far rivals now use a ~4k light body.
+* Phone: `antialias: true` at pixel ratio up to 2 is expensive; turning MSAA off on phones (or capping the ratio at 1.5) is the next big lever, but changes the look: owner to decide.
+* Smoke overdraw while drifting (big soft particles), and the full-screen nitro glow (`#fx`, inset box-shadow) on phones.
+* "Speed stops near 151 km/h": with the Final drive slider at the far "short" end, 6th gear's redline is ~149 km/h and torque is 0 at the redline, so nitro cannot pass it.
+  Likely cause of the owner's report; the garage could warn about it (not changed: gameplay).
 
 ## 7. Known bugs / risks / things that are unverified — please review these first
 * **Unreproduced owner report**: speed stops near 151 km/h even after nitro. Candidate causes (all by design): overheat (after ~5 s of NOS: top speed ×0.88, power ×0.75),
