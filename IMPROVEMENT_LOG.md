@@ -98,3 +98,6 @@ Before 06:30 IST: one game per tick, then wait 15 minutes (send_later). From 06:
 
 ## Tick 03:20 IST: Brawl
 Gem Rush (preview3): see brawl/ITERATIONS.md. Pointer: Carrom.
+
+## SCHEDULE POLICY UPDATE (owner, 2026-12-16 IST) - supersedes the times above
+The owner's usage limit resets at 06:30 IST, so any unused usage before then is wasted: work CONTINUOUSLY from 05:00 IST (= 23:30 UTC on 2026-12-15) until 11:30 IST (= 06:00 UTC), no waiting between games (arm only a 1-minute send_later as a safety net), parallel per-game subagents allowed in that window. Before 05:00 IST: one game per tick with 15-minute gaps, sequential only. After 11:30 IST: back to 15-minute gaps, no subagents. If a usage limit is hit, resume as soon as it is back.
