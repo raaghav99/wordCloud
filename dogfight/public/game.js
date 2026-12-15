@@ -103,7 +103,7 @@ function heightAt(x, z) { return Math.max(0, rawHeight(x, z)); }   // sea is fla
     else if (y < 420) c.setRGB(0.16 + n * 0.08, 0.34 + n * 0.1, 0.11).lerp(new THREE.Color(0.1, 0.24, 0.1), clamp(y / 420, 0, 1) * 0.6);
     else if (y < 900) c.setRGB(0.42, 0.38, 0.33).lerp(new THREE.Color(0.2, 0.3, 0.14), clamp((650 - y) / 230, 0, 1));
     else c.setRGB(0.93, 0.95, 0.98).lerp(new THREE.Color(0.45, 0.42, 0.4), clamp((1000 - y) / 100, 0, 1));
-    if (slope > 0.22 && y > 9) c.lerp(new THREE.Color(0.38, 0.35, 0.31), clamp((slope - 0.22) * 4, 0, 0.9));
+    if (slope > 0.22 && y > 9) { const strata = Math.sin(y * 0.35 + sn.noise(x / 25, z / 25) * 4) * 0.5 + 0.5, grit = sn.noise(x / 6, z / 6) * 0.5 + 0.5; c.lerp(new THREE.Color(0.2 + strata * 0.1 + grit * 0.06, 0.18 + strata * 0.08 + grit * 0.05, 0.16 + strata * 0.06 + grit * 0.04), clamp((slope - 0.2) * 5, 0, 0.95)); } // dark layered rock
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -219,7 +219,7 @@ function makePlane(color, jetIdx = 0) {
 const JETS = [];
 const jetsReady = (async () => {
   const L = new GLTFLoader();
-  for (const [file, len] of [['jet-phantom.glb', 17], ['jet-mig.glb', 14]]) {
+  for (const [file, len] of [['jet-phantom.glb', 24], ['jet-mig.glb', 20]]) {
     try {
       const g = await L.loadAsync('models/' + file), root = g.scene;
       const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
