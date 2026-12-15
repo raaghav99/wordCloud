@@ -7,3 +7,9 @@
 - Tests: new previews.test.mjs case (6/7 pass; brawl preview1 "getting shot" test fails, not touched by this change, pre-existing, to investigate separately).
 - Not yet done: human playtest on phone and laptop; this needs the user.
 - Next candidates: first-run on-screen hint of the next action; touch control simplification; multiplayer readability (name tags/colors per player).
+
+## Test policy (set by the user, applies to every iteration)
+- Each iteration runs ONLY scoped tests: the preview smoke/sanity test (loads, no console errors) plus the test(s) for the thing changed (e.g. `node --test arcade-hub/tests/previews.test.mjs --test-name-pattern "dogfight"`).
+- Every reproducible bug found gets added to the regression suite (a test that fails before the fix), but the suite is not re-run each iteration.
+- The FULL regression suite (`npm run test:arcade` and `npm test`) runs only once per 10 previews/iterations. Counter: iterations since last full regression run = 1 (iteration 1 ran the preview file only). Run it at iteration 10, 20, ... and reset.
+- Known failing: brawl preview1 "getting shot" test (outside Dodge Fight scope; check at the next full regression).
