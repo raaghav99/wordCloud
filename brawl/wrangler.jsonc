@@ -1,0 +1,11 @@
+{
+  // Depth Arcade game: Brawl Arena online rooms (the game files are on GitHub Pages). Separate Worker; Sculta and Dogfight are untouched.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "depth-brawl",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "durable_objects": { "bindings": [{ "name": "BRAWL_ROOM", "class_name": "BrawlRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BrawlRoom"] }],
+  "observability": { "enabled": true },
+  "upload_source_maps": false
+}

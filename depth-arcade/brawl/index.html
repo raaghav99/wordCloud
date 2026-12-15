@@ -52,6 +52,7 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 .lang{display:inline-flex;gap:4px;margin-bottom:6px}
 .lang button{font:inherit;font-size:.8rem;padding:4px 12px;border-radius:999px;border:1px solid #fff6;background:transparent;color:#fff;cursor:pointer}
 .lang button.on{background:#fff;color:#0b1a2e;font-weight:800}
+#oplayers span{border-width:2px}
 .stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0 16px}
 .stats{flex-wrap:nowrap}.stats div{background:#ffffff12;border-radius:14px;padding:8px 6px;flex:1 1 0;min-width:0}
 .stats b{display:block;font-size:1.45rem;color:var(--gold);white-space:nowrap}
@@ -97,10 +98,29 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
   <label>Bots <select id="skill"><option value="0.5">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
  </div>
  <button class="btn" id="play">▶ PLAY — SHOWDOWN</button>
+ <button class="btn" id="onl" style="background:linear-gradient(#5df58e,#16a34a);color:#06260f;box-shadow:0 5px 0 #0d6b30,0 8px 18px #0006">🌐 PLAY ONLINE — WITH FRIENDS</button>
  <button class="btn blue" id="practice">🎓 PRACTICE (learn in 1 min)</button>
  <button class="btn ghost" id="howbtn" style="min-width:230px">❓ HOW TO PLAY</button>
  <div class="chips" id="ctl"></div>
 </div>
+<div class="ov" id="online"><div class="panel" style="max-width:520px;overflow-y:auto">
+ <h2>PLAY <span>ONLINE</span></h2>
+ <div class="row" id="ojoin" style="flex-direction:column">
+  <button class="btn" id="ocreate">＋ CREATE A ROOM</button>
+  <div class="row"><input id="ocodein" maxlength="12" placeholder="ROOM CODE" style="width:150px;text-transform:uppercase"><button class="btn blue" id="ojoinb" style="min-width:0">JOIN</button></div>
+ </div>
+ <div class="row" id="oroom" style="flex-direction:column;display:none;width:100%">
+  <div class="tag">Room code — friends type it, or send them the link</div>
+  <div id="ocode" style="font:900 2.2rem system-ui;letter-spacing:.18em;color:var(--gold)"></div>
+  <button class="btn ghost" id="ocopy">🔗 Copy invite link</button>
+  <div class="chips" id="oplayers" style="margin:4px 0"></div>
+  <label>Add bots <select id="obots"><option value="0">0</option><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="8">8</option></select></label>
+  <button class="btn" id="ostart">▶ START MATCH</button>
+  <button class="btn ghost" id="oleave" style="min-width:200px">Leave room</button>
+ </div>
+ <div class="tag" id="onote" style="margin:8px 0;min-height:1.2em"></div>
+ <button class="btn ghost" id="oclose" style="min-width:200px">✕ Close</button>
+</div></div>
 <div class="ov" id="how"><div class="panel">
  <div class="lang"><button data-l="en" class="on">English</button><button data-l="hi">हिंदी</button></div>
  <h2>HOW TO <span>PLAY</span></h2>
@@ -123,5 +143,5 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
   <button class="btn ghost" id="tomenu" style="min-width:230px">MENU</button>
  </div>
 </div></div>
-<script type="module" src="game.js?v=14"></script>
+<script type="module" src="game.js?v=15"></script>
 </body></html>

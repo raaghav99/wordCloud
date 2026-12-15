@@ -1,4 +1,4 @@
-// Brawl Arena (Depth Arcade): 3D top-down Showdown (last brawler standing). Bots now; online rooms later.
+// Brawl Arena (Depth Arcade): 3D top-down Showdown (last brawler standing). Bots, or online rooms with friends (server: ../room.js).
 // three.js, no build step. Day only. Controls: WASD move, mouse aim + click fire, Space/E/right-click super, Esc pause;
 // touch: fixed sticks (left = move; right = inner ring aims, push to the outer FIRE ring = shoots until the 6 shots are used) + SUPER button.
 import * as THREE from 'three';
@@ -65,15 +65,18 @@ const obs = [];   // {k:'box'|'circ'|'bush', x, z, hx, hz, r, hp, mesh}
 const crateGeo = new THREE.BoxGeometry(2, 2, 2).translate(0, 1, 0), crateMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 });
 const rockGeo = new THREE.DodecahedronGeometry(1.5, 1).translate(0, 1.1, 0), rockMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9, flatShading: true });
 const bushGeo = new THREE.IcosahedronGeometry(1, 2), bushMat = new THREE.MeshStandardMaterial({ color: 0x2f9e3a, roughness: 1 });
+// map randomness: Math.random offline; online every client builds the SAME map from the room's seed
+let rng = Math.random; const brnd = (a, b) => a + rng() * (b - a), crates = [];
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 function build() {
-  for (const o of obs) scene.remove(o.mesh); obs.length = 0;
+  for (const o of obs) scene.remove(o.mesh); obs.length = 0; crates.length = 0;
   const free = (x, z, r) => Math.hypot(x, z) < T.R - 3 && Math.hypot(x, z) > 4 && obs.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + 0.5) && !spawns.some(s => Math.hypot(s.x - x, s.z - z) < 4);
   for (let tries = 0; tries < 400 && obs.filter(o => o.k === 'box').length < 26; tries++) {   // crate clusters
-    const cx = rnd(-T.R, T.R), cz = rnd(-T.R, T.R), n = 2 + (Math.random() * 3 | 0);
-    for (let i = 0; i < n; i++) { const x = cx + (i % 2) * 2.1, z = cz + (i >> 1) * 2.1; if (!free(x, z, 1.5)) continue; const m = new THREE.Mesh(crateGeo, crateMat); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; scene.add(m); obs.push({ k: 'box', x, z, hx: 1, hz: 1, r: 1.5, hp: 3, mesh: m }); }
+    const cx = brnd(-T.R, T.R), cz = brnd(-T.R, T.R), n = 2 + (rng() * 3 | 0);
+    for (let i = 0; i < n; i++) { const x = cx + (i % 2) * 2.1, z = cz + (i >> 1) * 2.1; if (!free(x, z, 1.5)) continue; const m = new THREE.Mesh(crateGeo, crateMat); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; scene.add(m); obs.push({ k: 'box', i: crates.length, x, z, hx: 1, hz: 1, r: 1.5, hp: 3, mesh: m }); crates.push(obs[obs.length - 1]); }
   }
-  for (let tries = 0, n = 0; tries < 200 && n < 9; tries++) { const x = rnd(-T.R, T.R), z = rnd(-T.R, T.R), r = rnd(1.4, 2.2); if (!free(x, z, r)) continue; const m = new THREE.Mesh(rockGeo, rockMat); m.position.set(x, 0, z); m.scale.setScalar(r / 1.5); m.rotation.y = rnd(0, 6); m.castShadow = m.receiveShadow = true; scene.add(m); obs.push({ k: 'circ', x, z, r: r * 0.85, mesh: m }); n++; }
-  for (let tries = 0, n = 0; tries < 300 && n < 11; tries++) { const x = rnd(-T.R, T.R), z = rnd(-T.R, T.R); if (!free(x, z, 3)) continue; const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(bushGeo, bushMat); const a = i / 6 * 6.283; b.position.set(Math.cos(a) * 1.6, 0.9, Math.sin(a) * 1.6); b.scale.set(1.5, 1.2, 1.5); b.castShadow = true; g.add(b); } const c = new THREE.Mesh(bushGeo, bushMat); c.position.y = 1.2; c.scale.set(2, 1.5, 2); g.add(c); g.position.set(x, 0, z); scene.add(g); obs.push({ k: 'bush', x, z, r: 3, mesh: g }); n++; }
+  for (let tries = 0, n = 0; tries < 200 && n < 9; tries++) { const x = brnd(-T.R, T.R), z = brnd(-T.R, T.R), r = brnd(1.4, 2.2); if (!free(x, z, r)) continue; const m = new THREE.Mesh(rockGeo, rockMat); m.position.set(x, 0, z); m.scale.setScalar(r / 1.5); m.rotation.y = brnd(0, 6); m.castShadow = m.receiveShadow = true; scene.add(m); obs.push({ k: 'circ', x, z, r: r * 0.85, mesh: m }); n++; }
+  for (let tries = 0, n = 0; tries < 300 && n < 11; tries++) { const x = brnd(-T.R, T.R), z = brnd(-T.R, T.R); if (!free(x, z, 3)) continue; const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(bushGeo, bushMat); const a = i / 6 * 6.283; b.position.set(Math.cos(a) * 1.6, 0.9, Math.sin(a) * 1.6); b.scale.set(1.5, 1.2, 1.5); b.castShadow = true; g.add(b); } const c = new THREE.Mesh(bushGeo, bushMat); c.position.y = 1.2; c.scale.set(2, 1.5, 2); g.add(c); g.position.set(x, 0, z); scene.add(g); obs.push({ k: 'bush', x, z, r: 3, mesh: g }); n++; }
 }
 
 // ───────────────────────── brawlers
@@ -135,11 +138,16 @@ function moveUnit(u, dx, dz, dt) {
   for (const v of units) if (v !== u && v.alive) { const d = Math.hypot(u.x - v.x, u.z - v.z); if (d < T.UNIT_R * 2 && d > 1e-6) { const p = (T.UNIT_R * 2 - d) / 2 / d; u.x += (u.x - v.x) * p; u.z += (u.z - v.z) * p; } }
 }
 function fire(u, ang, spread = 0, n = 1, dmgMulX = 1, range = T.RANGE) {
-  for (let i = 0; i < n; i++) { const a = ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)); const b = { x: u.x + Math.sin(a) * 0.9, z: u.z + Math.cos(a) * 0.9, vx: Math.sin(a) * T.BULLET_V, vz: Math.cos(a) * T.BULLET_V, life: range / T.BULLET_V, owner: u, sup: n > 1, dmg: T.DMG * dmgMul(u) * dmgMulX, mesh: new THREE.Mesh(bulletGeo, u === G.me ? bulletMatMe : bulletMat) }; b.mesh.position.set(b.x, 1.2, b.z); scene.add(b.mesh); bullets.push(b); }
+  const angs = []; for (let i = 0; i < n; i++) angs.push(ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)));
+  spawnBullets(u, u.x, u.z, angs, dmgMulX, range);
+  if (G.mp) net({ t: 'f', id: u.uid, x: u.x, z: u.z, a: angs });   // online: the others see the same bullets
   u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.fired = (u.fired || 0) + 1; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04, 'bp', 0, u);
 }
 // one shot: needs ammo AND the short cooldown between shots (holding the button no longer empties all 3 at once)
 // right stick pushed into its outer FIRE ring: keeps shooting while it stays there, but only the shots you have (6), then the normal reload
+function spawnBullets(u, x0, z0, angs, dmgMulX = 1, range = T.RANGE) {
+  for (const a of angs) { const b = { x: x0 + Math.sin(a) * 0.9, z: z0 + Math.cos(a) * 0.9, vx: Math.sin(a) * T.BULLET_V, vz: Math.cos(a) * T.BULLET_V, life: range / T.BULLET_V, owner: u, sup: angs.length > 1, local: owned(u), dmg: T.DMG * dmgMul(u) * dmgMulX, mesh: new THREE.Mesh(bulletGeo, u === G.me ? bulletMatMe : bulletMat) }; b.mesh.position.set(b.x, 1.2, b.z); scene.add(b.mesh); bullets.push(b); }
+}
 function autoShoot(u, ang) { return shoot(u, ang); }
 function shoot(u, ang) { if (u.ammo < 1 || u.cd > 0 || !u.alive) return false; u.ammo -= 1; u.cd = T.FIRE_CD; fire(u, ang, 0.03); return true; }
 function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; fire(u, ang, 0, 7, 1.1, T.RANGE + 2); blip(500, 0.3, 0.12, 'lp', 0.3); if (u === G.me) G.shake = 0.25; return true; }
@@ -149,21 +157,24 @@ function hurt(v, dmg, by) {
   if (fx) { v.fxT = G.t; v.flash = 0.18; puff(v.x, 1.3, v.z, 0xff4040, 4, 3, 0.35); if (v === G.me) { G.shake = 0.4; blip(300, 0.1, 0.12, 'lp'); } }
   if (by) { by.sup = Math.min(T.SUPER_NEED, by.sup + dmg * 0.9); by.dmgDone += dmg; }
   if (by && (by === G.me || v === G.me) || !by && v === G.me && fx) pops.push({ x: v.x + rnd(-0.3, 0.3), z: v.z, y: 2.9, t: 0.9, txt: String(Math.max(1, Math.round(shown))), c: v === G.me ? '#ff6b6b' : '#ffffff' });
-  if (v.hp <= 0) die(v, by);
+  if (v.hp <= 0) { if (G.mp) { if (!v.dying) { v.dying = true; net({ t: 'dead', id: v.uid, by: by ? by.uid : null, x: v.x, z: v.z, n: 1 + Math.min(10, v.cubes) }); } } else die(v, by); }   // online the room confirms the knock-out to everyone (see onNet 'dead')
 }
-function die(v, by) {
-  v.alive = false; v.mesh.visible = false; puff(v.x, 1.2, v.z, v.mesh.children[0].material.color, 26, 7, 0.9); blip(700, 0.7, 0.16, 'lp', 0.1);
-  for (let i = 0; i < 1 + v.cubes; i++) dropCube(v.x + rnd(-1, 1), v.z + rnd(-1, 1));
+function die(v, by, net_) {
+  v.alive = false; v.mesh.visible = false; puff(v.x, 1.2, v.z, v.mesh.children[0].material.color, 26, 7, 0.9); blip(700, 0.7, 0.16, 'lp', 0.1, v);
+  if (net_) { for (let k = 0; k < net_.n; k++) { const a = k / net_.n * 6.283 + net_.n; dropCube(net_.x + Math.sin(a) * 0.9, net_.z + Math.cos(a) * 0.9, 'd' + v.uid + '_' + k); } }   // same spots + ids on every client
+  else for (let i = 0; i < 1 + v.cubes; i++) dropCube(v.x + rnd(-1, 1), v.z + rnd(-1, 1));
   if (by && by !== v) { by.kills++; if (by === G.me) say(`You got ${v.name}!`, 1.6); }
   G.killFeed.unshift({ txt: `${by && by !== v ? by.name : '☠ Storm'} ▸ ${v.name}`, t: 6, me: by === G.me || v === G.me }); G.killFeed.length = Math.min(4, G.killFeed.length);
   const left = units.filter(u => u.alive);
-  v.rank = left.length + 1; v.deathT = G.t;
+  v.rank = net_ ? net_.rank : left.length + 1; v.deathT = G.t;
   const m = G.match;   // a timer from an old match must not end a new one
   if (G.tut) { if (v === G.me) { v.alive = true; v.mesh.visible = true; v.hp = maxHp(v); } return; }
-  if (v === G.me) { G.over = true; G.rank = v.rank; setTimeout(() => { if (m === G.match) endGame(false); }, 1400); }
-  else if (left.length === 1 && left[0] === G.me) { G.over = true; G.rank = 1; setTimeout(() => { if (m === G.match) endGame(true); }, 900); }
+  if (v === G.me) { if (!G.mp) G.over = true; G.rank = v.rank; setTimeout(() => { if (m === G.match) endGame(false); }, 1400); }
+  else if (left.length === 1 && left[0] === G.me && G.me.alive) { G.over = true; G.rank = 1; setTimeout(() => { if (m === G.match) endGame(true); }, 900); }
 }
-function dropCube(x, z) { const m = new THREE.Mesh(cubeGeo, cubeMat); m.castShadow = true; m.position.set(x, 0.6, z); scene.add(m); cubes.push({ x, z, mesh: m, t: Math.random() * 6 }); }
+function hitCrate(o) { if (o.k !== 'box') return; o.hp--; o.mesh.scale.setScalar(0.92 + o.hp * 0.027); if (o.hp <= 0) { scene.remove(o.mesh); puff(o.x, 1, o.z, 0xd9a05b, 18, 6, 0.7); dropCube(o.x, o.z, 'k' + o.i); blip(500, 0.3, 0.1, 'lp', 0.3); o.k = 'gone'; } }
+function dropCube(x, z, id) { const m = new THREE.Mesh(cubeGeo, cubeMat); m.castShadow = true; m.position.set(x, 0.6, z); scene.add(m); cubes.push({ x, z, id, mesh: m, t: Math.random() * 6 }); }
+function takeCube(u, i) { const c = cubes[i]; u.cubes++; if (owned(u)) u.hp += T.HP * T.CUBE_BOOST; scene.remove(c.mesh); cubes.splice(i, 1); puff(u.x, 1.5, u.z, 0x35e06f, 10, 3, 0.4); if (u === G.me) { blip(1800, 0.2, 0.1); say(`Power cube! +${Math.round(T.CUBE_BOOST * 100)}% HP & damage`, 1.4); } }
 
 // ───────────────────────── AI
 const isHidden = u => u.hidden && u.reveal <= 0;
@@ -206,7 +217,7 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; setInput('mouse'); G.keys.add(e.code);
   if ((e.code === 'Space' || e.code === 'KeyE') && G.mode === 'play') { if (G.me) doSuper(G.me.face); e.preventDefault(); }
   if (e.code === 'KeyM') A.mute = !A.mute;
-  if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') setPause(!G.paused);
+  if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') setPause(!$('pause').classList.contains('on'));
 });
 addEventListener('keyup', e => G.keys.delete(e.code));
 addEventListener('blur', () => { G.keys.clear(); G.mouse.down = false; releaseSticks(); if (G.mode === 'play') setPause(true); });
@@ -276,27 +287,28 @@ function showHow(then) { afterHow = then || null; renderHow(); $('how').classLis
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => { lang = b.dataset.l; localStorage.setItem('ba-lang', lang); renderHow(); };
 $('howok').onclick = () => { $('how').classList.remove('on'); localStorage.setItem('ba-how', '1'); const f = afterHow; afterHow = null; if (f) f(); };
 $('howbtn').onclick = () => showHow();
-function setPause(p) { if (G.mode !== 'play') p = false; G.paused = p; $('pause').classList.toggle('on', p); if (p) { G.keys.clear(); G.mouse.down = false; releaseSticks(); } }
+function setPause(p) { if (G.mode !== 'play') p = false; G.paused = p && !G.mp;   /* online the match cannot stop: the menu just opens over it */ $('pause').classList.toggle('on', p); if (p) { G.keys.clear(); G.mouse.down = false; releaseSticks(); } }
 $('pbtn').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
 $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('pause').classList.add('on')); };
-$('quit').onclick = () => { setPause(false); toMenu(); };
+$('quit').onclick = () => { setPause(false); if (G.mp) { leaveRoom(); lobbyUi(); } toMenu(); };
 function toMenu() { G.tut = null; tutMark.visible = false; $('tut').style.display = 'none'; G.match++; G.mode = 'menu'; for (const id of ['end', 'pause']) $(id).classList.remove('on'); $('menu').style.display = 'flex'; $('top').style.display = 'none'; $('msg').style.display = 'none'; $('warn').style.display = 'none'; $('back').style.display = ''; showTouchUi(); menuChips(); }
-$('again').onclick = () => { $('end').classList.remove('on'); $('again').textContent = '↻ PLAY AGAIN'; startGame(); };
-$('tomenu').onclick = toMenu;
+$('again').onclick = () => { $('end').classList.remove('on'); $('again').textContent = '↻ PLAY AGAIN'; if (G.mp) { $('online').classList.add('on'); lobbyUi(); return; } startGame(); };   // online: back to the room's lobby (the match goes on underneath)
+$('tomenu').onclick = () => { if (G.mp) { leaveRoom(); lobbyUi(); } toMenu(); };
 
 // ───────────────────────── flow
-function startGame() {
-  G.tut = null; tutMark.visible = false; $('tut').style.display = 'none';
+function startGame(on) {   // on = an online match from the room ({ roster, seed, in }), or nothing for a match against bots
+  G.tut = null; tutMark.visible = false; $('tut').style.display = 'none'; if (!on && G.mp) leaveRoom();
   for (const u of units) disposeBrawler(u.mesh); units.length = 0; for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; for (const c of cubes) scene.remove(c.mesh); cubes.length = 0; pops.length = 0;
-  const n = clamp(+$('nbots').value || 7, 3, 9) + 1, sk = +$('skill').value; spawns.length = 0;
+  const n = on ? on.roster.length : clamp(+$('nbots').value || 7, 3, 9) + 1, sk = +$('skill').value; spawns.length = 0;
   for (let i = 0; i < n; i++) { const a = i / n * 6.283 + 0.3; spawns.push({ x: Math.sin(a) * (T.R - 5), z: Math.cos(a) * (T.R - 5) }); }
-  build();
+  rng = on ? mulberry(on.seed) : Math.random; build(); rng = Math.random;
   const name = ($('name').value || 'You').slice(0, 12); localStorage.setItem('ba-name', name);
   const names = ['Rico', 'Shelly', 'Colt', 'Poco', 'Bull', 'Nita', 'Jessie', 'Brock', 'Dyna'];
-  G.me = newUnit(name, 0, false);
-  for (let i = 1; i < n; i++) newUnit(names[(i - 1) % names.length], i, true, sk * rnd(0.85, 1.05));
-  units.forEach((u, i) => { u.x = spawns[i].x; u.z = spawns[i].z; u.face = Math.atan2(-u.x, -u.z); });
-  G.match++; G.t = 0; G.zone = T.ZONE0; G.over = false; G.paused = false; G.killFeed = []; G.mode = 'play'; G.aimPreview = null; camLook.set(G.me.x, 0, G.me.z);
+  G.byId = new Map();
+  if (on) { for (const r of on.roster) { const u = newUnit(r.name, r.color, !!r.bot, r.skill); u.uid = r.id; G.byId.set(r.id, u); if (r.id === G.mp.id) G.me = u; } setOwners(); }
+  else { G.me = newUnit(name, 0, false); for (let i = 1; i < n; i++) newUnit(names[(i - 1) % names.length], i, true, sk * rnd(0.85, 1.05)); }
+  units.forEach((u, i) => { u.x = u.tx = spawns[i].x; u.z = u.tz = spawns[i].z; u.face = Math.atan2(-u.x, -u.z); });
+  G.match++; G.t = on ? 2.2 - on.in / 1000 : 0; G.zone = T.ZONE0; G.over = false; G.paused = false; G.killFeed = []; G.mode = 'play'; G.aimPreview = null; camLook.set(G.me.x, 0, G.me.z);
   $('menu').style.display = 'none'; $('top').style.display = 'block'; $('back').style.display = 'none'; audioInit(); showTouchUi();
 }
 function endGame(win) {
@@ -307,8 +319,80 @@ function endGame(win) {
   $('ends').textContent = win ? 'Last brawler standing!' : G.rank <= 3 ? 'So close! Top 3.' : 'Tip: hide in bushes, break crates early, stay inside the zone.';
   $('endst').innerHTML = [['#' + G.rank + '/' + n, 'rank'], [me.kills, 'knock-outs'], [me.cubes, 'power cubes'], [Math.round(me.dmgDone), 'damage'], [surv + 's', 'survived']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
   const best = +(localStorage.getItem('ba-best') || 99); if (G.rank < best) localStorage.setItem('ba-best', G.rank);
+  if (G.mp) $('again').textContent = '🌐 BACK TO ROOM';
   $('end').classList.add('on'); G.msgT = 0;
 }
+
+// ───────────────────────── ONLINE ROOMS (server: brawl/room.js on the depth-brawl Worker; the same design as Sculta Racer's rooms)
+// Every brawler has one owner client: you own yours, the host also owns the bots. The owner moves it, takes the hits on it
+// and reports its knock-out; everybody else just shows it. Shots are sent as (origin, angles) so all clients fly the same bullets.
+const owned = u => !G.mp || !!u.own;
+const SERVER = new URLSearchParams(location.search).get('server') || (location.hostname.endsWith('github.io') ? 'depth-brawl.temp66081.workers.dev' : location.host);
+function net(m) { const mp = G.mp; if (mp && mp.ws.readyState === 1) mp.ws.send(JSON.stringify(m)); }
+function setOwners() { if (!G.mp) return; for (const u of units) u.own = u.bot ? G.mp.host === G.mp.id : u.uid === G.mp.id; }
+function remoteTick(u, dt) {   // smooth a remote brawler toward its last reported spot (plus a little of its speed)
+  const k = 1 - Math.exp(-14 * dt), ex = Math.min(0.12, (performance.now() - (u.rt || 0)) / 1000);
+  u.x += (u.tx + u.vx * ex - u.x) * k; u.z += (u.tz + u.vz * ex - u.z) * k;
+  u.hidden = obs.some(o => o.k === 'bush' && Math.hypot(u.x - o.x, u.z - o.z) < o.r); u.reveal = Math.max(0, u.reveal - dt); u.flash = Math.max(0, u.flash - dt);
+}
+function remoteHit(v, b) {   // my bullet hit someone whose HP lives on another client: effects + my super charge, no HP change here
+  v.flash = 0.18; puff(v.x, 1.3, v.z, 0xff4040, 4, 3, 0.35);
+  if (b.owner === G.me) { G.me.sup = Math.min(T.SUPER_NEED, G.me.sup + b.dmg * 0.9); G.me.dmgDone += b.dmg; pops.push({ x: v.x + rnd(-0.3, 0.3), z: v.z, y: 2.9, t: 0.9, txt: String(Math.round(b.dmg)), c: '#ffffff' }); }
+  else if (owned(b.owner)) b.owner.sup = Math.min(T.SUPER_NEED, b.owner.sup + b.dmg * 0.9);
+}
+let netT = 0;
+function netTick() {   // ~15 reports a second about the brawlers this client owns
+  const mp = G.mp; if (!mp || !mp.live || G.t < 1.5) return; const now = performance.now(); if (now - netT < 66) return; netT = now;
+  const u = units.filter(x => x.own && x.alive && !x.dying).map(x => [x.uid, +x.x.toFixed(2), +x.z.toFixed(2), +x.face.toFixed(2), Math.max(0, Math.round(x.hp)), x.cubes]);
+  if (u.length) net({ t: 's', u });
+}
+function onNet(m) {
+  const mp = G.mp; if (!mp) return;
+  if (m.t === 'welcome') { mp.id = m.id; mp.host = m.host; localStorage.setItem('ba-seat', JSON.stringify({ code: mp.code, id: m.id, key: m.key })); if (m.match) mp.note = 'A match is running: you join the next one.'; }
+  else if (m.t === 'lobby') { mp.lobby = m; mp.host = m.host; if (m.phase === 'lobby') mp.note = ''; setOwners(); }
+  else if (m.t === 'error') mp.note = m.msg;
+  else if (m.t === 'start') { if (!m.roster.some(r => r.id === mp.id)) return; mp.live = true; mp.host = m.host; mp.note = ''; $('online').classList.remove('on'); $('end').classList.remove('on'); $('menu').style.display = 'none'; startGame(m); }
+  else if (m.t === 'host') { mp.host = m.host; setOwners(); if (mp.host === mp.id && mp.live) say('You run the bots now', 1.5); }
+  else if (!mp.live || !G.byId) { /* not in this match */ }
+  else if (m.t === 's') { for (const r of m.u) { const u = G.byId.get(r[0]); if (!u || u.own || !u.alive) continue; const now = performance.now(), dt = Math.max(0.03, (now - (u.rt || now - 66)) / 1000); u.vx = (r[1] - u.tx) / dt; u.vz = (r[2] - u.tz) / dt; if (Math.hypot(u.vx, u.vz) > 15) u.vx = u.vz = 0; u.tx = r[1]; u.tz = r[2]; u.face = r[3]; u.hp = r[4]; u.cubes = r[5]; u.rt = now; } }
+  else if (m.t === 'f') { const u = G.byId.get(m.id); if (!u || u.own) return; spawnBullets(u, m.x, m.z, m.a, m.a.length > 1 ? 1.1 : 1, m.a.length > 1 ? T.RANGE + 2 : T.RANGE); u.face = m.a[m.a.length >> 1]; u.lastShot = G.t; u.reveal = T.REVEAL; blip(1500, 0.07, 0.04, 'bp', 0, u); }
+  else if (m.t === 'hit') { const v = G.byId.get(m.v); if (v && v.own && v.alive) hurt(v, m.d, G.byId.get(m.by) || null); }
+  else if (m.t === 'box') { const o = crates[m.i]; if (o) hitCrate(o); }
+  else if (m.t === 'cube') { const u = G.byId.get(m.id), i = cubes.findIndex(c => c.id === m.c); if (i >= 0 && u) takeCube(u, i); else if (i >= 0) { scene.remove(cubes[i].mesh); cubes.splice(i, 1); } }
+  else if (m.t === 'dead') { const v = G.byId.get(m.id); if (v && v.alive) { if (!v.own) { v.x = v.tx; v.z = v.tz; } die(v, m.by ? G.byId.get(m.by) : null, { x: m.x, z: m.z, n: m.n, rank: m.rank }); } }
+  else if (m.t === 'over') { mp.live = false; if (G.mode === 'play' && G.me && G.me.alive) { G.rank = 1; G.over = true; endGame(true); } }
+  lobbyUi();
+}
+function connect(code) {
+  if (G.mp) leaveRoom();
+  const name = ($('name').value || 'Brawler').slice(0, 12); localStorage.setItem('ba-name', name);
+  const ws = new WebSocket((/^(localhost|127\.)/.test(SERVER) ? 'ws://' : 'wss://') + SERVER + '/room/' + code), mp = G.mp = { ws, code, id: null, host: null, lobby: null, live: false, note: 'Connecting…' };
+  let seat = null; try { seat = JSON.parse(localStorage.getItem('ba-seat') || 'null'); } catch { /* */ }
+  ws.onopen = () => { mp.note = ''; ws.send(JSON.stringify({ t: 'join', name, resume: seat && seat.code === code ? { id: seat.id, key: seat.key } : null })); mp.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000); lobbyUi(); };
+  ws.onmessage = e => { if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch { return; } try { onNet(m); } catch (er) { report(er); } };
+  ws.onclose = () => { clearInterval(mp.ping); if (G.mp !== mp) return; const wasLive = mp.live; G.mp = null; if (wasLive && G.mode === 'play') { toMenu(); } $('online').classList.add('on'); $('onote').textContent = mp.id ? 'Disconnected from the room.' : 'Could not connect to the room.'; lobbyUi(); };
+  history.replaceState(null, '', '?room=' + code); lobbyUi();
+}
+function leaveRoom() { const mp = G.mp; if (!mp) return; G.mp = null; try { mp.ws.send(JSON.stringify({ t: 'bye' })); mp.ws.close(1000); } catch { /* */ } clearInterval(mp.ping); history.replaceState(null, '', location.pathname); for (const u of units) u.own = false; }
+function lobbyUi() {
+  const mp = G.mp, L = mp && mp.lobby, inRoom = !!(mp && mp.id);
+  $('ojoin').style.display = inRoom ? 'none' : 'flex'; $('oroom').style.display = inRoom ? 'flex' : 'none';
+  if (!inRoom) { if (mp) $('onote').textContent = mp.note; return; }
+  const host = mp.host === mp.id, playing = L && L.phase === 'playing';
+  $('ocode').textContent = mp.code;
+  $('oplayers').innerHTML = (L ? L.players : []).map(p => `<span style="border-color:#${COLORS[p.color % COLORS.length].toString(16).padStart(6, '0')}">${p.id === L.host ? '👑 ' : ''}${p.name.replace(/[<>&]/g, '')}${p.id === mp.id ? ' (you)' : ''}</span>`).join('');
+  $('ostart').style.display = host && !playing ? '' : 'none'; $('obots').parentElement.style.display = host && !playing ? '' : 'none';
+  $('onote').textContent = mp.note || (playing ? (mp.live ? 'Match running…' : 'A match is running: you join the next one.') : host ? 'You are the host: press START when everyone is in.' : 'Waiting for the host to start…') + (L && L.last ? `  ·  Last winner: ${L.last.name.replace(/[<>&]/g, '')} 🏆` : '');
+}
+$('onl').onclick = () => { audioInit(); $('online').classList.add('on'); lobbyUi(); };
+$('ocreate').onclick = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += a[Math.random() * a.length | 0]; connect(c); };
+$('ojoinb').onclick = () => { const c = $('ocodein').value.trim().toUpperCase(); if (/^[A-Z0-9]{3,12}$/.test(c)) connect(c); else $('onote').textContent = 'Enter a room code (3–12 letters / numbers).'; };
+$('ostart').onclick = () => net({ t: 'start', bots: +$('obots').value, skill: +$('skill').value });
+$('oleave').onclick = () => { leaveRoom(); lobbyUi(); $('onote').textContent = ''; };
+$('oclose').onclick = () => $('online').classList.remove('on');
+$('ocopy').onclick = () => { const url = location.origin + location.pathname + '?room=' + (G.mp ? G.mp.code : ''); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { $('ocopy').textContent = '✔ Copied'; }, () => { $('ocopy').textContent = url; }); setTimeout(() => { $('ocopy').textContent = '🔗 Copy invite link'; }, 2500); };
+{ const q = new URLSearchParams(location.search).get('room'); if (q && /^[A-Za-z0-9]{3,12}$/.test(q)) { $('ocodein').value = q.toUpperCase(); $('online').classList.add('on'); $('onote').textContent = 'Room code filled in: type your name on the menu if you like, then JOIN.'; } }
+
 $('play').onclick = () => { audioInit(); if (!localStorage.getItem('ba-how')) showHow(startGame); else startGame(); };
 $('name').value = localStorage.getItem('ba-name') || '';
 function menuChips() { const best = localStorage.getItem('ba-best'); $('ctl').innerHTML = (G.input === 'touch' ? '<span><b>Left</b> joystick: move</span><span><b>Right</b> joystick: drag aim · lift = shoot</span><span><b>Tap</b> it = auto-aim</span>' : '<span><b>WASD</b> move</span><span><b>Mouse</b> aim · <b>click</b> shoot</span><span><b>Space</b> super</span><span><b>Esc</b> pause</span>') + (best ? `<span>🏆 best: <b>#${best}</b></span>` : ''); }
@@ -370,6 +454,7 @@ function update(dt) {
     const tZ = G.tut ? 0 : clamp((G.t - T.ZONE_T0) / (T.ZONE_T1 - T.ZONE_T0), 0, 1); G.zone = T.ZONE0 + (T.ZONE1 - T.ZONE0) * tZ; if (G.tut) tutTick();
     for (const u of units) {
       if (!u.alive) continue;
+      if (!owned(u)) { remoteTick(u, dt); continue; }   // online: someone else moves this brawler
       const wait = G.t < 2.2;   // short freeze at the start
       u.hidden = obs.some(o => o.k === 'bush' && Math.hypot(u.x - o.x, u.z - o.z) < o.r); u.reveal = Math.max(0, u.reveal - dt); u.cd = Math.max(0, u.cd - dt);
       if (wait) { u.wx = u.wz = 0; } else if (u === G.me && G.mode === 'play') playerInput(u); else if (u.dummy) { u.wx = u.wz = 0; } else if (u.bot) aiThink(u, dt); else { u.wx = u.wz = 0; }
@@ -378,14 +463,14 @@ function update(dt) {
       const out = Math.hypot(u.x, u.z) - G.zone; if (out > 0) hurt(u, T.ZONE_DPS * dt * (1 + out * 0.05), null);
       // heal when you have neither been hit nor fired for a while
       if (G.t - u.lastHurt > T.REGEN_DELAY && G.t - u.lastShot > T.REGEN_DELAY && out <= 0) u.hp = Math.min(maxHp(u), u.hp + maxHp(u) * T.REGEN * dt);
-      for (let i = cubes.length - 1; i >= 0; i--) { const c = cubes[i]; if (u.cubes < 10 && Math.hypot(c.x - u.x, c.z - u.z) < 1.1) { u.cubes++; u.hp += T.HP * T.CUBE_BOOST; scene.remove(c.mesh); cubes.splice(i, 1); puff(u.x, 1.5, u.z, 0x35e06f, 10, 3, 0.4); if (u === G.me) { blip(1800, 0.2, 0.1); say(`Power cube! +${Math.round(T.CUBE_BOOST * 100)}% HP & damage`, 1.4); } } }
+      for (let i = cubes.length - 1; i >= 0; i--) { const c = cubes[i]; if (u.cubes < 10 && !c.claimed && Math.hypot(c.x - u.x, c.z - u.z) < 1.1) { if (G.mp) { c.claimed = true; net({ t: 'cube', c: c.id, id: u.uid }); } else takeCube(u, i); } }   // online: the room says who was first
       u.flash = Math.max(0, u.flash - dt);
     }
     // bullets
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i]; b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt; let dead = b.life <= 0 || Math.hypot(b.x, b.z) > T.R + 1.5;
-      if (!dead) for (const o of obs) { if (o.k === 'bush' || o.k === 'gone') continue; const hitO = o.k === 'box' ? Math.abs(b.x - o.x) < o.hx + 0.2 && Math.abs(b.z - o.z) < o.hz + 0.2 : Math.hypot(b.x - o.x, b.z - o.z) < o.r + 0.2; if (hitO) { dead = true; if (o.k === 'box') b.hit = true; puff(b.x, 1.2, b.z, o.k === 'box' ? 0xd9a05b : 0xbbbbbb, 4, 3, 0.3); if (o.k === 'box') { o.hp--; o.mesh.scale.setScalar(0.92 + o.hp * 0.027); if (o.hp <= 0) { scene.remove(o.mesh); puff(o.x, 1, o.z, 0xd9a05b, 18, 6, 0.7); dropCube(o.x, o.z); blip(500, 0.3, 0.1, 'lp', 0.3); o.k = 'gone'; } } break; } }
-      if (!dead) for (const u of units) { if (!u.alive || u === b.owner) continue; if (Math.hypot(b.x - u.x, b.z - u.z) < T.UNIT_R + 0.25) { hurt(u, b.dmg, b.owner); dead = true; b.hit = true; if (b.owner === G.me) blip(2400, 0.05, 0.1); break; } }
+      if (!dead) for (const o of obs) { if (o.k === 'bush' || o.k === 'gone') continue; const hitO = o.k === 'box' ? Math.abs(b.x - o.x) < o.hx + 0.2 && Math.abs(b.z - o.z) < o.hz + 0.2 : Math.hypot(b.x - o.x, b.z - o.z) < o.r + 0.2; if (hitO) { dead = true; if (o.k === 'box') b.hit = true; puff(b.x, 1.2, b.z, o.k === 'box' ? 0xd9a05b : 0xbbbbbb, 4, 3, 0.3); if (o.k === 'box' && b.local) { hitCrate(o); if (G.mp) net({ t: 'box', i: o.i }); } break; } }   // only the shooter's client counts a crate hit (and tells the others)
+      if (!dead) for (const u of units) { if (!u.alive || u === b.owner) continue; if (Math.hypot(b.x - u.x, b.z - u.z) < T.UNIT_R + 0.25) { if (b.local) { if (owned(u)) hurt(u, b.dmg, b.owner); else { remoteHit(u, b); net({ t: 'hit', v: u.uid, by: b.owner.uid, d: Math.round(b.dmg * 10) / 10 }); } } dead = true; b.hit = true; if (b.owner === G.me) blip(2400, 0.05, 0.1); break; } }   // online the SHOOTER's screen decides a hit (others see you ~0.1 s late) and the victim's client takes the HP
       if (dead) { if (b.owner === G.me && !b.hit && !b.sup && G.me.alive && G.me.ammo < T.AMMO) G.me.ammo++;   /* your shot missed everyone (no brawler, no crate): you get it back */ scene.remove(b.mesh); bullets.splice(i, 1); } else b.mesh.position.set(b.x, 1.2, b.z);
     }
     for (let i = obs.length - 1; i >= 0; i--) if (obs[i].k === 'gone') obs.splice(i, 1);
@@ -477,7 +562,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   const sg = perf.seg; perf.prev = sg.slice(); let t0 = performance.now(), t1;   // time per part: logic / 3D / HUD / rest, to tell where a stall comes from
-  try { governor(raw); if (!G.paused) update(dt); visuals(dt); t1 = performance.now(); sg[0] = t1 - t0; t0 = t1; if (!glLost) renderer.render(scene, cam); t1 = performance.now(); sg[1] = t1 - t0; t0 = t1; drawHud(); sg[2] = performance.now() - t0; } catch (e) { report(e); }
+  try { governor(raw); if (!G.paused) update(dt); visuals(dt); t1 = performance.now(); sg[0] = t1 - t0; t0 = t1; if (!glLost) renderer.render(scene, cam); t1 = performance.now(); sg[1] = t1 - t0; t0 = t1; drawHud(); sg[2] = performance.now() - t0; netTick(); } catch (e) { report(e); }
   // a frame that came > 0.7 s late while playing = a stall: note what was going on, so a 'hang' can be traced (shown in the red strip + ba-errlog)
   if (raw > 0.7 && G.mode === 'play' && !G.paused && !document.hidden && G.t > 3) { const i = renderer.info, me = G.me, near = me && units.filter(u => u !== me && u.alive && Math.hypot(u.x - me.x, u.z - me.z) < 8).map(u => u.name).join('+'); report(`Stall ${Math.round(raw * 1000)}ms @${G.t.toFixed(0)}s near:${near || '-'} bullets ${bullets.length} puffs ${puffs.length} calls ${i.render.calls} prog ${i.programs.length} pr ${pr} | before: logic ${perf.prev[0] | 0} 3D ${perf.prev[1] | 0} hud ${perf.prev[2] | 0} | now: logic ${perf.seg[0] | 0} 3D ${perf.seg[1] | 0} hud ${perf.seg[2] | 0} ms${perf.prT >= 0 ? ' | res changed @' + perf.prT.toFixed(0) + 's' : ''} | ${navigator.userAgent.match(/Chrome\/\d+|Firefox\/\d+|Version\/[\d.]+ Safari/)?.[0] || ''}`, true); }
 }
@@ -495,4 +580,4 @@ let glLost = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; say('Graphics restarting…', 3); report('WebGL context lost'); });
 canvas.addEventListener('webglcontextrestored', () => { glLost = false; say('Graphics back', 1.5); });
 requestAnimationFrame(frame);
-window.__ba = { report, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { report, hurt, connect, leaveRoom, net, crates, get mp() { return G.mp; }, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
