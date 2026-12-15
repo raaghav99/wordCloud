@@ -243,7 +243,7 @@ function visuals(dt) {
     u.mesh.visible = !(hideMe && !(G.me && Math.hypot(G.me.x - u.x, G.me.z - u.z) < T.BUSH_SEE));
     const fl = u.flash > 0; u.mesh.userData.torso.material.emissive.setHex(fl ? 0xff2222 : 0x000000);
   }
-  if (G.mode !== 'menu' && G.me) { const m = G.me; const t = new THREE.Vector3(m.x, 0, m.z); camLook.lerp(t, 1 - Math.exp(-8 * dt)); camPos.set(camLook.x, 25, camLook.z + 16); if (G.shake > 0) camPos.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(G.shake * 0.5)); sun.position.set(camLook.x + 18, 40, camLook.z + 12); sun.target.position.set(camLook.x, 0, camLook.z); }
+  if (G.mode !== 'menu' && G.me) { const m = G.me; const t = new THREE.Vector3(m.x, 0, m.z); camLook.lerp(t, 1 - Math.exp(-8 * dt)); camPos.set(camLook.x, 19, camLook.z + 12); if (G.shake > 0) camPos.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(G.shake * 0.5)); sun.position.set(camLook.x + 18, 40, camLook.z + 12); sun.target.position.set(camLook.x, 0, camLook.z); }
   cam.position.copy(camPos); cam.lookAt(camLook);
 }
 
