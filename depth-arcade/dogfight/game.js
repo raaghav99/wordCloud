@@ -111,7 +111,12 @@ function heightAt(x, z) { return Math.max(0, rawHeight(x, z)); }   // sea is fla
   for (let i = 0; i < 256 * 256; i++) { const v = 170 + Math.random() * 85; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
   g.putImageData(id, 0, 0);
   const tex = new THREE.CanvasTexture(dc); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(900, 900); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }));
+  // rock/ground relief: random cracks + blotches as a bump map (procedural, no download)
+  const bc = document.createElement('canvas'); bc.width = bc.height = 512; const bg = bc.getContext('2d'); bg.fillStyle = '#808080'; bg.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) { const v = 90 + Math.random() * 90 | 0; bg.fillStyle = `rgb(${v},${v},${v})`; bg.globalAlpha = 0.35; bg.beginPath(); bg.ellipse(Math.random() * 512, Math.random() * 512, 3 + Math.random() * 18, 2 + Math.random() * 8, Math.random() * 3, 0, 6.3); bg.fill(); }
+  bg.globalAlpha = 0.5; bg.strokeStyle = '#303030'; for (let i = 0; i < 160; i++) { bg.lineWidth = 1 + Math.random() * 1.5; bg.beginPath(); let x = Math.random() * 512, y = Math.random() * 512; bg.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 50; y += (Math.random() - 0.5) * 50; bg.lineTo(x, y); } bg.stroke(); }
+  const bump = new THREE.CanvasTexture(bc); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(220, 220); bump.anisotropy = 4;
+  const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, bumpMap: bump, bumpScale: 2.2, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }));
   scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x1b5f8f, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.93, envMapIntensity: 1.3 }));
