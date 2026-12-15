@@ -90,7 +90,7 @@ test('phone: tilt steering can be switched on in Settings and is used when the r
   } finally { await m.close(); }
 });
 
-test('static copy (GitHub Pages): Online buttons and invite links go to the official online site', async () => {
+test('static copy (GitHub Pages): Online buttons and invite links go to the official online site', { skip: !!process.env.LIVE_URL && 'running ON the official site' }, async () => {
   const OFFICIAL = 'https://sculta-racer.temp66081.workers.dev/';
   const s = await openGame(env, { track: 1, menu: true, query: 'static=1' });
   try {

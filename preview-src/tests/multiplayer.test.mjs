@@ -101,6 +101,11 @@ test('two players: create + join by code, host starts, both race, see each other
   await until(() => B.ev(() => /Results/.test(document.getElementById('msg').textContent)), 'results on Bob');
   const res = await B.ev(() => [...document.querySelectorAll('.rtable tr')].map(r => r.textContent));
   assert.match(res[0], /1st.*Alice/); assert.match(res[1], /2nd.*Bob/);
+  // (preview 24/28 features online) crowns by place, and no single-player Retry button on the online results
+  await A.tick(2); await B.tick(2);
+  assert.deepEqual(await A.ev(sr => [sr.WIN.on, sr.WIN.place, sr.WIN.crown && sr.WIN.crown.visible]), [true, 1, true], 'Alice (1st) wears the gold crown');
+  assert.deepEqual(await B.ev(sr => [sr.WIN.on, sr.WIN.place]), [true, 2], 'Bob (2nd) the silver one');
+  assert.equal(await B.ev(() => !!document.getElementById('retry')), false, 'no Retry online (the host picks the next race)');
   await until(async () => (await lobby(A)).phase === 'lobby', 'room back in the lobby');
 
   // Bob leaves: Alice sees one player, and Bob is back to a normal race vs the AI
