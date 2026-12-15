@@ -122,3 +122,4 @@ Findings / bugs:
 - 2026-12-15 07:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=3 rootSameAsLive=yes latestPreview=18). Owner silent.
 - 2026-12-15 08:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=3 rootSameAsLive=yes latestPreview=18). Owner silent.
 - 2026-12-15 09:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=2 rootSameAsLive=yes latestPreview=18). Owner silent.
+- 2026-12-15 10:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=8 rootSameAsLive=yes latestPreview=20). Owner silent.
