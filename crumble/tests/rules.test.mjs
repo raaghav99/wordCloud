@@ -26,11 +26,13 @@ test('a player moves one hex per tick along heading and heading changes apply at
 test('a tile crumbles after being stepped on; standing still is fatal', () => {
   const s = createGame({ players: 3 }); place(s, 0, -4, 0, 1); place(s, 1, -6, 3, 1); place(s, 2, 5, -5, 3);
   // p0 walks east and back never: it simply keeps walking; check trail tile (0,0) vanishes within CRACK ticks after it was lit
-  for (let i = 0; i < CRACK; i++) step(s, [i % 2 ? 5 : 1, i % 2 ? 5 : 1, i % 2 ? 0 : 3]);
-  assert.ok(!s.tiles.has('-4,0'), 'trail tile gone');
+  step(s, [1, 5, 3]);
+  assert.equal(s.tiles.get('-4,0').life, CRACK - 1, 'trail tile starts counting down');
+  for (let i = 1; i < CRACK; i++) { place(s, 0, 0, 0, 1); place(s, 1, -3, 3, 1); place(s, 2, 3, -3, 3); step(s, [1, 5, 3]); }
+  assert.ok(!s.tiles.has('-4,0'), 'trail tile gone after CRACK ticks');
   // standing still: bounce a player against a wall of two and watch the tile under him go
   const t = two(); place(t, 0, 0, 0, 0); place(t, 1, 2, 0, 3);   // head-on, same target (1,0) -> both bounce forever
-  let n = 0; while (!t.over && n++ < 20) step(t, [null, null]);
+  let n = 0; while (!t.over && n++ < 80) step(t, [null, null]);
   assert.ok(t.over, 'both bouncing players die when their tiles crumble');
 });
 

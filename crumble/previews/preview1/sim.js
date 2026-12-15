@@ -1,8 +1,8 @@
 // Crumble rules: pure, deterministic, no DOM/three. step(state, inputs) is the only thing that changes a match,
 // so over mp.js only {tick, player -> heading} needs to cross the network (lockstep), plus hash(state) to detect desyncs.
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]; // E NE NW W SW SE (axial q,r)
-export const CRACK = 14;        // a stepped-on tile vanishes this many ticks later
-export const SHRINK_START = 45, SHRINK_EVERY = 7, SHRINK_WARN = 3, MAX_TICKS = 260;
+export const CRACK = 36;        // a stepped-on tile vanishes this many ticks later
+export const SHRINK_START = 90, SHRINK_EVERY = 8, SHRINK_WARN = 3, MAX_TICKS = 260;
 export const key = (q, r) => q + ',' + r;
 export const dist = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
 

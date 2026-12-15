@@ -71,13 +71,13 @@ for (const n of [6, 7]) test(`bot match with ${n} total players finishes`, async
   assert.equal(await page.locator('#rtab tr').count(), n); assert.deepEqual(errs, []); await ctx.close();
 });
 
-test('regression: roster + HUD do not overlap the board centre on a phone', async () => {
+test('regression: roster is a compact top row on phones', async () => {
   const { page, ctx } = await open(PHONE, '?autostart=1&n=8&tick=450', true);
   await page.waitForFunction(() => window.__crumble.mode === 'play', null, { timeout: 8000 });
   await page.waitForTimeout(1500);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/phone-live.png` });
   const r = await page.locator('#roster').boundingBox();
-  assert.ok(r.x + r.width < PHONE.width * 0.3, 'roster stays in the left strip');
+  assert.ok(r.y + r.height < PHONE.height * 0.12, 'roster is a compact row above the board on phones');
   await ctx.close();
 });
 test('laptop live screenshot', async () => {
@@ -86,4 +86,28 @@ test('laptop live screenshot', async () => {
   await page.waitForTimeout(2500);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/laptop-live.png` });
   await ctx.close();
+});
+
+// Regression (round 1 bugs): (a) a declaration-order ReferenceError in resize() blanked the phone page; (b) fog was nearer than the camera in portrait so the board vanished.
+for (const [name, vp, mob] of [['phone', PHONE, true], ['laptop', LAPTOP, false], ['small phone', { width: 320, height: 568 }, true]]) {
+  test(`regression ${name}: board is actually drawn (player on screen, fog beyond the camera distance, canvas not blank), no page errors`, async () => {
+    const { page, ctx, errs } = await open(vp, '?autostart=1&n=8&tick=450', mob);
+    await page.waitForFunction(() => window.__crumble && window.__crumble.sim && window.__crumble.mode === 'play', null, { timeout: 8000 });
+    await page.waitForTimeout(600);
+    const pr = await page.evaluate(() => window.__crumble.projectMe());
+    assert.ok(pr.x > 0 && pr.x < vp.width && pr.y > 0 && pr.y < vp.height, `player on screen ${JSON.stringify(pr)}`);
+    assert.ok(pr.fogFar > pr.camDist * 1.2, 'fog far plane is beyond the camera distance');
+    const png = await page.screenshot({ clip: { x: vp.width * 0.25, y: vp.height * 0.4, width: vp.width * 0.5, height: vp.height * 0.2 } });
+    assert.ok(png.length > 4000, 'canvas region is not a flat colour (png ' + png.length + ' bytes)');
+    assert.deepEqual(errs, []); await ctx.close();
+  });
+}
+test('mute switch toggles and persists; sfx module never throws before unlock', async () => {
+  const { page, ctx, errs } = await open(PHONE, '?autostart=1&n=6', true);
+  await page.waitForSelector('#mute');
+  assert.equal(await page.evaluate(() => window.__crumble.muted()), false);
+  await page.tap('#mute'); assert.equal(await page.evaluate(() => window.__crumble.muted()), true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('crumble:mute')), '1');
+  await page.tap('#mute'); assert.equal(await page.evaluate(() => window.__crumble.muted()), false);
+  assert.deepEqual(errs, []); await ctx.close();
 });

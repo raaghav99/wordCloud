@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { createGame, step, key, DIRS, CRACK, SHRINK_START, SHRINK_EVERY } from './sim.js';
 import { botHeading } from './ai.js';
 import { mulberry32 } from './sim.js';
+import { sfx, unlock, isMuted, setMuted } from './sfx.js';
 
 const Q = new URLSearchParams(location.search);
-const TICK = +Q.get('tick') || (Q.get('fast') ? 12 : 450);       // ms per game tick
+const TICK = +Q.get('tick') || (Q.get('fast') ? 12 : 540);       // ms per game tick
 const AUTO = !!Q.get('auto');                // human also bot-controlled (tests)
 const COLORS = [0xff4d4d, 0x4da6ff, 0xffd23f, 0x5be37d, 0xc77dff, 0xff9a3c, 0x3ee6e6, 0xff7ac8];
 const NAMES = ['You', 'Rex', 'Mo', 'Zed', 'Pip', 'Kit', 'Bo', 'Ash'];
@@ -20,11 +21,21 @@ scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x203040, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(6, 14, 8); scene.add(sun);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
 const voidMesh = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshBasicMaterial({ color: 0x07121f })); voidMesh.rotation.x = -Math.PI / 2; voidMesh.position.y = -6; scene.add(voidMesh);
+let tileMeshes = new Map(), falling = [], pMeshes = [], aimMesh, sim = null, rnd = null;
+let camOff = new THREE.Vector3(0, 10, 6), portrait = false; const camT = new THREE.Vector3();
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-  const el = 58 * Math.PI / 180, span = 24, tv = Math.tan(cam.fov * Math.PI / 360);
+  portrait = cam.aspect < 0.8;                      // phones held upright: zoom in and follow the player
+  const el = 58 * Math.PI / 180, span = portrait ? 17 : 24, tv = Math.tan(cam.fov * Math.PI / 360);
   const d = Math.max((span / 2) / (tv * cam.aspect), 13 / (tv * Math.sin(el) * 1.7)) * 1.0;
-  cam.position.set(0, Math.sin(el) * d, Math.cos(el) * d); cam.lookAt(0, 0, 0.5); scene.fog.near = d * 1.6; scene.fog.far = d * 3.5; voidMesh.scale.setScalar(Math.max(1, d / 40));
+  camOff.set(0, Math.sin(el) * d, Math.cos(el) * d); placeCam(true);
+  scene.fog.near = d * 1.6; scene.fog.far = d * 3.5; voidMesh.scale.setScalar(Math.max(1, d / 40));
+}
+function placeCam(snap) {
+  let tx = 0, tz = 0.5;
+  if (portrait && sim && sim.players) { const me = sim.players[0], g = pMeshes[0]; if (g && !sim.over) { tx = Math.max(-5, Math.min(5, g.position.x)); tz = Math.max(-4, Math.min(5, g.position.z)); } }
+  if (snap) camT.set(tx, 0, tz); else { camT.x += (tx - camT.x) * 0.15; camT.z += (tz - camT.z) * 0.15; }
+  cam.position.set(camT.x + camOff.x, camOff.y, camT.z + camOff.z); cam.lookAt(camT.x, 0, camT.z);
 }
 addEventListener('resize', resize); resize();
 
@@ -33,7 +44,7 @@ addEventListener('resize', resize); resize();
 const hexGeo = new THREE.CylinderGeometry(0.97, 0.97, 0.6, 6);
 const tileCol = [new THREE.Color(0x3fb6a8), new THREE.Color(0x35a094)], sandCol = new THREE.Color(0xd9c27a), warnCol = new THREE.Color(0xffa13a), deadCol = new THREE.Color(0xe53935);
 const world = new THREE.Group(); scene.add(world);
-let tileMeshes = new Map(), falling = [], pMeshes = [], aimMesh, sim = null, rnd = null;
+
 let mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
 
 function build() {
@@ -69,6 +80,7 @@ function headingToward(px, pz, tx, tz) { // choose the hex direction closest to 
   return best;
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 $('c').addEventListener('pointerdown', e => {
   if (mode !== 'play' && mode !== 'count') return; const me = sim.players[0]; if (!me.alive) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
@@ -89,6 +101,9 @@ function doTick() {
   step(sim, inputs);
   sim.players.forEach((p, i) => { const g = pMeshes[i].userData; g.px = wx(before[i][0], before[i][1]); g.pz = wz(before[i][1]); g.x = wx(p.q, p.r); g.z = wz(p.r); });
   for (const ev of sim.events) if (ev.t === 'tile') { const m = tileMeshes.get(key(ev.q, ev.r)); if (m) { tileMeshes.delete(key(ev.q, ev.r)); falling.push({ m, v: 0 }); } }
+  let crum = false, shove = false, fell = false;
+  for (const ev of sim.events) { if (ev.t === 'tile') crum = true; else if (ev.t === 'push') shove = true; else if (ev.t === 'fall') fell = true; }
+  if (sim.players[0].alive) sfx.step(); if (crum) sfx.crumble(); if (shove) sfx.shove(); if (fell) sfx.fall();
   tPrev = tNext; tNext += TICK;
   updateHud();
   if (sim.over && !ended) { ended = true; setTimeout(showResult, Q.get('fast') ? 50 : 1400); mode = 'over-wait'; }
@@ -101,13 +116,15 @@ function updateHud() {
   const me = sim.players[0]; if (!me.alive && !sim.over) $('hint').textContent = 'You are out. Watching the rest...';
 }
 function showResult() {
-  mode = 'over';
+  mode = 'over'; sim.winner === 0 ? sfx.win() : sfx.lose();
   const rows = [...sim.players].sort((a, b) => a.place - b.place || a.id - b.id);
   $('rtab').innerHTML = rows.map(p => `<tr><td>${p.place}</td><td><i style="background:#${COLORS[p.id].toString(16).padStart(6, '0')}"></i>${NAMES[p.id]}</td></tr>`).join('');
   const me = sim.players[0]; $('rt').textContent = me.place === 1 ? (sim.winner === 0 ? 'YOU WIN!' : 'DRAW AT THE TOP') : `YOU: ${me.place}${['th', 'st', 'nd', 'rd'][me.place % 10 < 4 && (me.place < 11 || me.place > 13) ? me.place % 10 : 0]} PLACE`;
   $('res').style.display = 'flex'; ['top', 'hint'].forEach(id => $(id).style.display = 'none'); $('roster').style.display = 'none'; $('msg').style.display = 'none';
 }
 document.querySelectorAll('#np button').forEach(b => b.onclick = () => { nPlayers = +b.dataset.n; document.querySelectorAll('#np button').forEach(x => x.classList.toggle('sel', x === b)); });
+const mb = $('mute'); const paintMute = () => { mb.textContent = isMuted() ? '\u{1F507}' : '\u{1F50A}'; mb.setAttribute('aria-label', isMuted() ? 'Sound off' : 'Sound on'); };
+mb.onclick = e => { e.stopPropagation(); unlock(); setMuted(!isMuted()); paintMute(); }; paintMute();
 $('play').onclick = () => startMatch(nPlayers);
 $('again').onclick = () => startMatch(nPlayers);
 $('tomenu').onclick = () => { $('res').style.display = 'none'; $('menu').style.display = 'flex'; mode = 'menu'; };
@@ -118,11 +135,11 @@ function frame(now) {
   if (sim && (mode === 'count' || mode === 'play')) {
     if (mode === 'count') {
       const left = tNext - now;
-      if (!Q.get('fast')) { const n = Math.max(1, Math.ceil(left / 300)); $('msg').textContent = n > 3 ? 'READY' : String(n); $('msg').style.display = 'block'; }
-      if (left <= 0) { mode = 'play'; $('msg').textContent = 'GO!'; setTimeout(() => { if ($('msg').textContent === 'GO!') $('msg').style.display = 'none'; }, 600); tPrev = now; tNext = now + TICK; }
+      if (!Q.get('fast')) { const n = Math.max(1, Math.ceil(left / 300)); const txt = n > 3 ? 'READY' : String(n); if (txt !== $('msg').textContent && n <= 3) sfx.beep(false); $('msg').textContent = txt; $('msg').style.display = 'block'; }
+      if (left <= 0) { mode = 'play'; sfx.beep(true); $('msg').textContent = 'GO!'; setTimeout(() => { if ($('msg').textContent === 'GO!') $('msg').style.display = 'none'; }, 600); tPrev = now; tNext = now + TICK; }
     } else { let g = 0; while (now >= tNext && !sim.over && g++ < 8) doTick(); }
   }
-  if (sim) draw(now);
+  if (sim) { draw(now); placeCam(false); }
   renderer.render(scene, cam);
 }
 function draw(now) {
@@ -146,6 +163,6 @@ function draw(now) {
 }
 requestAnimationFrame(frame);
 
-window.__crumble = { get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), setHeading: d => { pending = d; }, errors: [] };
+window.__crumble = { projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
 addEventListener('error', e => window.__crumble.errors.push(String(e.message)));
 if (Q.get('autostart')) startMatch(+Q.get('n') || 8);

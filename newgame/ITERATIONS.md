@@ -54,3 +54,13 @@ Continue in preview1 (same direction). Next loop: human feel test (tick speed, r
 
 ### Multiplayer plan (not built)
 Lockstep over the mp.js relay: host assigns seats and a seed; every client sends {tick, heading} each tick (about 450 ms, so input delay of 1 tick is fine); clients step sim.js with the collected inputs; bots run on the host and their headings are broadcast as inputs; hash(state) exchanged every 10 ticks to detect desync. Join-late/reconnect: host sends the input log (a match is under 100 ticks, a few KB).
+
+## Iteration 2 (2026-12-15): same preview1, round 2 (autonomous)
+- Round length: trail life 36 ticks, shrink from tick 90 every 8, tick 540 ms. Bots: reachable-area lookahead 12 steps, avoid tiles a rival can also reach (a bounce means standing still = fall). Simulated 200 bot matches each: median length 58-60 ticks (about 31 s), max 91 (about 49 s), first elimination around tick 22-25 (about 12 s). Target 30-45 s met at the median; the tail is a bit long.
+- Phones (portrait): camera zooms in (17 units across instead of 24) and follows the player smoothly; roster is a compact row of colour dots under the counter instead of a column covering the board. Laptop view unchanged (whole board). Screenshots reviewed at 390x844 and 1280x720: board readable on both; on laptop the bottom hint bar slightly overlaps the lowest row of tiles (cosmetic).
+- Sound: WebAudio synth (sfx.js, no files, nothing to license): step, crumble, shove, fall, countdown beeps, win/lose jingle; mute button (top right, remembered in localStorage). Not heard by a human yet, volumes are guesses.
+- Regression tests added: board really drawn at 390x844, 1280x720 and 320x568 (player projected on screen, fog far plane beyond camera distance, canvas not a flat colour, no page errors) for the round 1 blank-screen bugs; mute toggle persists.
+- Own mistake caught again: the new follow-camera used `sim`/`pMeshes` before their `let` (same class of bug as round 1); found by running the browser tests, fixed by moving the declarations up.
+- Hub: Crumble card (badge "Preview") added to arcade-hub/hub.html and depth-arcade/index.html; build-pages.sh builds crumble/ into the Pages output. The Cloudflare worker has no /crumble route, so the card link only works in the Pages build; do not promote hub.html to the Worker without adding the route.
+- Tests: rules 16/16, browser 13/13 (0 skipped). Full suites not run.
+- Next: human feel test, sound listening, real multiplayer via mp.js lockstep (plan above), laptop hint bar position, "back" link inside depth-arcade/crumble/preview1 points one level up (to crumble/), not the hub.

@@ -1,5 +1,5 @@
 // Bots: only read the state and return a heading, so they can run on the host (or every client with a shared seed).
-import { DIRS, key, dist } from './sim.js';
+import { DIRS, key, dist, CRACK } from './sim.js';
 export function botHeading(s, id, rnd, mistake = 0.08) {
   const p = s.players[id]; if (!p.alive) return p.dir;
   const others = s.players.filter(o => o.alive && o.id !== id);
@@ -19,7 +19,7 @@ export function botHeading(s, id, rnd, mistake = 0.08) {
       if (d === p.dir) sc += 2;
       const o = others.find(o => o.q === q && o.r === r);
       if (o) { const beyond = s.tiles.get(key(q + DIRS[d][0], r + DIRS[d][1])); sc += beyond ? -3 : 25; }  // shove him off an edge
-      for (const o2 of others) if (dist(o2.q - q, o2.r - r) === 1) sc -= 2.5;   // do not stand next to rivals
+      for (const o2 of others) if (dist(o2.q - q, o2.r - r) === 1) sc -= (o && o.id === o2.id) ? 0 : 6;   // a rival could step there too (bounce = stand still = fall)   // do not stand next to rivals
     }
     sc += rnd() * 2;
     if (sc > bs) { bs = sc; best = d; }
@@ -27,12 +27,12 @@ export function botHeading(s, id, rnd, mistake = 0.08) {
   if (rnd() < mistake) best = Math.floor(rnd() * 6);
   return best;
 }
-const CR = 14;
+const CR = CRACK;
 
-// how many distinct tiles can still be walked onto within 8 steps from (q,r), respecting crumble timers
+// how many distinct tiles can still be walked onto within 12 steps from (q,r), respecting crumble timers
 function room(s, q, r) {
   let seen = new Set([key(q, r)]), front = [[q, r]], n = 0;
-  for (let k = 1; k <= 8; k++) {
+  for (let k = 1; k <= 12; k++) {
     const nx = [];
     for (const [a, b] of front) for (const d of DIRS) {
       const x = a + d[0], y = b + d[1], kk = key(x, y); if (seen.has(kk)) continue;
@@ -41,5 +41,5 @@ function room(s, q, r) {
     }
     front = nx; if (!front.length) break;
   }
-  return Math.min(n, 40);
+  return Math.min(n, 60);
 }
