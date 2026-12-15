@@ -55,3 +55,6 @@ Round-robin, so every game improves a little every cycle instead of one game rac
 - Every round: tests first (Playwright, node:test, fake clock), bump `?v=N` cache-buster, check bundle size (warn 24 MiB, stop 60 MiB), `upload_source_maps:false`.
 - Real-brand look-alikes and models with unknown licence are not for a public release; record licences in CREDITS.txt.
 - Owner writes Hindi/Hinglish through speech-to-text (often garbled): answer in simple Hindi.
+
+## Tests
+`NODE_PATH=$(npm root -g) node arcade-hub/tests/smoke.mjs` — loads each built game from depth-arcade/, starts it, fails on any console error; checks hub links. Run before every push. Add a test here for every fixed bug.
