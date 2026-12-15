@@ -24,3 +24,11 @@ See git log. Notes appended below as rounds proceed.
 - Round 1 screenshots (phone 390x844, laptop 1280x720): ring cut off on phone, HUD covering the far label on laptop, aim arrow floating at the centre (unclear). Fixed: elliptical ring per aspect, scene offset under the HUD, arrow now runs from the bomb to the seat it would hit (target also enlarged).
 - Tests: fuse/tests/rules.test.mjs (8 pass), fuse/tests/smoke.test.mjs (3 pass: phone, laptop, bot match to results).
 - Not done: sound, mp.js wiring, per-bug regression for the layout cut-off (no viewport-projection assertion yet), 3D models are primitives only.
+
+### Balance sim (fuse/tests/sim-fuse-r2.mjs, 300 matches, 8 seats)
+Human-proxy win share by skill 0.4/0.6/0.8/1.0: 9.8% / 11.5% / 13.5% / 14.4% (fair = 12.5%); matches ~58 s; ~1/3 finish within 1 strike. Current AI is already near the 1-in-8 target; sole wins are 0% because 5 rounds with 8 players always tie (consider 7 rounds or a tiebreak).
+
+### Next steps (round 2 not started, stopped by owner request)
+1. Sound (synth tick/throw/block/boom/win + mute), clearer "you" marker + seat numbers, squash/knockback/scorch animation, round-1 coach line.
+2. Fix known bugs: tapQueued is dropped on frames with no sim substep (high-refresh displays) and AI block plan id can go stale on repeat throws; add regression tests plus a label-on-screen projection test (390x844, 360x640, 1280x720); laptop button overlaps the ring.
+3. Add a tiebreak (e.g. sudden-death round) so there is a sole winner; then wire rules.js to mp.js.
