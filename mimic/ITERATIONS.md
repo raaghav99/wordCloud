@@ -20,3 +20,9 @@ Pick: **Mimic**. Reasons: one-sentence rules; the hidden information is position
 - Bug: on phones the stick zone (whole bottom-left) swallowed hunter taps -> stick only reacts on the stick circle; regression in tests/smoke.mjs ("bottom-left tap shoots").
 ### Round 2/3 ideas (not done)
 Online over mp.js (hunter authoritative step on room host), hunter "sweep" ability, sound, hider emotes, per-round score across rotating hunters.
+
+### Round 2 (done): hit radius 0.9, hunter SCAN (flags still figures, 9 s cooldown), AI hunter level 4 gives 33/27 hunter/hider over 60 seeds; synthesised sounds + mute (M); role-reveal card; YOU arrow; 3-round series with role rotation and roundPoints(); restart-mid-round stale result card fixed (gen counter) with regression in smoke.mjs.
+### Next steps
+1. Run the rules over mp.js (host-authoritative step, hunter = one seat, rest bots) and test with 6-8 real clients.
+2. Tune with real human play (hunter shot radius / scan cooldown / round time); add AI difficulty selector.
+3. Real-phone perf and sound check; haptics; per-seat score table for the online series.

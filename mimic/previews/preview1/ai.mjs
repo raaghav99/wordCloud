@@ -1,5 +1,5 @@
 // Mimic AI. Hunter AI sees only publicEntities() (no roles). Hider AI knows its own role and the hunter's position.
-import { C, publicEntities } from './rules.mjs';
+import { C, publicEntities, stillEids } from './rules.mjs';
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const newMem = id => ({ id, n: 0, sus: {}, last: {}, goal: null, pauseUntil: 0, wander: null, shotAt: -9 });
 const toward = (p, x, z, stop = 0.2) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return d < stop ? { mx: 0, mz: 0, d } : { mx: dx / d, mz: dz / d, d }; };
@@ -12,17 +12,18 @@ export function aiInput(s, id, mem, level = 1) {
 function hunterAI(s, p, mem, level) {
   const ents = publicEntities(s);
   // suspicion: how long an entity has stood still inside a live beacon ring, plus a small bonus for never pausing
-  let best = null;
+  let best = null; const flagged = new Set(stillEids(s));
   for (const e of ents) {
     const last = mem.last[e.eid]; mem.last[e.eid] = { x: e.x, z: e.z };
     const still = last && Math.hypot(e.x - last.x, e.z - last.z) < 0.004;
     const onB = s.beacons.some(b => !b.done && Math.hypot(b.x - e.x, b.z - e.z) < C.beaconR);
     const v = mem.sus[e.eid] || 0;
     mem.sus[e.eid] = still && onB ? v + C.dt : (still ? v * 0.99 : Math.max(0, v - C.dt * 2));
+    if (flagged.has(e.eid) && onB) mem.sus[e.eid] += C.dt * 2;   // a scan flags still figures: those on a beacon get extra attention
     if (!best || mem.sus[e.eid] > best.v) best = { e, v: mem.sus[e.eid] };
   }
   const left = C.time - s.t, thr = (3.0 + level * 0.3) - (left < 25 ? 1.2 : 0);
-  const out = { mx: 0, mz: 0, shoot: null };
+  const out = { mx: 0, mz: 0, shoot: null, scan: s.scan.cd <= 0 && s.t > 6 };
   if (best && best.v > thr && p.cd <= 0 && p.stun <= 0) {
     const jitter = (hash(mem.n, 1) - 0.5) * 0.3;
     out.shoot = { x: best.e.x + jitter, z: best.e.z + jitter };

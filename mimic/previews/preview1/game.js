@@ -1,6 +1,6 @@
 // Mimic renderer + input. All rules live in rules.mjs (pure step function); this file only draws and gathers input.
 import * as THREE from 'three';
-import { createState, step, C, doneCount, hiders } from './rules.mjs';
+import { createState, step, C, doneCount, hiders, stillEids, roundPoints } from './rules.mjs';
 import { aiInput, newMem } from './ai.mjs';
 
 const $ = id => document.getElementById(id);
@@ -63,25 +63,37 @@ let S = null, prevS = null, mem = [], humanId = 0, humanRole = 'hider', views = 
 const keys = {}, joy = { x: 0, z: 0 }, aimQueue = { shoot: null }, aim = { x: 0, z: 0, on: false };
 const crosshair = ring(0xff5544); crosshair.scale.setScalar(1.3); crosshair.visible = false; scene.add(crosshair);
 
-function start(role) {
-  humanRole = role; seedN = (seedN * 1103515245 + 12345) & 0x7fffffff;
+// ---- series: 3 rounds, roles rotate (chosen role, the other role, chosen role again); points per round for the human ----
+const SERIES = { order: [], round: 0, total: 0, log: [] };
+let gen = 0, revealing = false;
+function newSeries(role) { SERIES.order = [role, role === 'hunter' ? 'hider' : 'hunter', role]; SERIES.round = 0; SERIES.total = 0; SERIES.log = []; nextRound(); }
+function nextRound() { startRound(SERIES.order[SERIES.round]); }
+const COACH = { hunter: 'Hiders must STAND STILL on a beacon to charge it. Watch the rings, SCAN to flag still figures, then shoot.', hider: 'Walk onto a beacon and STAND STILL to charge it. Keep strolling like the crowd when the Hunter is near.' };
+function startRound(role) {
+  gen++; const g = gen; humanRole = role; seedN = (seedN * 1103515245 + 12345) & 0x7fffffff;
   const hunter = role === 'hunter' ? 0 : 3; humanId = role === 'hunter' ? 0 : 1;
   S = createState(seedN, { players: 8, hunter, npcs: 20 }); prevS = S; mem = S.players.map(p => newMem(p.id)); acc = 0; fx.forEach(f => scene.remove(f.m)); fx = [];
+  joy.x = joy.z = 0; stickId = null; aimQueue.shoot = null; knob.style.transform = '';
   views.forEach(v => scene.remove(v)); views = []; npcViews.forEach(v => scene.remove(v)); npcViews = [];
-  S.players.forEach(p => { const v = makeFigure(p.eid, p.hunter); v.userData.px = p.x; v.userData.pz = p.z; v.position.set(p.x, 0, p.z); scene.add(v); views.push(v); });
-  S.npcs.forEach(n => { const v = makeFigure(n.eid, false); v.userData.px = n.x; v.userData.pz = n.z; v.position.set(n.x, 0, n.z); scene.add(v); npcViews.push(v); });
-  // team / self markers
+  const fs = cam.aspect < 1 ? 1.35 : 1;
+  S.players.forEach(p => { const v = makeFigure(p.eid, p.hunter); v.scale.multiplyScalar(fs); v.userData.px = p.x; v.userData.pz = p.z; v.position.set(p.x, 0, p.z); scene.add(v); views.push(v); });
+  S.npcs.forEach(n => { const v = makeFigure(n.eid, false); v.scale.multiplyScalar(fs); v.userData.px = n.x; v.userData.pz = n.z; v.position.set(n.x, 0, n.z); scene.add(v); npcViews.push(v); });
+  // markers: self ring + bobbing "YOU" arrow; hiders also see their team in orange
   const me = views[humanId]; me.userData.mark = ring(0x44ffcc); me.userData.mark.scale.setScalar(1.35); me.add(me.userData.mark);
-  const fs = cam.aspect < 1 ? 1.35 : 1; views.forEach(v => v.scale.multiplyScalar(fs)); npcViews.forEach(v => v.scale.multiplyScalar(fs));
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 4), new THREE.MeshBasicMaterial({ color: 0x44ffcc })); arrow.rotation.x = Math.PI; arrow.position.y = 2.1; me.add(arrow); me.userData.arrow = arrow;
   if (role === 'hider') S.players.forEach(p => { if (!p.hunter && p.id !== humanId) { const m = ring(0xffa94d); m.scale.setScalar(0.8); views[p.id].add(m); views[p.id].userData.mark = m; } });
   buildBeacons(S);
   $('menu').style.display = 'none'; $('over').style.display = 'none';
-  $('hud').style.display = 'flex'; $('role').style.display = 'block'; $('cd').style.display = role === 'hunter' ? 'flex' : 'none';
-  $('role').innerHTML = role === 'hunter'
-    ? '<b style="color:#ff8a78">You are the HUNTER.</b> Tap / click a figure to shoot it. Hiders stand still on beacons: watch the progress rings. Shooting an innocent stuns you.'
-    : '<b style="color:#6dffd0">You are a HIDER</b> (cyan ring; orange = fellow hiders). Walk onto a beacon and <b style="color:#ffd23f">stand still</b> to charge it. Keep moving like the crowd when the Hunter looks your way.';
-  setTimeout(() => { if (S && S.t < 12) $('role').style.opacity = 0.0; }, 9000); $('role').style.opacity = 1;
-  toast(role === 'hunter' ? 'Find them!' : 'Blend in!', 1400); running = true; resize();
+  $('hud').style.display = 'flex'; $('role').style.display = 'block'; $('role').style.opacity = 1;
+  $('cd').style.display = role === 'hunter' ? 'flex' : 'none'; $('scanb').style.display = role === 'hunter' ? 'flex' : 'none';
+  $('role').innerHTML = role === 'hunter' ? '<b style="color:#ff8a78">HUNTER</b> · tap/click a figure to shoot · Space / SCAN flags figures standing still' : '<b style="color:#6dffd0">HIDER</b> · cyan arrow = you · orange rings = fellow hiders · stand still on a beacon to charge it';
+  // role reveal card, then play
+  revealing = true; running = false; resize();
+  $('rvRound').textContent = `Round ${SERIES.round + 1} of ${SERIES.order.length}`;
+  $('rvRole').textContent = role === 'hunter' ? 'You are the HUNTER' : 'You are a HIDER'; $('rvRole').style.color = role === 'hunter' ? '#ff7a68' : '#6dffd0';
+  $('rvCoach').textContent = COACH[role]; $('reveal').style.display = 'flex';
+  const go = () => { if (g !== gen || !revealing) return; revealing = false; $('reveal').style.display = 'none'; running = true; sfx.start(); toast(role === 'hunter' ? 'Find them!' : 'Blend in!', 1200); resize(); setTimeout(() => { if (g === gen) $('role').style.opacity = 0; }, 8000); };
+  $('reveal').onclick = go; setTimeout(go, 3200);
 }
 function toast(t, ms = 1600) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { e.style.display = 'none'; }, ms); }
 
@@ -89,43 +101,74 @@ function humanInput() {
   let mx = joy.x, mz = joy.z;
   if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1;
   if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1;
-  const o = { mx, mz, shoot: null };
+  const o = { mx, mz, shoot: null, scan: wantScan }; wantScan = false;
   if (aimQueue.shoot) { o.shoot = aimQueue.shoot; aimQueue.shoot = null; }
   return o;
 }
 function tick() {
-  const inputs = S.players.map(p => p.id === humanId ? humanInput() : aiInput(S, p.id, mem[p.id], 1));
+  const inputs = S.players.map(p => p.id === humanId ? humanInput() : aiInput(S, p.id, mem[p.id], 4));
   prevS = S; S = step(S, inputs);
   for (const e of S.events) onEvent(e);
   if (S.phase === 'over') finish();
 }
 function onEvent(e) {
-  if (e.t === 'hit') { const p = S.players[e.id]; flash(e.x, e.z, 0xff4040); const v = views[e.id]; v.userData.dead = 1; if (e.id === humanId) toast('You were shot!', 2200); else toast(humanRole === 'hunter' ? 'Hider down!' : 'A hider was shot', 1100); }
-  else if (e.t === 'innocent') { flash(e.x, e.z, 0xffcc33); const v = npcViews[S.npcs.findIndex(n => n.eid === e.eid)]; if (v) v.userData.dead = 1; toast(humanRole === 'hunter' ? 'Innocent! Stunned 3s' : 'Hunter hit an innocent!', 1400); }
-  else if (e.t === 'whiff') flash(e.x, e.z, 0x99aaff);
-  else if (e.t === 'beacon') { flash(e.x, e.z, 0x66ff99); toast(`Beacon ${e.n}/${C.beaconsToWin} charged`, 1400); }
+  if (e.t === 'scan') { toast(humanRole === 'hunter' ? 'SCAN: yellow = standing still' : 'Hunter scan! Keep moving', 1300); sfx.scan(); return; }
+  if (e.t === 'hit') { const p = S.players[e.id]; flash(e.x, e.z, 0xff4040); const v = views[e.id]; v.userData.dead = 1; sfx.hit(); if (e.id === humanId) toast('You were shot!', 2200); else toast(humanRole === 'hunter' ? 'Hider down!' : 'A hider was shot', 1100); }
+  else if (e.t === 'innocent') { flash(e.x, e.z, 0xffcc33); const v = npcViews[S.npcs.findIndex(n => n.eid === e.eid)]; sfx.stun(); if (v) v.userData.dead = 1; toast(humanRole === 'hunter' ? 'Innocent! Stunned 3s' : 'Hunter hit an innocent!', 1400); }
+  else if (e.t === 'whiff') { flash(e.x, e.z, 0x99aaff); sfx.whiff(); }
+  else if (e.t === 'beacon') { flash(e.x, e.z, 0x66ff99); sfx.beacon(); toast(`Beacon ${e.n}/${C.beaconsToWin} charged`, 1400); }
 }
 function flash(x, z, color) { const m = ring(color); m.position.set(x, 0.12, z); m.scale.setScalar(0.5); scene.add(m); fx.push({ m, t: 0, life: 0.6 }); }
 function finish() {
-  running = false; stick.style.display = 'none'; const win = S.winner, meHunter = humanRole === 'hunter', won = (win === 'hunter') === meHunter;
-  const left = hiders(S).filter(p => p.alive).length;
+  running = false; stick.style.display = 'none'; const g = gen, win = S.winner, meHunter = humanRole === 'hunter', won = (win === 'hunter') === meHunter;
+  const left = hiders(S).filter(p => p.alive).length, killed = hiders(S).length - left;
+  const pts = roundPoints(S, humanId);
+  SERIES.total += pts; SERIES.log.push({ role: humanRole, won, pts }); won ? sfx.win() : sfx.lose();
+  const last = SERIES.round >= SERIES.order.length - 1;
   $('otitle').textContent = won ? 'You win!' : 'You lose'; $('otitle').style.color = won ? '#7dff9b' : '#ff7a68';
-  $('osub').textContent = win === 'hiders' ? `The Hiders charged ${doneCount(S)} beacons with ${left} left standing.` : (left ? `Time ran out with ${left} hiders still hiding: Hunter wins.` : 'Every hider was found.');
-  $('again').textContent = 'Play again as ' + (meHunter ? 'Hunter' : 'Hider'); $('swap').textContent = 'Switch to ' + (meHunter ? 'Hider' : 'Hunter');
-  setTimeout(() => { $('over').style.display = 'flex'; }, 900);
+  $('osub').innerHTML = (win === 'hiders' ? `The Hiders charged ${doneCount(S)} beacons with ${left} left standing.` : (left ? `Time ran out with ${left} hiders still hiding: Hunter wins.` : 'Every hider was found.'))
+    + `<br><b>+${pts} points</b> as ${humanRole}. ` + (last ? `Series total: <b>${SERIES.total}</b>` : `Total so far: <b>${SERIES.total}</b>`)
+    + '<br><small>' + SERIES.log.map((r, i) => `R${i + 1} ${r.role} ${r.pts}`).join(' · ') + '</small>';
+  $('again').textContent = last ? 'New series' : `Next round: ${SERIES.order[SERIES.round + 1]}`; $('swap').style.display = last ? 'none' : 'none';
+  setTimeout(() => { if (g === gen) $('over').style.display = 'flex'; }, 900);
 }
-$('goHider').onclick = () => start('hider'); $('goHunter').onclick = () => start('hunter');
-$('again').onclick = () => start(humanRole); $('swap').onclick = () => start(humanRole === 'hunter' ? 'hider' : 'hunter');
+$('goHider').onclick = () => { sfx.init(); newSeries('hider'); }; $('goHunter').onclick = () => { sfx.init(); newSeries('hunter'); };
+$('again').onclick = () => { if (SERIES.round >= SERIES.order.length - 1) newSeries(SERIES.order[0]); else { SERIES.round++; nextRound(); } };
+$('mute').onclick = e => { e.stopPropagation(); sfx.muted = !sfx.muted; localStorage.setItem('mimic:mute', sfx.muted ? '1' : '0'); $('mute').textContent = sfx.muted ? '🔇' : '🔊'; };
+$('scanb').addEventListener('pointerdown', e => { e.stopPropagation(); wantScan = true; });
+$('menuBtn').onclick = () => { gen++; running = false; revealing = false; $('over').style.display = 'none'; $('reveal').style.display = 'none'; $('menu').style.display = 'flex'; $('hud').style.display = 'none'; $('role').style.display = 'none'; stick.style.display = 'none'; $('cd').style.display = 'none'; $('scanb').style.display = 'none'; };
+
+// --- synthesised sound (WebAudio, no assets) ---
+const sfx = {
+  ctx: null, muted: localStorage.getItem('mimic:mute') === '1',
+  init() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { } } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  tone(f, d, type = 'sine', vol = 0.15, slide = 0, delay = 0) {
+    if (this.muted || !this.ctx) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t0 + d);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  },
+  hit() { this.tone(180, 0.25, 'sawtooth', 0.22, -120); this.tone(900, 0.06, 'square', 0.1, -500); },
+  stun() { this.tone(300, 0.5, 'square', 0.14, -220); },
+  whiff() { this.tone(500, 0.07, 'triangle', 0.08, -250); },
+  beacon() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.16, 0, i * 0.09)); },
+  charge() { this.tone(660, 0.05, 'sine', 0.05); },
+  scan() { this.tone(300, 0.6, 'sine', 0.14, 900); },
+  start() { this.tone(440, 0.12, 'square', 0.1); this.tone(660, 0.18, 'square', 0.1, 0, 0.1); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.18, 0, i * 0.12)); },
+  lose() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.3, 'sawtooth', 0.12, 0, i * 0.15)); },
+};
+$('mute').textContent = sfx.muted ? '🔇' : '🔊';
+let wantScan = false, chargeT = 0;
 
 // --- input: keyboard, joystick, tap/click to shoot ---
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); }); addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); wantScan = true; } if (e.code === 'KeyM') $('mute').click(); }); addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = $('stick'), knob = $('knob'); let stickId = null;
 const touchLike = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 function groundPoint(cx, cy) { const r = canvas.getBoundingClientRect(); const v = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); const rc = new THREE.Raycaster(); rc.setFromCamera(v, cam); const t = -rc.ray.origin.y / rc.ray.direction.y; return t > 0 ? { x: rc.ray.origin.x + rc.ray.direction.x * t, z: rc.ray.origin.z + rc.ray.direction.z * t } : null; }
 function stickMove(cx, cy) { const r = stick.getBoundingClientRect(), dx = cx - (r.left + r.width / 2), dz = cy - (r.top + r.height / 2), m = Math.min(1, Math.hypot(dx, dz) / 45), a = Math.atan2(dz, dx); joy.x = Math.cos(a) * m * (m < 0.12 ? 0 : 1); joy.z = Math.sin(a) * m * (m < 0.12 ? 0 : 1); knob.style.transform = `translate(${Math.cos(a) * m * 40}px,${Math.sin(a) * m * 40}px)`; }
 function inStickZone(x, y) { if (!touchLike) return false; const r = stick.getBoundingClientRect(); return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) < r.width / 2 + 24; }   // only touches ON the stick steer; everything else can shoot
 canvas.addEventListener('pointerdown', e => {
-  if (!running) return;
+  sfx.init(); if (!running) return;
   if (inStickZone(e.clientX, e.clientY) && stickId == null) { stickId = e.pointerId; canvas.setPointerCapture(e.pointerId); stickMove(e.clientX, e.clientY); return; }
   if (humanRole === 'hunter') { const g = groundPoint(e.clientX, e.clientY); if (g) { aimQueue.shoot = g; window.__mimic && (window.__mimic.queued = (window.__mimic.queued || 0) + 1); } }
 });
@@ -157,6 +200,7 @@ function updateViews(alpha) {
   S.players.forEach((p, i) => upd(views[i], prevS.players[i], p)); S.npcs.forEach((n, i) => upd(npcViews[i], prevS.npcs[i], n));
   S.npcs.forEach((n, i) => { if (!n.alive) npcViews[i].userData.dead = 1; });
 }
+function scanMark(v, on) { const u = v.userData; if (on && !u.scanM) { u.scanM = ring(0xffe14a); u.scanM.scale.setScalar(1.15); v.add(u.scanM); } if (u.scanM) u.scanM.visible = on && !u.dead; }
 function frame(now) {
   requestAnimationFrame(frame); const dtr = Math.min(0.1, (now - lastT) / 1000 || 0); lastT = now;
   if (S) {
@@ -166,7 +210,11 @@ function frame(now) {
     $('bc').textContent = `${doneCount(S)}/${C.beaconsToWin}`; $('al').innerHTML = `Hiders <b>${hiders(S).filter(p => p.alive).length}</b>`;
     const h = S.players[S.hunter]; const cd = $('cd'); if (humanRole === 'hunter') { cd.textContent = h.stun > 0 ? 'STUN ' + h.stun.toFixed(1) : h.cd > 0 ? h.cd.toFixed(1) : 'SHOOT'; cd.style.opacity = (h.cd > 0 || h.stun > 0) ? 0.5 : 1; }
     crosshair.visible = humanRole === 'hunter' && !touchLike && aim.on && running; crosshair.position.set(aim.x, 0.1, aim.z);
-    S.pings.forEach(p => { /* pings drawn as expanding rings */ });
+    const flagged = new Set(humanRole === 'hunter' ? stillEids(S) : []);
+    S.players.forEach((p, i) => scanMark(views[i], flagged.has(p.eid))); S.npcs.forEach((n, i) => scanMark(npcViews[i], flagged.has(n.eid)));
+    const mv = views[humanId]; if (mv && mv.userData.arrow) { mv.userData.arrow.position.y = 2.1 + Math.sin(now / 180) * 0.12; mv.userData.arrow.visible = S.players[humanId].alive; }
+    if (running && humanRole === 'hider' && S.players[humanId].alive && S.players[humanId].still > 0.15 && S.beacons.some(b => !b.done && Math.hypot(b.x - S.players[humanId].x, b.z - S.players[humanId].z) < C.beaconR)) { chargeT += dtr; if (chargeT > 0.5) { chargeT = 0; sfx.charge(); } }
+    const sb = $('scanb'); if (humanRole === 'hunter') { sb.textContent = S.scan.cd > 0 ? 'SCAN ' + Math.ceil(S.scan.cd) : 'SCAN'; sb.style.opacity = S.scan.cd > 0 ? 0.5 : 1; }
     for (const p of S.pings) { let f = fx.find(q => q.ping === p.x + ':' + p.z); if (!f) { const m = ring(0xffa94d); m.position.set(p.x, 0.13, p.z); scene.add(m); f = { m, ping: p.x + ':' + p.z, t: 0, life: C.ping, loop: true }; fx.push(f); } }
     fx = fx.filter(f => { f.t += dtr; const k = f.t / f.life; if (k >= 1 || (f.loop && !S.pings.some(p => p.x + ':' + p.z === f.ping))) { scene.remove(f.m); return false; } f.m.scale.setScalar(f.loop ? 1.5 + ((f.t * 1.2) % 1) * 5 : 0.5 + k * 2.5); f.m.material.opacity = f.loop ? 0.8 * (1 - ((f.t * 1.2) % 1)) : 1 - k; return true; });
   }
@@ -174,4 +222,4 @@ function frame(now) {
 }
 resize(); requestAnimationFrame(frame);
 // test hooks (used by the Playwright smoke test)
-window.__mimic = { get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };
+window.__mimic = { get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };

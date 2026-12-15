@@ -1,8 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createState, step, C, publicEntities, doneCount } from '../previews/preview1/rules.mjs';
+import { createState, step, C, publicEntities, doneCount, stillEids, roundPoints } from '../previews/preview1/rules.mjs';
 import { aiInput, newMem } from '../previews/preview1/ai.mjs';
 
-function sim(seed, level = 1, humanless = true) {
+function sim(seed, level = 4, humanless = true) {
   let s = createState(seed, { players: 8, hunter: 0 }); const mem = s.players.map(p => newMem(p.id)); let n = 0;
   while (s.phase === 'play' && n++ < 4000) s = step(s, s.players.map(p => aiInput(s, p.id, mem[p.id], level)));
   return s;
@@ -45,8 +45,8 @@ test('players are clamped inside the arena', () => {
   let s = createState(1); for (let i = 0; i < 400; i++) s = step(s, [{ mx: 1, mz: 1 }]); assert.ok(s.players[0].x <= C.half && s.players[0].z <= C.half);
 });
 test('AI vs AI always finishes; both sides can win across seeds (balance sanity)', () => {
-  const w = { hunter: 0, hiders: 0 }; for (let sd = 1; sd <= 30; sd++) { const s = sim(sd); assert.equal(s.phase, 'over'); w[s.winner]++; }
-  console.log('AI-vs-AI balance over 30 seeds', w); assert.ok(w.hunter >= 4 && w.hiders >= 4, JSON.stringify(w));
+  const w = { hunter: 0, hiders: 0 }; for (let sd = 1; sd <= 60; sd++) { const s = sim(sd); assert.equal(s.phase, 'over'); w[s.winner]++; }
+  console.log('AI-vs-AI balance over 60 seeds', w); assert.ok(w.hunter >= 18 && w.hiders >= 18, JSON.stringify(w));
 });
 test('stunned hunter cannot shoot and cannot move; stun times out', () => {
   let s = createState(4); s.players[0].stun = 1; s.players[0].cd = 0; s.players[1].x = 2; s.players[1].z = 2;
@@ -57,4 +57,16 @@ test('AI hunter decisions use only public data (identical when roles of non-hunt
   const a = createState(9), mk = () => newMem(0);
   const b = JSON.parse(JSON.stringify(a)); // same positions; the hunter AI must not depend on which eids are players
   const ia = aiInput(a, 0, mk(), 1); assert.deepEqual(ia, aiInput(b, 0, mk(), 1));
+});
+test('scan: flags only still figures, has cooldown, hunter-only, 2.2s window', () => {
+  let s = createState(6); s.players[1].still = 2; s.npcs[0].still = 0; s.npcs[1].still = 1; s.scan.cd = 0;
+  assert.deepEqual(stillEids(s), []);
+  s = step(s, [{ scan: true }]); assert.equal(s.events[0].t, 'scan'); assert.ok(stillEids(s).includes(s.players[1].eid)); assert.ok(!stillEids(s).includes(s.npcs[0].eid));
+  const again = step(s, [{ scan: true }]); assert.equal(again.events.length, 0);                 // cooldown
+  const h = createState(6); h.scan.cd = 0; assert.equal(step(h, [, { scan: true }]).events.length, 0); // a hider cannot scan
+  let z = s; for (let i = 0; i < 70; i++) z = step(z, []); assert.deepEqual(stillEids(z), []);
+});
+test('roundPoints: hunter 1 per hider + 3, hider 2 survive + 3 team win', () => {
+  let s = createState(4); s.players[1].alive = false; s.players[2].alive = false; s.winner = 'hunter'; assert.equal(roundPoints(s, 0), 5); assert.equal(roundPoints(s, 3), 2);
+  s.winner = 'hiders'; assert.equal(roundPoints(s, 0), 2); assert.equal(roundPoints(s, 1), 3);
 });
