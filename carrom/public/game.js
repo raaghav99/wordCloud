@@ -93,7 +93,9 @@ const boardTex = canvasTex(S, S, (g) => {
     g.strokeStyle = ln; g.lineWidth = 4; g.beginPath(); g.moveTo(cx(a * 33), cy(b * 33)); g.lineTo(cx(a * 20), cy(b * 20)); g.stroke();
     g.beginPath(); g.arc(cx(a * 36), cy(b * 36), 8 * K, 0, 7); g.lineWidth = 2; g.stroke();
   }
-  for (const [px, py] of POCKETS) { g.fillStyle = '#120a05'; g.beginPath(); g.arc(cx(px), cy(py), P.POCKET_R * K, 0, 7); g.fill(); g.strokeStyle = '#b08a4a'; g.lineWidth = 6; g.stroke(); }
+  for (const [px, py] of POCKETS) { const R = P.POCKET_R * K, gr = g.createRadialGradient(cx(px), cy(py), R * 0.1, cx(px), cy(py), R); gr.addColorStop(0, '#000'); gr.addColorStop(0.7, '#1a0e07'); gr.addColorStop(1, '#3a2312'); g.fillStyle = gr; g.beginPath(); g.arc(cx(px), cy(py), R, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(cx(px), cy(py), R, 0, 7); g.clip(); g.strokeStyle = '#6b4a2a88'; g.lineWidth = 1.5; for (let k = -R; k < R; k += R / 4) { g.beginPath(); g.moveTo(cx(px) + k - R, cy(py) - R); g.lineTo(cx(px) + k + R, cy(py) + R); g.moveTo(cx(px) + k + R, cy(py) - R); g.lineTo(cx(px) + k - R, cy(py) + R); g.stroke(); } g.restore(); // net
+    g.strokeStyle = '#c99d55'; g.lineWidth = 7; g.beginPath(); g.arc(cx(px), cy(py), R, 0, 7); g.stroke(); }
 });
 const board = new THREE.Mesh(new THREE.BoxGeometry(80, 3, 80), [new THREE.MeshStandardMaterial({ color: 0x3c2414 }), new THREE.MeshStandardMaterial({ color: 0x3c2414 }), new THREE.MeshPhysicalMaterial({ map: boardTex, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }), new THREE.MeshStandardMaterial({ color: 0x2a190d }), new THREE.MeshStandardMaterial({ color: 0x3c2414 }), new THREE.MeshStandardMaterial({ color: 0x3c2414 })]);
 board.position.y = -1.5; board.receiveShadow = true; scene.add(board);
