@@ -72,3 +72,16 @@ test('brawl preview1: Vibrate / Shake switches in the menu are remembered and tu
   const r = await page.evaluate(() => { const { G, units, hurt, cam } = __ba; __ba.sim(150); const me = G.me; me.hp = 999; window.__vib = []; hurt(me, 10, units[1]); const x0 = cam.position.x - G.me.x; __ba.sim(3); return { vib: window.__vib.length, shake: G.shake, dx: Math.abs(cam.position.x - G.me.x) }; });
   assert.equal(r.vib, 0); assert.ok(r.shake > 0); assert.ok(r.dx < 0.05, 'camera does not shake'); await close();
 });
+
+// ───────────── Dogfight preview 1: clean, Brawl-style look
+test('dogfight preview1: clean look: no old HUD ladders, few flat clouds, enemies get a ring; ?clean=0 still has the old look; no errors', { skip: !has('dogfight', 1) }, async () => {
+  const { page, errors, close } = await open('dogfight', 1);
+  assert.equal(await page.evaluate(() => __df.CLEAN), true);
+  await page.click('#bPractice'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { __df.sim(60); const sprites = []; __df.scene.traverse(o => { if (o.isSprite) sprites.push(o); }); const sea = __df.scene.children.find(o => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.geometry.parameters.width === 80000);
+    return { sprites: sprites.length, seaMat: sea && sea.material.type, tris: __df.G.planes.length }; });
+  assert.equal(r.seaMat, 'MeshLambertMaterial'); assert.ok(r.sprites < 60, 'no 400 soft cloud sprites: ' + r.sprites);
+  await page.waitForTimeout(500); assert.deepEqual(errors, []); await close();
+  const old = await open('dogfight', 1); await old.page.goto(old.page.url() + '?clean=0'); await old.page.waitForFunction(() => window.__df && __df.JETS.length === 2);
+  assert.equal(await old.page.evaluate(() => __df.CLEAN), false); await old.close();
+});

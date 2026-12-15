@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dogfight · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/math/SimplexNoise.js": "./vendor/math/SimplexNoise.js", "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js" } }</script>
+<style>
+:root{color-scheme:dark;--c:#dff6ff;--cy:#7fe0ff;--pan:#0b1a26b8;--bd:#cfefff66;--red:#ff4a3d;--s:1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#7aa6cf;font-family:"Rajdhani","Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;color:var(--c);touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 1px 3px #0009}
+#hc{position:absolute;inset:0;width:100%;height:100%}
+.pan{background:var(--pan);border:1px solid var(--bd);border-radius:10px;backdrop-filter:blur(3px)}
+/* top-left: radar + hull + log */
+#tl{position:absolute;left:max(10px,env(safe-area-inset-left));top:8px;display:flex;gap:8px;align-items:flex-start}
+#rad{width:calc(132px*var(--s));height:calc(132px*var(--s));position:relative}
+#rad canvas{width:100%;height:100%}
+#radl{font-size:calc(11px*var(--s));letter-spacing:.06em;text-align:center;opacity:.85;margin-top:2px;font-weight:700}
+#hull{padding:6px 10px;min-width:calc(190px*var(--s));font-size:calc(13px*var(--s));font-weight:700;letter-spacing:.04em}
+#hull .hr{display:flex;align-items:center;gap:8px}
+#hull svg{width:28px;height:20px;fill:var(--c)}
+#hbar{height:6px;border-radius:3px;background:#ffffff22;margin-top:4px;overflow:hidden}#hbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#9fe8ff,#fff);transition:width .2s}
+#hbar.low i{background:linear-gradient(90deg,#ff3d3d,#ffb0a0)}
+#log{margin-top:6px;font-size:calc(12px*var(--s));line-height:1.35;font-weight:700;letter-spacing:.03em}
+#log div{animation:logIn .25s ease-out;transition:opacity .6s}
+#log div.y{color:#ffe36a}#log div.r{color:#ff8a7a}
+@keyframes logIn{from{transform:translateX(-14px);opacity:0}}
+/* top center */
+#tc{position:absolute;left:50%;top:8px;transform:translateX(-50%);text-align:center}
+#bar{display:flex;align-items:stretch;font-weight:800;letter-spacing:.04em;font-size:calc(17px*var(--s));border-radius:9px;overflow:hidden}
+#bar>div{padding:5px 14px;display:flex;align-items:center}#bar #tm{background:#ffffff26;font-size:1.2em;padding:3px 16px}
+#combo{font-size:calc(13px*var(--s));font-weight:800;color:#ffe36a;margin-top:3px;height:1.2em;transition:transform .2s}#combo.pop{transform:scale(1.35)}
+#room{font-size:12px;opacity:.85;margin-top:2px}
+/* buttons */
+.bt{position:absolute;pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--c);
+ background:radial-gradient(circle at 50% 35%,#2b4456d9,#0c1a25e6);border:2px solid #d8f3ffaa;box-shadow:0 0 0 1px #0006,0 0 14px #7fe0ff33 inset;
+ transition:transform .08s,box-shadow .15s,border-color .15s;font-weight:800;letter-spacing:.05em}
+.bt svg{fill:none;stroke:var(--c);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bt.on{transform:scale(.9);border-color:#fff;box-shadow:0 0 0 1px #0006,0 0 22px #7fe0ffcc,0 0 18px #7fe0ff99 inset}
+.bt.cd{opacity:.55}
+.bt .lab{position:absolute;font-size:calc(11px*var(--s));white-space:nowrap;top:100%;margin-top:3px;text-shadow:0 1px 3px #000}
+.bt .key{position:absolute;right:-4px;top:-6px;font-size:10px;background:#0b1a26;border:1px solid #cfefff88;border-radius:5px;padding:0 4px;display:none}
+body.kb .bt .key{display:block}
+.bt .ring{position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--cy) calc(var(--p,1)*1turn),#ffffff1c 0);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%);pointer-events:none}
+.bt .sweep{position:absolute;inset:0;border-radius:inherit;background:conic-gradient(#000a calc(var(--cd,0)*1turn),transparent 0);pointer-events:none}
+.bt .rip{position:absolute;inset:-2px;border-radius:inherit;border:2px solid #bff0ff;animation:rip .45s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1.45);opacity:0}}
+.chip{position:absolute;font-weight:800;font-size:calc(13px*var(--s));padding:3px 8px;border-radius:7px;background:var(--pan);border:1px solid var(--bd);pointer-events:none}
+.sq{border-radius:14px;width:calc(66px*var(--s));height:calc(66px*var(--s))}
+.sq b{font-size:calc(10px*var(--s));margin-top:2px;white-space:nowrap}
+.rd{border-radius:50%}
+#bcam,#btgt,#bpause{top:8px;width:calc(52px*var(--s));height:calc(52px*var(--s));border-radius:13px}
+#bpause{right:max(10px,env(safe-area-inset-right))}#btgt{right:calc(max(10px,env(safe-area-inset-right)) + 62px*var(--s))}#bcam{right:calc(max(10px,env(safe-area-inset-right)) + 124px*var(--s))}
+#bcam .lab,#btgt .lab,#bpause .lab{font-size:calc(9px*var(--s))}
+#bflare{left:calc(max(14px,env(safe-area-inset-left)) + 8px);top:36%}
+#cflare{left:calc(max(14px,env(safe-area-inset-left)) + 84px*var(--s));top:calc(36% + 22px*var(--s))}
+#bevade{left:calc(max(14px,env(safe-area-inset-left)) + 8px);top:calc(36% + 96px*var(--s))}
+#levade{left:calc(max(14px,env(safe-area-inset-left)) + 84px*var(--s));top:calc(36% + 122px*var(--s));background:none;border:0;font-size:calc(11px*var(--s))}
+#bboost{right:calc(max(14px,env(safe-area-inset-right)) + 22px);top:34%;width:calc(78px*var(--s));height:calc(78px*var(--s))}
+#cboost{right:calc(max(14px,env(safe-area-inset-right)) + 112px*var(--s));top:calc(34% + 26px*var(--s))}
+#bbrake{right:calc(max(14px,env(safe-area-inset-right)) + 28px);top:calc(34% + 104px*var(--s));width:calc(68px*var(--s));height:calc(68px*var(--s))}
+#bfire{right:calc(max(14px,env(safe-area-inset-right)) + 12px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 14px);width:calc(116px*var(--s));height:calc(116px*var(--s))}
+#bfire svg{width:56%;height:56%}#bfire.on svg{animation:spin .18s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#bmiss{right:calc(max(14px,env(safe-area-inset-right)) + 140px*var(--s));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 22px);width:calc(76px*var(--s));height:calc(76px*var(--s))}
+#cmiss{right:calc(max(14px,env(safe-area-inset-right)) + 222px*var(--s));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 50px*var(--s))}
+#bmiss.ready{border-color:#ff7a6a;box-shadow:0 0 18px #ff4a3d99}
+/* joystick */
+#stick{position:absolute;left:calc(max(16px,env(safe-area-inset-left)) + 10px);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 18px);width:calc(150px*var(--s));height:calc(150px*var(--s));border-radius:50%;pointer-events:auto;
+ background:radial-gradient(circle,#ffffff10 0 40%,#0b1a2666 41%);border:2px solid #d8f3ff99;box-shadow:0 0 18px #7fe0ff22 inset;transition:box-shadow .2s}
+#stick::before{content:'';position:absolute;inset:14%;border-radius:50%;border:1px dashed #d8f3ff44}
+#stick.on{box-shadow:0 0 26px #7fe0ff66 inset,0 0 16px #7fe0ff44}
+#knob{position:absolute;left:50%;top:50%;width:42%;height:42%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 40% 35%,#f2fbff,#8fb3c8 60%,#4f6f84);border:2px solid #fff;box-shadow:0 4px 12px #0008;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
+#stick.on #knob{transition:none}
+#stick .lab{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:4px;font-size:calc(11px*var(--s));font-weight:800;letter-spacing:.05em;text-align:center;line-height:1.1;white-space:nowrap}
+#msg{position:absolute;left:50%;top:24%;transform:translateX(-50%);font-size:calc(26px*var(--s));font-weight:800;letter-spacing:.05em;text-align:center;display:none;white-space:nowrap}
+#warn{position:absolute;left:50%;top:31%;transform:translateX(-50%);font-size:calc(20px*var(--s));font-weight:900;color:#ff5040;display:none;animation:bl .25s steps(2) infinite;letter-spacing:.08em}
+@keyframes bl{50%{opacity:.35}}
+#vig{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,#ff1a1a88);transition:opacity .15s}
+/* overlays */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:#04101acc;z-index:20;overflow:auto}
+.card{max-width:640px;width:100%;padding:18px 20px;border-radius:16px;background:#0b1a26f2;border:1px solid var(--bd);text-align:center;max-height:100%;overflow:auto}
+.card h2{margin:0 0 8px;letter-spacing:.08em}
+.btn{font:inherit;font-weight:800;letter-spacing:.06em;color:#08141c;background:linear-gradient(#ffffff,#9fdcf2);border:0;border-radius:12px;padding:11px 22px;cursor:pointer;margin:5px;pointer-events:auto;font-size:1rem;transition:transform .08s}
+.btn:active{transform:scale(.94)}.btn.ghost{background:#ffffff14;color:var(--c);border:1px solid var(--bd)}
+/* menu */
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:14px max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left));z-index:10;
+ background:linear-gradient(90deg,#04101ad9,#04101a55 45%,transparent 70%)}
+#menu h1{margin:0;font-size:clamp(2rem,6vw,3.6rem);letter-spacing:.1em;line-height:1;font-weight:900}
+#menu h1 span{color:var(--cy)}
+#menu .sub{opacity:.8;letter-spacing:.12em;font-weight:700;font-size:.85rem}
+#mleft{display:flex;flex-direction:column;gap:9px;max-width:400px}
+#jets{display:flex;gap:8px}
+.jc{flex:1;padding:8px;border-radius:12px;background:#ffffff10;border:2px solid #ffffff22;cursor:pointer;text-align:left;font-weight:800;letter-spacing:.04em;pointer-events:auto}
+.jc small{display:block;font-weight:600;opacity:.7;letter-spacing:0;font-size:.75rem}
+.jc.sel{border-color:var(--cy);background:#7fe0ff22;box-shadow:0 0 14px #7fe0ff44}
+.fld{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fld input,.fld select{font:inherit;font-weight:700;color:var(--c);background:#0b1a26cc;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;pointer-events:auto}
+.fld input{user-select:text;-webkit-user-select:text;width:150px}
+#err{font-size:.85rem;opacity:.85;min-height:1em}
+#ctl{font-size:.8rem;opacity:.75}
+#back{position:fixed;right:max(12px,env(safe-area-inset-right));top:12px;z-index:11;padding:6px 12px;font-size:.85rem;font-weight:700;color:#fff;text-decoration:none;background:#0b1a26cc;border:1px solid var(--bd);border-radius:10px}
+#hsteps{text-align:left;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:10px 0;font-size:.95rem}
+#hsteps i{font-style:normal;font-weight:900;color:var(--cy);white-space:nowrap}
+#endst{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;text-align:left;margin:12px auto;max-width:320px;font-size:1.05rem}
+#endst b{text-align:right}
+@media (max-height:500px){:root{--s:.78}#bflare{top:31%}#cflare{top:calc(31% + 22px*var(--s))}#bevade{top:calc(31% + 86px*var(--s))}#levade{top:calc(31% + 112px*var(--s))}#bboost{top:28%}#cboost{top:calc(28% + 26px*var(--s))}#bbrake{top:calc(28% + 100px*var(--s))}#stick{width:calc(140px*var(--s));height:calc(140px*var(--s))}#menu h1{font-size:2rem}#mleft{gap:6px}.btn{padding:8px 16px}#ctl{display:none}}
+@media (max-height:380px){:root{--s:.68}}
+@media (max-aspect-ratio:1/1){:root{--s:.72}#bflare{top:46%}#bevade{top:calc(46% + 96px*var(--s))}#cflare{top:calc(46% + 22px*var(--s))}#levade{top:calc(46% + 122px*var(--s))}#bboost{top:44%}#cboost{top:calc(44% + 26px*var(--s))}#bbrake{top:calc(44% + 104px*var(--s))}#tc{top:calc(60px*var(--s) + 14px)}#hull{min-width:0}#log{display:none}}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="hud"><canvas id="hc"></canvas><div id="vig"></div>
+ <div id="tl"><div><div id="rad"><canvas id="radc" width="264" height="264"></canvas></div><div id="radl">RADAR 3.2 KM</div></div>
+  <div><div id="hull" class="pan"><div class="hr"><svg viewBox="0 0 28 20"><path d="M14 0l2 6 10 5v2l-10-2-1 5 3 2v1l-4-1-4 1v-1l3-2-1-5-10 2v-2l10-5z"/></svg><span id="hullt">HULL: 100%</span></div><div id="hbar"><i></i></div></div><div id="log"></div></div></div>
+ <div id="tc"><div id="bar" class="pan"><div id="sc">SCORE: 0</div><div id="tm">05:00</div><div id="kl">KILLS: 0 / 12</div></div><div id="combo"></div><div id="room"></div></div>
+ <div class="bt" id="bcam"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M4 15c0-5 4-9 8-9s8 4 8 9"/><path d="M7 15h10l-2 4H9z"/><circle cx="12" cy="11" r="2"/></svg><span class="lab" style="position:static;margin:0">CAM</span><span class="key">C</span></div>
+ <div class="bt" id="btgt"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.5"/></svg><span class="lab" style="position:static;margin:0">TGT SWITCH</span><span class="key">T</span></div>
+ <div class="bt" id="bpause"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 6v12M15 6v12" stroke-width="3.2"/></svg><span class="lab" style="position:static;margin:0">PAUSE</span><span class="key">P</span></div>
+ <div class="bt sq" id="bflare"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 28V18M16 18L8 7M16 18L24 7M16 18L4 14M16 18l12-4M16 18V5"/><circle cx="8" cy="6" r="2" fill="#dff6ff"/><circle cx="24" cy="6" r="2" fill="#dff6ff"/><circle cx="16" cy="4" r="2" fill="#dff6ff"/><circle cx="3.5" cy="13" r="2" fill="#dff6ff"/><circle cx="28.5" cy="13" r="2" fill="#dff6ff"/></svg><b>FLARES [<span id="nflare">3</span>]</b><div class="sweep"></div><span class="key">R</span></div>
+ <div class="chip" id="cflare">3/5</div>
+ <div class="bt sq" id="bevade"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M6 26C6 12 26 22 26 8"/><path d="M20 8h6v6"/></svg><b>EVADE</b><div class="sweep"></div><span class="key">V</span></div>
+ <div class="chip" id="levade">BARREL ROLL</div>
+ <div class="bt rd" id="bboost"><div class="ring"></div><svg viewBox="0 0 32 32" width="34" height="34"><path d="M16 3c3 6 8 9 8 16a8 8 0 0 1-16 0c0-4 2-6 3-8 1 3 2 4 3 4 0-5-1-8 2-12z"/><path d="M16 22c1-2 3-3 3-5"/></svg><span class="lab" style="position:static;margin:0">BOOST</span><span class="key">SHIFT</span></div>
+ <div class="chip" id="cboost">100%</div>
+ <div class="bt rd" id="bbrake"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M4 20h18l6-4"/><path d="M10 20l8-10 4 2-4 8"/><path d="M6 25h20"/></svg><span class="lab" style="position:static;margin:0">BRAKE</span><span class="key">B</span></div>
+ <div class="bt rd" id="bmiss"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M22 4l6 6-14 14-6-6z"/><path d="M8 18l-4 1 2 3-2 6 6-2 3 2 1-4"/><path d="M22 4l3-1 4 4-1 3"/></svg><span class="lab" style="position:static;margin:0">MISSILE</span><div class="sweep"></div><span class="key">F</span></div>
+ <div class="chip" id="cmiss">4/4</div>
+ <div class="bt rd" id="bfire"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"/><circle cx="20" cy="9.5" r="3"/><circle cx="29" cy="15" r="3"/><circle cx="29" cy="25" r="3"/><circle cx="20" cy="30.5" r="3"/><circle cx="11" cy="25" r="3"/><circle cx="11" cy="15" r="3"/><circle cx="20" cy="20" r="2.5"/></svg><span style="font-size:calc(15px*var(--s))">FIRE</span><span class="lab">20MM</span><span class="key">SPACE</span></div>
+ <div id="stick"><div id="knob"></div><div class="lab">STEER<br>(PITCH/ROLL)</div></div>
+ <div id="msg"></div><div id="warn">⚠ MISSILE LOCK — FLARES!</div>
+</div>
+<div id="menu">
+ <div id="mleft">
+  <div><h1>DOG<span>FIGHT</span></h1><div class="sub">AIR COMBAT · DEPTH ARCADE</div></div>
+  <div id="jets"><div class="jc sel" data-j="0">HORNET<small>Twin-tail fighter · balanced</small></div><div class="jc" data-j="1">SPECTRE<small>Stealth jet · harder to lock</small></div></div>
+  <div class="fld"><input id="name" maxlength="14" placeholder="Pilot name">
+   <select id="skill"><option value="0.45">Rookie</option><option value="0.7" selected>Veteran</option><option value="1">Ace</option></select>
+   <select id="nbots"><option value="2">2 enemies</option><option value="3" selected>3 enemies</option><option value="5">5 enemies</option><option value="7">7 enemies</option></select></div>
+  <div><button class="btn" id="bPractice">▶ PLAY vs AI</button><button class="btn ghost" id="bHow">HOW TO PLAY</button></div>
+  <div class="fld"><button class="btn ghost" id="bCreate" style="margin:0">Online room</button><input id="code" maxlength="8" placeholder="Room code" style="width:110px"><button class="btn ghost" id="bJoin" style="margin:0">Join</button></div>
+  <div id="err"></div><div id="ctl"></div>
+  <select id="sky" hidden><option value="day" selected>Day</option></select>
+ </div>
+ <div></div>
+</div>
+<a href="/" id="back">← Depth Arcade</a>
+<div class="ov" id="how"><div class="card"><h2>HOW TO FLY</h2>
+ <div id="hsteps"></div>
+ <button class="btn" id="howok">GOT IT — FLY!</button></div></div>
+<div class="ov" id="pause"><div class="card"><h2>PAUSED</h2><button class="btn" id="resume">RESUME</button><button class="btn ghost" id="phow">HOW TO PLAY</button><button class="btn ghost" id="quit">QUIT TO MENU</button></div></div>
+<div class="ov" id="end"><div class="card"><h2 id="endt">MISSION COMPLETE</h2><div id="endst"></div><button class="btn" id="again">FLY AGAIN</button><button class="btn ghost" id="tomenu">MENU</button></div></div>
+<script type="module" src="game.js?v=15p1"></script>
+</body></html>
