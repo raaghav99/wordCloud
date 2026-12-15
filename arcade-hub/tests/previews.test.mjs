@@ -93,7 +93,7 @@ test('dogfight preview1: an incoming missile names the shooter and says if it is
     const f = new __df.THREE.Vector3(0, 0, -1).applyQuaternion(me.q);
     __df.addMissile(foe.id, me.pos.clone().addScaledVector(f, 1500).toArray(), f.clone().negate().toArray(), 300, me.id); __df.drawHud(); out.front = document.getElementById('warn').textContent;
     __df.missiles.splice(0); __df.addMissile(foe.id, me.pos.clone().addScaledVector(f, -1500).toArray(), f.toArray(), 300, me.id); __df.drawHud(); out.back = document.getElementById('warn').textContent; out.shown = getComputedStyle(document.getElementById('warn')).display; out.name = foe.name.toUpperCase(); return out; });
-  assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND YOU'), r.back); assert.equal(r.shown, 'block');
+  assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND'), r.back); assert.equal(r.shown, 'block');
   assert.deepEqual(errors, []); await close();
 });
 

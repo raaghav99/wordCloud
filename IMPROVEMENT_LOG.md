@@ -23,3 +23,6 @@ Full plan now lives in PLAN.md (Dodge Fight focus + Brawl, Carrom, new games, mu
 - Tests: scoped dogfight tests only (see result in commit); new test for the hit wedge. Screenshots phone 740x360 and laptop 1280x720: no page errors.
 - Iteration counter since last full regression: 2.
 - Next: first-run action hint ("chase the red ring, fire when it's yellow"), touch control simplification, multiplayer name colours.
+
+## Priority update (owner, 2026-12-16 IST)
+All games are equal priority, not just Dodge Fight. Each loop tick: one Dodge Fight iteration AND check/advance the Brawl, Carrom and new-game agents so none falls behind. Iteration 2 test fix: the missile test asserted the old banner text; updated to the shortened text.

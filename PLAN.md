@@ -12,13 +12,13 @@ Goal: a polished arcade that is enjoyable on phones AND laptops, improved one ga
 Preview rules: keep iterating in the same preview for the same idea; a new preview number only for a genuinely different direction. Test policy: see IMPROVEMENT_LOG.md (scoped tests per iteration, full regression every 10).
 
 ## Workstreams
-- Dodge Fight (FOCUS, in progress): simplify visuals, Brawl-like clarity; player/enemy/projectile/safe space readable at a glance; responsive dodge; show what caused a hit; clear on small phones. Priority: clarity > controls > bugs > polish. Key question: can a new player see the hazards and enjoy dodging without confusion?
+- Dodge Fight (in progress): simplify visuals, Brawl-like clarity; player/enemy/projectile/safe space readable at a glance; responsive dodge; show what caused a hit; clear on small phones. Priority: clarity > controls > bugs > polish. Key question: can a new player see the hazards and enjoy dodging without confusion?
 - Brawl: already good; add targeted improvements (modes, mechanics, QoL, balance, replayability) without damaging what works.
 - Carrom Board: protect the strong UI and polish it; investigate 5- and 8-player formats (turn rotation, scoring, board/rule changes) and separate "mathematically possible" from "implementable" from "fun"; no implementation before rules and UX are worked out; bugs + regression tests.
 - New games: small, fun, phone+laptop, simple prototype first. Directions chosen by the owner: fast arcade action, casual strategy, and one fully original design; target 6-8 player multiplayer (owner already has Ludo and Tambola). Prototype single-player vs AI first, built so it can grow into 6-8 player online (reuse mp.js relay).
 
 ## Multi-agent setup (owner's choice)
-One agent/session per workstream (Dodge Fight, Brawl, Carrom, New games), each on its own branch and own iteration record, with an orchestrator that keeps the plan, rotates priorities and gathers results. Dodge Fight keeps priority. Nothing is promoted to production by any agent.
+One agent/session per workstream (Dodge Fight, Brawl, Carrom, New games), each on its own branch and own iteration record, with an orchestrator that keeps the plan, rotates priorities and gathers results. All four workstreams have EQUAL priority (owner's instruction); give each the same attention and iteration cadence. Nothing is promoted to production by any agent.
 
 ## Iteration record template (copy per iteration into the game's log)
 Game / preview / date / experiment; 1 research (problem, ideas, online research, benefit); 2 decision (selected, deferred, acceptance criteria, mobile checks, laptop checks, test plan); 3 implementation (changes, tests, limitations); 4 preview + automated tests (URL, status, tests run, results, failures/skips); 5 QA (AI review, manual playtest, bugs, fixes, regression tests, risks); Decision (promote after review / continue / separate preview / abandon); Next loop (learned, research next).
