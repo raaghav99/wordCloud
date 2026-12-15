@@ -11,6 +11,7 @@ const AUTO = !!Q.get('auto');                // human also bot-controlled (tests
 const COLORS = [0xff4d4d, 0x4da6ff, 0xffd23f, 0x5be37d, 0xc77dff, 0xff9a3c, 0x3ee6e6, 0xff7ac8];
 const NAMES = ['You', 'Rex', 'Mo', 'Zed', 'Pip', 'Kit', 'Bo', 'Ash'];
 const $ = id => document.getElementById(id);
+$('back').href = location.pathname.includes('/preview') ? '../../' : '../';   // hub: depth-arcade/crumble/previewN/ -> ../../ ; Pages build crumble/ -> ../
 const S3 = Math.sqrt(3);
 const wx = (q, r) => S3 * (q + r / 2), wz = r => 1.5 * r;
 
@@ -21,7 +22,7 @@ scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x203040, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(6, 14, 8); scene.add(sun);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
 const voidMesh = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshBasicMaterial({ color: 0x07121f })); voidMesh.rotation.x = -Math.PI / 2; voidMesh.position.y = -6; scene.add(voidMesh);
-let tileMeshes = new Map(), falling = [], pMeshes = [], aimMesh, sim = null, rnd = null;
+let tileMeshes = new Map(), falling = [], pMeshes = [], aimMesh, nextMesh, sim = null, rnd = null;
 let camOff = new THREE.Vector3(0, 10, 6), portrait = false; const camT = new THREE.Vector3();
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -45,7 +46,7 @@ const hexGeo = new THREE.CylinderGeometry(0.97, 0.97, 0.6, 6);
 const tileCol = [new THREE.Color(0x3fb6a8), new THREE.Color(0x35a094)], sandCol = new THREE.Color(0xd9c27a), warnCol = new THREE.Color(0xffa13a), deadCol = new THREE.Color(0xe53935);
 const world = new THREE.Group(); scene.add(world);
 
-let mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
+let matchId = 0, mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
 
 function build() {
   world.clear(); tileMeshes = new Map(); falling = []; pMeshes = [];
@@ -57,18 +58,25 @@ function build() {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), new THREE.MeshStandardMaterial({ color: COLORS[i], roughness: 0.35 })); body.position.y = 0.85; g.add(body);
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0xffffff })); nose.rotation.x = -Math.PI / 2; nose.position.set(0, 0.85, -0.62); nose.name = 'nose'; g.add(nose);
+    if (i === 0) {   // "you" marker: bobbing arrow + label above the piece
+      const ar = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f })); ar.rotation.x = Math.PI; ar.position.y = 2.15; ar.name = 'youArrow'; g.add(ar);
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 48; const cx = cv.getContext('2d'); cx.font = '900 34px system-ui,sans-serif'; cx.textAlign = 'center'; cx.lineWidth = 8; cx.strokeStyle = '#0b1a2e'; cx.strokeText('YOU', 64, 38); cx.fillStyle = '#ffd23f'; cx.fillText('YOU', 64, 38);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(1.5, 0.56, 1); sp.position.y = 2.75; sp.renderOrder = 5; g.add(sp);
+    }
     if (i === 0) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.36; g.add(ring); }
     g.userData = { x: wx(p.q, p.r), z: wz(p.r), px: wx(p.q, p.r), pz: wz(p.r), fall: 0, hd: p.dir };
     world.add(g); pMeshes.push(g);
   });
+  nextMesh = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.93, 6), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, side: THREE.DoubleSide })); nextMesh.rotation.x = -Math.PI / 2; nextMesh.rotation.z = Math.PI / 6; nextMesh.position.y = 0.34; world.add(nextMesh);
   aimMesh = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.8, 3), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); aimMesh.rotation.order = 'YXZ'; aimMesh.rotation.x = -Math.PI / 2; aimMesh.position.y = 0.45; world.add(aimMesh);
 }
 function headRot(d) { const vx = S3 * (DIRS[d][0] + DIRS[d][1] / 2), vz = 1.5 * DIRS[d][1]; return Math.atan2(-vx, -vz); }
 
 function startMatch(n) {
+  matchId++;
   nPlayers = n; seed = (Math.random() * 1e9) | 0; rnd = mulberry32(seed);
   sim = createGame({ players: n }); build(); ended = false; pending = null;
-  mode = 'count'; countdown = 3; tNext = performance.now() + (Q.get('fast') ? 100 : 900); tPrev = performance.now();
+  mode = 'count'; countdown = 3; tNext = performance.now() + (Q.get('fast') ? 100 : 2300); tPrev = performance.now();
   $('menu').style.display = 'none'; $('res').style.display = 'none';
   for (const id of ['top', 'hint']) $(id).style.display = 'block'; $('roster').style.display = 'flex';
   const hint = matchMedia('(pointer:coarse)').matches ? 'Tap the board to steer · keep moving · shove rivals off' : 'Click the board (or Q E A D Z C / arrows) to steer · keep moving · shove rivals off';
@@ -106,7 +114,7 @@ function doTick() {
   if (sim.players[0].alive) sfx.step(); if (crum) sfx.crumble(); if (shove) sfx.shove(); if (fell) sfx.fall();
   tPrev = tNext; tNext += TICK;
   updateHud();
-  if (sim.over && !ended) { ended = true; setTimeout(showResult, Q.get('fast') ? 50 : 1400); mode = 'over-wait'; }
+  if (sim.over && !ended) { ended = true; const mid = matchId; setTimeout(() => { if (mid === matchId) showResult(); }, Q.get('fast') ? 50 : 1400); mode = 'over-wait'; }
 }
 function updateHud() {
   const alive = sim.players.filter(p => p.alive).length; const t = sim.tick;
@@ -135,9 +143,10 @@ function frame(now) {
   if (sim && (mode === 'count' || mode === 'play')) {
     if (mode === 'count') {
       const left = tNext - now;
-      if (!Q.get('fast')) { const n = Math.max(1, Math.ceil(left / 300)); const txt = n > 3 ? 'READY' : String(n); if (txt !== $('msg').textContent && n <= 3) sfx.beep(false); $('msg').textContent = txt; $('msg').style.display = 'block'; }
+      if (!Q.get('fast')) { const n = Math.max(1, Math.ceil((left - 200) / 700)); const txt = left > 2300 - 0 ? 'READY' : String(Math.min(3, n)); if (txt !== $('msg').textContent && n <= 3) sfx.beep(false); $('msg').textContent = txt; $('msg').style.display = 'block'; }
       if (left <= 0) { mode = 'play'; sfx.beep(true); $('msg').textContent = 'GO!'; setTimeout(() => { if ($('msg').textContent === 'GO!') $('msg').style.display = 'none'; }, 600); tPrev = now; tNext = now + TICK; }
-    } else { let g = 0; while (now >= tNext && !sim.over && g++ < 8) doTick(); }
+    } else { if (now - tNext > 1500) { tNext = now + TICK; tPrev = now; }   // tab was in the background: do not fast-forward the match
+      let g = 0; while (now >= tNext && !sim.over && g++ < 8) doTick(); }
   }
   if (sim) { draw(now); placeCam(false); }
   renderer.render(scene, cam);
@@ -158,11 +167,13 @@ function draw(now) {
     g.visible = g.position.y > -14;
   });
   const me = sim.players[0], pd = pending ?? me.dir;
-  aimMesh.visible = me.alive && (mode === 'play' || mode === 'count');
+  aimMesh.visible = nextMesh.visible = me.alive && (mode === 'play' || mode === 'count');
+  const ya = pMeshes[0].getObjectByName('youArrow'); if (ya) ya.position.y = 2.15 + Math.sin(now / 220) * 0.18;
+  if (nextMesh.visible) { const nq = me.q + DIRS[pd][0], nr = me.r + DIRS[pd][1], nt = sim.tiles.get(key(nq, nr)); const bad = !nt || (nt.life >= 0 && nt.life <= 1); nextMesh.position.x = wx(nq, nr); nextMesh.position.z = wz(nr); nextMesh.material.color.setHex(bad ? 0xff3b30 : 0xffd23f); nextMesh.material.opacity = 0.65 + 0.3 * Math.sin(now / 120); }
   if (aimMesh.visible) { const mg = pMeshes[0]; aimMesh.position.x = mg.position.x + S3 * (DIRS[pd][0] + DIRS[pd][1] / 2) * 0.95; aimMesh.position.z = mg.position.z + 1.5 * DIRS[pd][1] * 0.95; aimMesh.rotation.y = headRot(pd); }
 }
 requestAnimationFrame(frame);
 
-window.__crumble = { projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
+window.__crumble = { youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
 addEventListener('error', e => window.__crumble.errors.push(String(e.message)));
 if (Q.get('autostart')) startMatch(+Q.get('n') || 8);

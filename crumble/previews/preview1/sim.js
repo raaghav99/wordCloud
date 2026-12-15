@@ -2,7 +2,7 @@
 // so over mp.js only {tick, player -> heading} needs to cross the network (lockstep), plus hash(state) to detect desyncs.
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]; // E NE NW W SW SE (axial q,r)
 export const CRACK = 36;        // a stepped-on tile vanishes this many ticks later
-export const SHRINK_START = 90, SHRINK_EVERY = 8, SHRINK_WARN = 3, MAX_TICKS = 260;
+export const SHRINK_START = 55, SHRINK_EVERY = 6, SHRINK_FAST_AFTER = 24, SHRINK_FAST_EVERY = 4, SHRINK_WARN = 3, MAX_TICKS = 260;
 export const key = (q, r) => q + ',' + r;
 export const dist = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
 
@@ -24,6 +24,8 @@ export function createGame({ players = 8, radius = 6 } = {}) {
   return { tick: 0, radius, tiles, players: ps, over: false, winner: -1, events: [] };
 }
 
+// outer ring starts to fall every SHRINK_EVERY ticks from SHRINK_START; after SHRINK_FAST_AFTER more ticks it speeds up so rounds cannot drag on
+export const shrinkNow = t => { const x = t - SHRINK_START; return x >= 0 && (x < SHRINK_FAST_AFTER ? x % SHRINK_EVERY === 0 : (x - SHRINK_FAST_AFTER) % SHRINK_FAST_EVERY === 0); };
 const has = (s, q, r) => s.tiles.has(key(q, r));
 export function aliveCount(s) { return s.players.filter(p => p.alive).length; }
 
@@ -76,7 +78,7 @@ export function step(s, inputs = []) {
   // light the tiles that were stepped on
   for (const p of alive) { const t = s.tiles.get(key(p.q, p.r)); if (t && t.life < 0) t.life = CRACK; }
   // shrinking: mark the outermost ring to fall soon
-  if (s.tick >= SHRINK_START && (s.tick - SHRINK_START) % SHRINK_EVERY === 0 && s.tiles.size) {
+  if (shrinkNow(s.tick) && s.tiles.size) {
     let m = 0; for (const t of s.tiles.values()) m = Math.max(m, dist(t.q, t.r));
     for (const t of s.tiles.values()) if (dist(t.q, t.r) === m) t.life = t.life < 0 ? SHRINK_WARN : Math.min(t.life, SHRINK_WARN);
   }

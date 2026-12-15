@@ -1,7 +1,7 @@
 // Rules tests for Crumble's pure simulation (no browser). Run: node --test crumble/tests/rules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, step, hash, mulberry32, key, dist, aliveCount, CRACK, MAX_TICKS } from '../previews/preview1/sim.js';
+import { createGame, step, hash, mulberry32, key, dist, aliveCount, CRACK, MAX_TICKS, shrinkNow, SHRINK_START } from '../previews/preview1/sim.js';
 import { botHeading } from '../previews/preview1/ai.js';
 
 const two = () => { const s = createGame({ players: 2 }); return s; };
@@ -141,4 +141,18 @@ test('regression: lockstep replay of only the inputs reproduces the same final s
   while (!s1.over) { const inp = s1.players.map(p => p.alive ? botHeading(s1, p.id, rnd) : null); log.push(inp); step(s1, inp); }
   const s2 = createGame({ players: 8 }); for (const inp of log) step(s2, inp);
   assert.equal(hash(s1), hash(s2));
+});
+
+test('shrink schedule: nothing before SHRINK_START, then every 6 ticks, then every 4', () => {
+  assert.equal(shrinkNow(SHRINK_START - 1), false); assert.equal(shrinkNow(SHRINK_START), true);
+  assert.equal(shrinkNow(SHRINK_START + 3), false); assert.equal(shrinkNow(SHRINK_START + 6), true);
+  assert.equal(shrinkNow(SHRINK_START + 24), true); assert.equal(shrinkNow(SHRINK_START + 28), true); assert.equal(shrinkNow(SHRINK_START + 26), false);
+});
+
+test('round length: 200 bot matches (8 players) each finish within 83 ticks (45 s at 540 ms), median at least 40 ticks (22 s)', () => {
+  const lens = [];
+  for (let seed = 1; seed <= 200; seed++) lens.push(bot(seed, 8).s.tick);
+  lens.sort((a, b) => a - b);
+  assert.ok(lens[199] <= 83, 'longest match ' + lens[199]);
+  assert.ok(lens[100] >= 40, 'median match ' + lens[100]);
 });
