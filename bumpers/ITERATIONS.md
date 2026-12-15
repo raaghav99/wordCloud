@@ -24,3 +24,5 @@ See bottom of file (appended per round).
 3. Real-device touch playtest for steering feel and BOOST button reach.
 
 - Round 2 (sequential loop, one tick): name tags now scale with camera distance (0.5x to 1.5x) so close karts at the start grid have compact tags; fixed a leaderboard crash when the board had more rows than karts (found when the new test exposed it; the guard hides spare rows); added a label-scale test. 5/5 smoke tests pass. Phone screenshot at the start grid checked.
+
+- Round 3 (sequential loop, full cycle 2026-12-16). Ideas: (1) third track "Hairpin Hills" with a tight S-bend, SHIPPED; (2) bot difficulty Easy/Normal/Hard (skill -0.2/0/+0.12), SHIPPED; (3) personal best time per track in localStorage, shown on the results screen, SHIPPED; (4) hazard on track (oil/ramps), deferred (needs a deterministic rule + lockstep care); (5) mp.js lockstep lobby, needs your approval (worker change); (6) ghost of best run, deferred; (7) real-phone steering playtest, owner. Tests: 18/18 (12 rules incl. the geometry check on the new track, 6 smoke incl. a new one for track + difficulty + best time).

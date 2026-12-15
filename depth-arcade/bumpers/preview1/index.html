@@ -66,6 +66,7 @@ body:not(.touch) .tch{display:none}
 #rlist div.me{background:#ffd23f33;border:1px solid var(--gold)}
 #rlist b{width:1.6em;text-align:center}
 #rlist i{width:12px;height:12px;border-radius:50%;border:2px solid #fff;display:inline-block}
+#rbest{text-align:center;font-weight:800;font-size:.85rem;color:var(--gold);margin:-6px 0 10px}
 #rlist em{margin-left:auto;font-style:normal;opacity:.8;font-variant-numeric:tabular-nums}
 #back{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));z-index:30;color:#fff;font-size:.8rem;opacity:.7;text-shadow:0 1px 3px #000;text-decoration:none}
 #mute{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(130px,calc(env(safe-area-inset-top) + 124px));z-index:12;font-size:1.1rem;background:#0b1a2eaa;border:2px solid #fff4;border-radius:12px;color:#fff;padding:4px 9px;cursor:pointer;display:none}
@@ -94,11 +95,12 @@ body:not(.touch) .tch{display:none}
     <div class="step"><span class="ic">💥</span><b>Bump</b><br>Ram rivals off their line. Sand slows you down, walls are not your friend.</div>
   </div>
   <div class="row"><span style="opacity:.8;font-size:.85rem">Racers</span><button class="chip" data-n="6">6</button><button class="chip on" data-n="8">8</button>
-    <span style="opacity:.8;font-size:.85rem;margin-left:8px">Track</span><button class="chip on" data-t="0">Sunny Loop</button><button class="chip" data-t="1">Zig Zag</button></div>
+    <span style="opacity:.8;font-size:.85rem;margin-left:8px">Track</span><button class="chip on" data-t="0">Sunny Loop</button><button class="chip" data-t="1">Zig Zag</button><button class="chip" data-t="2">Hairpin Hills</button></div>
+  <div class="row"><span style="opacity:.8;font-size:.85rem">Bots</span><button class="chip" data-d="-0.2">Easy</button><button class="chip on" data-d="0">Normal</button><button class="chip" data-d="0.12">Hard</button></div>
   <button class="btn" id="play">RACE!</button>
   <div class="kbd">Brake: S / Down. Mute: M.</div>
 </div>
-<div id="res" class="screen"><div class="panel"><h2 id="rtitle">Results</h2><div id="rlist"></div>
+<div id="res" class="screen"><div class="panel"><h2 id="rtitle">Results</h2><div id="rlist"></div><div id="rbest"></div>
   <div class="row"><button class="btn" id="again">Race again</button><button class="btn blue" id="next">Next track</button><button class="btn ghost" id="tomenu">Menu</button></div></div></div>
 <script type="module" src="./game.js"></script>
 <div style="position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:99;font:700 10px system-ui;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.85);padding:1px 10px;border-radius:0 0 8px 8px;pointer-events:none">PREVIEW 1</div></body></html>

@@ -41,3 +41,15 @@ test('name tags shrink for nearby karts (start grid) and the scale stays within 
   assert.ok(r && r.length >= 2, 'labelScales hook should list rival label scales'); for (const f of r) assert.ok(f >= 0.5 - 1e-6 && f <= 1.5 + 1e-6, 'factor ' + f);
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 3: Hairpin Hills selectable, bot difficulty chip changes skills, best time saved and shown', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?seed=3&speed=10&bots=1');
+  await page.click('.chip[data-t="2"]'); await page.click('.chip[data-d="0.12"]'); await page.click('#play');
+  await page.waitForFunction(() => window.__st && __st.karts.length === 8, null, { timeout: 10000 });
+  const sk = await page.evaluate(() => ({ track: __st.track, bot: __st.karts[1].skill, base: 0.55 }));
+  assert.equal(sk.track, 2); assert.ok(Math.abs(sk.bot - 0.67) < 1e-6, 'hard adds 0.12: ' + sk.bot);
+  await page.waitForSelector('#res', { state: 'visible', timeout: 170000 });
+  const t = await page.textContent('#rbest'); assert.match(t, /Hairpin Hills: \d/);
+  assert.equal(await page.locator('#rlist div').count(), 8);
+  assert.deepEqual(errs, []); await ctx.close();
+});

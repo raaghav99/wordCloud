@@ -107,3 +107,6 @@ Play 2v2 (human seat) in preview2; see carrom/ITERATIONS.md. Pointer: Crumble.
 
 ## Tick 03:35 IST: Crumble
 Kill feed, difficulty, result stats; finding: shoves are rare (1 in 12 bot matches). Pointer: Bumper Rally.
+
+## Tick 03:55 IST: Bumper Rally
+Track 3 Hairpin Hills, bot difficulty, personal best. Pointer: Hexgrab.

@@ -12,7 +12,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
 const fmtT = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 const PLAYER_ID = 0;
-const cfg = { n: +Q.get('n') || 8, track: +Q.get('track') || 0, autoplay: Q.get('bots') === '1', speed: Math.max(1, +Q.get('speed') || 1), seed: +Q.get('seed') || (Date.now() & 0xffff) };
+const cfg = { n: +Q.get('n') || 8, track: +Q.get('track') || 0, autoplay: Q.get('bots') === '1', speed: Math.max(1, +Q.get('speed') || 1), diff: 0, seed: +Q.get('seed') || (Date.now() & 0xffff) };
 
 // ───────────────────────── renderer / scene
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: !TOUCH, powerPreference: 'high-performance' });
@@ -192,7 +192,7 @@ function humanInput(dt) {
 function mkRacers() {
   const racers = [{ id: PLAYER_ID, name: 'You', color: COLORS[0], bot: cfg.autoplay, skill: 0.8 }];
   const skills = [0.55, 0.7, 0.85, 0.6, 0.75, 0.9, 0.65];
-  for (let i = 1; i < cfg.n; i++) racers.push({ id: i, name: BOT_NAMES[i - 1], color: COLORS[i], bot: true, skill: skills[(i - 1) % skills.length] });
+  for (let i = 1; i < cfg.n; i++) racers.push({ id: i, name: BOT_NAMES[i - 1], color: COLORS[i], bot: true, skill: clamp(skills[(i - 1) % skills.length] + cfg.diff, 0.2, 1) });
   return racers;
 }
 function startRace() {
@@ -271,6 +271,7 @@ function showResults() {
   resultsShown = true; const me = st.karts[0], el = $('rlist'); el.innerHTML = '';
   const arr = st.karts.slice().sort((a, b) => a.place - b.place);
   for (const k of arr) { const d = document.createElement('div'); if (k.id === PLAYER_ID) d.className = 'me'; d.innerHTML = `<b>${k.place}</b><i style="background:${k.color}"></i>${k.id === PLAYER_ID ? 'You' : k.name}<em>${k.finished ? fmtT(k.finishT) : 'DNF'}</em>`; el.appendChild(d); }
+  if (me.finished) { const bk = 'br:best:' + cfg.track; let prev = NaN; try { prev = parseFloat(localStorage.getItem(bk)); } catch (e) { } const nb = !(prev <= me.finishT); if (nb) try { localStorage.setItem(bk, String(me.finishT)); } catch (e) { } const bb = document.createElement('span'); bb.textContent = nb ? `NEW BEST on ${TRACKS[cfg.track].name}: ${fmtT(me.finishT)}` : `Best on ${TRACKS[cfg.track].name}: ${fmtT(prev)}`; $('rbest').replaceChildren(bb); } else $('rbest').replaceChildren();
   $('rtitle').innerHTML = me.place === 1 ? '🏆 You <span>win!</span>' : `You finished <span>${ord(me.place)}</span>`; $('res').style.display = 'flex'; $('msg').style.display = 'none'; ptrs.clear(); ptrUpdate();
 }
 function frame(now) {
@@ -314,6 +315,7 @@ function frame(now) {
 }
 
 // ───────────────────────── menu wiring
+for (const b of document.querySelectorAll('.chip[data-d]')) b.onclick = () => { cfg.diff = +b.dataset.d; document.querySelectorAll('.chip[data-d]').forEach(x => x.classList.toggle('on', x === b)); };
 for (const b of document.querySelectorAll('.chip[data-n]')) b.onclick = () => { cfg.n = +b.dataset.n; document.querySelectorAll('.chip[data-n]').forEach(x => x.classList.toggle('on', x === b)); };
 for (const b of document.querySelectorAll('.chip[data-t]')) b.onclick = () => { cfg.track = +b.dataset.t; document.querySelectorAll('.chip[data-t]').forEach(x => x.classList.toggle('on', x === b)); };
 document.querySelectorAll('.chip[data-n]').forEach(x => x.classList.toggle('on', +x.dataset.n === cfg.n)); document.querySelectorAll('.chip[data-t]').forEach(x => x.classList.toggle('on', +x.dataset.t === cfg.track));
