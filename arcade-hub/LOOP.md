@@ -1,5 +1,33 @@
 # Depth Arcade: the work loop (set by the owner)
 
+## TONIGHT'S LOOP (owner, 2026-12-15 night → runs until 2026-12-16 10:00 IST = 04:30 UTC, or until the owner says stop)
+Main question for every round: **"How do we make this game better on phone AND laptop?"**
+Three games → three directions each round: Brawl Arena, Carrom 3D, Dogfight (one idea track per game).
+
+Each round, five stages:
+1. **Brainstorm + search** (together): ideas for the main question, and web search for what similar games / players / guides do. Pick the best ideas per game.
+2. **Build + write tests**: build the ideas, and write a test for each new thing (arcade-hub/tests/, Playwright).
+3. **Deploy to a PREVIEW, never the live game**: `https://raaghav99.github.io/wordCloud/depth-arcade/<game>/preview<N>/`.
+   - Source lives in `<game>/previews/preview<N>/` (start one with `cp -r <game>/public <game>/previews/preview<N>`, minus vendor/models).
+   - Build: `sh arcade-hub/build-preview.sh <game> <N>` → `depth-arcade/<game>/preview<N>/` (red PREVIEW badge, noindex).
+   - Ideas that build on each other keep going into the SAME preview (preview1 keeps growing). Open a new preview (preview2, 3…) only for a separate / risky idea that must not spoil a preview that already has a lot of work.
+   - The live game (`<game>/public`, `depth-arcade/<game>/index.html`) is NOT changed by this loop. Brawl online: a preview that changes the room protocol must use its own Worker (`depth-brawl-preview`), never the live `depth-brawl`.
+4. **Run the tests** against the preview (and the full `npm run test:arcade` so nothing live broke).
+5. **AI manual bug check**: actually play the preview in headless Chromium (laptop size + phone touch), screenshots, console errors, stalls. Every bug found (or failed test) → fix it → add it to the regression suite → back to stage 1.
+
+**Each game has its OWN loop and its OWN main question (owner, 2026-12-15 19:20 UTC):**
+- **Dogfight — PRIORITY.** Question: *how do we make it visually playable?* It is not playable now; too much graphics makes it confusing/weird. Bring it to Brawl-style graphics: very basic, clean, clear (flying should be fun, no confusion). Think how the user interacts. After that: bugs + improvements.
+- **Brawl Arena.** Already a good game. Question: *what more can we improve and add?*
+- **Carrom.** Already good. Questions: *can 5 or 8 people play — is it mathematically possible, and how?* Bugs/issues. **UI is Carrom's main USP: focus most on UI** so anyone who sees it is delighted.
+- **Depth Arcade overall.** Find and build NEW simple games that suit Depth Arcade: a light mock-level, simple game, vs AI only (no multiplayer yet). Add them to the hub (as preview first).
+Rounds rotate over these loops, Dogfight first and most often.
+
+Every round ends with: commit, push branch, fast-forward main (Pages), one entry in `arcade-hub/LOOP-LOG.md` (what was tried, preview links, test results, bugs found). Owner reads the log in the morning.
+
+---
+
+## Older loop notes (earlier nights)
+
 Every tick (every 30 min) runs ONE pass of this 5-step loop on ONE game:
 1. **Brainstorm** ideas for that game (look at its backlog, the last test results, what feels weak).
 2. **Develop** the best 1–3 ideas.
