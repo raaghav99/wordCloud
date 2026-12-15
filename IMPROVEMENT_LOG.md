@@ -68,12 +68,15 @@ No new subagents unless the owner asks. Subagents were told to finish their curr
 Rotation table (iterations done so far; NEXT = the pointer):
 | Game | Branch | Done | Notes |
 |---|---|---|---|
-| Bumper Rally (racing, new game 2) | claude/newgame2-preview | 1 build (76a2b43), 16/16 tests | NEXT: shrink kart labels by distance, open the last screenshots, real-touch check, lap-end feel |
-| Carrom | claude/carrom-preview | 1 (+ partial round 2) | |
+| Bumper Rally (racing, new game 2) | claude/newgame2-preview | 2 (name tags scaled, leaderboard crash guard) | |
+| Carrom | claude/carrom-preview | 2 | NEXT |
 | Hexgrab | claude/newgame3-preview | 1 (+ partial round 2) | |
 | Fuse Fiasco | claude/newgame4-preview | 1 (+ partial round 2) | |
-| Mimic | claude/newgame5-preview | 1 (+ partial round 2) | |
-| Brawl | claude/brawl-preview | 2 (+ partial round 3) | |
-| Crumble | claude/newgame-preview | 2 (+ partial round 3) | |
+| Mimic | claude/newgame5-preview | 2 | |
+| Brawl | claude/brawl-preview | 3 | |
+| Crumble | claude/newgame-preview | 3 | |
 | Dodge Fight | claude/cool-ritchie-fvw1x3 | 6 | |
 Order after NEXT: Carrom, Hexgrab, Fuse Fiasco, Mimic, Brawl, Crumble, Dodge Fight, then repeat. After each tick, update this table and the pointer. Do not merge branches; the owner decides.
+
+## Tick 2026-12-16 02:09 IST: Bumper Rally (racing)
+Name tags scale by camera distance; fixed a leaderboard crash (spare rows with fewer karts) exposed by the new test; 5/5 smoke tests; start-grid phone screenshot checked. Rotation pointer now: Carrom. All eight agents have stopped; sequential from here.
