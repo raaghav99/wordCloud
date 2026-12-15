@@ -306,3 +306,13 @@ test('brawl preview3: Gem Rush ends: holding 10 gems for 10 s wins, and a full b
   const r2 = await page.evaluate(() => { __ba.startGame(); const { G } = __ba; let t = 0; while (!G.over && t < 260) { __ba.sim(20, 0.05); t += 1; } return { over: G.over, gt: Math.round(G.t) }; });
   assert.ok(r2.over, 'bot-only gem match must finish: ' + JSON.stringify(r2)); assert.deepEqual(errors, []); await close();
 });
+
+test('carrom preview2 (play 2v2): you get seat 1 (bottom) with phase "place", the partner (seat 3) and the opponents are AI, and the turn comes back to you after seat 4; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2h'); await page.click('#play');
+  const r = await page.evaluate(() => { const { G } = __cr; G.gen++; const out = { four: G.four, human4: G.human4, p0: G.phase, seat0: G.seat, y0: Math.round(G.striker.y) }; const ph = [];
+    for (let k = 1; k < 4; k++) { G.seat = k; G.turn = k % 2; G.seatTurns = k; __cr.startTurn(); G.gen++; ph.push(G.phase); } out.others = ph;
+    G.seat = 3; G.turn = 1; G.shotLog = { pocketed: [] }; __cr.movingDone(); return out; });
+  await page.waitForTimeout(2500); r.back = await page.evaluate(() => ({ seat: __cr.G.seat, turn: __cr.G.turn, phase: __cr.G.phase }));
+  assert.equal(r.four, true); assert.equal(r.human4, true); assert.equal(r.p0, 'place'); assert.equal(r.seat0, 0); assert.ok(r.y0 < 0, 'bottom seat: ' + r.y0); assert.deepEqual(r.others, ['ai', 'ai', 'ai']);
+  assert.deepEqual(r.back, { seat: 0, turn: 0, phase: 'place' }); assert.deepEqual(errors, []); await close();
+});

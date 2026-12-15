@@ -77,3 +77,21 @@ Tests (scoped): `node --test --test-name-pattern "carrom preview2" arcade-hub/te
 3. Real-phone playtest of preview1 (fine-aim buttons, fast-forward hold, pocket pops); sounds from CC0 samples.
 
 - Round 3 (sequential loop, one tick): preview2 camera is now FIXED by default (no 90-degree spin per turn); a "Camera" menu option offers "Follow the shooter" for comparison. Test added; 4/4 carrom preview2 tests pass; phone and laptop screenshots checked (board steady, seat shown on the team card).
+
+## Cycle 2026-12-16 (sequential loop, full cycle): Carrom
+### 1. All ideas (benefit / effort / risk)
+1. Preview2: PLAY the 2v2 yourself (you = seat 1 at the bottom, AI partner on seat 3, two AI opponents). Turns the experiment from "watch" into something you can feel / medium / low-medium. SHIPPED ("Play 2v2" in the Mode menu).
+2. Team card shows "(YOU)" and "(partner)" next to the seat so you always know whose turn it is / small / low. SHIPPED.
+3. Points mode (white 10, black 5, queen 25, striker -10, fixed rounds) for 4+ seats / large, scoring changes in the shot resolver / medium. DEFERRED: judge the 2v2 feel first (the written design says points mode is the only format that scales to 5-8, so it is next).
+4. Undo / replay of the last shot in preview1 / medium / medium (physics determinism needed). DEFERRED.
+5. CC0 sample sounds instead of the synthesised ones / small effort but an external asset fetch (licence checking). DEFERRED.
+6. 5- and 8-player formats / large / high. SKIPPED on purpose: the analysis says do not build until 4-player is proven fun.
+7. Real phone playtest of preview1 fine-aim buttons and fast-forward hold / needs a person. SKIPPED (cannot be done headless).
+### 2. Shipped
+1-2 in carrom/previews/preview2 (Mode menu: "Play 2v2: you + AI partner vs 2 AIs"). Preview1 unchanged this cycle.
+### 3. Fine-tuned
+Real play-through in headless Chromium at 740x360 and 1280x720: you shoot, seats 2-4 play, the turn comes back to you (see results below); the camera stays fixed so you always shoot from the bottom.
+### 4. Tests
+carrom preview2: 5/5 pass (new: human seat is seat 1 at the bottom with phase "place", other three seats AI, turn returns to you).
+### Next steps
+1. Human playtest of Play 2v2 (partner cover rule: does a partner's coin count for your team? currently yes). 2. Points mode. 3. Undo last shot.
