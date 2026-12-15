@@ -28,3 +28,26 @@ Decision: continue in preview2. Next: preview3 Gem Rush, per the plan; human fee
 1. Get human playtest feedback on the three kits and supers; re-tune with the (fixed) bot sim only after that.
 2. Build preview3 "Gem Rush" per the plan above (respawn, gems, hold countdown), classic/blitz untouched.
 3. Online kit pick needs a brawl/room.js change; per-kit sync is not done.
+
+## Cycle 2026-12-16 (sequential loop, full cycle): Brawl
+### 1. All ideas (benefit / effort / risk)
+1. Gem Rush mode: respawn FFA, gems every 5 s, hold 10 gems for 10 s to win. Big replayability gain (nobody is out for the rest of the match) / large / medium. SHIPPED as preview3.
+2. Gems visible on the minimap, holder always marked / small / low. SHIPPED.
+3. Spawn protection (2 s) after respawn so nobody is killed on spawn / small / low. SHIPPED.
+4. Bots chase gems when no enemy is in sight / small / low. SHIPPED (6 of 6 bot-only matches finished in 98-181 s, every one by a hold win).
+5. Gem-specific end screen (gems, knock-outs, damage) and winner text / small / low. SHIPPED.
+6. HUD for the mode: gems x/10, leader, timer, HOLD countdown, big messages when someone reaches 10 / small / low. SHIPPED.
+7. Gem Rush respawn/drop/hold/finish tests, bot-only match must finish / small / low. SHIPPED (2 tests).
+8. Online kit pick and Gem Rush online / large (needs brawl/room.js on the live Worker) / high. SKIPPED: touches production server code; owner approval needed.
+9. Human playtest of kit balance (Scatter still weak in classic in the bot sim) / needs a person. SKIPPED: cannot be done headless; left for the owner.
+10. Off-screen arrows pointing to the nearest gem and to the holder / medium / low. DEFERRED to the next cycle (minimap covers it for now).
+11. Per-kit sounds and kit icons on the HUD ammo bar / small / low. DEFERRED.
+### 2. Shipped
+Items 1-7 in brawl/previews/preview3 (copy of preview2 + the "Gem Rush" rule). preview2 unchanged.
+### 3. Fine-tuned
+Screenshot playtest (740x360 phone, 1280x720 laptop): HUD fits, gem diamonds visible on the minimap. Added the minimap markers after the first screenshot showed no way to see where gems were. Bot-only matches end in 98-181 s, below the 4:00 limit.
+### 4. Tests
+brawl preview3: 3/3 pass (loads, gem mechanics, end rules). Rule 'gems' is offline only; classic and Blitz code paths untouched.
+### Next steps
+1. Arrows to gems/holder; 2. human playtest of Gem Rush pacing (is 10 gems / 10 s tense?); 3. kit sounds; 4. online only with owner approval of a room.js change.
+- Flaky (pre-existing, preview1 untouched): 'brawl preview1: getting shot' failed once in a 13-test run and passes alone and in the earlier 29-test run; a timing issue to look at in a later Brawl cycle.

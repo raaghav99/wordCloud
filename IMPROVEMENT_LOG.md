@@ -88,7 +88,13 @@ Owner: Pages serves from main, so push there, but nothing may break. Done 02:25 
 Fixed camera default in 2v2 preview2. Rotation pointer: Hexgrab.
 
 ## PRIORITY CHANGE (owner, 2026-12-16 IST)
-Focus on Brawl, Carrom and the new games. Dodge Fight is the problem child and LAST priority: it needs a redesign or rethink (see dogfight/RETHINK.md), not more patches. New rotation order (repeat): Brawl, Carrom, Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, then Dodge Fight (rethink/prototype work only, low effort). Pointer now: Brawl. Previous order in the table above is superseded.
+Focus on Brawl, Carrom and the new games. Dodge Fight is the problem child and LAST priority: it needs a redesign or rethink (see dogfight/RETHINK.md), not more patches. New rotation order (repeat): Brawl, Carrom, Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, then Dodge Fight (rethink/prototype work only, low effort). Pointer now: Carrom (Brawl visited 2026-12-16 03:20 IST: Gem Rush preview3). Previous order in the table above is superseded.
 
 ## All previews in one place
 depth-arcade/previews.html lists every preview (https://raaghav99.github.io/wordCloud/depth-arcade/previews.html). Every tick must add its new/updated preview to that page. Dodge Fight visits build rethink options A, B, C as preview2, preview3, preview4 (one per visit), added to the page.
+
+## SCHEDULE POLICY (owner, 2026-12-16 IST)
+Before 06:30 IST: one game per tick, then wait 15 minutes (send_later). From 06:30 IST to 11:30 IST the owner's usage slot must be fully used: work CONTINUOUSLY, no waiting; finish one game's cycle and start the next immediately (arm only a 1-minute send_later as a safety net in case the turn ends). Within that window parallel subagents are allowed (one per game, own worktree, push preview-only changes to main fast-forward) because the aim is to use the slot fully. After 11:30 IST go back to 15-minute gaps with no subagents. IST = UTC+5:30 (06:30 IST = 01:00 UTC, 11:30 IST = 06:00 UTC).
+
+## Tick 03:20 IST: Brawl
+Gem Rush (preview3): see brawl/ITERATIONS.md. Pointer: Carrom.

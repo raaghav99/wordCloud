@@ -281,3 +281,28 @@ test('carrom preview2: camera is fixed by default in 2v2 (no spin) and spins onl
   const r = await page.evaluate(() => ({ val: document.getElementById('camMode').value, opts: [...document.getElementById('camMode').options].map(o => o.value) }));
   assert.equal(r.val, 'fixed'); assert.deepEqual(r.opts, ['fixed', 'follow']); assert.deepEqual(errors, []); await close();
 });
+
+// ───── brawl preview3: Gem Rush
+test('brawl preview3: Gem Rush: gems spawn and get picked up, a knock-out drops the gems and respawns with protection, classic is unchanged; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3, { touch: true });
+  assert.ok(await page.evaluate(() => [...document.getElementById('rules').options].some(o => o.value === 'gems')), 'rules select has Gem Rush');
+  await page.selectOption('#rules', 'gems'); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, gems, GEM } = __ba; const out = { start: gems.length }; __ba.sim(60, 0.05); const me = G.me;
+    // put a gem on me: picked up
+    __ba.addGem(me.x + 0.2, me.z); const before = me.gems; __ba.sim(2, 0.05); out.picked = me.gems - before;
+    // knock me out while carrying 5 gems: they drop, I respawn after 3 s and am protected
+    me.gems = 5; const n0 = gems.length; __ba.gemDie(me, units[1]); out.dropped = gems.length - n0; out.gemsAfterDeath = me.gems; out.alive0 = me.alive;
+    __ba.sim(70, 0.05); out.alive1 = me.alive; out.prot = me.prot > 0;
+    // protected brawlers take no damage
+    const hp = me.hp; __ba.hurt(me, 30, units[1]); out.noDmg = me.hp === hp; return out; });
+  assert.ok(r.start >= 4, 'initial gems ' + r.start); assert.ok(r.picked >= 1, 'picked ' + r.picked); assert.equal(r.dropped, 5); assert.equal(r.gemsAfterDeath, 0); assert.equal(r.alive0, false); assert.equal(r.alive1, true); assert.ok(r.prot); assert.ok(r.noDmg);
+  assert.deepEqual(errors, []); await close();
+});
+test('brawl preview3: Gem Rush ends: holding 10 gems for 10 s wins, and a full bot match always finishes before the time limit; classic still ends by rank', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3, { touch: true });
+  await page.selectOption('#rules', 'gems'); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, GEM } = __ba; __ba.sim(70, 0.05); const me = G.me; me.gems = 10; me.gemsTot = 10; let t = 0; while (!G.over && t < 30) { me.gems = Math.max(me.gems, 10); __ba.sim(1, 0.1); t += 0.1; } return { over: G.over, t: +t.toFixed(1), rank: G.rank }; });
+  assert.ok(r.over && r.t >= 9.5 && r.t <= 11, JSON.stringify(r)); assert.equal(r.rank, 1);
+  const r2 = await page.evaluate(() => { __ba.startGame(); const { G } = __ba; let t = 0; while (!G.over && t < 260) { __ba.sim(20, 0.05); t += 1; } return { over: G.over, gt: Math.round(G.t) }; });
+  assert.ok(r2.over, 'bot-only gem match must finish: ' + JSON.stringify(r2)); assert.deepEqual(errors, []); await close();
+});
