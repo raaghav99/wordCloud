@@ -41,3 +41,12 @@ Photoreal grey jet (twin afterburner flames, wingtip nav lights red/green), dram
 - [x] Procedural bump map on terrain (subtle from altitude; needs close-up check, real rock PBR still better)
 - [x] Jet now light grey, less metal (sky reflection made it navy)
 - [x] Afterburner flame cones (scale with speed/boost). Still to do: blue inner core, heat shimmer
+
+## v2 — owner's reference UI (reference/target-ui.png) + owner's jet GLBs
+- [x] Jets: owner's models (Hornet = twin-tail fighter, Spectre = stealth); pick in the menu, enemies fly the other one
+- [x] World: mountains/land/trees removed (owner: sky only for now) — open sky, clouds above/below, sea as the floor
+- [x] Menu shows the jet in the sky (showcase), not the terrain orbit
+- [x] HUD like the reference: radar with N/E/S/W + sweep, HULL bar + event log (+HIT, TARGET LOCKED, MACHINE GUN DAMAGE), SCORE | timer | KILLS x/12, COMBO, heading arc, pitch ladder, speed (KTS) / altitude (FT) tapes, G meter, LOCK-ON box (name, DIST, 20MM CANNON LEAD), off-screen arrows with km
+- [x] Controls like the reference: fixed STEER stick, FLARES (count), EVADE (barrel roll), BOOST (fuel ring), BRAKE, MISSILE (count, glows red when locked), FIRE (gatling spins), CAM, TGT SWITCH, PAUSE; press animations + cooldown sweeps; keyboard animates the same buttons
+- [x] Flares decoy missiles; brake = tighter turns; 5:00 match, first to 12 kills; end screen with score/accuracy/best
+- [ ] Next (owner decides): islands/terrain back? night sky? real engine sounds
