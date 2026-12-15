@@ -208,6 +208,8 @@ function makePlane(color, jetIdx = 0) {
     g.add(m);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(J.twin ? -1.1 : 0, 0, J.tail); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
     if (J.twin) { const g2 = glow.clone(); g2.material = glow.material; g2.position.x = 1.1; g.add(g2); g.userData.glow2 = g2; }
+    { const fm = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }), fg = new THREE.ConeGeometry(0.55, 1, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 0.5); g.userData.flames = [];   // afterburner cone: apex points back (+z)
+      for (const x of (J.twin ? [-1.1, 1.1] : [0])) { const f = new THREE.Mesh(fg, fm); f.position.set(x, 0, J.tail - 0.4); f.scale.set(1, 1, 3); g.add(f); g.userData.flames.push(f); } }
     for (const [sx, c] of [[-1, 0xff2020], [1, 0x20ff50]]) { const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); l.position.set(sx * J.span / 2, 0.2, J.tail * 0.3); l.scale.set(1.6, 1.6, 1); g.add(l); (g.userData.nav = g.userData.nav || []).push(l); }
     return g;
   }
@@ -610,7 +612,7 @@ function updateVisuals(dt) {
   for (const p of G.planes) {
     if (!p.alive) continue;
     p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.q);
-    const gl = p.mesh.userData.glow; const boosting = p.inp.boost && p.boost > 3; const gs = boosting ? 5 : 1.8 + (p.speed - 55) * 0.008; gl.scale.setScalar(gs); if (p.mesh.userData.glow2) p.mesh.userData.glow2.scale.setScalar(gs); if (p.mesh.userData.nav) for (const n of p.mesh.userData.nav) n.material.opacity = Math.sin(G.time * 6 + p.id) > 0.3 ? 1 : 0.25; gl.material.opacity = p.invuln > 0 && Math.sin(G.time * 30) > 0 ? 0.3 : 1;
+    const gl = p.mesh.userData.glow; const boosting = p.inp.boost && p.boost > 3; const gs = boosting ? 5 : 1.8 + (p.speed - 55) * 0.008; gl.scale.setScalar(gs); if (p.mesh.userData.glow2) p.mesh.userData.glow2.scale.setScalar(gs); if (p.mesh.userData.flames) for (const f of p.mesh.userData.flames) f.scale.set(0.7 + gs * 0.12, 0.7 + gs * 0.12, 2 + gs * (boosting ? 2.2 : 1.1) * (0.9 + Math.random() * 0.2)); if (p.mesh.userData.nav) for (const n of p.mesh.userData.nav) n.material.opacity = Math.sin(G.time * 6 + p.id) > 0.3 ? 1 : 0.25; gl.material.opacity = p.invuln > 0 && Math.sin(G.time * 30) > 0 ? 0.3 : 1;
     p.mesh.visible = !(p.invuln > 0 && Math.sin(G.time * 24) > 0.4 && p === G.me);
     if (p.isRemote) p.inp.boost = p.speed > 120;
   }

@@ -40,3 +40,4 @@ Photoreal grey jet (twin afterburner flames, wingtip nav lights red/green), dram
 - [x] Sea glossier/deeper blue (no sun glint seen yet from this angle)
 - [x] Procedural bump map on terrain (subtle from altitude; needs close-up check, real rock PBR still better)
 - [x] Jet now light grey, less metal (sky reflection made it navy)
+- [x] Afterburner flame cones (scale with speed/boost). Still to do: blue inner core, heat shimmer
