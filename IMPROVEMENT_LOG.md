@@ -116,3 +116,6 @@ Paid test debt (touch, YOU chip, symbols, restart, rotate), fixed tie label word
 
 ## Tick 04:50 IST: Fuse Fiasco
 Fixed the 3 known bugs, sound, YOU marker, coach, sudden death on ties, layout test. Pointer: Mimic.
+
+## 05:10 IST (continuous window): Mimic
+Hunter-bot difficulty. Pointer: Brawl (new loop round; Crumble shove fix, Brawl gem arrows owed).

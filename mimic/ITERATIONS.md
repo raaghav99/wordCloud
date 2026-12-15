@@ -26,3 +26,6 @@ Online over mp.js (hunter authoritative step on room host), hunter "sweep" abili
 1. Run the rules over mp.js (host-authoritative step, hunter = one seat, rest bots) and test with 6-8 real clients.
 2. Tune with real human play (hunter shot radius / scan cooldown / round time); add AI difficulty selector.
 3. Real-phone perf and sound check; haptics; per-seat score table for the online series.
+
+### Round 3 (continuous window, full cycle 2026-12-16)
+Ideas: (1) Hunter-bot difficulty Easy / Normal / Hard on the menu, saved in localStorage, DONE (note for the AI: `level` is the shoot-threshold, so Easy = 9, Normal = 4, Hard = 1; the hunter wins 6 / 33 / 51 of 60 sim rounds); (2) per-seat points table for the series, deferred; (3) hider emotes / hunter sweep, deferred; (4) mp.js host-authoritative online, needs your approval; (5) tuning from real human play, owner. Tests: rules 14/14 (new monotone difficulty test), browser smoke OK on phone and laptop (new difficulty chip check).

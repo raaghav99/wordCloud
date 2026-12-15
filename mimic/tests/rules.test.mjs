@@ -70,3 +70,9 @@ test('roundPoints: hunter 1 per hider + 3, hider 2 survive + 3 team win', () => 
   let s = createState(4); s.players[1].alive = false; s.players[2].alive = false; s.winner = 'hunter'; assert.equal(roundPoints(s, 0), 5); assert.equal(roundPoints(s, 3), 2);
   s.winner = 'hiders'; assert.equal(roundPoints(s, 0), 2); assert.equal(roundPoints(s, 1), 3);
 });
+
+test('difficulty: ai level is the shoot-threshold (higher = slower hunter): Easy 9 / Normal 4 / Hard 1, hunter wins more as it gets harder (60 seeds each, monotone)', () => {
+  const w = lv => { let n = 0; for (let seed = 1; seed <= 60; seed++) if (sim(seed, lv).winner === 'hunter') n++; return n; };
+  const e = w(9), m = w(4), h = w(1); console.log('hunter wins easy/normal/hard', e, m, h);
+  assert.ok(e <= m && m <= h && e < h, `not monotone ${e} ${m} ${h}`);
+});

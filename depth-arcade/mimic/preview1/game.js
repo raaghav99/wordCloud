@@ -64,6 +64,8 @@ const keys = {}, joy = { x: 0, z: 0 }, aimQueue = { shoot: null }, aim = { x: 0,
 const crosshair = ring(0xff5544); crosshair.scale.setScalar(1.3); crosshair.visible = false; scene.add(crosshair);
 
 // ---- series: 3 rounds, roles rotate (chosen role, the other role, chosen role again); points per round for the human ----
+let LEVEL = +(localStorage.getItem('mimic:level') || 4);
+document.querySelectorAll('#diff button').forEach(b => { const paint = () => document.querySelectorAll('#diff button').forEach(x => x.style.opacity = +x.dataset.l === LEVEL ? 1 : 0.6); b.onclick = () => { LEVEL = +b.dataset.l; localStorage.setItem('mimic:level', LEVEL); paint(); }; paint(); });
 const SERIES = { order: [], round: 0, total: 0, log: [] };
 let gen = 0, revealing = false;
 function newSeries(role) { SERIES.order = [role, role === 'hunter' ? 'hider' : 'hunter', role]; SERIES.round = 0; SERIES.total = 0; SERIES.log = []; nextRound(); }
@@ -106,7 +108,7 @@ function humanInput() {
   return o;
 }
 function tick() {
-  const inputs = S.players.map(p => p.id === humanId ? humanInput() : aiInput(S, p.id, mem[p.id], 4));
+  const inputs = S.players.map(p => p.id === humanId ? humanInput() : aiInput(S, p.id, mem[p.id], LEVEL));
   prevS = S; S = step(S, inputs);
   for (const e of S.events) onEvent(e);
   if (S.phase === 'over') finish();
@@ -222,4 +224,4 @@ function frame(now) {
 }
 resize(); requestAnimationFrame(frame);
 // test hooks (used by the Playwright smoke test)
-window.__mimic = { get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };
+window.__mimic = { get level() { return LEVEL; }, get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };
