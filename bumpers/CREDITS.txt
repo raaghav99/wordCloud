@@ -1,0 +1,5 @@
+Bumper Rally credits
+- three.js (MIT), vendored from /vendor (LICENSE-three).
+- All 3D objects (karts, track, trees, gantry) are procedural three.js geometry written for this game; no third-party models, textures or sounds.
+- Sounds are synthesised live with the Web Audio API (no audio files).
+- Considered but not used: Kenney Car Kit / Racing Kit (CC0, kenney.nl); the site was not reachable from the build sandbox.

@@ -1,0 +1,35 @@
+// Smoke tests on the BUILT preview (run `sh bumpers/build.sh 1` first): no console errors, a bot match starts and finishes, touch + keyboard steering reach the sim.
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { serve, launch, BUILT } from './helpers.mjs';
+const N = process.env.PREVIEW || '1'; let srv, br; const errs = [];
+before(async () => { srv = await serve(BUILT(N)); br = await launch(); });
+after(async () => { await br?.close(); await srv?.close(); });
+async function open(vp, touch, qs) {
+  const ctx = await br.newContext({ viewport: vp, hasTouch: touch, isMobile: touch }), page = await ctx.newPage();
+  page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  await page.goto(srv.base + '/' + qs); return { ctx, page };
+}
+for (const [name, vp, touch] of [['phone 390x844', { width: 390, height: 844 }, true], ['laptop 1280x720', { width: 1280, height: 720 }, false]]) {
+  test(`${name}: menu -> RACE starts a countdown, bot match (sped up) finishes and shows results`, async () => {
+    const { ctx, page } = await open(vp, touch, '?seed=11&speed=10&bots=1'); await page.click('#play');
+    await page.waitForFunction(() => window.__st && window.__st.karts.length === 8, null, { timeout: 10000 });
+    await page.waitForSelector('#res', { state: 'visible', timeout: 150000 });
+    const r = await page.evaluate(() => ({ over: __st.over, places: __st.karts.map(k => k.place).sort(), rows: document.querySelectorAll('#rlist div').length }));
+    assert.ok(r.over); assert.deepEqual(r.places, [1, 2, 3, 4, 5, 6, 7, 8]); assert.equal(r.rows, 8);
+    await ctx.close();
+  });
+}
+test('input: holding the right half (touch) / ArrowRight (keyboard) steers right; BOOST button is wired', async () => {
+  const { ctx, page } = await open({ width: 390, height: 844 }, true, '?start=1&seed=3');
+  await page.waitForFunction(() => __st && __st.phase === 'race', null, { timeout: 15000 }); await page.waitForTimeout(400);
+  await page.mouse.move(300, 400); await page.mouse.down(); await page.waitForTimeout(500);
+  assert.ok(await page.evaluate(() => __st.karts[0].steer > 0.3), 'right half should steer right'); await page.mouse.up(); await page.waitForTimeout(500);
+  assert.ok(await page.evaluate(() => Math.abs(__st.karts[0].steer) < 0.2), 'released: straight');
+  await page.mouse.move(60, 400); await page.mouse.down(); await page.waitForTimeout(500); assert.ok(await page.evaluate(() => __st.karts[0].steer < -0.3), 'left half'); await page.mouse.up();
+  await page.evaluate(() => { __st.karts[0].charges = 2; }); await page.waitForTimeout(100);
+  const box = await page.locator('#chg').boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.up();
+  assert.ok(await page.evaluate(() => __st.karts[0].boostT > 0 || __st.karts[0].charges < 2), 'boost button fired');
+  await ctx.close();
+  const k = await open({ width: 1280, height: 720 }, false, '?start=1&seed=3'); await k.page.waitForFunction(() => __st && __st.phase === 'race', null, { timeout: 15000 });
+  await k.page.keyboard.down('ArrowLeft'); await k.page.waitForTimeout(500); assert.ok(await k.page.evaluate(() => __st.karts[0].steer < -0.3)); await k.page.keyboard.up('ArrowLeft'); await k.ctx.close();
+});
+test('no console errors across the run', () => assert.deepEqual(errs, []));

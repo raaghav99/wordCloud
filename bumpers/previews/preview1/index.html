@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bumper Rally · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f;--ink:#0b1a2e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pill{position:fixed;padding:6px 14px;border-radius:14px;background:#0b1a2ecc;border:2px solid #ffffff3a;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0006;box-shadow:0 4px 0 #0004;pointer-events:none}
+#hud{display:none}
+#pos{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));font-size:2.1rem;line-height:1;padding:6px 14px 8px}
+#pos small{font-size:.9rem;opacity:.75;margin-left:2px}
+#pos b{color:var(--gold)}
+#lap{left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));font-size:1rem}
+#mini{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:112px;height:112px;padding:0;border-radius:14px}
+#board{left:max(10px,env(safe-area-inset-left));top:76px;font-size:.78rem;padding:6px 10px;display:flex;flex-direction:column;gap:2px;min-width:132px;font-weight:700}
+#board div{display:flex;gap:6px;align-items:center;white-space:nowrap}
+#board i{width:10px;height:10px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
+#board .me{color:var(--gold)}
+#board .fin{opacity:.6}
+#msg{left:50%;top:26%;transform:translateX(-50%);font-size:2.4rem;background:none;border:0;box-shadow:none;text-align:center;text-shadow:0 4px 0 #0008,0 0 18px #000a;white-space:nowrap;display:none}
+#msg.big{font-size:5rem;color:var(--gold)}
+#toast{left:50%;top:40%;transform:translateX(-50%);font-size:1.4rem;background:none;border:0;box-shadow:none;text-shadow:0 3px 0 #0008;display:none;white-space:nowrap}
+#wrong{left:50%;top:34%;transform:translateX(-50%);display:none;background:#b91c1ccc;border-color:#fff8;animation:pulse .5s infinite alternate;font-size:1.3rem}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.1)}}
+#chg{left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:8px;align-items:center;pointer-events:auto;cursor:pointer;padding:10px 26px;font-size:1.25rem;letter-spacing:.06em;border-color:#fff8;min-width:170px;justify-content:center;touch-action:none}
+#chg span.o{width:22px;height:22px;border-radius:50%;border:3px solid #ffffff66;display:inline-block;background:#0004}
+#chg span.o.on{background:radial-gradient(circle at 35% 30%,#fff,#3df0ff 45%,#1b7cff);border-color:#fff;box-shadow:0 0 12px #3df0ff}
+#chg.ready{background:linear-gradient(#ffc94a,#f08a00);color:#2a1600;animation:pulse2 .7s infinite alternate}
+@keyframes pulse2{to{filter:brightness(1.25)}}
+.hint{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));font-size:2.4rem;opacity:.35;pointer-events:none;display:none;text-shadow:0 2px 6px #000}
+#hl{left:7vw}#hr{right:7vw}
+body.touch .hint{display:block}
+body.touch #board{display:none}
+@media (max-width:700px){#mini{width:84px;height:84px}#board{display:none}#pos{font-size:1.7rem}#msg.big{font-size:4rem}}
+.btn{font:inherit;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:12px 22px;cursor:pointer;min-width:200px;font-weight:900;letter-spacing:.03em;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a45a00,0 8px 18px #0006;font-size:1.1rem}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a45a00}
+.btn.blue{background:linear-gradient(#5aa8ff,#2563eb);color:#fff;box-shadow:0 5px 0 #173f99,0 8px 18px #0006}
+.btn.ghost{background:#ffffff1a;color:#fff;box-shadow:none;min-width:0;padding:8px 16px;font-size:.9rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;text-align:center;overflow-y:auto;z-index:10}
+.screen::before,.screen::after{content:'';flex:1 0 0}
+#menu{background:radial-gradient(800px 420px at 50% 10%,#2a5fa8dd,#071327f2)}
+#menu h1{margin:0;font-size:clamp(2.4rem,9vw,4.6rem);letter-spacing:.05em;text-shadow:0 6px 0 #0008;line-height:1}
+#menu h1 span{color:var(--gold)}
+.tag{opacity:.9;font-size:1.05rem}
+.steps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:640px}
+.step{background:#ffffff12;border:1px solid #ffffff2c;border-radius:14px;padding:10px 12px;font-size:.9rem;line-height:1.35;width:190px}
+@media (max-width:700px){.steps{gap:6px}.step{width:100%;padding:6px 10px;font-size:.84rem;display:flex;gap:10px;align-items:center;text-align:left}.step .ic{font-size:1.5rem;flex:none}.step br{display:none}.step b:first-of-type{display:block}}
+.step .ic{font-size:1.7rem;display:block}
+.step b{color:var(--gold)}
+.chip{font:inherit;font-weight:800;font-size:.85rem;padding:6px 14px;border-radius:999px;border:2px solid #fff6;background:transparent;color:#fff;cursor:pointer}
+.chip.on{background:#fff;color:var(--ink)}
+.kbd{font-size:.82rem}div.kbd{opacity:.7}
+body.touch .kbd{display:none}
+body:not(.touch) .tch{display:none}
+#res{display:none;background:#020812b8;backdrop-filter:blur(3px)}
+.panel{background:linear-gradient(#173a6e,#0b1d3a);border:2px solid #ffffff40;border-radius:22px;padding:16px 18px;width:min(440px,100%);box-shadow:0 14px 40px #000a}
+.panel h2{margin:0 0 8px;font-size:1.7rem}
+.panel h2 span{color:var(--gold)}
+#rlist{display:flex;flex-direction:column;gap:4px;margin:8px 0 14px;text-align:left}
+#rlist div{display:flex;gap:8px;align-items:center;padding:5px 8px;border-radius:10px;background:#ffffff10;font-weight:700;font-size:.95rem}
+#rlist div.me{background:#ffd23f33;border:1px solid var(--gold)}
+#rlist b{width:1.6em;text-align:center}
+#rlist i{width:12px;height:12px;border-radius:50%;border:2px solid #fff;display:inline-block}
+#rlist em{margin-left:auto;font-style:normal;opacity:.8;font-variant-numeric:tabular-nums}
+#back{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));z-index:30;color:#fff;font-size:.8rem;opacity:.7;text-shadow:0 1px 3px #000;text-decoration:none}
+#mute{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(130px,calc(env(safe-area-inset-top) + 124px));z-index:12;font-size:1.1rem;background:#0b1a2eaa;border:2px solid #fff4;border-radius:12px;color:#fff;padding:4px 9px;cursor:pointer;display:none}
+@media (max-width:700px){#mute{top:max(100px,calc(env(safe-area-inset-top) + 96px))}}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <div class="pill" id="pos"><b id="posn">1</b><small id="posof">/8</small></div>
+  <div class="pill" id="lap">LAP 1/3</div>
+  <canvas class="pill" id="mini" width="224" height="224"></canvas>
+  <div class="pill" id="board"></div>
+  <div class="pill" id="msg"></div>
+  <div class="pill" id="toast"></div>
+  <div class="pill" id="wrong">WRONG WAY</div>
+  <div class="pill" id="chg"><span class="o"></span><span class="o"></span><b id="chgt">BOOST</b></div>
+  <div class="hint" id="hl">◀</div><div class="hint" id="hr">▶</div>
+</div>
+<button id="mute" title="Sound (M)">🔊</button>
+<a id="back" href="../../">‹ Depth Arcade</a>
+<div id="menu" class="screen">
+  <h1>BUMPER <span>RALLY</span></h1>
+  <div class="tag">Race 3 laps. Shove your rivals. First over the line wins.</div>
+  <div class="steps">
+    <div class="step"><span class="ic">👆</span><b>Steer</b><br><span class="tch">Hold the <b>left</b> or <b>right</b> half of the screen. Your kart drives itself.</span><span class="kbd kb">Arrow keys or A / D. Your kart drives itself.</span></div>
+    <div class="step"><span class="ic">🔵</span><b>Boost</b><br>Drive through blue orbs to store a boost, then press <span class="tch"><b>BOOST</b></span><span class="kbd"><b>Space</b></span>. Chevron pads boost you for free.</div>
+    <div class="step"><span class="ic">💥</span><b>Bump</b><br>Ram rivals off their line. Sand slows you down, walls are not your friend.</div>
+  </div>
+  <div class="row"><span style="opacity:.8;font-size:.85rem">Racers</span><button class="chip" data-n="6">6</button><button class="chip on" data-n="8">8</button>
+    <span style="opacity:.8;font-size:.85rem;margin-left:8px">Track</span><button class="chip on" data-t="0">Sunny Loop</button><button class="chip" data-t="1">Zig Zag</button></div>
+  <button class="btn" id="play">RACE!</button>
+  <div class="kbd">Brake: S / Down. Mute: M.</div>
+</div>
+<div id="res" class="screen"><div class="panel"><h2 id="rtitle">Results</h2><div id="rlist"></div>
+  <div class="row"><button class="btn" id="again">Race again</button><button class="btn blue" id="next">Next track</button><button class="btn ghost" id="tomenu">Menu</button></div></div></div>
+<script type="module" src="./game.js"></script>
+</body></html>
