@@ -56,6 +56,14 @@ test('brawl: a shot that misses everyone comes back; a hit does not; touch auto-
     return { a1, miss, a2, hit: me.ammo, ehp: e.hp }; });
   assert.equal(r.a1, 5); assert.equal(r.miss, 6); assert.ok(r.ehp < 100, 'enemy hit'); assert.equal(r.hit, r.a2, 'a hit is not refunded'); await close();
 });
+test('brawl: the hang: standing at Shelly spawn (z -8.6) the storm circle must not project millions of px (dashes froze/crashed phones)', async () => {
+  const { page, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
+  const worst = await page.evaluate(async () => { const B = __ba, me = B.G.me, P = CanvasRenderingContext2D.prototype, raf = () => new Promise(r => requestAnimationFrame(r)); let mx = 0;
+    const wrap = k => { const o = P[k]; P[k] = function (x, y) { mx = Math.max(mx, Math.abs(x), Math.abs(y)); return o.call(this, x, y); }; return o; }, oL = wrap('lineTo'), oM = wrap('moveTo');
+    for (const z of [-8, -8.4, -8.6, -8.8, -9.5, -12, -20, -30]) { me.x = 27.7; me.z = z; me.hp = 1e9; B.G.t = 5; for (let i = 0; i < 25; i++) await raf(); }
+    P.lineTo = oL; P.moveTo = oM; return mx; });
+  assert.ok(worst < 5000, `HUD drew at ${worst} px`); await close();
+});
 test('brawl: tap auto-aim points at the nearest visible enemy', async () => {
   const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
   const d = await page.evaluate(() => { const me = __ba.G.me, e = __ba.units[1]; for (const u of __ba.units) if (u !== me) { u.x = 30; u.z = 30; } me.x = 0; me.z = 0; e.x = 6; e.z = 0; e.vx = e.vz = 0; e.hidden = false; return __ba.autoAim(me); });

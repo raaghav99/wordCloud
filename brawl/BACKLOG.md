@@ -41,3 +41,4 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - A shot that misses everyone (no brawler, no crate) comes back to you; hits and super shots do not.
 - Frame-stall recorder (>0.7 s) in the red error strip + ba-errlog; quality governor no longer see-saws.
 - Owner's phone showed "Stall 1626ms, nobody near, 0 bullets, 0 puffs, pr 1": not combat. Phones now keep a fixed 1x resolution (no mid-game canvas re-allocation); the stall report now splits the time into logic / 3D / HUD and says when the resolution last changed.
+- **THE HANG, found (v14):** owner noticed it always hit at Shelly's spawn. The dashed storm circle on the HUD canvas: with the player near z -8.6 a circle point sits at the camera plane and projects millions of px away (measured 6.9e7 px, ~10^5+ dashes per frame) -> phone freeze / crash. Now points behind/too close to the camera or far off screen are skipped. Regression test added.

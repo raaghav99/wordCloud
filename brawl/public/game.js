@@ -411,7 +411,7 @@ function visuals(dt) {
 }
 
 // ───────────────────────── HUD
-const hc = $('hc'), hx = hc.getContext('2d'), _p = new THREE.Vector3();
+const hc = $('hc'), hx = hc.getContext('2d'), _p = new THREE.Vector3(), _v = new THREE.Vector3();
 const proj = (x, y, z) => { _p.set(x, y, z).project(cam); return [(_p.x * 0.5 + 0.5) * innerWidth, (-_p.y * 0.5 + 0.5) * innerHeight]; };
 function outlined(t, x, y, fill = '#fff') { hx.strokeStyle = '#000b'; hx.lineWidth = 3; hx.strokeText(t, x, y); hx.fillStyle = fill; hx.fillText(t, x, y); }
 function aimLine(u, a, superShot, firing) {
@@ -439,7 +439,7 @@ function drawHud() {
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H); if (G.mode === 'menu') return;
   hx.textAlign = 'center'; hx.font = '800 13px system-ui';
   // safe zone edge
-  hx.strokeStyle = 'rgba(255,60,60,.95)'; hx.lineWidth = 3; hx.setLineDash([14, 8]); hx.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.283, [x, y] = proj(Math.sin(a) * G.zone, 0.05, Math.cos(a) * G.zone); i ? hx.lineTo(x, y) : hx.moveTo(x, y); } hx.stroke(); hx.setLineDash([]);
+  hx.strokeStyle = 'rgba(255,60,60,.95)'; hx.lineWidth = 3; hx.setLineDash([14, 8]); hx.beginPath(); { let pen = false; for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.283; _v.set(Math.sin(a) * G.zone, 0.05, Math.cos(a) * G.zone).applyMatrix4(cam.matrixWorldInverse); const [x, y] = proj(Math.sin(a) * G.zone, 0.05, Math.cos(a) * G.zone), ok = -_v.z > 2 && Math.abs(x) < W * 3 && Math.abs(y) < H * 3; if (ok) { pen ? hx.lineTo(x, y) : hx.moveTo(x, y); } pen = ok; } } hx.stroke();   // THE HANG: a point of the storm circle right at the camera's plane projected millions of px away (player near z -8.6 = Shelly's spawn), and the dashed line then drew ~10^5-10^9 dashes a frame. Points behind / too close to the camera or far off screen are skipped now. hx.setLineDash([]);
   if (G.me && G.me.alive && G.mode === 'play') { // aim line: always for the mouse, while dragging on touch
     const m = G.me; if (G.aimPreview) aimLine(m, G.aimPreview.a, G.aimPreview.sup, G.aimPreview.fire); else if (G.input === 'mouse') aimLine(m, m.face, false);
   }
