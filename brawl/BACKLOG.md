@@ -35,3 +35,8 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - [x] Smoke puffs made + disposed a material each: the shader was deleted and recompiled again and again (stall). Now a fixed pool of 140 sprites.
 - [x] HUD rewrote innerHTML / text / styles every frame (~4700 layouts in 200 s, thousands of DOM nodes/s). Now only on change (~200 layouts).
 - [x] Storm damage spawned smoke + a damage number + sound every frame; now every 0.4 s with the summed damage.
+
+## v1.5 (2026-12-15)
+- Touch auto-aim: an enemy within ~26° of the right stick's direction gets the aim (the aim line snaps to it). Mouse keeps the small 13° assist.
+- A shot that misses everyone (no brawler, no crate) comes back to you; hits and super shots do not.
+- Frame-stall recorder (>0.7 s) in the red error strip + ba-errlog; quality governor no longer see-saws.

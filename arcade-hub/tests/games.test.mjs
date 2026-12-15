@@ -48,6 +48,14 @@ test('brawl: holding fire does not empty all 6 shots in one go (fire cooldown)',
   const r = await page.evaluate(() => { __ba.sim(80); const me = __ba.G.me, n0 = __ba.bullets.filter(b => b.owner === me).length; __ba.shoot(me, 0); __ba.shoot(me, 0); __ba.shoot(me, 0); return { shots: __ba.bullets.filter(b => b.owner === me).length - n0, ammo: me.ammo }; });
   assert.equal(r.shots, 1); assert.equal(r.ammo, 5); await close();
 });
+test('brawl: a shot that misses everyone comes back; a hit does not; touch auto-aim snaps to a nearby enemy', async () => {
+  const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(() => { const me = __ba.G.me, e = __ba.units[1]; for (const u of __ba.units) if (u !== me) { u.bot = false; u.x = 30; u.z = -30; } __ba.sim(80); me.x = 0; me.z = 0; me.reload = 0; __ba.obs.length = 0;
+    __ba.shoot(me, Math.PI); const a1 = me.ammo; __ba.sim(20); const miss = me.ammo;   // nobody there: refunded
+    e.x = 0; e.z = 5; e.vx = e.vz = 0; e.hidden = false; me.cd = 0; me.reload = 0; __ba.shoot(me, 0); const a2 = me.ammo; __ba.sim(20);
+    return { a1, miss, a2, hit: me.ammo, ehp: e.hp }; });
+  assert.equal(r.a1, 5); assert.equal(r.miss, 6); assert.ok(r.ehp < 100, 'enemy hit'); assert.equal(r.hit, r.a2, 'a hit is not refunded'); await close();
+});
 test('brawl: tap auto-aim points at the nearest visible enemy', async () => {
   const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
   const d = await page.evaluate(() => { const me = __ba.G.me, e = __ba.units[1]; for (const u of __ba.units) if (u !== me) { u.x = 30; u.z = 30; } me.x = 0; me.z = 0; e.x = 6; e.z = 0; e.vx = e.vz = 0; e.hidden = false; return __ba.autoAim(me); });
@@ -81,9 +89,9 @@ test('brawl: touch: fixed right joystick; inner ring only aims, outer FIRE ring 
   assert.equal((await mine()).n, 0, 'inner ring = aim only'); assert.equal(await page.evaluate(() => document.getElementById('sr').classList.contains('fire')), false);
   const r0 = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left);
   await tp('touchMove', home[0] + 90, home[1]); const a = await mine(); const b = await mine();
-  assert.ok(a.n >= 1 && b.n >= a.n + 1, `keeps shooting at the edge: ${a.n} then ${b.n}`); assert.ok(Math.abs(b.face - Math.PI / 2) < 0.25, `face ${b.face}`); assert.ok(b.ammo < 6, 'joystick fire uses the normal shots');
+  assert.ok(a.n >= 1 && b.n >= a.n + 1, `keeps shooting at the edge: ${a.n} then ${b.n}`); assert.ok(Math.abs(b.face - Math.PI / 2) < 0.25, `face ${b.face}`); { const u = await page.evaluate(() => { const me = __ba.G.me; me.ammo = 2; me.cd = 0; __ba.sim(1); return me.ammo; }); assert.ok(u < 2, 'joystick fire uses the normal shots'); }   /* a miss comes back later, so check right after the shot */
   assert.ok(await page.evaluate(() => document.getElementById('sr').classList.contains('fire')));
-  { const h = await page.evaluate(() => { const me = __ba.G.me; me.ammo = 0; me.reload = 0; const f0 = me.fired; __ba.sim(10); return me.fired - f0; }); assert.equal(h, 0, 'no shots once the 6 are used (until reload)'); }
+  { const h = await page.evaluate(() => { const me = __ba.G.me; for (const b of __ba.bullets) b.hit = true; me.ammo = 0; me.reload = 0; const f0 = me.fired; __ba.sim(10); return me.fired - f0; }); assert.equal(h, 0, 'no shots once the 6 are used (until reload)'); }
   await tp('touchMove', home[0] + 25, home[1]); const c = await mine(), d = await mine(); assert.equal(d.n, c.n, 'pulling back in stops shooting');
   await tp('touchMove', home[0] + 90, home[1]); await page.evaluate(() => __ba.sim(1)); await tp('touchEnd'); const e = await mine(), f = await mine(); assert.equal(f.n, e.n, 'lifting the thumb stops; no extra shot');
   const left = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left); assert.ok(Math.abs(left - r0) < 2, 'joystick stays in place');
