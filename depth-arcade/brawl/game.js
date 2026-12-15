@@ -46,6 +46,10 @@ const arena = new THREE.Mesh(new THREE.CircleGeometry(T.R + 2, 64).rotateX(-Math
   const tg = new THREE.ConeGeometry(1, 3, 7).translate(0, 1.5, 0), tm = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 1, flatShading: true }), N = 260, trees = new THREE.InstancedMesh(tg, tm, N), m = new THREE.Matrix4(), q = new THREE.Quaternion();
   for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, r = T.R + 9 + Math.random() * 45, s = rnd(1.8, 3.6); m.compose(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), q, new THREE.Vector3(s * 0.6, s, s * 0.6)); trees.setMatrixAt(i, m); }
   trees.castShadow = true; trees.frustumCulled = false; scene.add(trees);
+  // flowers on the lawn (visual only)
+  const FN = 320, fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 5).translate(0, 0.22, 0), new THREE.MeshStandardMaterial({ roughness: 0.6 }), FN), fc = [0xffffff, 0xffd23f, 0xff6b9a, 0xb48cff, 0xff8a3d];
+  for (let i = 0; i < FN; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (T.R - 2); m.makeTranslation(Math.cos(a) * r, 0, Math.sin(a) * r); fl.setMatrixAt(i, m); fl.setColorAt(i, new THREE.Color(fc[i % fc.length])); }
+  scene.add(fl);
 }
 
 // ───────────────────────── obstacles

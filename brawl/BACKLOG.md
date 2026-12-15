@@ -10,3 +10,4 @@ v0 (done): Showdown vs 3-9 bots, shrinking zone, crates → power cubes, bushes,
 - [x] Camera closer (brawlers bigger)
 - [ ] Brawlers still simple capsules: real character GLB + outline
 - [ ] Ground is flat checker lawn: add flowers/props, water outside the ring
+- [x] Flowers on lawn
