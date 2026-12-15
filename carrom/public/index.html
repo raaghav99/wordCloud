@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Carrom 3D · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1a10;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pill{position:fixed;padding:7px 14px;border-radius:12px;background:#1a0f08cc;border:2px solid #ffd9a055;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0006}
+#score{left:50%;top:10px;transform:translateX(-50%);display:none;white-space:nowrap}
+#msg{left:50%;top:18%;transform:translateX(-50%);font-size:1.6rem;display:none;text-align:center;background:#1a0f08dd}
+#slider{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(420px,80vw);display:none;text-align:center}
+#slider input{width:100%;accent-color:#ffb62e;height:34px}
+#slider small{opacity:.8}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow-y:auto;background:radial-gradient(900px 500px at 50% 0,#6b3f1ecc,#1a0d06f2)}
+#menu::before,#menu::after{content:'';flex:1 0 0}
+#menu h1{margin:0;font-size:clamp(2.2rem,8vw,4rem);letter-spacing:.05em;text-shadow:0 5px 0 #0007}
+#menu h1 span{color:#ffb62e}
+button,input[type=text],select{font:inherit;color:inherit;border-radius:14px;border:2px solid #ffffff66;background:#3a2414;padding:12px 22px}
+button{cursor:pointer;min-width:230px;font-weight:800;background:linear-gradient(#ffb62e,#f08a00);color:#2a1600;border-color:#fff8}
+button:hover{filter:brightness(1.1)}
+.help{max-width:560px;opacity:.88;font-size:.92rem;line-height:1.5}
+#back{position:fixed;left:12px;top:12px;z-index:5;color:#fff;font-size:.85rem;text-shadow:0 1px 3px #000}
+@media (max-height:520px){#menu{gap:6px;padding:8px}#menu h1{font-size:1.7rem}button,select{padding:7px 14px}.help{font-size:.75rem}}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div class="pill" id="score"></div><div class="pill" id="msg"></div>
+<div id="slider"><input id="pos" type="range" min="-1000" max="1000" value="0"><br><small>Slide to place the striker · then drag back on the board and release to shoot</small></div>
+<a id="back" href="../">← Depth Arcade</a>
+<div id="menu">
+ <h1>CARROM <span>3D</span></h1>
+ <div class="help">You play <b>white</b> (bottom), the computer plays <b>black</b> (top). Pocket all 9 of your coins and the red <b>queen</b> (cover it by pocketing one of your coins right after). Pocketing your own coin gives another turn. Pocketing the striker is a foul.</div>
+ <label>Computer skill <select id="skill"><option value="0.45">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
+ <button id="play">PLAY</button>
+ <div class="help">Slide the striker along your line, then <b>drag backwards</b> on the board (like a sling) and release. Longer drag = harder shot.</div>
+</div>
+<script type="module" src="game.js?v=1"></script>
+</body></html>
