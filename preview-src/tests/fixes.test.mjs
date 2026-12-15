@@ -200,7 +200,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=89')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=90')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -260,7 +260,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=89')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=90')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -331,7 +331,7 @@ test('Green Valley: sharp sky gradient, cloud / mountain / hill rings, the Kenne
   } finally { await g.close(); }
 });
 
-test('1st place shows the trophy art behind the results; other places and the next race do not', async () => {
+test('1st place: no trophy picture over the finish (preview 23), the car orbit stays visible; other places and the next race do not', async () => {
   const g = await openGame(env, { track: 1 });
   try {
     const finishAt = async prog => { await g.race(); await g.ev((sr, prog) => {
@@ -343,7 +343,7 @@ test('1st place shows the trophy art behind the results; other places and the ne
     }, prog); return g.ev(() => ({ win: document.getElementById('msg').classList.contains('win'), text: document.getElementById('msg').textContent })); };
     const w = await finishAt(100);
     assert.ok(w.win && /🏆 1st place/.test(w.text), JSON.stringify(w));
-    assert.match(await g.ev(() => getComputedStyle(document.getElementById('msg')).backgroundImage), /win-bg\.jpg/);
+    assert.doesNotMatch(await g.ev(() => getComputedStyle(document.getElementById('msg')).backgroundImage), /win-bg\.jpg/, '(preview 23) no trophy picture: the finish orbit around the car stays visible');
     await g.ev(sr => sr.resetRace());
     assert.equal(await g.ev(() => document.getElementById('msg').classList.contains('win')), false, 'gone on the next race');
     const l = await finishAt(2200);   // AI cars already past the finish: you are 4th
