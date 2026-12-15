@@ -290,7 +290,8 @@ function vortexStep(t) {
   const dt = Math.min(0.1, Math.max(0.001, t - VTX.last)); VTX.last = t;
   const sp = Math.hypot(player.vx, player.vz), on = (state.mode === 'racing' || state.mode === 'finished') && player.mesh && player.mesh.visible !== false;
   const k = on ? Math.max(0, Math.min(1, (sp - 30) / 22)) * (track.weather === 'rain' ? 1.4 : 1) : 0;   // from ~110 km/h, full at ~190; stronger in the wet
-  const D = airDims(), fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h), MAXAGE = 1.1;
+  const D = airDims(); if (!D) { VTX.mesh.visible = false; return; }   // (no car model yet: still loading)
+  const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h), MAXAGE = 1.1;
   let any = false;
   for (let r = 0; r < 2; r++) {
     const P = VTX.pts[r], side = r ? 1 : -1, wx = D.tail + 0.15, wl = D.cz + side * D.hw * 0.92, wy = D.H * 0.86;
