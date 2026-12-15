@@ -14,3 +14,11 @@ Findings: the successful 8-player party racers share: auto-throttle or one-butto
 
 ## Preview 1 (round log)
 See bottom of file (appended per round).
+
+### Round log
+- Round 1 (preview1): deterministic sim (sim.js), 8-kart bots, procedural 3D, touch+keyboard, synth sounds, 2 tracks. 12 rules tests + 4 smoke tests pass. Screenshots at 390x844 and 1280x720 reviewed; menu text contrast and phone menu height fixed; "Passed X!" toast added.
+
+### Next steps
+1. Hook sim.js into mp.js lockstep/relay (send only steer/boost inputs per tick, hash check every second) and add a lobby.
+2. Shrink name labels with distance (close karts' labels are large at the start grid) and add a few more tracks / a hazard.
+3. Real-device touch playtest for steering feel and BOOST button reach.
