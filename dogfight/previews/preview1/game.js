@@ -656,7 +656,7 @@ function update(dt) {
       _v2.copy(bl.p).sub(_v); const L = _v2.lengthSq(); let t = L > 0 ? clamp(_v3.copy(p.pos).sub(_v).dot(_v2) / L, 0, 1) : 0;
       if (_v3.copy(_v).addScaledVector(_v2, t).distanceToSquared(p.pos) > T.HIT_R * T.HIT_R) continue;
       dead = true; spark(bl.p);
-      if (!p.isRemote) { p.hp -= T.DMG; p.lastHit = bl.owner; if (p === me) { G.hitFlash = 0.25; G.shake = Math.max(G.shake, 0.35); sndHit(); if (G.time - (G.dmgLogT || -9) > 1.6) { G.dmgLogT = G.time; log('MACHINE GUN DAMAGE', 'r'); } } }
+      if (!p.isRemote) { p.hp -= T.DMG; p.lastHit = bl.owner; if (p === me) { G.hitFlash = 0.25; G.shake = Math.max(G.shake, 0.35); sndHit(); G.hitFrom = { id: bl.owner, t: G.time }; if (G.time - (G.dmgLogT || -9) > 1.6) { G.dmgLogT = G.time; const sh = G.planes.find(q => q.id === bl.owner); log('HIT BY ' + (sh ? sh.name.toUpperCase() : 'ENEMY') + ' (GUN)', 'r'); } } }
       if (mine) { G.hitMark = 0.15; sndHit(); G.hits++; G.pts += 10; if (G.hitEl && G.time - G.hitAccT < 1.5 && G.hitEl.isConnected) G.hitAcc += 10; else { G.hitAcc = 10; G.hitEl = log('', 'y'); } G.hitAccT = G.time; G.hitEl.textContent = `+${G.hitAcc} HIT`; }
       if (!p.isRemote && p.hp <= 0) kill(p, bl.owner, false);
       break;
@@ -802,9 +802,15 @@ function drawHud() {
     if (s.ok && s.x > 20 && s.x < W - 20 && s.y > 20 && s.y < H - 20) { const r = (16 + 10 * pul) * S; hx.beginPath(); hx.moveTo(s.x, s.y - r); hx.lineTo(s.x + r, s.y + r * 0.8); hx.lineTo(s.x - r, s.y + r * 0.8); hx.closePath(); hx.stroke(); hx.fillText(`MISSILE ${Math.round(d)}m`, s.x, s.y + r * 0.8 + 16 * S); }
     else { let dx = _v2.x, dy = _v2.y; if (behind && Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1; const a = Math.atan2(dy, dx), ex = clamp(W / 2 + Math.cos(a) * R * 1.15, 40, W - 40), ey = clamp(H / 2 - Math.sin(a) * R * 0.9, 80, H - 40);
       hx.save(); hx.translate(ex, ey); hx.rotate(-a); hx.scale(pul + 0.4, pul + 0.4); hx.beginPath(); hx.moveTo(22 * S, 0); hx.lineTo(-12 * S, -15 * S); hx.lineTo(-5 * S, 0); hx.lineTo(-12 * S, 15 * S); hx.closePath(); hx.fill(); hx.restore(); hx.fillText(`MISSILE ${Math.round(d)}m`, ex - Math.cos(a) * 34 * S, ey + Math.sin(a) * 34 * S + 4); }
-    setT('warn', `⚠ ${who} MISSILE — ${behind ? 'BEHIND YOU — ' : ''}FLARES + TURN`);
+    setT('warn', `⚠ ${who} MISSILE${behind ? ' BEHIND' : ''}: FLARES!`);
   }
   $('warn').style.display = inc ? 'block' : 'none'; if (inc) { $('vig').style.opacity = Math.max(+$('vig').style.opacity, 0.35 + 0.3 * Math.sin(G.time * 14)); if ((G.beepT = (G.beepT || 0) - G.dt) <= 0) { G.beepT = 0.32; blip(1300, 0.09, 0.07); } }
+  if (G.hitFrom && G.time - G.hitFrom.t < 1.2 && me.alive) {   // PREVIEW: red wedge at the screen edge toward whoever is shooting me
+    const sh = G.planes.find(q => q.id === G.hitFrom.id);
+    if (sh && sh.alive) { _v2.copy(sh.pos).applyMatrix4(camera.matrixWorldInverse); let dx = _v2.x, dy = _v2.y; if (_v2.z > 0 && Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1; const a = Math.atan2(dy, dx), k = 1 - (G.time - G.hitFrom.t) / 1.2, ex = W / 2 + Math.cos(a) * R * 0.78, ey = H / 2 - Math.sin(a) * R * 0.62;
+      hx.save(); hx.globalAlpha = 0.35 + 0.65 * k; hx.translate(ex, ey); hx.rotate(-a); hx.fillStyle = '#ff2a2a'; hx.beginPath(); hx.moveTo(26 * S, 0); hx.lineTo(-10 * S, -22 * S); hx.lineTo(-10 * S, 22 * S); hx.closePath(); hx.fill(); hx.restore();
+      hx.globalAlpha = 1; hx.fillStyle = '#fff'; hx.textAlign = 'center'; hx.font = `800 ${Math.round(12 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.fillText(sh.name.toUpperCase(), ex - Math.cos(a) * 40 * S, ey + Math.sin(a) * 40 * S + 4); }
+  }
   drawRadar(fwd);
   // DOM panels
   const hp = clamp(Math.round(me.hp), 0, 100); setT('hullt', `HULL: ${hp}%`); $('hbar').firstElementChild.style.width = hp + '%'; $('hbar').classList.toggle('low', hp < 35);

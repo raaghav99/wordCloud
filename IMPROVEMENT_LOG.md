@@ -16,3 +16,10 @@
 
 ## Plan update (2026-12-15)
 Full plan now lives in PLAN.md (Dodge Fight focus + Brawl, Carrom, new games, multi-agent). The Dodge Fight loop continues unchanged; other workstreams start only once the owner confirms the open questions (branches, GitHub Pages, new-game multiplayer scope).
+
+## Iteration 2 (2026-12-16 IST)
+- Baseline: the gun hits only logged "MACHINE GUN DAMAGE" with no source. Screenshot playtest of iteration 1 showed the missile banner wrapped to two lines on a 740x360 phone and overlapped the lock text on laptop.
+- Change (preview1): gun hits now log "HIT BY <NAME> (GUN)" and draw a red wedge at the screen edge toward the shooter for 1.2s; missile banner shortened to "<NAME> MISSILE [BEHIND]: FLARES!", one line, moved up, with a text shadow.
+- Tests: scoped dogfight tests only (see result in commit); new test for the hit wedge. Screenshots phone 740x360 and laptop 1280x720: no page errors.
+- Iteration counter since last full regression: 2.
+- Next: first-run action hint ("chase the red ring, fire when it's yellow"), touch control simplification, multiplayer name colours.

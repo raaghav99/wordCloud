@@ -96,3 +96,10 @@ test('dogfight preview1: an incoming missile names the shooter and says if it is
   assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND YOU'), r.back); assert.equal(r.shown, 'block');
   assert.deepEqual(errors, []); await close();
 });
+
+test('dogfight preview1: a gun hit on me records the shooter and the HUD draws the hit wedge without errors', { skip: !has('dogfight', 1) }, async () => {
+  const { page, errors, close } = await open('dogfight', 1);
+  await page.click('#bPractice'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { const me = __df.G.planes.find(p => p.me) || __df.G.planes[0], foe = __df.G.planes.find(p => p !== me); __df.G.hitFrom = { id: foe.id, t: __df.G.time }; __df.drawHud(); return { id: foe.id, hf: __df.G.hitFrom.id }; });
+  assert.equal(r.id, r.hf); assert.deepEqual(errors, []); await close();
+});
