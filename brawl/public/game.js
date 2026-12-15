@@ -123,6 +123,7 @@ let blipN = 0, blipT = 0;
 function blip(f, dur, vol, type = 'bp', sw = 0, at = null) { if (!A.ctx || A.mute) return; if (at && G.me && Math.hypot(at.x - G.me.x, at.z - G.me.z) > 20) return; const now = performance.now(); if (now - blipT > 1000) { blipT = now; blipN = 0; } if (++blipN > 30) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.setValueAtTime(f, c.currentTime); if (sw) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f * sw), c.currentTime + dur); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
 
 // ───────────────────────── game state
+const DEBUG = new URLSearchParams(location.search).has('debug');   // ?debug=1: FPS + GPU counters at the bottom
 const G = { mode: 'menu', t: 0, me: null, zone: T.ZONE0, msg: '', msgT: 0, over: false, rank: 0, paused: false, match: 0, mouse: { down: false }, keys: new Set(), shake: 0, killFeed: [], input: TOUCH ? 'touch' : 'mouse', aimPreview: null };
 const spawns = [];
 function say(t, s = 2) { G.msg = t; G.msgT = s; }
@@ -223,7 +224,7 @@ canvas.addEventListener('pointerdown', e => {
   audioInit();
   if (e.pointerType === 'mouse') { setInput('mouse'); if (e.button === 2) { if (G.me) doSuper(G.me.face); return; } G.mouse.down = true; G.mouse.px = e.clientX; G.mouse.py = e.clientY; return; }
   setInput('touch'); if (G.mode !== 'play' || G.paused) return;
-  const near = k => Math.hypot(e.clientX - k.hx, e.clientY - k.hy) < SR() * 1.9, s = near(stick.l) ? stick.l : near(stick.r) ? stick.r : null; if (!s || s.id !== null) return;
+  const near = k => Math.hypot(e.clientX - k.hx, e.clientY - k.hy) < SR() * 1.9, s = near(stick.l) ? stick.l : near(stick.r) ? stick.r : null; if (!s) return;   // a new finger always takes the stick over (a lost 'finger up' used to leave it dead)
   s.id = e.pointerId; s.ox = s.hx; s.oy = s.hy; s.x = s.y = 0; s.aiming = false; s.t0 = performance.now(); canvas.setPointerCapture(e.pointerId); placeStick(s, s.ox, s.oy, 0, 0, false);
 });
 canvas.addEventListener('pointermove', e => {
@@ -237,7 +238,7 @@ function touchUp(e) {
     s.id = null; s.x = s.y = 0; s.aiming = false; placeStick(s, s.hx, s.hy, 0, 0, true);
   }
 }
-addEventListener('pointerup', touchUp); addEventListener('pointercancel', touchUp);
+addEventListener('pointerup', touchUp); addEventListener('pointercancel', touchUp); canvas.addEventListener('lostpointercapture', touchUp);
 { // SUPER button: tap = auto-aim at the nearest enemy, drag = aim it yourself, release = fire
   const b = $('tsup'), st = { id: null, x: 0, y: 0 };
   b.addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); st.id = e.pointerId; st.x = st.y = 0; b.setPointerCapture(e.pointerId); });
@@ -450,6 +451,7 @@ function drawHud() {
   }
   hx.font = '900 18px system-ui'; for (const p of pops) { const [x, y] = proj(p.x, p.y, p.z); hx.globalAlpha = clamp(p.t / 0.4, 0, 1); outlined(p.txt, x, y, p.c); } hx.globalAlpha = 1;
   minimap(W); if (G.tut) tutHud();
+  if (DEBUG) { const i = renderer.info; hx.textAlign = 'left'; hx.font = '700 12px monospace'; outlined(`${Math.round(1 / perf.ema)} fps  ${(perf.ema * 1000).toFixed(0)}ms  pr ${pr}  calls ${i.render.calls}  geo ${i.memory.geometries}  prog ${i.programs.length}  bullets ${bullets.length}  puffs ${puffs.length}`, 10, H - 10, '#7CFC00'); }
   hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
   const alive = units.filter(u => u.alive).length, left = Math.max(0, T.ZONE_T1 - G.t), me = G.me;
   setHtml('top', `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < T.ZONE_T0 ? '🌀 storm in <b>' + Math.ceil(T.ZONE_T0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}`);
@@ -470,6 +472,24 @@ function governor(raw) {   // lower the render resolution when the frame rate dr
   if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
   else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.fast = 0; } } else perf.slow = perf.fast = 0;
 }
-function frame(now) { const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; governor(raw); if (!G.paused) update(dt); visuals(dt); renderer.render(scene, cam); drawHud(); requestAnimationFrame(frame); }
+// the next frame is booked FIRST and the frame body is guarded: before, any error thrown in one frame stopped the loop for good (= the game froze)
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  try { governor(raw); if (!G.paused) update(dt); visuals(dt); if (!glLost) renderer.render(scene, cam); drawHud(); } catch (e) { report(e); }
+}
+// error report: kept in localStorage (ba-errlog) and shown as a small strip, so a freeze can be traced
+const errSeen = new Set();
+function report(e) {
+  const msg = String(e && (e.stack || e.message) || e).split('\n').slice(0, 3).join(' | ').slice(0, 300); if (errSeen.has(msg)) return; errSeen.add(msg);
+  try { const log = JSON.parse(localStorage.getItem('ba-errlog') || '[]'); log.unshift({ t: new Date().toISOString(), msg, mode: G.mode, gt: +G.t.toFixed(1) }); localStorage.setItem('ba-errlog', JSON.stringify(log.slice(0, 8))); } catch { /* */ }
+  let b = $('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:6px;z-index:50;font:600 11px system-ui;color:#fff;background:#b91c1ccc;border-radius:8px;padding:5px 9px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(b); }
+  b.textContent = '⚠ ' + msg; clearTimeout(report.t); report.t = setTimeout(() => b.remove(), 12000);
+}
+addEventListener('error', e => report(e.error || e.message)); addEventListener('unhandledrejection', e => report(e.reason));
+// the phone / browser can take the GPU back ("context lost"): ask for it back instead of staying frozen
+let glLost = false;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; say('Graphics restarting…', 3); report('WebGL context lost'); });
+canvas.addEventListener('webglcontextrestored', () => { glLost = false; say('Graphics back', 1.5); });
 requestAnimationFrame(frame);
-window.__ba = { G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { report, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
