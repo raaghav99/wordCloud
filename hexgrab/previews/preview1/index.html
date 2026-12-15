@@ -9,11 +9,16 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#101826;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #back{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:5;color:#fff9;font-size:.8rem;text-decoration:none}
-#top{position:fixed;left:0;right:0;top:max(26px,calc(env(safe-area-inset-top) + 20px));display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:0 8px;pointer-events:none}
+#top{position:fixed;left:0;right:0;top:max(40px,calc(env(safe-area-inset-top) + 20px));display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:0 8px;pointer-events:none}
 .chip{display:flex;align-items:center;gap:5px;padding:4px 9px 4px 5px;border-radius:99px;background:#0b1220d9;border:2px solid #fff2;font-weight:800;font-size:.85rem;font-variant-numeric:tabular-nums;transition:transform .2s}
 .chip i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.7rem;color:#0008;border:2px solid #0005}
 .chip.me{border-color:var(--gold);transform:scale(1.07)}
 .chip small{opacity:.6;font-weight:600;font-size:.7rem}
+#lbls{position:fixed;inset:0;pointer-events:none}
+.lbl{position:fixed;transform:translate(-50%,-50%);padding:2px 8px;border-radius:9px;font-weight:900;font-size:.85rem;white-space:nowrap;background:#0b1220ee;border:2px solid #fff;animation:pop .25s ease-out}
+.lbl.ok{border-color:#3ddc84;color:#9dffc4}.lbl.bad{border-color:#ff5a5a;color:#ffb0b0}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.5);opacity:0}}
+#mute{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(4px,env(safe-area-inset-top));z-index:6;width:38px;height:34px;border-radius:10px;border:2px solid #fff3;background:#0b1220cc;color:#fff;font-size:1rem;cursor:pointer}
 #round{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 78px);font-weight:800;font-size:.8rem;opacity:.75;letter-spacing:.08em;pointer-events:none}
 #bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 62px);width:min(70vw,360px);height:8px;border-radius:9px;background:#fff2;overflow:hidden;pointer-events:none}
 #bar b{display:block;height:100%;width:100%;background:var(--gold);transform-origin:left}
@@ -39,7 +44,7 @@ h1{margin:0;font-size:clamp(2.6rem,10vw,4.6rem);letter-spacing:.05em;line-height
 #rank span{margin-left:auto}
 </style></head><body>
 <a id="back" href="../">‹ Depth Arcade</a>
-<div id="top"></div><div id="hint" style="display:none"></div><div id="bar" style="display:none"><b></b></div><div id="round" style="display:none"></div>
+<div id="top"></div><div id="lbls"></div><button id="mute" aria-label="Sound on/off">🔊</button><div id="hint" style="display:none"></div><div id="bar" style="display:none"><b></b></div><div id="round" style="display:none"></div>
 <button class="btn" id="go" style="display:none">LOCK IN</button>
 <div id="menu" class="screen on">
   <h1>HEX<span>GRAB</span></h1>

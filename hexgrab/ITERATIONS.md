@@ -26,3 +26,11 @@ Source `hexgrab/previews/preview1/{index.html,game.js,rules.js}`; build with `he
 
 ## Next
 Sound + haptics on reveal; colour-blind patterns/numbers on towers; fixed human colour vs player-chosen; round timer sync and picks relay over mp.js (host runs step()); "steal preview" hint (show defence number on hover); second mode with the Blotto-style troop split; hub card (not added: existing hub untouched).
+
+## Round 2 (partial, stopped early by owner request)
+Added: YOU chip + pulsing outline on your land, first-rounds coach line, strength labels on contested/stolen tiles (e.g. "2 vs 1 guard", "2 = 2"), synthesised sounds + mute button, per-seat symbols (3D tower icons + HUD), auto-skip when no legal move. Existing 13 tests still pass; the labels, touch-tap test, 2-player and restart-mid-match tests were NOT written.
+
+## Next steps
+1. Playwright touchscreen tap test (hasTouch), restart-mid-match, 2-player and resize/rotate regression tests; eyeball the strength labels on a real contested reveal.
+2. Verify the label wording reads clearly for three-way ties; add a "steal preview" (defence number) on hover.
+3. Wire mp.js (host runs step(), clients send picks) and add a hub card when the owner approves.

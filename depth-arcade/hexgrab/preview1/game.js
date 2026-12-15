@@ -8,7 +8,25 @@ const FAST = Q.has('fast'), AUTO = Q.has('auto');
 const T_PICK = FAST ? 0.6 : 7, T_REVEAL = FAST ? 0.15 : 1.3, T_SETTLE = FAST ? 0.1 : 0.6;
 const COLORS = ['#3a8dff', '#ff4d4d', '#3ddc84', '#ffd23f', '#b56cff', '#ff8c2b', '#2ee6d6', '#ff6fb5'];
 const NAMES = ['You', 'Red', 'Green', 'Gold', 'Violet', 'Orange', 'Teal', 'Pink'];
+const SYM = ['●', '■', '▲', '◆', '◯', '▼', '▬', '⬢'];   // colour-blind aid: one distinct shape per seat (3D icon on towers + HUD)
+const ICONS = [() => new THREE.SphereGeometry(0.2, 12, 8), () => new THREE.BoxGeometry(0.34, 0.34, 0.34), () => new THREE.ConeGeometry(0.24, 0.42, 4),
+  () => new THREE.OctahedronGeometry(0.26), () => new THREE.TorusGeometry(0.2, 0.07, 8, 16), () => new THREE.TetrahedronGeometry(0.28),
+  () => new THREE.BoxGeometry(0.5, 0.1, 0.2), () => new THREE.DodecahedronGeometry(0.24)].map(f => f());
 const SQ3 = Math.sqrt(3);
+// synthesised sounds (WebAudio, no assets) + mute switch
+let muted = localStorage.getItem('hexgrab:mute') === '1', ac = null;
+function tone(f, d = 0.12, type = 'sine', vol = 0.12, slide = 0, delay = 0) {
+  if (muted) return; try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+    const t0 = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t0 + d);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + d); o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  } catch { /* audio not available */ }
+}
+const SFX = { pick: () => tone(660, 0.07, 'triangle'), lock: () => { tone(440, 0.09, 'square', 0.07); tone(880, 0.12, 'triangle', 0.1, 0, 0.07); },
+  win: () => { tone(523, 0.1, 'triangle'); tone(784, 0.16, 'triangle', 0.12, 0, 0.08); }, steal: () => { tone(300, 0.2, 'sawtooth', 0.09, 400); tone(900, 0.12, 'triangle', 0.1, 0, 0.12); },
+  bounce: () => tone(200, 0.22, 'square', 0.08, -120), lose: () => tone(330, 0.3, 'sawtooth', 0.07, -200),
+  fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.12, 0, i * 0.12)) };
 const wx = t => SQ3 * (R.TILES[t].q + R.TILES[t].r / 2), wz = t => 1.5 * R.TILES[t].r;
 
 // ---------- three scene
@@ -50,12 +68,12 @@ const tiles = R.TILES.map((tl, t) => {
   const tower = new THREE.Group(); tower.position.y = 0.32; g.add(tower);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 });
   const body = new THREE.Mesh(towerGeo, mat), cap = new THREE.Mesh(capGeo, mat), roof = new THREE.Mesh(roofGeo, mat);
-  tower.add(body, cap, roof);
+  const icon = new THREE.Mesh(ICONS[0], mat); tower.add(body, cap, roof, icon);
   const coins = new THREE.Group(); coins.position.y = 0.32; g.add(coins);
   for (let i = 0; i < R.VALUE[t] - 1; i++) { const c = new THREE.Mesh(coinGeo, gold); c.position.y = 0.06 + i * 0.1; coins.add(c); }
   if (R.VALUE[t] === 3) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), gold); c.position.y = 0.5; c.userData.spin = true; coins.add(c); }
   const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false })); ring.position.y = 0.36; g.add(ring);
-  return { g, base, tower, body, cap, roof, mat, coins, ring, pop: 1, owner: -2, home: false };
+  return { g, base, tower, body, cap, roof, mat, coins, ring, icon, pop: 1, owner: -2, home: false };
 });
 tiles.forEach(t => { t.tower.visible = false; });
 const baseMeshes = tiles.map(x => x.base);
@@ -69,13 +87,13 @@ function paintTile(t, g, animate) {
     tl.base.material.color.copy(col).multiplyScalar(0.38);
     const h = home ? 1.15 : 0.45 + R.VALUE[t] * 0.42;
     tl.body.scale.y = h; tl.cap.position.y = h; tl.roof.position.y = h + 0.3; tl.roof.visible = home;
-    tl.cap.visible = !home;
+    tl.cap.visible = !home; tl.icon.geometry = ICONS[o]; tl.icon.position.y = h + (home ? 0.75 : 0.3); tl.icon.material = tl.mat;
     if (animate) tl.pop = 0;
   } else tl.base.material.color.set(shade[(R.TILES[t].q - R.TILES[t].r + 90) % 3]);
 }
 
 // ---------- game flow
-let G = null, phase = 'menu', timer = 0, pick = -1, N = 6, picks = null, events = null, markers = [], seedCounter = Number(Q.get('seed')) || (Date.now() % 100000);
+let G2 = null, G = null, phase = 'menu', timer = 0, pick = -1, N = 6, picks = null, events = null, markers = [], seedCounter = Number(Q.get('seed')) || (Date.now() % 100000);
 const me = 0;
 let valid = [];   // tiles the human may choose (claimable now)
 
@@ -83,34 +101,57 @@ function claimable(g, p) { return R.validTargets(g, p).filter(t => g.owner[t] < 
 function strengthOf(g, p, t) { return R.NEIGH[t].reduce((s, u) => s + (g.owner[u] === p ? 1 : 0), 0); }
 
 function newGame() {
-  G = R.createGame(seedCounter++, N); clearMarkers();
+  G = R.createGame(seedCounter++, N); clearMarkers(); clearLabels(); clearRings(); G2 = null;
   tiles.forEach((t, i) => { t.owner = -2; paintTile(i, G, false); t.pop = 1; });
-  startRound();
+  startRound(); SFX.pick();
   ['hint', 'bar', 'round'].forEach(i => { $(i).style.display = ''; });
   $('menu').classList.remove('on'); $('end').classList.remove('on'); hud();
 }
 function startRound() {
   phase = 'pick'; timer = T_PICK; pick = -1; picks = null;
   valid = claimable(G, me);
-  setHint(valid.length ? 'Tap a glowing tile next to your land' : 'Nothing to take this round');
+  setHint(!valid.length ? 'Nothing to take this round' : G.round < 3 ? 'Pick a tile next to your land (glowing)' : 'Tap a glowing tile');
   $('go').style.display = 'block'; $('go').disabled = true;
   hud();
 }
 function lockIn() {
   if (phase !== 'pick') return;
-  picks = R.aiPicks(G, me); picks[me] = pick;
+  SFX.lock(); picks = R.aiPicks(G, me); picks[me] = pick;
   const r = R.step(G, picks); events = r.events; G2 = r.state;
   phase = 'reveal'; timer = T_REVEAL; $('go').style.display = 'none'; clearRings();
-  showReveal(events); setHint(myResult(events));
+  showReveal(events); setHint(myResult(events)); revealSound(events);
 }
-let G2 = null;
 function myResult(ev) {
   const e = ev.find(x => x.p === me);
   if (!e || e.result === 'skip') return 'You sat this one out';
   if (e.result === 'win') return e.prev >= 0 ? `Captured from ${NAMES[e.prev]}!` : 'Yours!';
   return e.rivals ? `Bounced! ${e.rivals + 1} players wanted it` : 'Too well defended';
 }
+function revealSound(ev) {
+  const e = ev.find(x => x.p === me);
+  if (e && e.result === 'win') (e.prev >= 0 ? SFX.steal : SFX.win)(); else if (e && e.result === 'bounce') SFX.bounce();
+  else if (ev.some(x => x.result === 'win' && x.prev === me)) SFX.lose();
+}
+function clearLabels() { $('lbls').innerHTML = ''; }
+// small numbers on contested / stolen tiles so the outcome is understandable: "2 vs 1" (attacker strength vs defence), "2 = 2" for ties
+function showLabels(ev) {
+  clearLabels(); const per = new Map();
+  ev.filter(e => e.t >= 0).forEach(e => { if (!per.has(e.t)) per.set(e.t, []); per.get(e.t).push(e); });
+  for (const [t, es] of per) {
+    if (es.length < 2 && es[0].prev < 0 && es[0].result === 'win') continue;   // plain empty tile: nothing to explain
+    const sorted = es.map(x => x.s).sort((a, b) => b - a), tied = sorted.length > 1 && sorted[0] === sorted[1];
+    const won = es.some(x => x.result === 'win'), def = es[0].def, owned = es[0].prev >= 0;
+    let txt;
+    if (tied) txt = sorted.slice(0, 3).join(' = ');
+    else if (sorted.length > 1) txt = sorted[0] + ' vs ' + sorted[1];
+    else txt = sorted[0] + ' vs ' + def + (owned ? ' guard' : '');
+    if (sorted.length > 1 && owned && !tied) txt += ' vs ' + def + ' guard';
+    const el = document.createElement('div'); el.className = 'lbl ' + (won ? 'ok' : 'bad'); el.textContent = txt;
+    const p = tileScreen(t, 1.3); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; $('lbls').appendChild(el);
+  }
+}
 function endReveal() {
+  clearLabels();
   const prev = G; G = G2; tiles.forEach((_, t) => paintTile(t, G, true));
   clearMarkers(); phase = 'settle'; timer = T_SETTLE; hud(); void prev;
 }
@@ -120,7 +161,7 @@ function afterSettle() { if (G.over) showEnd(); else startRound(); }
 function clearMarkers() { markers.forEach(m => scene.remove(m)); markers = []; }
 function clearRings() { tiles.forEach(t => { t.ring.material.opacity = 0; }); }
 function showReveal(ev) {
-  clearMarkers();
+  clearMarkers(); showLabels(ev);
   const per = new Map();
   ev.filter(e => e.t >= 0).forEach(e => { if (!per.has(e.t)) per.set(e.t, []); per.get(e.t).push(e); });
   for (const [t, es] of per) es.forEach((e, i) => {
@@ -129,7 +170,7 @@ function showReveal(ev) {
     m.position.set(wx(t) + Math.cos(a) * rr, 2.1, wz(t) + Math.sin(a) * rr); m.userData = { e, y: 2.1 };
     if (e.result === 'bounce') { m.material.transparent = true; m.material.opacity = 0.55; }
     scene.add(m); markers.push(m);
-    if (e.result === 'bounce') { // red cross
+    if (e.result === 'bounce' && i === 0) { // red cross
       const x = new THREE.Group();
       for (const s of [1, -1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.2), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); b.rotation.y = s * Math.PI / 4; x.add(b); }
       x.position.set(wx(t), 0.7, wz(t)); scene.add(x); markers.push(x); x.userData = { spin: 0 };
@@ -138,6 +179,7 @@ function showReveal(ev) {
 }
 
 // ---------- input
+const WHITE = new THREE.Color('#fff');
 const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 renderer.domElement.addEventListener('pointerdown', ev => {
   if (phase !== 'pick') return;
@@ -145,9 +187,9 @@ renderer.domElement.addEventListener('pointerdown', ev => {
   ray.setFromCamera(ptr, camera);
   const hit = ray.intersectObjects(baseMeshes, false)[0]; if (!hit) return;
   const t = hit.object.userData.t;
-  if (!valid.includes(t)) { setHint('Pick a glowing tile next to your land'); return; }
+  if (!valid.includes(t)) { setHint(G.owner[t] === me ? 'That is your land. Pick a glowing tile' : 'Pick a glowing tile next to your land'); return; }
   if (t === pick) { lockIn(); return; }   // tap again = lock in
-  pick = t; $('go').disabled = false; setHint('Tap LOCK IN, tap it again, or wait');
+  pick = t; SFX.pick(); $('go').disabled = false; setHint('Tap LOCK IN, tap it again, or wait');
 });
 $('go').onclick = () => { if (pick >= 0) lockIn(); };
 addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
@@ -156,19 +198,22 @@ $('play').onclick = newGame; $('again').onclick = newGame;
 if (Q.get('n')) N = Number(Q.get('n'));
 if (Q.has('start')) newGame();
 
+function tileScreen(t, y = 0.4) { const v = new THREE.Vector3(wx(t), y, wz(t)).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
+$('mute').onclick = () => { muted = !muted; localStorage.setItem('hexgrab:mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; if (!muted) SFX.pick(); };
+$('mute').textContent = muted ? '🔇' : '🔊';
 // ---------- HUD
 function setHint(s) { $('hint').textContent = s; }
 function hud() {
   if (!G) return;
-  $('top').innerHTML = [...Array(G.n).keys()].map(p => `<div class="chip${p === me ? ' me' : ''}"><i style="background:${COLORS[p]}">${p === me ? '★' : p + 1}</i>${G.score[p]}<small>${G.count[p]}▢</small></div>`).join('');
+  $('top').innerHTML = [...Array(G.n).keys()].map(p => `<div class="chip${p === me ? ' me' : ''}"><i style="background:${COLORS[p]}">${SYM[p]}</i>${p === me ? 'YOU ' : ''}${G.score[p]}<small>${G.count[p]}▢</small></div>`).join('');
   $('round').textContent = `ROUND ${Math.min(G.round + 1, G.maxRounds)} / ${G.maxRounds}`;
 }
 function showEnd() {
   phase = 'over'; $('go').style.display = 'none'; clearRings(); setHint('');
   const rk = R.ranking(G), won = G.winners.includes(me);
   $('etitle').textContent = won ? (G.winners.length > 1 ? 'Tied for the win!' : 'You win!') : `${NAMES[G.winners[0]]} wins`;
-  $('rank').innerHTML = rk.map((p, i) => `<div class="${G.winners.includes(p) ? 'w' : ''}"><i style="background:${COLORS[p]}"></i>${i + 1}. ${p === me ? 'You' : NAMES[p]}<span>${G.score[p]} pts · ${G.count[p]} tiles</span></div>`).join('');
-  $('end').classList.add('on');
+  $('rank').innerHTML = rk.map((p, i) => `<div class="${G.winners.includes(p) ? 'w' : ''}"><i style="background:${COLORS[p]}">${SYM[p]}</i>${i + 1}. ${p === me ? 'You' : NAMES[p]}<span>${G.score[p]} pts · ${G.count[p]} tiles</span></div>`).join('');
+  $('end').classList.add('on'); (won ? SFX.fanfare : SFX.lose)();
 }
 
 // ---------- loop
@@ -189,11 +234,15 @@ function frame() {
         tl.ring.material.opacity = isP ? 1 : isV ? pulse * 0.9 : 0;
         tl.ring.material.color.set(isP ? '#ffd23f' : G.owner[t] >= 0 ? '#ff7a7a' : '#ffffff');
         tl.ring.scale.setScalar(isP ? 1.12 + 0.05 * Math.sin(now * 10) : 1);
+        if (!isV && !isP && G.owner[t] === me) { tl.ring.material.opacity = 0.3 + 0.25 * Math.sin(now * 4); tl.ring.material.color.set(COLORS[me]).lerp(WHITE, 0.5); }
       });
-    } else if (phase === 'reveal') {
+      if (valid.length === 0 && pick < 0 && timer < T_PICK - 0.9) lockIn();   // nothing to take: do not make the player wait
+    } else if (phase === 'reveal' || phase === 'settle') {
+      tiles.forEach((tl, t) => { if (G.owner[t] === me) { tl.ring.material.opacity = 0.3 + 0.25 * Math.sin(now * 4); tl.ring.material.color.set(COLORS[me]).lerp(WHITE, 0.5); tl.ring.scale.setScalar(1); } });
+      if (phase === 'settle') { if (timer <= 0) afterSettle(); } else {
       $('bar').firstElementChild.style.transform = 'scaleX(0)';
-      if (timer <= 0) endReveal();
-    } else if (phase === 'settle') { if (timer <= 0) afterSettle(); }
+      if (timer <= 0) endReveal(); }
+    }
     tiles.forEach(tl => {
       if (tl.pop < 1) { tl.pop = Math.min(1, tl.pop + dt * 3.2); const s = Math.max(0.001, easeBack(tl.pop)); tl.tower.scale.setScalar(s); }
       else tl.tower.scale.setScalar(1);
@@ -210,5 +259,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  tileScreen(t) { const v = new THREE.Vector3(wx(t), 0.4, wz(t)).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; },
+  tileScreen, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };
