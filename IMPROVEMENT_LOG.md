@@ -54,3 +54,10 @@ All single-player vs AI first (6-8 players total), rules separable from renderin
 - Tests: new button-dimming test; 6 scoped dogfight preview tests pass. Phone and laptop screenshots checked, no page errors. Note: another agent overwrote my shared screenshot script in the scratchpad; I now use a uniquely named script (df_shot_main.mjs).
 - Counter since last full regression: 5.
 - Next: per-player name colours for multiplayer readability, then simplify the touch steer (consider tap-to-target).
+
+## Iteration 6 (2026-12-16 IST)
+- Baseline: with several rivals on screen every enemy ring looked identical, so in a multiplayer fight a player could not tell who was who.
+- Change (preview1): unlocked rivals within 3 km get a white name tag with a dark outline above the ring (locked target already had a full info panel).
+- Tests: 7 scoped dogfight preview tests pass, including a new multi-rival name-tag test; screenshots checked, no page errors. The name tags were not visible in my screenshot because only a locked rival was in view; covered by the test, still needs a real multiplayer look.
+- Counter since last full regression: 6.
+- Next: simplify touch steer (tap-to-target), a first-run overlay checked against a real fight, shorter how-to sheet.

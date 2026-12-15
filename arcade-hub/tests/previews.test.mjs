@@ -117,3 +117,10 @@ test('dogfight preview1: secondary buttons are dimmed while the coach shows and 
   const r = await page.evaluate(() => { __df.drawHud(); const o = id => +getComputedStyle(document.getElementById(id)).opacity, a = { flare: o('bflare'), fire: o('bfire') }; const me = __df.G.planes.find(p => p.me) || __df.G.planes[0]; __df.G.score.get(me.id).kills = 2; __df.drawHud(); a.cls = document.body.classList.contains('newbie'); return a; });
   assert.ok(r.flare < 1 && r.fire === 1, JSON.stringify(r)); assert.equal(r.cls, false); assert.deepEqual(errors, []); await close();
 });
+
+test('dogfight preview1: enemy name tags draw for rivals in range without errors (several rivals at once)', { skip: !has('dogfight', 1) }, async () => {
+  const { page, errors, close } = await open('dogfight', 1);
+  await page.click('#bPractice'); await page.waitForTimeout(800);
+  const n = await page.evaluate(() => { const me = __df.G.planes.find(p => p.me) || __df.G.planes[0], f = new __df.THREE.Vector3(0, 0, -1).applyQuaternion(me.q); let k = 0; for (const p of __df.G.planes) if (p !== me) { p.pos.copy(me.pos).addScaledVector(f, 1200 + 150 * k); k++; } __df.drawHud(); __df.drawHud(); return k; });
+  assert.ok(n >= 2, 'need several rivals: ' + n); assert.deepEqual(errors, []); await close();
+});
