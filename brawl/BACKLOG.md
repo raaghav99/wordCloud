@@ -18,3 +18,4 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - [ ] Brawlers still simple capsules: real character GLB + outline
 - [ ] Ground is flat checker lawn: add flowers/props, water outside the ring
 - [x] Flowers on lawn
+- [x] Toon outline on brawlers (inverted hull). Real GLB characters still open: only Kenney crowd body (6 boxes) found in repo, too crude.

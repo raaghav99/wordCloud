@@ -89,6 +89,8 @@ function makeBrawler(color) {
   const arm = new THREE.Group(), a1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), skinMat); a1.rotation.x = Math.PI / 2; a1.position.z = 0.3; arm.add(a1);
   const gun = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.85), gunMat); gun.position.set(0, 0.02, 0.72); gun.castShadow = true; arm.add(gun); arm.position.set(0.5, 1.15, 0); g.add(arm);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25 })); sh.position.y = 0.02; g.add(sh);
+  const ol = new THREE.MeshBasicMaterial({ color: 0x0b1020, side: THREE.BackSide }), list = []; g.traverse(o => { if (o.isMesh && o !== sh && o.geometry) list.push(o); });
+  for (const o of list) { const e = new THREE.Mesh(o.geometry, ol); e.scale.setScalar(1.08); e.renderOrder = -1; o.add(e); }   // toon outline (inverted hull)
   g.userData = { legs, torso, head };
   return g;
 }
