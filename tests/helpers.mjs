@@ -43,7 +43,7 @@ export async function startEnv() {
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   return {
-    base: server.base, browser,
+    base: process.env.LIVE_URL ? process.env.LIVE_URL.replace(/\/$/, '') : server.base, browser,   // LIVE_URL: run the suite against a deployed copy
     async close() { await browser.close().catch(() => {}); await server.close(); },
   };
 }
