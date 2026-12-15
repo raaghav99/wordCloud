@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=88';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=89';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=88';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=88';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=89';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=89';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -292,7 +292,7 @@ function vortexStep(t) {
   const sp = Math.hypot(player.vx, player.vz), on = (state.mode === 'racing' || state.mode === 'finished') && player.mesh && player.mesh.visible !== false;
   const k = on ? Math.min(1, sp / 83) : 0;   // (preview 22, owner) opacity straight in proportion to speed: half opacity at ~300 km/h, never more
   const D = airDims(); if (!D) { VTX.mesh.visible = false; return; }   // (no car model yet: still loading)
-  const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h), MAXAGE = 0.55;   // (preview 22) a short, clean streak
+  const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h), MAXAGE = 0.12;   // (preview 22, owner: "very small lines from the spoiler") only ~0.12 s of path: a few metres
   let any = false;
   for (let r = 0; r < 2; r++) {
     const P = VTX.pts[r], side = r ? 1 : -1, wx = D.tail + 0.15, wl = D.cz + side * D.hw * 0.92, wy = D.H * 0.86;
@@ -301,7 +301,7 @@ function vortexStep(t) {
     while (P.length && P[P.length - 1].age > MAXAGE) P.pop();
     if (P[0] && Math.hypot(x - P[0].x, z - P[0].z) > 8) P.length = 0;   // a respawn / teleport: no ribbon across the map
     const head = P[0];
-    if (k > 0.1 && (!head || Math.hypot(x - head.x, z - head.z) > 0.7)) { P.unshift({ x, y: wy, z, age: 0, k, sx: sx * side, sz: sz * side, ph: Math.random() * 6.28 }); if (P.length > VTX.n - 1) P.pop(); }
+    if (k > 0.1 && (!head || Math.hypot(x - head.x, z - head.z) > 0.25)) { P.unshift({ x, y: wy, z, age: 0, k, sx: sx * side, sz: sz * side, ph: Math.random() * 6.28 }); if (P.length > VTX.n - 1) P.pop(); }
     if (P.length) any = true;
   }
   VTX.mesh.visible = any; if (!any) return;
@@ -318,7 +318,7 @@ function vortexStep(t) {
       const px = q.x + ox, py = q.y + oy, pz = q.z + oz;
       const j = Math.min(i, L.length - 1), nq = j + 1 < L.length ? L[j + 1] : L[Math.max(0, j - 1)];   // the next point along the trail (or the one before, at its end)
       _vt.set(nq.x - q.x, 0, nq.z - q.z); if (_vt.lengthSq() < 1e-6) _vt.set(fx, 0, fz);
-      _vc.set(cp.x - px, cp.y - py, cp.z - pz); _vs.crossVectors(_vt, _vc).normalize().multiplyScalar(0.045 * (1 - 0.6 * a / MAXAGE));   // faces the camera; thin, tapering toward the end
+      _vc.set(cp.x - px, cp.y - py, cp.z - pz); _vs.crossVectors(_vt, _vc).normalize().multiplyScalar(0.04 * (1 - 0.6 * a / MAXAGE));   // faces the camera; thin, tapering toward the end
       pos[o * 3] = px - _vs.x; pos[o * 3 + 1] = py - _vs.y; pos[o * 3 + 2] = pz - _vs.z; pos[o * 3 + 3] = px + _vs.x; pos[o * 3 + 4] = py + _vs.y; pos[o * 3 + 5] = pz + _vs.z;
       const f = dead ? 0 : Math.min(1, q.k) * Math.min(1, (i + 1) / 2) * Math.pow(1 - Math.min(1, a / MAXAGE), 1.3) * 0.5;   // at the wing: 0.5 x speed/300 km/h (max half opacity), fading out behind
       al[o] = al[o + 1] = f;
@@ -1746,7 +1746,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build v88   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build v89   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2019,7 +2019,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=88`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=89`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2030,7 +2030,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=88`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=89`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;
