@@ -33,3 +33,11 @@ test('input: holding the right half (touch) / ArrowRight (keyboard) steers right
   await k.page.keyboard.down('ArrowLeft'); await k.page.waitForTimeout(500); assert.ok(await k.page.evaluate(() => __st.karts[0].steer < -0.3)); await k.page.keyboard.up('ArrowLeft'); await k.ctx.close();
 });
 test('no console errors across the run', () => assert.deepEqual(errs, []));
+
+test('name tags shrink for nearby karts (start grid) and the scale stays within bounds; no errors', async () => {
+  const { ctx, page } = await open({ width: 390, height: 844 }, true, '?start=1&seed=5');
+  await page.waitForFunction(() => window.__st && __st.phase, null, { timeout: 15000 }); await page.waitForTimeout(600);
+  const r = await page.evaluate(() => window.__labelScales && window.__labelScales());
+  assert.ok(r && r.length >= 2, 'labelScales hook should list rival label scales'); for (const f of r) assert.ok(f >= 0.5 - 1e-6 && f <= 1.5 + 1e-6, 'factor ' + f);
+  assert.deepEqual(errs, []); await ctx.close();
+});

@@ -22,3 +22,5 @@ See bottom of file (appended per round).
 1. Hook sim.js into mp.js lockstep/relay (send only steer/boost inputs per tick, hash check every second) and add a lobby.
 2. Shrink name labels with distance (close karts' labels are large at the start grid) and add a few more tracks / a hazard.
 3. Real-device touch playtest for steering feel and BOOST button reach.
+
+- Round 2 (sequential loop, one tick): name tags now scale with camera distance (0.5x to 1.5x) so close karts at the start grid have compact tags; fixed a leaderboard crash when the board had more rows than karts (found when the new test exposed it; the guard hides spare rows); added a label-scale test. 5/5 smoke tests pass. Phone screenshot at the start grid checked.

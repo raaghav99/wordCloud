@@ -131,7 +131,7 @@ function makeKart(k, isMe) {
   const label = nameSprite(isMe ? 'YOU' : k.name, k.color, isMe); label.position.y = isMe ? 4.6 : 3.4; root.add(label);
   let ring = null, arrow = null;
   if (isMe) { ring = new THREE.Mesh(geo.ring, new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; root.add(ring); }
-  scene.add(root); return { root, kart, wheels, flame, ring, k, px: k.x, pz: k.z, pa: k.a, x: k.x, z: k.z, a: k.a };
+  scene.add(root); return { root, kart, wheels, flame, ring, label, lw: label.scale.x, lh: label.scale.y, k, px: k.x, pz: k.z, pa: k.a, x: k.x, z: k.z, a: k.a };
 }
 
 // ───────────────────────── sparks
@@ -256,7 +256,7 @@ function updateHud(dt) {
   hudT -= dt; if (hudT <= 0) {
     hudT = 0.12; drawMini();
     const rows = $('board').children, order = st.order;
-    for (let i = 0; i < rows.length; i++) { const k = st.karts.find(o => o.id === order[i]); rows[i].className = (k.id === PLAYER_ID ? 'me ' : '') + (k.finished ? 'fin' : ''); rows[i].innerHTML = `${i + 1}<i style="background:${k.color}"></i>${k.id === PLAYER_ID ? 'You' : k.name}`; }
+    for (let i = 0; i < rows.length; i++) { const k = st.karts.find(o => o.id === order[i]); if (!k) { rows[i].style.display = 'none'; continue; } rows[i].style.display = ''; rows[i].className = (k.id === PLAYER_ID ? 'me ' : '') + (k.finished ? 'fin' : ''); rows[i].innerHTML = `${i + 1}<i style="background:${k.color}"></i>${k.id === PLAYER_ID ? 'You' : k.name}`; }
   }
   if (!TOUCH) { // keyboard players see boost pips on the left edge of the lap pill instead
     $('chg').style.display = me.charges > 0 || me.boostT > 0 ? 'flex' : 'none'; $('chgt').textContent = 'SPACE'; chg.style.pointerEvents = 'none';
@@ -309,6 +309,7 @@ function frame(now) {
     if (st.over && !resultsShown) { resultsShown = true; setTimeout(showResults, myFinishShown ? 600 : 100); }
     if (st.phase === 'race' && $('msg').className.includes('big')) { /* "GO!" keeps big style briefly */ }
   } else if (st && state === 'menu') placeCamera(dt);
+  for (const v of vis) { if (!v.label) continue; const d = cam.position.distanceTo(v.root.position), f = Math.min(1.5, Math.max(0.5, d / 24)); v.label.scale.set(v.lw * f, v.lh * f, 1); }   // keep name tags readable but small when karts bunch up at the start grid
   renderer.render(scene, cam);
 }
 
@@ -324,4 +325,5 @@ function TOUCH_TRACKS() { return TRACKS.length; }
 // menu backdrop: a slow orbit over the first track
 buildWorld(cfg.track); { const T = getTrack(cfg.track); cam.position.set(T.pts[0].x - 30, 25, T.pts[0].z - 30); cam.lookAt(T.pts[0].x, 0, T.pts[0].z); }
 if (Q.get('start') === '1') startRace();
+window.__labelScales = () => vis.filter(v => v.label && v.k.id !== PLAYER_ID).map(v => v.label.scale.x / v.lw);   // test hook
 requestAnimationFrame(frame);
