@@ -32,3 +32,7 @@ Photoreal grey jet (twin afterburner flames, wingtip nav lights red/green), dram
 - [ ] textured/painted jets (the reference has panel lines, roundels, pylons/missiles under wings)
 - [ ] water reflections of the sun/moon, richer clouds (layered, darker undersides), volumetric-looking light shafts (cheap)
 - [ ] afterburner flame cones (not just glow) + heat shimmer
+- [x] Jet paint: gunmetal grey (was bright team blue)
+- [ ] Jet is still small/flat vs reference: needs textured F/A-18 style model, bigger in frame, afterburner cones
+- [ ] Mountains too smooth/grey: rock texture + steeper ridges
+- [ ] Water: reflections of sun/moon

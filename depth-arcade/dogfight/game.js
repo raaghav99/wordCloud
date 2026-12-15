@@ -197,7 +197,8 @@ function makePlane(color, jetIdx = 0) {
   const g = new THREE.Group();
   if (JETS.length) {
     const J = JETS[jetIdx % JETS.length], m = J.wrap.clone(true);
-    const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.4, flatShading: false });
+    const paint = new THREE.Color(0x5d6670).lerp(new THREE.Color(color), 0.22); // navy-grey fighter paint, team tint only slight
+    const mat = new THREE.MeshStandardMaterial({ color: paint, metalness: 0.65, roughness: 0.32, flatShading: false });
     m.traverse(o => { if (o.isMesh) { o.material = mat; } });
     g.add(m);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(J.twin ? -1.1 : 0, 0, J.tail); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
