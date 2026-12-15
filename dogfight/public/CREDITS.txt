@@ -1,3 +1,3 @@
 Dogfight / Depth Arcade credits
-- Jet models (CC0): "Phantom type" (opengameart.org/content/phantom-type) and "Mig" (opengameart.org/content/mig), both from OpenGameArt, public domain (CC0); converted to GLB with Blender.
+- Jet models: "military fighter jet" (models/jet-hornet.glb) and "dark gray stealth fighter jet" (models/jet-stealth.glb), supplied by the project owner.
 - three.js (MIT), vendored in /vendor.

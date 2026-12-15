@@ -1,4 +1,4 @@
-// Depth Arcade regression tests: Brawl Arena + Carrom 3D. Builds the Pages copy into a temp folder, serves it, drives it in headless Chromium.
+// Depth Arcade regression tests: Brawl Arena + Carrom 3D + Dogfight. Builds the Pages copy into a temp folder, serves it, drives it in headless Chromium.
 // Run: npm run test:arcade   (or: node --test arcade-hub/tests/*.test.mjs)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,8 +30,8 @@ after(async () => { await browser?.close(); server?.close(); fs.rmSync(OUT, { re
 async function open(game, opts = {}) {
   const ctx = await browser.newContext(opts.touch ? { viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  if (opts.seenHow) await page.addInitScript(k => localStorage.setItem(k, '1'), game === 'brawl' ? 'ba-how' : 'cr-how');
-  await page.goto(`${base}/${game}/`); await page.waitForFunction(g => g === 'brawl' ? !!window.__ba : !!window.__cr, game);
+  if (opts.seenHow) await page.addInitScript(k => localStorage.setItem(k, '1'), game === 'brawl' ? 'ba-how' : game === 'dogfight' ? 'df-how' : 'cr-how');
+  await page.goto(`${base}/${game}/`); await page.waitForFunction(g => g === 'brawl' ? !!window.__ba : g === 'dogfight' ? !!(window.__df && __df.JETS.length === 2) : !!window.__cr, game, { timeout: 60000 });
   return { page, errors, close: () => ctx.close() };
 }
 
@@ -70,16 +70,27 @@ test('brawl: end screen shows rank and stats; PLAY AGAIN restarts', async () => 
   await page.evaluate(() => { __ba.G.rank = 4; __ba.endGame(false); }); assert.ok(await page.isVisible('#end')); assert.ok((await page.textContent('#endt')).includes('#4'));
   await page.click('#again'); assert.equal(await page.evaluate(() => __ba.G.mode), 'play'); await close();
 });
-test('brawl: touch: right half drag aims, lift shoots; floating sticks show', async () => {
+test('brawl: touch: fixed right joystick, drag aims, lift shoots; touches elsewhere do nothing', async () => {
   const { page, errors, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
   await page.evaluate(() => __ba.sim(80)); assert.ok(await page.isVisible('#sr')); assert.ok(await page.isVisible('#tsup'));
   const cdp = await page.context().newCDPSession(page), tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const home = await page.evaluate(() => { const r = document.getElementById('sr').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   const before = await page.evaluate(() => __ba.G.me.ammo);
-  await tp('touchStart', 700, 200); await tp('touchMove', 740, 200); await tp('touchMove', 780, 200); await page.waitForTimeout(50);
+  await tp('touchStart', 460, 150); await tp('touchMove', 520, 150); await tp('touchEnd'); await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'a touch in the middle must not shoot');
+  await tp('touchStart', home[0], home[1]); await tp('touchMove', home[0] + 30, home[1]); await tp('touchMove', home[0] + 60, home[1]); await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'no shot while aiming');
+  const r0 = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left);
   await tp('touchEnd'); await page.waitForTimeout(50);
-  const r = await page.evaluate(() => ({ ammo: __ba.G.me.ammo, face: __ba.G.me.face }));
-  assert.equal(r.ammo, before - 1); assert.ok(Math.abs(r.face - Math.PI / 2) < 0.2, `face ${r.face}`); assert.deepEqual(errors, []); await close();
+  const r = await page.evaluate(() => ({ ammo: __ba.G.me.ammo, face: __ba.G.me.face, left: document.getElementById('sr').getBoundingClientRect().left }));
+  assert.equal(r.ammo, before - 1); assert.ok(Math.abs(r.face - Math.PI / 2) < 0.25, `face ${r.face}`); assert.ok(Math.abs(r.left - r0) < 2, 'joystick stays in place'); assert.deepEqual(errors, []); await close();
+});
+test('brawl: a diagonal drag on screen shoots along that same diagonal on screen (tilted camera corrected)', async () => {
+  const { page, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
+  const r = await page.evaluate(() => { const B = __ba, me = B.G.me; B.sim(80); for (const u of B.units) if (u !== me) u.alive = false; const a = B.screenDir(me, 1, -1), cam = B.cam;
+    const p0 = new B.THREE.Vector3(me.x, 1.2, me.z).project(cam), p1 = new B.THREE.Vector3(me.x + Math.sin(a) * 10, 1.2, me.z + Math.cos(a) * 10).project(cam);
+    return Math.atan2((p1.y - p0.y) * innerHeight, (p1.x - p0.x) * innerWidth) * 180 / Math.PI; });
+  assert.ok(Math.abs(r - 45) < 3, `on-screen angle ${r}`); await close();
 });
 
 // ───────────── Carrom 3D
@@ -126,6 +137,7 @@ test('carrom EASY controls: touch the board aims at it, SHOOT fires with the pow
   const p = await page.evaluate(() => { const s = __cr.G.striker, v = __cr.cam.position.clone().set(s.x, 1, -s.y).project(__cr.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
   await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0] + 60, p[1], { steps: 6 }); await page.mouse.up();
   assert.ok(await page.evaluate(() => __cr.G.striker.x) > 3);
+  await page.$eval('#spos', el => { el.value = '-12'; el.dispatchEvent(new Event('input')); }); assert.equal(await page.evaluate(() => __cr.G.striker.x), -12);
   await page.mouse.click(p[0] + 200, p[1] - 200);
   const a = await page.evaluate(() => __cr.G.aim); assert.ok(a > 0.2 && a < 1.4, `aim ${a}`);
   await page.click('#shoot'); assert.equal(await page.evaluate(() => __cr.G.phase), 'moving'); await close();
@@ -175,4 +187,50 @@ test('carrom: the computer does not clear the board in one turn (hand error grow
     return maxRun;
   });
   assert.ok(best < 9, `AI cleared ${best} coins in one turn`); await close();
+});
+
+// ───────────── Dogfight
+test('dogfight: both owner jets load, first PLAY shows How to fly, sky + sea only, flying runs without errors', async () => {
+  const { page, errors, close } = await open('dogfight');
+  await page.click('#bPractice'); await page.waitForSelector('#how', { state: 'visible' }); assert.ok((await page.textContent('#hsteps')).includes('LOCK-ON'));
+  assert.equal(await page.evaluate(() => __df.G.paused), true); await page.click('#howok');
+  const r = await page.evaluate(() => { __df.sim(600); return { mode: __df.G.mode, h: __df.heightAt(1234, -987), t: __df.G.matchT, me: __df.G.me.jet, bots: __df.G.planes.filter(p => p.isBot).map(p => p.jet) }; });
+  assert.equal(r.mode, 'play'); assert.equal(r.h, 0); assert.ok(r.t < 300 - 9); assert.equal(r.me, 0); assert.ok(r.bots.every(j => j === 1));
+  assert.deepEqual(errors, []); await close();
+});
+test('dogfight: on-screen buttons work by touch: FIRE, BOOST, FLARES (decoy), EVADE, TGT, CAM, PAUSE', async () => {
+  const { page, errors, close } = await open('dogfight', { touch: true, seenHow: true });
+  await page.tap('#bPractice'); await page.waitForTimeout(300);
+  const box = async id => { const b = await page.locator(id).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // hold FIRE + BOOST with two fingers through the real pointer handlers
+  const cdp = await page.context().newCDPSession(page); const [fx, fy] = await box('#bfire'), [bx, by] = await box('#bboost');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fx, y: fy, id: 1 }, { x: bx, y: by, id: 2 }] });
+  const held = await page.evaluate(() => { const G = __df.G, me = G.me; me.invuln = 0; const s0 = G.shots, b0 = me.boost; __df.sim(60); return { shots: G.shots - s0, boost: me.boost < b0 - 10, fireOn: document.getElementById('bfire').classList.contains('on') }; });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.ok(held.shots >= 10, `shots ${held.shots}`); assert.ok(held.boost); assert.ok(held.fireOn);
+  const m = await page.evaluate(() => { const G = __df.G, me = G.me, e = G.planes[1]; return (window.__tm = __df.addMissile(e.id, me.pos.clone().add(new __df.THREE.Vector3(0, 0, 400)).toArray(), [0, 0, -1], 200, me.id)) && __df.missiles.length; });
+  assert.ok(m >= 1);
+  await page.tap('#bflare');
+  const f = await page.evaluate(() => ({ fl: __df.G.me.flares, decoyed: window.__tm.tid === __df.G.me.id ? 1 : 0 }));
+  assert.equal(f.fl, 4); assert.equal(f.decoyed, 0);
+  await page.tap('#bevade'); assert.ok(await page.evaluate(() => !!__df.G.me.mv));
+  await page.tap('#btgt'); assert.ok(await page.evaluate(() => !!__df.G.pick));
+  await page.tap('#bcam'); assert.equal(await page.evaluate(() => __df.G.cam), 1);
+  await page.tap('#bpause'); assert.ok(await page.isVisible('#pause')); const t = await page.evaluate(() => __df.G.time > 0 && __df.G.matchT);
+  await page.waitForTimeout(400); assert.equal(await page.evaluate(() => __df.G.matchT), t); await page.tap('#resume'); assert.equal(await page.evaluate(() => __df.G.paused), false);
+  assert.deepEqual(errors, []); await close();
+});
+test('dogfight: locking takes time, then a missile homes in; 12 kills ends the mission with a score screen', async () => {
+  const { page, close } = await open('dogfight', { seenHow: true }); await page.click('#bPractice');
+  const r = await page.evaluate(() => {
+    const { G, THREE } = __df, me = G.me, e = G.planes[1]; for (const p of G.planes) if (p.isBot) p.isBot = false;   // freeze AI
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(me.q); e.pos.copy(me.pos).addScaledVector(f, 900); e.q.copy(me.q); e.speed = 0; e.invuln = 0; e.hp = 100; e.skill = 0; e.flares = 0; e.mvCd = 99;
+    let first = null; for (let i = 0; i < 120 && !first; i++) { e.pos.copy(me.pos).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(me.q), 900); __df.sim(1); if (me.lock === e && me.lockT >= __df.T.LOCK_TIME * 1.4) first = i; }
+    __df.action('bmiss'); for (let i = 0; i < 240 && e.alive; i++) { e.pos.copy(me.pos).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(me.q), 900); __df.sim(1); }
+    return { lockFrames: first, hp: e.hp, pts: G.pts };
+  });
+  assert.ok(r.lockFrames > 30, `lock after ${r.lockFrames} frames`); assert.ok(r.hp < 100, `missile hit: hp ${r.hp}`); assert.ok(r.pts >= 100);
+  await page.evaluate(() => { const G = __df.G; G.score.get(G.me.id).kills = 12; __df.sim(1); });
+  assert.ok(await page.isVisible('#end')); assert.equal(await page.textContent('#endt'), 'MISSION COMPLETE');
+  await page.click('#again'); assert.equal(await page.evaluate(() => __df.G.over), false); await close();
 });

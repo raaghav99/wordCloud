@@ -243,9 +243,7 @@ G.pw = +(localStorage.getItem('cr-pw') || 0.55); G.aim = Math.PI / 2;
   bar.addEventListener('pointerdown', e => { id = e.pointerId; bar.setPointerCapture(id); set(e); }); bar.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
   bar.addEventListener('pointerup', () => { id = null; }); bar.addEventListener('pointercancel', () => { id = null; });
   $('shoot').addEventListener('click', () => { audioInit(); easyShoot(); });
-  for (const [bid, dx] of [['sl', -1], ['sr', 1]]) { const b = $(bid); let t = null; const stop = () => { clearInterval(t); t = null; };
-    b.addEventListener('pointerdown', e => { e.preventDefault(); const step = () => { if (myTurn()) G.striker.x = clamp(G.striker.x + dx * 0.6, -27, 27); }; step(); stop(); t = setInterval(step, 40); });
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop); } }
+  $('spos').addEventListener('input', e => { if (myTurn()) G.striker.x = clamp(+e.target.value, -27, 27); }); }
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', () => { G.drag = null; });
 addEventListener('keydown', e => {
   G.touch = false;
@@ -264,7 +262,7 @@ let lastClack = 0; blipHook = (k) => { const n = performance.now(); if (n - last
 // ───────────────────────── screens: how to play, pause
 const HOW = {
   en: [['🎯', '<b>Goal</b>: you are <b>white ⚪</b>. Pocket all <b>9 white coins</b> and the red <b>queen 👑</b> before the computer does the same with black ⚫.'],
-    ['↔️', '<b>Place the striker</b> (big yellow disc): drag it <b>left/right</b> along your line, or use the <b>◀ ▶</b> buttons / ← → keys.'],
+    ['↔️', '<b>Place the striker</b> (big yellow disc): drag it <b>left/right</b> along your line, or use the <b>striker slider</b> (bottom left) / ← → keys.'],
     ['👆', '<b>Aim</b>: touch (or click) the board where you want the striker to go. The <b>black dotted line</b> shows its path; the <b>blue dots</b> show where the coin it hits will roll.'],
     ['💪', '<b>Power</b>: slide the bar on the right up/down (keyboard ↑ ↓). Then press <b>SHOOT</b> (or Space).'],
     ['🏹', 'Prefer a slingshot? Choose <b>Controls: Slingshot</b> in the menu: pull back on the board and let go.'],
@@ -273,7 +271,7 @@ const HOW = {
     ['⚠️', '<b>Foul</b>: striker falls into a pocket → one of your coins comes back and your turn ends. Your last coin can\'t go in before the queen is covered.'],
     ['💡', 'The dotted line shows the striker\'s path; the short line from a coin shows where that coin will roll. Change the guide in the menu.']],
   hi: [['🎯', '<b>मक़सद</b>: आप <b>सफ़ेद ⚪</b> हो। सारी <b>9 सफ़ेद गोटियाँ</b> और लाल <b>रानी 👑</b> पॉकेट में डालो, कंप्यूटर से पहले (वो काली ⚫ खेलता है)।'],
-    ['↔️', '<b>स्ट्राइकर रखो</b> (बड़ी पीली गोटी): अपनी लाइन पर <b>दाएँ-बाएँ खींचो</b>, या <b>◀ ▶</b> बटन / ← → की।'],
+    ['↔️', '<b>स्ट्राइकर रखो</b> (बड़ी पीली गोटी): अपनी लाइन पर <b>दाएँ-बाएँ खींचो</b>, या नीचे बाएँ वाला <b>स्ट्राइकर स्लाइडर</b> / ← → की।'],
     ['👆', '<b>निशाना</b>: बोर्ड पर वहाँ छुओ (या क्लिक करो) जहाँ स्ट्राइकर भेजना है। <b>काली बिंदु वाली लाइन</b> रास्ता दिखाती है, <b>नीले बिंदु</b> बताते हैं जिस गोटी को लगेगा वो किधर जाएगी।'],
     ['💪', '<b>ज़ोर (पावर)</b>: दाईं तरफ़ वाली पट्टी ऊपर-नीचे करो (कीबोर्ड ↑ ↓)। फिर <b>SHOOT</b> दबाओ (या Space)।'],
     ['🏹', 'गुलेल जैसा पसंद है? मेन्यू में <b>Controls: Slingshot</b> चुनो: बोर्ड पर पीछे खींचो और छोड़ दो।'],
@@ -295,7 +293,7 @@ $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
 $('again').onclick = () => { $('end').classList.remove('on'); newGame(); };
 $('play').onclick = () => { audioInit(); if (!localStorage.getItem('cr-how')) showHow(newGame); else newGame(); };
 $('assist').value = localStorage.getItem('cr-assist') || '2'; $('ctrl').value = localStorage.getItem('cr-ctrl') || 'easy'; G.ctrl = $('ctrl').value;
-function menuChips() { const w = localStorage.getItem('cr-wins'); $('chips').innerHTML = '<span><b>Touch</b> the board to aim</span><span><b>Power</b> bar + <b>SHOOT</b></span><span><b>◀ ▶</b> move striker</span><span><b>Esc</b> pause</span>' + (w ? `<span>🏆 wins: <b>${w}</b></span>` : ''); }
+function menuChips() { const w = localStorage.getItem('cr-wins'); $('chips').innerHTML = '<span><b>Touch</b> the board to aim</span><span><b>Power</b> bar + <b>SHOOT</b></span><span><b>Slider</b> moves the striker</span><span><b>Esc</b> pause</span>' + (w ? `<span>🏆 wins: <b>${w}</b></span>` : ''); }
 menuChips();
 
 // ───────────────────────── aim guide: striker path (one bank shot), ghost striker at the first coin, that coin's direction
@@ -374,8 +372,8 @@ function hud(pw) {
   $('pc0').classList.toggle('turn', G.turn === 0 && !G.over); $('pc1').classList.toggle('turn', G.turn === 1 && !G.over);
   const m = $('msg'); if (G.phase !== 'over' && G.msgT > 0) { if (m.dataset.k !== String(G.msgK)) { m.dataset.k = G.msgK; m.textContent = G.msg; m.style.display = 'none'; void m.offsetWidth; } m.style.display = 'block'; } else m.style.display = 'none';
   const h = $('hint'), easy = G.ctrl === 'easy' && myTurn() && !G.paused; $('ez').style.display = easy ? 'block' : 'none';
-  if (easy) { $('pfill').style.height = Math.round(G.pw * 100) + '%'; $('pnum').textContent = Math.round(G.pw * 100) + '%'; $('shoot').classList.toggle('bad', !strikerFree()); }
-  if (easy) { h.style.display = 'block'; h.innerHTML = !strikerFree() ? '⚠ The striker is on a coin: <b>move it</b> with ◀ ▶' : G.touch === false ? '<b>Click</b> on the board to aim · <b>↑↓</b> power · <b>Space</b> = shoot' : '<b>Touch the board</b> where you want to hit · set <b>power</b> · press <b>SHOOT</b>'; }
+  if (easy) { const sp = $('spos'); if (document.activeElement !== sp || !sp.matches(':active')) sp.value = G.striker.x.toFixed(1); $('pfill').style.height = Math.round(G.pw * 100) + '%'; $('pnum').textContent = Math.round(G.pw * 100) + '%'; $('shoot').classList.toggle('bad', !strikerFree()); }
+  if (easy) { h.style.display = 'block'; h.innerHTML = !strikerFree() ? '⚠ The striker is on a coin: <b>move it</b> with the slider' : G.touch === false ? '<b>Click</b> on the board to aim · <b>↑↓</b> power · <b>Space</b> = shoot' : '<b>Touch the board</b> where you want to hit · set <b>power</b> · press <b>SHOOT</b>'; }
   else if (myTurn() && !G.paused) { h.style.display = 'block'; h.innerHTML = pw >= 0 ? `Power <b>${Math.round(pw * 100)}%</b> · let go to shoot` : !strikerFree() ? '⚠ The striker is on a coin: <b>slide it</b> left or right' : G.touch === false ? '<b>Drag the striker</b> ↔ (or ← →) · then <b>pull back</b> on the board and release' : '<b>Drag the striker</b> ↔ to place it · then <b>pull back</b> anywhere and let go'; }
   else h.style.display = 'none';
 }
