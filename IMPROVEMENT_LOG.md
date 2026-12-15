@@ -88,7 +88,7 @@ Owner: Pages serves from main, so push there, but nothing may break. Done 02:25 
 Fixed camera default in 2v2 preview2. Rotation pointer: Hexgrab.
 
 ## PRIORITY CHANGE (owner, 2026-12-16 IST)
-Focus on Brawl, Carrom and the new games. Dodge Fight is the problem child and LAST priority: it needs a redesign or rethink (see dogfight/RETHINK.md), not more patches. New rotation order (repeat): Brawl, Carrom, Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, then Dodge Fight (rethink/prototype work only, low effort). Pointer now: Crumble (Brawl 03:20 IST: Gem Rush preview3; Carrom 03:45 IST: Play 2v2 in preview2). Previous order in the table above is superseded.
+Focus on Brawl, Carrom and the new games. Dodge Fight is the problem child and LAST priority: it needs a redesign or rethink (see dogfight/RETHINK.md), not more patches. New rotation order (repeat): Brawl, Carrom, Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, then Dodge Fight (rethink/prototype work only, low effort). Pointer now: Bumper Rally (Crumble 03:35 IST: kill feed, bot difficulty, result stats). Earlier: (Brawl 03:20 IST: Gem Rush preview3; Carrom 03:45 IST: Play 2v2 in preview2). Previous order in the table above is superseded.
 
 ## All previews in one place
 depth-arcade/previews.html lists every preview (https://raaghav99.github.io/wordCloud/depth-arcade/previews.html). Every tick must add its new/updated preview to that page. Dodge Fight visits build rethink options A, B, C as preview2, preview3, preview4 (one per visit), added to the page.
@@ -104,3 +104,6 @@ The owner's usage limit resets at 06:30 IST, so any unused usage before then is 
 
 ## Tick 03:45 IST: Carrom
 Play 2v2 (human seat) in preview2; see carrom/ITERATIONS.md. Pointer: Crumble.
+
+## Tick 03:35 IST: Crumble
+Kill feed, difficulty, result stats; finding: shoves are rare (1 in 12 bot matches). Pointer: Bumper Rally.

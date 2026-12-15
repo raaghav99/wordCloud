@@ -38,10 +38,10 @@ export function step(s, inputs = []) {
   const from = new Map(alive.map(p => [p.id, [p.q, p.r]]));
   const tgt = new Map(alive.map(p => [p.id, [p.q + DIRS[p.dir][0], p.r + DIRS[p.dir][1]]]));
   const moving = new Map(alive.map(p => [p.id, true]));
-  const pushedTo = new Map();                    // occupant id -> [q,r]
+  const pushedTo = new Map(), pusher = new Map();   // occupant id -> [q,r]; occupant id -> pusher id
   let changed = true, guard = 0;
   while (changed && guard++ < 20) {
-    changed = false; pushedTo.clear();
+    changed = false; pushedTo.clear(); pusher.clear();
     const final = new Map();                     // id -> position given current flags
     for (const p of alive) final.set(p.id, moving.get(p.id) ? tgt.get(p.id) : from.get(p.id));
     const bounce = id => { if (moving.get(id)) { moving.set(id, false); changed = true; } };
@@ -66,12 +66,12 @@ export function step(s, inputs = []) {
       const blocked = alive.some(o => o.id !== occ.id && o.id !== a.id && (() => { const f = final.get(o.id); return f[0] === bq && f[1] === br; })());
       const clash = alive.some(o => o.id !== a.id && o.id !== occ.id && moving.get(o.id) && tgt.get(o.id)[0] === bq && tgt.get(o.id)[1] === br);
       if (blocked || clash || pushedTo.has(occ.id)) { bounce(a.id); continue; }
-      pushedTo.set(occ.id, [bq, br]);
+      pushedTo.set(occ.id, [bq, br]); pusher.set(occ.id, a.id);
     }
   }
   for (const p of alive) {
     if (moving.get(p.id)) { const t = tgt.get(p.id); p.q = t[0]; p.r = t[1]; }
-    if (pushedTo.has(p.id)) { const t = pushedTo.get(p.id); p.q = t[0]; p.r = t[1]; p.pushed = 1; s.events.push({ t: 'push', id: p.id }); }
+    if (pushedTo.has(p.id)) { const t = pushedTo.get(p.id); p.q = t[0]; p.r = t[1]; p.pushed = 1; s.events.push({ t: 'push', id: p.id, by: pusher.get(p.id) }); }
     else p.pushed = 0;
   }
   s.tick++;

@@ -46,7 +46,7 @@ const hexGeo = new THREE.CylinderGeometry(0.97, 0.97, 0.6, 6);
 const tileCol = [new THREE.Color(0x3fb6a8), new THREE.Color(0x35a094)], sandCol = new THREE.Color(0xd9c27a), warnCol = new THREE.Color(0xffa13a), deadCol = new THREE.Color(0xe53935);
 const world = new THREE.Group(); scene.add(world);
 
-let matchId = 0, mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
+let mistake = 0.07, shoves = 0, lastPush = {}, matchId = 0, mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
 
 function build() {
   world.clear(); tileMeshes = new Map(); falling = []; pMeshes = [];
@@ -75,7 +75,7 @@ function headRot(d) { const vx = S3 * (DIRS[d][0] + DIRS[d][1] / 2), vz = 1.5 * 
 function startMatch(n) {
   matchId++;
   nPlayers = n; seed = (Math.random() * 1e9) | 0; rnd = mulberry32(seed);
-  sim = createGame({ players: n }); build(); ended = false; pending = null;
+  sim = createGame({ players: n }); shoves = 0; lastPush = {}; $('feed').innerHTML = ''; build(); ended = false; pending = null;
   mode = 'count'; countdown = 3; tNext = performance.now() + (Q.get('fast') ? 100 : 2300); tPrev = performance.now();
   $('menu').style.display = 'none'; $('res').style.display = 'none';
   for (const id of ['top', 'hint']) $(id).style.display = 'block'; $('roster').style.display = 'flex';
@@ -104,11 +104,16 @@ addEventListener('keydown', e => {
 });
 
 function doTick() {
-  const inputs = sim.players.map(p => !p.alive ? null : (p.id === 0 && !AUTO) ? pending : botHeading(sim, p.id, rnd, 0.07));
+  const inputs = sim.players.map(p => !p.alive ? null : (p.id === 0 && !AUTO) ? pending : botHeading(sim, p.id, rnd, mistake));
   pending = null; const before = sim.players.map(p => [p.q, p.r]);
   step(sim, inputs);
   sim.players.forEach((p, i) => { const g = pMeshes[i].userData; g.px = wx(before[i][0], before[i][1]); g.pz = wz(before[i][1]); g.x = wx(p.q, p.r); g.z = wz(p.r); });
   for (const ev of sim.events) if (ev.t === 'tile') { const m = tileMeshes.get(key(ev.q, ev.r)); if (m) { tileMeshes.delete(key(ev.q, ev.r)); falling.push({ m, v: 0 }); } }
+  for (const ev of sim.events) {
+    if (ev.t === 'push') { lastPush[ev.id] = { by: ev.by, tick: sim.tick }; if (ev.by === 0) shoves++; }
+    else if (ev.t === 'fall') { const lp = lastPush[ev.id], by = lp && sim.tick - lp.tick <= 3 ? lp.by : -1;
+      feed(by >= 0 ? `<b>${NAMES[by]}</b> shoved ${NAMES[ev.id]} off` : `${NAMES[ev.id]} fell`, ev.id === 0 || by === 0); }
+  }
   let crum = false, shove = false, fell = false;
   for (const ev of sim.events) { if (ev.t === 'tile') crum = true; else if (ev.t === 'push') shove = true; else if (ev.t === 'fall') fell = true; }
   if (sim.players[0].alive) sfx.step(); if (crum) sfx.crumble(); if (shove) sfx.shove(); if (fell) sfx.fall();
@@ -116,6 +121,7 @@ function doTick() {
   updateHud();
   if (sim.over && !ended) { ended = true; const mid = matchId; setTimeout(() => { if (mid === matchId) showResult(); }, Q.get('fast') ? 50 : 1400); mode = 'over-wait'; }
 }
+function feed(html, big) { const d = document.createElement('div'); d.innerHTML = html; if (big) d.style.border = '2px solid #ffd23f'; const f = $('feed'); f.appendChild(d); while (f.children.length > 4) f.firstChild.remove(); setTimeout(() => d.remove(), 4000); }
 function updateHud() {
   const alive = sim.players.filter(p => p.alive).length; const t = sim.tick;
   const warn = t >= SHRINK_START - 4 ? ' · <b>RING FALLING</b>' : '';
@@ -128,11 +134,12 @@ function showResult() {
   const rows = [...sim.players].sort((a, b) => a.place - b.place || a.id - b.id);
   $('rtab').innerHTML = rows.map(p => `<tr><td>${p.place}</td><td><i style="background:#${COLORS[p.id].toString(16).padStart(6, '0')}"></i>${NAMES[p.id]}</td></tr>`).join('');
   const me = sim.players[0]; $('rt').textContent = me.place === 1 ? (sim.winner === 0 ? 'YOU WIN!' : 'DRAW AT THE TOP') : `YOU: ${me.place}${['th', 'st', 'nd', 'rd'][me.place % 10 < 4 && (me.place < 11 || me.place > 13) ? me.place % 10 : 0]} PLACE`;
-  $('res').style.display = 'flex'; ['top', 'hint'].forEach(id => $(id).style.display = 'none'); $('roster').style.display = 'none'; $('msg').style.display = 'none';
+  $('rstat').textContent = `You lasted ${me.alive ? sim.tick : me.out} of ${sim.tick} moves · ${shoves} shove${shoves === 1 ? '' : 's'}`; $('res').style.display = 'flex'; ['top', 'hint'].forEach(id => $(id).style.display = 'none'); $('roster').style.display = 'none'; $('msg').style.display = 'none';
 }
 document.querySelectorAll('#np button').forEach(b => b.onclick = () => { nPlayers = +b.dataset.n; document.querySelectorAll('#np button').forEach(x => x.classList.toggle('sel', x === b)); });
 const mb = $('mute'); const paintMute = () => { mb.textContent = isMuted() ? '\u{1F507}' : '\u{1F50A}'; mb.setAttribute('aria-label', isMuted() ? 'Sound off' : 'Sound on'); };
 mb.onclick = e => { e.stopPropagation(); unlock(); setMuted(!isMuted()); paintMute(); }; paintMute();
+document.querySelectorAll('#df button').forEach(b => b.onclick = () => { mistake = +b.dataset.m; document.querySelectorAll('#df button').forEach(x => x.classList.toggle('sel', x === b)); });
 $('play').onclick = () => startMatch(nPlayers);
 $('again').onclick = () => startMatch(nPlayers);
 $('tomenu').onclick = () => { $('res').style.display = 'none'; $('menu').style.display = 'flex'; mode = 'menu'; };
@@ -145,7 +152,7 @@ function frame(now) {
       const left = tNext - now;
       if (!Q.get('fast')) { const n = Math.max(1, Math.ceil((left - 200) / 700)); const txt = left > 2300 - 0 ? 'READY' : String(Math.min(3, n)); if (txt !== $('msg').textContent && n <= 3) sfx.beep(false); $('msg').textContent = txt; $('msg').style.display = 'block'; }
       if (left <= 0) { mode = 'play'; sfx.beep(true); $('msg').textContent = 'GO!'; setTimeout(() => { if ($('msg').textContent === 'GO!') $('msg').style.display = 'none'; }, 600); tPrev = now; tNext = now + TICK; }
-    } else { if (now - tNext > TICK * 3) { tNext = now + TICK; tPrev = now; }   // tab was in the background: do not fast-forward the match
+    } else { if (now - tNext > 1500) { tNext = now + TICK; tPrev = now; }   // tab was in the background: do not fast-forward the match
       let g = 0; while (now >= tNext && !sim.over && g++ < 8) doTick(); }
   }
   if (sim) { draw(now); placeCam(false); }
@@ -174,6 +181,6 @@ function draw(now) {
 }
 requestAnimationFrame(frame);
 
-window.__crumble = { projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
+window.__crumble = { youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
 addEventListener('error', e => window.__crumble.errors.push(String(e.message)));
 if (Q.get('autostart')) startMatch(+Q.get('n') || 8);

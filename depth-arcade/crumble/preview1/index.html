@@ -17,6 +17,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #roster .out{opacity:.4;text-decoration:line-through}
 #hint{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none;pointer-events:none;text-align:center;font-weight:800;font-size:.95rem;background:#0b1a2ecc;border-radius:14px;padding:8px 14px;max-width:92vw}
 #msg{position:fixed;left:50%;top:26%;transform:translateX(-50%);font-size:clamp(2rem,9vw,4.6rem);font-weight:900;color:var(--gold);text-shadow:0 5px 0 #0008,0 0 18px #000a;display:none;pointer-events:none;white-space:nowrap}
+#feed{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 66px);display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;z-index:4}
+#feed div{background:#0b1a2ecc;border-radius:10px;padding:3px 10px;font-size:.78rem;font-weight:800;animation:fe 4s forwards}
+#feed b{color:var(--gold)}
+@keyframes fe{0%{opacity:0;transform:translateX(20px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
 #back{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:5;color:#fff;font-size:.85rem;text-shadow:0 1px 3px #000;text-decoration:none}
 .btn{font:inherit;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:12px 22px;cursor:pointer;min-width:200px;font-weight:900;letter-spacing:.03em;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a45a00,0 8px 18px #0006}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a45a00}
@@ -38,6 +42,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <a id="back" href="../">Depth Arcade</a>
 <div id="top" class="pill"></div>
 <div id="roster"></div>
+<div id="feed"></div>
 <div id="msg"></div>
 <div id="hint" class="pill"></div>
 <div id="menu" class="screen" style="display:flex">
@@ -45,8 +50,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="bd">PREVIEW 1 · single player vs bots</div>
   <div class="card"><b>How to play:</b> the floor crumbles behind every step you take, so <b>keep moving</b>. Run into a rival who is standing still to <b>shove</b> him off. <b>Last one standing wins.</b><br><span class="bd">Tap / click the board to steer toward that spot. Keys: Q E / A D / Z C, or arrows to turn.</span></div>
   <div class="row" id="np"><span class="bd">Players</span><button class="btn ghost" data-n="6">6</button><button class="btn ghost" data-n="7">7</button><button class="btn ghost sel" data-n="8">8</button></div>
+  <div class="row" id="df"><span class="bd">Bots</span><button class="btn ghost" data-m="0.2">Easy</button><button class="btn ghost sel" data-m="0.07">Normal</button><button class="btn ghost" data-m="0.01">Hard</button></div>
   <button class="btn" id="play">PLAY</button>
 </div>
-<div id="res" class="screen"><h1 id="rt">RESULT</h1><div class="card"><table id="rtab"></table></div><div class="row"><button class="btn" id="again">PLAY AGAIN</button><button class="btn ghost" id="tomenu">MENU</button></div></div>
+<div id="res" class="screen"><h1 id="rt">RESULT</h1><div class="card"><table id="rtab"></table></div><div class="bd" id="rstat"></div><div class="row"><button class="btn" id="again">PLAY AGAIN</button><button class="btn ghost" id="tomenu">MENU</button></div></div>
 <script type="module" src="game.js"></script>
 </body></html>

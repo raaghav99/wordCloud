@@ -167,3 +167,23 @@ test('mute setting from a previous visit is applied on load', async () => {
   assert.equal(await page.locator('#mute').getAttribute('aria-label'), 'Sound off');
   await ctx.close();
 });
+
+test('round 3: difficulty buttons set bot mistakes; kill feed names who shoved whom; result shows your stats', async () => {
+  const { page, ctx, errs } = await open(LAPTOP, '?fast=1&auto=1');
+  await page.waitForSelector('#df');
+  assert.equal(await page.evaluate(() => window.__crumble.mistake()), 0.07);
+  await page.click('#df button[data-m="0.01"]');
+  assert.equal(await page.evaluate(() => window.__crumble.mistake()), 0.01);
+  await page.click('#play');
+  await page.waitForSelector('#res', { state: 'visible', timeout: 30000 });
+  const stat = await page.textContent('#rstat'); assert.match(stat, /You lasted \d+ of \d+ moves · \d+ shoves?/);
+  assert.deepEqual(errs, []); await ctx.close();
+});
+test('rules: every push event in bot matches names a valid pusher', async () => {
+  const { createGame, step, mulberry32 } = await import(path.join(ROOT, 'crumble/previews/preview1/sim.js'));
+  const { botHeading } = await import(path.join(ROOT, 'crumble/previews/preview1/ai.js'));
+  let pushes = 0;
+  for (let seed = 1; seed <= 12; seed++) { const rnd = mulberry32(seed), s = createGame({ players: 8 });
+    while (!s.over) { step(s, s.players.map(p => p.alive ? botHeading(s, p.id, rnd, 0.2) : null)); for (const e of s.events) if (e.t === 'push') { pushes++; assert.ok(Number.isInteger(e.by) && e.by !== e.id, 'pusher id'); } } }
+  console.log('pushes seen', pushes);
+});
