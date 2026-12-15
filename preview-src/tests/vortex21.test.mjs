@@ -1,4 +1,4 @@
-// Preview 21: wing-tip vortex trails (daytime-visible wisps from the rear wing tips at speed).
+// Preview 21/22: two light trails from the rear wing tips at speed (22: clean red light streaks with a white core, like a tail-light trail).
 import test, { describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
@@ -12,21 +12,21 @@ const state = () => g.ev(sr => { let m; sr.scene.traverse(o => { if (o.name === 
   return { vis: !!m && m.visible, pts: sr.VTX.pts.map(p => p.length), maxA: Math.max(0, ...al), blend: m && m.material.blending }; });
 
 describe('wing-tip vortices', () => {
-  test('none at low speed; two trails from the wing tips at high speed, faint (mist, not a laser)', async () => {
+  test('none at low speed; two trails from the wing tips at high speed, a clear light streak', async () => {
     await g.race(); await g.place(40, { speed: 20 }); await g.down('ArrowUp'); await g.sim(0.6);
     let s = await state(); assert.equal(s.pts[0] + s.pts[1], 0, 'slow: nothing');
     await g.place(40, { speed: 55 }); await g.sim(1.0); s = await state();
     assert.equal(s.vis, true); assert.ok(s.pts[0] > 5 && s.pts[1] > 5, 'both tips: ' + s.pts);
-    assert.ok(s.maxA > 0.1 && s.maxA <= 0.6, 'faint: ' + s.maxA); assert.equal(s.blend, 1, 'normal blending: shows on the road in daylight');
+    assert.ok(s.maxA > 0.4 && s.maxA <= 0.9, 'bright at the wing: ' + s.maxA); assert.equal(s.blend, 1, 'normal blending: shows on the road in daylight');
     await g.up('ArrowUp');
   });
-  test('the trail starts at the rear wing tips, a car-width apart, and only covers the last ~second', async () => {
+  test('the trail starts at the rear wing tips, a car-width apart, and only a short streak (~0.5 s)', async () => {
     await g.race(); await g.place(40, { speed: 55 }); await g.down('ArrowUp'); await g.sim(1.5);
     const r = await g.ev(sr => { const p = sr.player, fx = Math.cos(p.h), fz = -Math.sin(p.h), sx = Math.sin(p.h), sz = Math.cos(p.h), D = sr.airDims();
       return { D, heads: sr.VTX.pts.map(P => { const q = P[0], dx = q.x - p.x, dz = q.z - p.z; return { f: dx * fx + dz * fz, s: dx * sx + dz * sz, y: q.y }; }), maxAge: Math.max(...sr.VTX.pts.flat().map(q => q.age)) }; });
-    for (const h of r.heads) { assert.ok(h.f < r.D.tail + 1.5 && h.f > r.D.tail - 3, 'behind the tail: ' + JSON.stringify(h)); assert.ok(Math.abs(h.s) > r.D.hw * 0.6 && Math.abs(h.s) < r.D.hw + 0.4, 'at a tip'); }
+    for (const h of r.heads) { assert.ok(h.f < r.D.tail + 1.5 && h.f > r.D.tail - 3.5, 'behind the tail: ' + JSON.stringify(h)); assert.ok(Math.abs(h.s) > r.D.hw * 0.6 && Math.abs(h.s) < r.D.hw + 0.4, 'at a tip'); }
     assert.ok(Math.sign(r.heads[0].s) !== Math.sign(r.heads[1].s), 'one each side');
-    assert.ok(r.maxAge <= 1.15, 'last ~1 s only: ' + r.maxAge);
+    assert.ok(r.maxAge <= 0.6, 'last ~0.5 s only: ' + r.maxAge);
     await g.up('ArrowUp');
   });
   test('a new race (or a respawn far away) starts with no trail', async () => {

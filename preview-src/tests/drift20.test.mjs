@@ -55,17 +55,9 @@ describe('tyre rubber', () => {
 });
 
 describe('air lines', () => {
-  test('they start at the nose, hug the body (a few cm off it, not a metre out) and trail off behind', async () => {
-    await g.race(); await g.place(40, { speed: 55 }); await g.down('ArrowUp'); await g.sim(1.5);
-    const r = await g.ev(sr => { let m; sr.scene.traverse(o => { if (o.name === 'airlines') m = o; }); const P = m.geometry.attributes.position.array, C = m.geometry.attributes.color.array, p = sr.player;
-      const fx = Math.cos(p.h), fz = -Math.sin(p.h), sx = Math.sin(p.h), sz = Math.cos(p.h);
-      const pts = []; for (let i = 0; i < P.length; i += 3) if (C[i] > 0.02) { const dx = P[i] - p.x, dz = P[i + 2] - p.z; pts.push({ f: dx * fx + dz * fz, s: Math.abs(dx * sx + dz * sz), y: P[i + 1] }); }
-      return { vis: m.visible, pts, dims: sr.airDims() }; });
-    assert.equal(r.vis, true); assert.ok(r.pts.length > 40, 'visible pieces: ' + r.pts.length);
-    const D = r.dims, beside = r.pts.filter(q => q.f < D.nose && q.f > D.tail);
-    assert.ok(beside.length > 20);
-    assert.ok(beside.every(q => q.s < D.hw + 0.25 && q.y < D.H + 0.2), 'along the body they stay within ~10 cm of its sides and roof: ' + JSON.stringify(beside.find(q => !(q.s < D.hw + 0.25 && q.y < D.H + 0.2))));
-    assert.ok(r.pts.some(q => q.f < D.tail - 0.5), 'some trail off behind the car');
+  test('switched off in preview 22 (the owner wants only the two wing lines)', async () => {
+    await g.race(); await g.place(40, { speed: 55 }); await g.down('ArrowUp'); await g.sim(1.0);
+    assert.equal(await g.ev(sr => { let v = false; sr.scene.traverse(o => { if (o.name === 'airlines' && o.visible) v = true; }); return v; }), false);
     await g.up('ArrowUp');
   });
 });
