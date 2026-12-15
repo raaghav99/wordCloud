@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fuse Fiasco · Depth Arcade (preview1)</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2a4a;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:max(8px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#round{font-weight:900;font-size:.95rem;padding:4px 14px;border-radius:12px;background:#0b1a2ecc;border:2px solid #ffffff3a}
+#chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:min(96vw,640px)}
+.chip{background:#0b1a2ecc;border:2px solid transparent;border-radius:10px;padding:3px 6px;font-size:.72rem;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.chip i{width:9px;height:9px;border-radius:50%;flex:none}.chip em{font-style:normal;color:#ff8a5c;letter-spacing:1px}
+.chip.me{border-color:var(--gold)}.chip.hot{background:#b91c1ccc}
+@media(min-width:700px){#chips{grid-template-columns:repeat(8,1fr)}.chip{font-size:.8rem}}
+#msg{position:fixed;left:50%;top:30%;transform:translateX(-50%);text-align:center;font-weight:900;font-size:clamp(1.8rem,7vw,3.6rem);text-shadow:0 4px 0 #0008,0 0 18px #000a;pointer-events:none;white-space:nowrap}
+#msg small{display:block;font-size:.4em;color:#cfe8ff}
+#btn{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(86vw,360px);height:88px;border-radius:26px;border:3px solid #fff8;font:900 1.7rem system-ui;color:#2a1600;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 7px 0 #a45a00,0 10px 22px #0007;letter-spacing:.04em;display:none}
+#btn.block{background:linear-gradient(#ff6a5c,#c81e1e);color:#fff;box-shadow:0 7px 0 #7a0e0e,0 10px 22px #0007;animation:pulse .25s infinite alternate}
+#btn.idle{background:linear-gradient(#5b6b86,#3a4660);color:#cfd8e8;box-shadow:0 7px 0 #222c40}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.06)}}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#020812c8;z-index:20;padding:14px}
+.ov.on{display:flex}
+.panel{background:linear-gradient(#173a6e,#0b1d3a);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:100%;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2.2rem;letter-spacing:.04em}.panel h1 span{color:var(--gold)}
+.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.2rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:12px 26px;margin-top:10px;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a45a00}
+.rank{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.rank div{display:flex;justify-content:space-between;background:#ffffff14;border-radius:10px;padding:5px 10px;font-weight:800}.rank .w{background:#ffd23f33;border:1px solid var(--gold)}
+#back{position:fixed;left:8px;bottom:6px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:6px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="round"></div><div id="chips"></div></div>
+<div id="msg"></div>
+<button id="btn"></button>
+<div class="ov on" id="start"><div class="panel">
+<h1>FUSE <span>FIASCO</span></h1>
+<p>8 players, one bomb, a hidden fuse. <b>One button.</b></p>
+<p><b>You hold the bomb:</b> TAP to throw it where the arrow points.</p>
+<p><b>Bomb flies at you:</b> TAP to BLOCK it (once per round) and bounce it away.</p>
+<p>Whoever it blows up on gets a strike. 5 rounds, fewest strikes wins.</p>
+<button class="go" id="play">PLAY</button></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Results</h1><div class="rank" id="rank"></div><button class="go" id="again">PLAY AGAIN</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script type="module" src="game.js"></script>
+</body></html>

@@ -656,7 +656,7 @@ function update(dt) {
       _v2.copy(bl.p).sub(_v); const L = _v2.lengthSq(); let t = L > 0 ? clamp(_v3.copy(p.pos).sub(_v).dot(_v2) / L, 0, 1) : 0;
       if (_v3.copy(_v).addScaledVector(_v2, t).distanceToSquared(p.pos) > T.HIT_R * T.HIT_R) continue;
       dead = true; spark(bl.p);
-      if (!p.isRemote) { p.hp -= T.DMG; p.lastHit = bl.owner; if (p === me) { G.hitFlash = 0.25; G.shake = Math.max(G.shake, 0.35); sndHit(); if (G.time - (G.dmgLogT || -9) > 1.6) { G.dmgLogT = G.time; log('MACHINE GUN DAMAGE', 'r'); } } }
+      if (!p.isRemote) { p.hp -= T.DMG; p.lastHit = bl.owner; if (p === me) { G.hitFlash = 0.25; G.shake = Math.max(G.shake, 0.35); sndHit(); G.hitFrom = { id: bl.owner, t: G.time }; if (G.time - (G.dmgLogT || -9) > 1.6) { G.dmgLogT = G.time; const sh = G.planes.find(q => q.id === bl.owner); log('HIT BY ' + (sh ? sh.name.toUpperCase() : 'ENEMY') + ' (GUN)', 'r'); } } }
       if (mine) { G.hitMark = 0.15; sndHit(); G.hits++; G.pts += 10; if (G.hitEl && G.time - G.hitAccT < 1.5 && G.hitEl.isConnected) G.hitAcc += 10; else { G.hitAcc = 10; G.hitEl = log('', 'y'); } G.hitAccT = G.time; G.hitEl.textContent = `+${G.hitAcc} HIT`; }
       if (!p.isRemote && p.hp <= 0) kill(p, bl.owner, false);
       break;
@@ -775,13 +775,13 @@ function drawHud() {
         const z = clamp(2600 / d, 16, 46) * S + (full ? 0 : (1 - me.lockT / lockTime(p)) * 26 * S);
         hx.strokeStyle = full ? RED : '#ffd24a'; corners(s.x, s.y, z, z * 0.45);
         hx.beginPath(); hx.moveTo(s.x, s.y - 7 * S); hx.lineTo(s.x + 7 * S, s.y); hx.lineTo(s.x, s.y + 7 * S); hx.lineTo(s.x - 7 * S, s.y); hx.closePath(); hx.stroke();
-        let lx = s.x + z + 34 * S, ly = s.y - z - 46 * S; const lw = 150 * S; if (lx + lw > W - 8) lx = s.x - z - 34 * S - lw; ly = clamp(ly, 70 * S, H - 90 * S);
+        let lx = s.x + z + 34 * S, ly = s.y - z - 46 * S; const lw = 150 * S; if (lx + lw > W - 8) lx = s.x - z - 34 * S - lw; ly = clamp(ly, Math.max(70 * S, H * 0.3), H - 90 * S);   // PREVIEW: keep the lock label below the coach pill and the missile banner
         hx.lineWidth = 1.3; line(s.x + (lx > s.x ? z : -z), s.y - z, lx + (lx > s.x ? 0 : lw), ly + 6);
         hx.textAlign = 'left'; hx.font = `800 ${Math.round(14 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.fillStyle = full ? RED : '#ffd24a';
         hx.fillText(full ? 'LOCK-ON' : 'LOCKING…', lx, ly); hx.fillStyle = HUDC; hx.font = `700 ${Math.round(12.5 * S)}px Rajdhani,Arial Narrow,system-ui`;
         hx.fillText(`${p.name.toUpperCase()} · ${(JETS[p.jet] || {}).type || 'JET'}`, lx, ly + 15 * S); hx.fillText(`DIST: ${Math.round(d)}m`, lx, ly + 29 * S); hx.fillText(d < 900 ? '20MM CANNON LEAD' : full ? 'MISSILE READY' : 'HOLD ON TARGET', lx, ly + 43 * S);
       } else {
-        const z = clamp(1800 / d, 9, 24) * S; hx.lineWidth = 1.6; if (CLEAN) { const r = clamp(3200 / d, 14, 34) * S; hx.lineWidth = 3.5; hx.strokeStyle = '#fff'; hx.beginPath(); hx.arc(s.x, s.y, r, 0, 7); hx.stroke(); hx.lineWidth = 2.2; hx.strokeStyle = RED; hx.beginPath(); hx.arc(s.x, s.y, r, 0, 7); hx.stroke(); hx.strokeStyle = hx.fillStyle = RED; } else corners(s.x, s.y, z, z * 0.5);
+        const z = clamp(1800 / d, 9, 24) * S; hx.lineWidth = 1.6; if (CLEAN) { const r = clamp(3200 / d, 14, 34) * S; hx.lineWidth = 3.5; hx.strokeStyle = '#fff'; hx.beginPath(); hx.arc(s.x, s.y, r, 0, 7); hx.stroke(); hx.lineWidth = 2.2; hx.strokeStyle = RED; hx.beginPath(); hx.arc(s.x, s.y, r, 0, 7); hx.stroke(); hx.strokeStyle = hx.fillStyle = RED; if (d < 3000) { hx.font = `800 ${Math.round(11 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.textAlign = 'center'; hx.lineWidth = 3; hx.strokeStyle = 'rgba(0,0,0,.55)'; hx.strokeText(p.name.toUpperCase(), s.x, s.y - r - 6 * S); hx.fillStyle = '#fff'; hx.fillText(p.name.toUpperCase(), s.x, s.y - r - 6 * S); hx.strokeStyle = hx.fillStyle = RED; } } else corners(s.x, s.y, z, z * 0.5);
         hx.textAlign = 'center'; hx.font = `700 ${Math.round(11 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.fillText(`${Math.round(d)}m`, s.x, s.y + z + 12 * S);
       }
       if ((locked || !lead) && d < 1300) lead = p;
@@ -794,8 +794,30 @@ function drawHud() {
   }
   if (lead && me.alive) { leadPoint(me.pos, me.speed, lead, _v2); const s = scr(_v2); if (s.ok) { hx.strokeStyle = '#ffe14d'; hx.lineWidth = 2; hx.beginPath(); hx.arc(s.x, s.y, 8 * S, 0, 7); hx.stroke(); hx.beginPath(); hx.arc(s.x, s.y, 1.8, 0, 7); hx.fillStyle = '#ffe14d'; hx.fill(); } }
   // incoming missile warning
-  let inc = false; for (const m of missiles) if (m.tid === me.id && me.alive && m.p.distanceToSquared(me.pos) < 2600 * 2600) { inc = true; break; }
+  let inc = false, near = null, nd = 1e18; for (const m of missiles) if (m.tid === me.id && me.alive) { const q = m.p.distanceToSquared(me.pos); if (q < 2600 * 2600) { inc = true; if (q < nd) { nd = q; near = m; } } }
+  if (near) {   // PREVIEW: say WHO fired and WHERE it is: amber triangle on the missile, or an edge arrow when it is off screen
+    const AMB = '#ffb020', d = Math.sqrt(nd), s = scr(near.p), by = G.planes.find(p => p.id === near.owner), who = by ? by.name.toUpperCase() : 'ENEMY', pul = 0.75 + 0.25 * Math.sin(G.time * 16);
+    hx.fillStyle = hx.strokeStyle = AMB; hx.lineWidth = 3; hx.textAlign = 'center'; hx.font = `800 ${Math.round(13 * S)}px Rajdhani,Arial Narrow,system-ui`;
+    _v2.copy(near.p).applyMatrix4(camera.matrixWorldInverse); const behind = _v2.z > 0;
+    if (s.ok && s.x > 20 && s.x < W - 20 && s.y > 20 && s.y < H - 20) { const r = (16 + 10 * pul) * S; hx.beginPath(); hx.moveTo(s.x, s.y - r); hx.lineTo(s.x + r, s.y + r * 0.8); hx.lineTo(s.x - r, s.y + r * 0.8); hx.closePath(); hx.stroke(); hx.fillText(`MISSILE ${Math.round(d)}m`, s.x, s.y + r * 0.8 + 16 * S); }
+    else { let dx = _v2.x, dy = _v2.y; if (behind && Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1; const a = Math.atan2(dy, dx), ex = clamp(W / 2 + Math.cos(a) * R * 1.15, 40, W - 40), ey = clamp(H / 2 - Math.sin(a) * R * 0.9, 80, H - 40);
+      hx.save(); hx.translate(ex, ey); hx.rotate(-a); hx.scale(pul + 0.4, pul + 0.4); hx.beginPath(); hx.moveTo(22 * S, 0); hx.lineTo(-12 * S, -15 * S); hx.lineTo(-5 * S, 0); hx.lineTo(-12 * S, 15 * S); hx.closePath(); hx.fill(); hx.restore(); hx.fillText(`MISSILE ${Math.round(d)}m`, ex - Math.cos(a) * 34 * S, ey + Math.sin(a) * 34 * S + 4); }
+    setT('warn', `⚠ ${who} MISSILE${behind ? ' BEHIND' : ''}: FLARES!`);
+  }
   $('warn').style.display = inc ? 'block' : 'none'; if (inc) { $('vig').style.opacity = Math.max(+$('vig').style.opacity, 0.35 + 0.3 * Math.sin(G.time * 14)); if ((G.beepT = (G.beepT || 0) - G.dt) <= 0) { G.beepT = 0.32; blip(1300, 0.09, 0.07); } }
+  if (G.hitFrom && G.time - G.hitFrom.t < 1.2 && me.alive) {   // PREVIEW: red wedge at the screen edge toward whoever is shooting me
+    const sh = G.planes.find(q => q.id === G.hitFrom.id);
+    if (sh && sh.alive) { _v2.copy(sh.pos).applyMatrix4(camera.matrixWorldInverse); let dx = _v2.x, dy = _v2.y; if (_v2.z > 0 && Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1; const a = Math.atan2(dy, dx), k = 1 - (G.time - G.hitFrom.t) / 1.2, ex = W / 2 + Math.cos(a) * R * 0.78, ey = H / 2 - Math.sin(a) * R * 0.62;
+      hx.save(); hx.globalAlpha = 0.35 + 0.65 * k; hx.translate(ex, ey); hx.rotate(-a); hx.fillStyle = '#ff2a2a'; hx.beginPath(); hx.moveTo(26 * S, 0); hx.lineTo(-10 * S, -22 * S); hx.lineTo(-10 * S, 22 * S); hx.closePath(); hx.fill(); hx.restore();
+      hx.globalAlpha = 1; hx.fillStyle = '#fff'; hx.textAlign = 'center'; hx.font = `800 ${Math.round(12 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.fillText(sh.name.toUpperCase(), ex - Math.cos(a) * 40 * S, ey + Math.sin(a) * 40 * S + 4); }
+  }
+  {   // PREVIEW: one-line coach for first-time players (fades out after 2 kills): tells the NEXT action in plain words
+    let t = '', best = null, bd = 1e18; for (const p of G.planes) if (p !== me && p.alive) { const d = p.pos.distanceTo(me.pos); if (d < bd) { bd = d; best = p; } }
+    if (me.lock && me.lock.alive) { best = me.lock; bd = best.pos.distanceTo(me.pos); }   // coach about the locked target first
+    if (me.alive && best && scoreOf(me.id).kills < 2 && !G.mp) { const s2 = scr(best.pos), on = s2.ok && s2.x > 0 && s2.x < W && s2.y > 0 && s2.y < H, full = me.lock && me.lockT >= lockTime(me.lock);
+      t = !on ? 'Turn toward the red arrow: that is an enemy' : full && me.missiles > 0 ? 'Locked! Tap MISSILE' : bd < 900 ? 'Close! Hold FIRE (guns)' : me.lock ? 'Keep the enemy in the ring to lock on' : 'Fly at the red ring, then fire'; }
+    document.body.classList.toggle('newbie', !!t);   // PREVIEW: dim the secondary buttons while the coach is on so FIRE / MISSILE / STEER / BOOST stand out
+    setT('coach', t); $('coach').style.display = t ? 'block' : 'none'; }
   drawRadar(fwd);
   // DOM panels
   const hp = clamp(Math.round(me.hp), 0, 100); setT('hullt', `HULL: ${hp}%`); $('hbar').firstElementChild.style.width = hp + '%'; $('hbar').classList.toggle('low', hp < 35);

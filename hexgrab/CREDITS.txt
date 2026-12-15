@@ -1,0 +1,4 @@
+Hexgrab credits
+- three.js (MIT), vendored from the repo's /vendor (see vendor/LICENSE-three).
+- All 3D pieces (hex tiles, towers, castles, coins, flags) are procedural three.js geometry created in game.js. No external models, textures or sounds are used.
+- Design inspiration only (no assets or code): Land War, paper.io, Flood-It, Blotto-style simultaneous-pick games.
