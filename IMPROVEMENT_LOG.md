@@ -61,3 +61,19 @@ All single-player vs AI first (6-8 players total), rules separable from renderin
 - Tests: 7 scoped dogfight preview tests pass, including a new multi-rival name-tag test; screenshots checked, no page errors. The name tags were not visible in my screenshot because only a locked rival was in view; covered by the test, still needs a real multiplayer look.
 - Counter since last full regression: 6.
 - Next: simplify touch steer (tap-to-target), a first-run overlay checked against a real fight, shorter how-to sheet.
+
+## SEQUENTIAL MODE (owner, 2026-12-16 IST): parallel agents used too much usage
+No new subagents unless the owner asks. Subagents were told to finish their current step, push, and stop. From now on each tick does ONE iteration for ONE game, rotating so every game gets a loop before any gets a second.
+
+Rotation table (iterations done so far; NEXT = the pointer):
+| Game | Branch | Done | Notes |
+|---|---|---|---|
+| Racing/chase (new game 2) | claude/newgame2-preview | 1 build, no report yet | check what was pushed first; NEXT |
+| Carrom | claude/carrom-preview | 1 (+ partial round 2) | |
+| Hexgrab | claude/newgame3-preview | 1 (+ partial round 2) | |
+| Fuse Fiasco | claude/newgame4-preview | 1 (+ partial round 2) | |
+| Mimic | claude/newgame5-preview | 1 (+ partial round 2) | |
+| Brawl | claude/brawl-preview | 2 (+ partial round 3) | |
+| Crumble | claude/newgame-preview | 2 (+ partial round 3) | |
+| Dodge Fight | claude/cool-ritchie-fvw1x3 | 6 | |
+Order after NEXT: Carrom, Hexgrab, Fuse Fiasco, Mimic, Brawl, Crumble, Dodge Fight, then repeat. After each tick, update this table and the pointer. Do not merge branches; the owner decides.
