@@ -787,6 +787,9 @@ addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
+// (preview 28) a keyboard in use = a laptop / desktop: hide the touch buttons; a finger on the screen shows them again
+addEventListener('keydown', e => { if (/^(Arrow|Key[WASDN]|Space|Shift)/.test(e.code) && !document.body.classList.contains('kbd')) { document.body.classList.add('kbd'); for (const k in touch) touch[k] = false; } });
+addEventListener('touchstart', () => document.body.classList.remove('kbd'), { passive: true });
 const clearInput = () => { for (const k in keys) keys[k] = false; for (const k in touch) touch[k] = false; document.querySelectorAll('#touch button.on').forEach(b => b.classList.remove('on')); };
 addEventListener('blur', () => clearInput());
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearInput(); pauseAudio(document.hidden); });   // the frame loop stops in a hidden tab, so the engine would drone on

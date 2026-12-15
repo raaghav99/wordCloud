@@ -263,6 +263,10 @@
   /* (preview 28, owner) only the left / right steering buttons a little bigger */
   #touch button[data-k=left], #touch button[data-k=right] { width: 92px; height: 92px; font-size: 34px; }
   @media (max-height: 520px) { #touch button[data-k=left], #touch button[data-k=right] { width: 84px; height: 84px; } }
+  /* (preview 28, owner: "on a laptop these buttons must be hidden") a device with a mouse / touchpad (hover) never shows them, even with a touch screen;
+     and once a driving key is pressed they hide (a touch on the screen brings them back) */
+  @media (hover: hover) and (pointer: fine), (any-hover: hover) and (any-pointer: fine) { #touch { display: none !important; } }
+  body.kbd #touch { display: none !important; }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
