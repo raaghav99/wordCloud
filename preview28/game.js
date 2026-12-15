@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=96';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=97';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=96';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=96';
+import { startAudio, toggleMute, beep, crash, updateAudio, pauseAudio, setMusic, setRaceMusic } from './audio.js?v=97';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=97';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -841,7 +841,8 @@ async function setTilt(on) {
 tiltBtn.addEventListener('click', async () => { startAudio(); await setTilt(!tilt.on); settings.tilt = tilt.on; saveSettings(); });
 tiltBtn.addEventListener('pointerdown', e => e.stopPropagation());
 
-addEventListener('pointerdown', e => { if (mp.on || (e.target.closest && e.target.closest('#touch, button'))) return; if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
+addEventListener('pointerdown', e => { if (mp.on || mobile || (e.target.closest && e.target.closest('#touch, button'))) return;   // (preview 28) phones: only the Next button goes on (a touch on the card to read / scroll it started the next race)
+  if (state.mode === 'finished' && performance.now() - state.finishAt > 1500) resetRace(nextTrack()); });
 
 // the engine is only heard once the car can actually drive (after GO) — silent on the menu, in the lobby and in the countdown
 const engineOn = () => (state.mode === 'racing' || state.mode === 'finished') && !state.paused;
@@ -1129,7 +1130,7 @@ function podiumHtml() {
 function showLocalResults() {
   const rows = standings().map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${r.t == null ? '…' : ord(i + 1)}</td><td><i class="dot" style="background:${r.color}"></i>${r.name}</td><td>${r.t == null ? 'racing…' : fmt(r.t)}</td></tr>`).join('');
   const first = rank() === 1;
-  msg(`${first ? '🏆 ' : ''}${ord(rank())} place`, `${podiumHtml()}<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}<br>${mobile ? (nextTrack() === track.idx ? 'Tap the screen to race again' : `Tap the screen for the next race (${THEMES[nextTrack()].name})`) : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
+  msg(`${first ? '🏆 ' : ''}${ord(rank())} place`, `${podiumHtml()}<table class="rtable">${rows}</table>Best lap ${fmt(player.best)} · Drift ${player.driftTotal}${player.record ? '<br>🏆 New personal record!' : ''}${mobile ? '' : '<br>'}${mobile ? '' : nextTrack() === track.idx ? 'Enter / R: race again' : `Enter: race on ${THEMES[nextTrack()].name} · R: retry`}`, nextLabel());
   $msg.classList.toggle('win', rank() <= 3);   // (preview 24) top three: the card moves right so the crown over the car stays in view
   winStart(rank());   // (preview 24) 1st gold / 2nd silver / 3rd bronze crown over the car (+ fireworks for 1st); 4th and below: only the orbit
 }
@@ -1825,7 +1826,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build v96   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build v97   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2098,7 +2099,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=96`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=97`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2109,7 +2110,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=96`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=97`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;

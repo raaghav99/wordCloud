@@ -3,7 +3,7 @@
 The root of `main` is the LIVE game (v65, deployed to Cloudflare) and is not changed by anything in this folder. `preview12/` (and 8–11) are built copies of the
 experimental game (GitHub Pages only). This folder adds what a built copy does not contain:
 
-* `tests/` — the full test suite for the preview code (preview 28: 270 tests, incl. `perf13`, `feel14`, `lod15`, `podium16`, `cam17`, `lite19`, `drift20`, `vortex21`, `crown24`, `kbd28`; modules are imported as `?v=96`; the live game's own suite is in `/tests`).
+* `tests/` — the full test suite for the preview code (preview 28: 270 tests, incl. `perf13`, `feel14`, `lod15`, `podium16`, `cam17`, `lite19`, `drift20`, `vortex21`, `crown24`, `kbd28`; modules are imported as `?v=97`; the live game's own suite is in `/tests`).
 * `run-tests.sh` — runs that suite against `preview28/` (or `PREVIEW=previewN`) in a temporary copy of the repo: `preview-src/run-tests.sh` (or `preview-src/run-tests.sh tests/features.test.mjs`).
 * `blender/` — the Blender (`bpy`) scripts that made the simplified tree/grass models (`bl4.py` = the owner's four trees → light tl_* / full th_*; `bl2f.py`, `bl3.py` =
   Quaternius trees / grass), and two small measuring probes (`fps.mjs`, `cnt4.mjs`: triangle counts and software-GL frame time).
