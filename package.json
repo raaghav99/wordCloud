@@ -5,6 +5,7 @@
   "description": "Static browser racing game. No build step; `npm test` runs the Playwright/node:test regression suite in tests/.",
   "scripts": {
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:arcade": "node --test --test-concurrency=1 arcade-hub/tests/*.test.mjs",
     "deploy": "node server/build-static.mjs && wrangler deploy -c wrangler.deploy.jsonc"
   },
   "devDependencies": {

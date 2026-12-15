@@ -43,13 +43,13 @@ describe('AI difficulty', () => {
   });
 });
 
-describe('speed lines (every graphics level)', () => {
-  test('a canvas draws streaks when fast and is empty when slow', async () => {
+describe('speed lines (switched off in preview 22: the owner wants only the two wing lines)', () => {
+  test('the screen stays clear of streaks, slow or fast', async () => {
     const ink = () => g.ev(() => { const c = document.getElementById('speedlines'); if (!c) return -1; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 8) n++; return n; });
     await g.race(); await g.place(100, { speed: 12 }); await g.tick(1);
-    assert.equal(await ink(), 0, 'nothing at low speed');
+    assert.ok(await ink() <= 0, 'nothing at low speed (no canvas at all is fine)');
     await g.place(100, { speed: 60 }); await g.down('ArrowUp'); await g.tick(2);
-    assert.ok(await ink() > 200, 'streaks at 250 km/h');
+    assert.ok(await ink() <= 0, 'no streaks at 250 km/h either');
   });
 });
 
