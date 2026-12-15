@@ -46,3 +46,32 @@ Research (design patterns): Carrom Pool-style games use a side slider for strike
 
 ### Next
 Soft-lock guard (turn limit or "queen must be targeted" nudge); 4-player 2v2 design doc and prototype; undo/replay of the last shot; sounds from CC0 samples.
+
+## Iteration 2 (2026-12-15): preview1 round 2 + 4-player design + preview2 prototype
+
+### Preview1 fixes
+- Fine-aim buttons overlapped the Computer card on phone landscape. On wide screens they now sit beside SHOOT (left of it); in portrait they stay above the power bar. Checked by screenshots at 915x412 and 390x780 (fine) and by a test that checks overlap with both cards, pause, SHOOT, power bar and striker slider at 915x412, 844x390, 390x780 and 1280x720.
+- Soft-lock guard: a "dry" counter counts shots in a row where no piece goes in. After 8: hint "Nobody is scoring: pocket the queen!" and the AI values the queen more (16 instead of 6). After 24: the game ends and the player with more coins pocketed wins (equal = DRAW card, wording "Nobody scored for 24 shots in a row"). A scoring shot resets it. (The guard does not count as a win in the wins counter.)
+- Fast-forward vs aiming: the hold only starts during the roll or the computer's turn (not during the 0.35 s settle). If my turn comes back while the finger is still down, the fast-forward is cancelled, so the finger never starts an aim or a shot by accident; a fresh touch aims normally. Tested.
+
+### 4-player design (2v2 with opposite partners, and 4-way points mode)
+Seats clockwise from the viewer: 1 bottom, 2 left, 3 top, 4 right. Baselines are 54 cm; every seat shoots from its own side (striker x -27..27 on that baseline).
+- **2v2 teams (standard doubles).** Team White = seats 1+3, Team Black = seats 2+4. Turn order seat 1, 2, 3, 4: teams alternate every turn, partners never shoot in a row. Pocketing a coin of your TEAM colour = the same seat shoots again (as today). One shared queen state per team: whoever pockets the queen must have the cover (a coin of the team colour) on the same or the very next shot of THAT seat (partner cannot cover; this is the strict rule; the easier variant "next shot of the team" is an option). Foul (striker pocketed): a team coin returns, turn passes. Win: team pockets all 9 coins and the queen is gone. Win/score state is the existing per-team state, so `turn` stays the TEAM (seat % 2) and only a new `seat` counter decides who is at which baseline.
+- **Why this is a small change.** The rules code is already per-team; a 2v2 adds `seat`, the striker home (rotate a point by 90 degrees per seat), and an AI that plans in its own frame (rotate all pieces so the seat looks like the "top" seat, plan, rotate the answer back). That is exactly what preview2 does.
+- **Camera.** Hot-seat/online: rotate the camera 90 degrees around the board centre so the shooting seat is always at the bottom of YOUR screen. Local one-screen play: rotate per turn (about 0.3 s ease). Online: each player's camera is fixed to their own seat and never rotates (best: no disorientation). Spectators/AI demo: follow the shooter. The player card strip gets two TEAM cards plus a small "seat 2 plays" tag.
+- **Partners.** Partners' coins are the same colour, so a good partner shot sets up your next shot: a real strategic layer (not luck). No team chat needed: pings/emoji only.
+- **4-way points mode (free-for-all).** Same 19 pieces. Any coin you pocket scores for YOU: white 10, black 5, queen 25 (the queen scores only when covered by any coin of yours on the same/next shot; if not covered it returns, as today). Striker pocketed: -10 and the turn ends (no coin returns). Pocketing a coin = shoot again. Turn order seats 1-4 clockwise. Game ends when the board is clear or after a fixed number of rounds (e.g. 8 shots each, ends the waiting problem); highest points wins. Total on the table = 9x10 + 9x5 + 25 = 160. Same mode with 5, 6 or 8 seats works unchanged (only seat layout differs), so it is the place to test the 5/8 question later.
+- **Numbers (estimates, same as iteration 1).** 4 players: wait between your turns about 28 s, which is borderline OK; 2v2 keeps you involved through partner/opponent shots (you watch because your partner's shot sets you up).
+
+### preview2: AI-only 2v2 prototype (`carrom/previews/preview2/`, menu "Mode: Watch 2v2")
+Built because the design looks clearly worthwhile (it is the proven real-world format and cheap to add). No human input yet: it is only to see seat rotation, turn order, AI from 4 sides and the camera. Findings from the headless run and a screenshot:
+- Seats go 1,2,3,4 with teams alternating; the striker appears on the correct baseline for each seat; the AI plans correct shots from left/top/right (tested); the camera follows the seat; two team cards show "seat N". No console errors.
+- Watching: each rotation of the camera takes the viewer's attention; with the camera ease it is readable but dizzy when the active seat changes every ~6 s. Decision for human play: online = fixed camera per player, local one-screen = rotate only on "your turn" to you.
+- A full AI game takes several minutes in real time (swiftshader, so slower than a real device); see soak result below if present.
+- Not done: human seat input, online relay, points mode, partner-cover rule choice, 4 player cards on phones (the two team cards fit; four would not).
+Tests (scoped): `node --test --test-name-pattern "carrom preview2" arcade-hub/tests/previews.test.mjs`: 3/3 pass.
+
+### Next steps (3 lines)
+1. Add a human seat to preview2 (2v2: you + AI partner vs 2 AIs), fixed camera per player; decide the partner-cover rule.
+2. Add the points mode (white 10, black 5, queen 25, striker -10, fixed rounds) and playtest it with 4 then 5-6 seats before any 5/8-player work.
+3. Real-phone playtest of preview1 (fine-aim buttons, fast-forward hold, pocket pops); sounds from CC0 samples.

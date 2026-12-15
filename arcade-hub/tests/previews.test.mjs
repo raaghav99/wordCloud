@@ -164,3 +164,26 @@ test('carrom preview1: holding the board to fast-forward never starts an aim, an
   await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.move(340, 220, { steps: 3 }); const aim1 = await page.evaluate(() => __cr.G.aim); await page.mouse.up();
   assert.notEqual(aim1, aim0, 'a fresh touch aims normally'); assert.deepEqual(errors, []); await close();
 });
+
+// ───────────── Carrom preview 2: AI-only 2v2 experiment (4 seats, opposite partners)
+test('carrom preview2 (2v2): seats go clockwise with alternating teams; the striker sits on the right side for each seat; AI shoots from every seat', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2'); await page.click('#play');
+  const r = await page.evaluate(() => { const { G, P } = __cr; G.gen++; const out = [];
+    for (let k = 0; k < 4; k++) { G.seat = k; G.turn = k % 2; G.seatTurns = k; __cr.startTurn(); G.gen++; const s = G.striker; out.push({ seat: k, team: G.turn, x: Math.round(s.x), y: Math.round(s.y), phase: G.phase }); }
+    G.seat = 0; G.turn = 0; G.shotLog = { pocketed: [] }; __cr.movingDone(); const a = [G.seat, G.turn];   // no score: next seat
+    G.gen++; const bs = G.ps.find(p => p.kind === 'b'); bs.inPlay = false; G.shotLog = { pocketed: [bs] }; __cr.movingDone(); const b = [G.seat, G.turn];   // seat 2 pockets a black coin: plays again
+    G.gen++; const ws = G.ps.find(p => p.kind === 'w'); ws.inPlay = false; G.shotLog = { pocketed: [ws] }; __cr.movingDone(); const c = [G.seat, G.turn];   // then pockets a white one: turn to seat 3 (white)
+    return { out, a, b, c }; });
+  assert.deepEqual(r.out.map(o => [o.x, o.y]), [[0, -29], [-29, 0], [0, 29], [29, 0]]); assert.deepEqual(r.out.map(o => o.team), [0, 1, 0, 1]); assert.ok(r.out.every(o => o.phase === 'ai'));
+  assert.deepEqual(r.a, [1, 1]); assert.deepEqual(r.b, [1, 1], 'own team coin: same seat again'); assert.deepEqual(r.c, [2, 0], 'opponent coin: next seat, other team'); assert.deepEqual(errors, []); await close();
+});
+test('carrom preview2 (2v2): the AI plans a legal shot from the left, top and right seats (it hits something or stays on the board)', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2, { ls: { 'cr-ctrl': 'easy' } }); await page.selectOption('#mode', '2v2'); await page.selectOption('#skill', '1'); await page.click('#play');
+  await page.evaluate(() => { __cr.G.gen++; });
+  for (const seat of [1, 2, 3]) {
+    const r = await page.evaluate(async seat => { const { G } = __cr; G.gen++; G.seat = seat; G.turn = seat % 2; G.seatTurns = seat; __cr.startTurn(); G.gen++; G.aiAnim = null; const g2 = G.gen; __cr.aiPlanForTest();
+      for (let i = 0; i < 100 && !G.aiAnim; i++) await new Promise(r => setTimeout(r, 50)); const a = G.aiAnim; if (!a) return null; const w = { x: Math.cos(a.aim), y: Math.sin(a.aim) }; return { al: a.al, v: a.v, aim: a.aim, sx: a.x }; }, seat);
+    assert.ok(r, 'AI produced a plan for seat ' + seat); assert.ok(Math.abs(r.sx) <= 26.5); assert.ok(Math.sin(r.aim) < 0.5, 'in its own frame the AI shoots away from its baseline (towards the board centre)');
+  }
+  assert.deepEqual(errors, []); await close();
+});
