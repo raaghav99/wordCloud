@@ -58,3 +58,6 @@ Round-robin, so every game improves a little every cycle instead of one game rac
 
 ## Tests
 `NODE_PATH=$(npm root -g) node arcade-hub/tests/smoke.mjs` — loads each built game from depth-arcade/, starts it, fails on any console error; checks hub links. Run before every push. Add a test here for every fixed bug.
+
+## Parallel session note (2026-12-15)
+Another Claude session (branches claude/epic-davinci-*) also commits to main: it shipped Dogfight v2 (owner's hornet/stealth jets, sky-only world, new HUD, how-to-fly, missions), Brawl practice tutorial and Carrom easy controls. Before any change: `git fetch origin main && git merge origin/main`, look at a fresh screenshot, and do NOT overwrite its work (esp. Dogfight HUD/models). Rebuild depth-arcade after merging; run arcade-hub/tests/smoke.mjs.
