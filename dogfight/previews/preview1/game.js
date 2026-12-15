@@ -816,6 +816,7 @@ function drawHud() {
     if (me.lock && me.lock.alive) { best = me.lock; bd = best.pos.distanceTo(me.pos); }   // coach about the locked target first
     if (me.alive && best && scoreOf(me.id).kills < 2 && !G.mp) { const s2 = scr(best.pos), on = s2.ok && s2.x > 0 && s2.x < W && s2.y > 0 && s2.y < H, full = me.lock && me.lockT >= lockTime(me.lock);
       t = !on ? 'Turn toward the red arrow: that is an enemy' : full && me.missiles > 0 ? 'Locked! Tap MISSILE' : bd < 900 ? 'Close! Hold FIRE (guns)' : me.lock ? 'Keep the enemy in the ring to lock on' : 'Fly at the red ring, then fire'; }
+    document.body.classList.toggle('newbie', !!t);   // PREVIEW: dim the secondary buttons while the coach is on so FIRE / MISSILE / STEER / BOOST stand out
     setT('coach', t); $('coach').style.display = t ? 'block' : 'none'; }
   drawRadar(fwd);
   // DOM panels

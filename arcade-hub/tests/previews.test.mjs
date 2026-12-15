@@ -110,3 +110,10 @@ test('dogfight preview1: coach line shows the next action for a new player in pr
   const r = await page.evaluate(() => { __df.drawHud(); const el = document.getElementById('coach'), a = { shown: getComputedStyle(el).display, text: el.textContent }; const me = __df.G.planes.find(p => p.me) || __df.G.planes[0]; const sc = __df.G.score.get(me.id); sc.kills = 2; __df.drawHud(); a.after = getComputedStyle(el).display; return a; });
   assert.equal(r.shown, 'block'); assert.ok(r.text.length > 10, r.text); assert.equal(r.after, 'none'); assert.deepEqual(errors, []); await close();
 });
+
+test('dogfight preview1: secondary buttons are dimmed while the coach shows and restored after 2 kills', { skip: !has('dogfight', 1) }, async () => {
+  const { page, errors, close } = await open('dogfight', 1);
+  await page.click('#bPractice'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { __df.drawHud(); const o = id => +getComputedStyle(document.getElementById(id)).opacity, a = { flare: o('bflare'), fire: o('bfire') }; const me = __df.G.planes.find(p => p.me) || __df.G.planes[0]; __df.G.score.get(me.id).kills = 2; __df.drawHud(); a.cls = document.body.classList.contains('newbie'); return a; });
+  assert.ok(r.flare < 1 && r.fire === 1, JSON.stringify(r)); assert.equal(r.cls, false); assert.deepEqual(errors, []); await close();
+});

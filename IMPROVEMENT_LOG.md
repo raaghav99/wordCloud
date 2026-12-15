@@ -47,3 +47,10 @@ All single-player vs AI first (6-8 players total), rules separable from renderin
 - Tests: scoped dogfight tests pass; phone and laptop screenshots checked, no page errors.
 - Counter since last full regression: 4.
 - Next: simplify touch controls (button count on phone), per-player name colours for multiplayer readability.
+
+## Iteration 5 (2026-12-16 IST)
+- Baseline: 10 on-screen controls compete for a new player's attention on a phone (steer, FIRE, MISSILE, BOOST, BRAKE, FLARES, EVADE, CAM, TGT, PAUSE).
+- Change (preview1): while the coach is showing (first 2 kills, offline), the secondary buttons (flares, evade, brake, cam, target switch) dim to 40% and FIRE/MISSILE get a soft glow. Nothing is removed, so all controls still work. Restored after 2 kills.
+- Tests: new button-dimming test; 6 scoped dogfight preview tests pass. Phone and laptop screenshots checked, no page errors. Note: another agent overwrote my shared screenshot script in the scratchpad; I now use a uniquely named script (df_shot_main.mjs).
+- Counter since last full regression: 5.
+- Next: per-player name colours for multiplayer readability, then simplify the touch steer (consider tap-to-target).
