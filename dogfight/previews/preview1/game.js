@@ -775,7 +775,7 @@ function drawHud() {
         const z = clamp(2600 / d, 16, 46) * S + (full ? 0 : (1 - me.lockT / lockTime(p)) * 26 * S);
         hx.strokeStyle = full ? RED : '#ffd24a'; corners(s.x, s.y, z, z * 0.45);
         hx.beginPath(); hx.moveTo(s.x, s.y - 7 * S); hx.lineTo(s.x + 7 * S, s.y); hx.lineTo(s.x, s.y + 7 * S); hx.lineTo(s.x - 7 * S, s.y); hx.closePath(); hx.stroke();
-        let lx = s.x + z + 34 * S, ly = s.y - z - 46 * S; const lw = 150 * S; if (lx + lw > W - 8) lx = s.x - z - 34 * S - lw; ly = clamp(ly, 70 * S, H - 90 * S);
+        let lx = s.x + z + 34 * S, ly = s.y - z - 46 * S; const lw = 150 * S; if (lx + lw > W - 8) lx = s.x - z - 34 * S - lw; ly = clamp(ly, Math.max(70 * S, H * 0.3), H - 90 * S);   // PREVIEW: keep the lock label below the coach pill and the missile banner
         hx.lineWidth = 1.3; line(s.x + (lx > s.x ? z : -z), s.y - z, lx + (lx > s.x ? 0 : lw), ly + 6);
         hx.textAlign = 'left'; hx.font = `800 ${Math.round(14 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.fillStyle = full ? RED : '#ffd24a';
         hx.fillText(full ? 'LOCK-ON' : 'LOCKING…', lx, ly); hx.fillStyle = HUDC; hx.font = `700 ${Math.round(12.5 * S)}px Rajdhani,Arial Narrow,system-ui`;

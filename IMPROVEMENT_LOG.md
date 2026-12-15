@@ -40,3 +40,10 @@ All single-player vs AI first (6-8 players total), rules separable from renderin
 - Change (preview1): one-line coach pill under the score bar for the first 2 kills in offline play: "Fly at the red ring, then fire" / "Turn toward the red arrow: that is an enemy" / "Keep the enemy in the ring to lock on" / "Locked! Tap MISSILE" / "Close! Hold FIRE (guns)". Coaches about the locked target first.
 - Tests: scoped dogfight tests (4 preview tests incl. new coach test); screenshots phone 740x360 and laptop; no page errors. Observed: on a short phone the lock label, coach pill and missile banner stack near the top: next iteration should lay these out in one HUD column.
 - Counter since last full regression: 3.
+
+## Iteration 4 (2026-12-16 IST)
+- Baseline: on a 740x360 phone the lock label, coach pill and missile banner overlapped (seen in iteration 3 screenshot).
+- Change (preview1): vertical HUD column: coach pill 14%, missile banner 21%, message 28%; lock label clamped to start below 30% of screen height.
+- Tests: scoped dogfight tests pass; phone and laptop screenshots checked, no page errors.
+- Counter since last full regression: 4.
+- Next: simplify touch controls (button count on phone), per-player name colours for multiplayer readability.
