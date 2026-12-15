@@ -348,10 +348,13 @@ function netTick() {   // ~15 reports a second about the brawlers this client ow
 }
 function onNet(m) {
   const mp = G.mp; if (!mp) return;
-  if (m.t === 'welcome') { mp.id = m.id; mp.host = m.host; localStorage.setItem('ba-seat', JSON.stringify({ code: mp.code, id: m.id, key: m.key })); if (m.match) mp.note = 'A match is running: you join the next one.'; }
+  if (m.t === 'welcome') { mp.id = m.id; mp.host = m.host; mp.tries = 0; localStorage.setItem('ba-seat', JSON.stringify({ code: mp.code, id: m.id, key: m.key }));
+    const M = m.match;
+    if (M && M.inMatch) { if (G.byId && mp.matchId === M.matchId && (G.mode === 'play' || G.mode === 'end')) { mp.live = true; setOwners(); say('Reconnected ✔', 1.2); } else rejoinMatch(M); }   // a short drop: the match never stopped here, just carry on
+    else { if (mp.live) { mp.live = false; if (G.mode === 'play') toMenu(); } if (M) mp.note = 'A match is running: you join the next one.'; } }
   else if (m.t === 'lobby') { mp.lobby = m; mp.host = m.host; if (m.phase === 'lobby') mp.note = ''; setOwners(); }
   else if (m.t === 'error') mp.note = m.msg;
-  else if (m.t === 'start') { if (!m.roster.some(r => r.id === mp.id)) return; mp.live = true; mp.host = m.host; mp.note = ''; $('online').classList.remove('on'); $('end').classList.remove('on'); $('menu').style.display = 'none'; startGame(m); }
+  else if (m.t === 'start') { if (!m.roster.some(r => r.id === mp.id)) return; mp.live = true; mp.host = m.host; mp.matchId = m.matchId; mp.t0 = performance.now() + m.in; mp.note = ''; $('online').classList.remove('on'); $('end').classList.remove('on'); $('menu').style.display = 'none'; startGame(m); }
   else if (m.t === 'host') { mp.host = m.host; setOwners(); if (mp.host === mp.id && mp.live) say('You run the bots now', 1.5); }
   else if (!mp.live || !G.byId) { /* not in this match */ }
   else if (m.t === 's') { for (const r of m.u) { const u = G.byId.get(r[0]); if (!u || u.own || !u.alive) continue; const now = performance.now(), dt = Math.max(0.03, (now - (u.rt || now - 66)) / 1000); u.vx = (r[1] - u.tx) / dt; u.vz = (r[2] - u.tz) / dt; if (Math.hypot(u.vx, u.vz) > 15) u.vx = u.vz = 0; u.tx = r[1]; u.tz = r[2]; u.face = r[3]; u.hp = r[4]; u.cubes = r[5]; u.rt = now; } }
@@ -365,15 +368,38 @@ function onNet(m) {
 }
 function connect(code) {
   if (G.mp) leaveRoom();
-  const name = ($('name').value || 'Brawler').slice(0, 12); localStorage.setItem('ba-name', name);
-  const ws = new WebSocket((/^(localhost|127\.)/.test(SERVER) ? 'ws://' : 'wss://') + SERVER + '/room/' + code), mp = G.mp = { ws, code, id: null, host: null, lobby: null, live: false, note: 'Connecting…' };
-  let seat = null; try { seat = JSON.parse(localStorage.getItem('ba-seat') || 'null'); } catch { /* */ }
-  ws.onopen = () => { mp.note = ''; ws.send(JSON.stringify({ t: 'join', name, resume: seat && seat.code === code ? { id: seat.id, key: seat.key } : null })); mp.ping = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 20000); lobbyUi(); };
-  ws.onmessage = e => { if (e.data === 'pong') return; let m; try { m = JSON.parse(e.data); } catch { return; } try { onNet(m); } catch (er) { report(er); } };
-  ws.onclose = () => { clearInterval(mp.ping); if (G.mp !== mp) return; const wasLive = mp.live; G.mp = null; if (wasLive && G.mode === 'play') { toMenu(); } $('online').classList.add('on'); $('onote').textContent = mp.id ? 'Disconnected from the room.' : 'Could not connect to the room.'; lobbyUi(); };
+  G.mp = { ws: null, code, id: null, host: null, lobby: null, live: false, note: 'Connecting…', tries: 0, rtt: 0 }; openWs(G.mp);
   history.replaceState(null, '', '?room=' + code); lobbyUi();
 }
-function leaveRoom() { const mp = G.mp; if (!mp) return; G.mp = null; try { mp.ws.send(JSON.stringify({ t: 'bye' })); mp.ws.close(1000); } catch { /* */ } clearInterval(mp.ping); history.replaceState(null, '', location.pathname); for (const u of units) u.own = false; }
+function openWs(mp) {   // also used to come back after a dropped connection (phone slept, network blip): the room keeps your brawler 25 s
+  const name = ($('name').value || 'Brawler').slice(0, 12); localStorage.setItem('ba-name', name);
+  const ws = mp.ws = new WebSocket((/^(localhost|127\.)/.test(SERVER) ? 'ws://' : 'wss://') + SERVER + '/room/' + mp.code);
+  let seat = null; try { seat = JSON.parse(localStorage.getItem('ba-seat') || 'null'); } catch { /* */ }
+  ws.onopen = () => { if (mp.ws !== ws) return; mp.note = ''; ws.send(JSON.stringify({ t: 'join', name, resume: seat && seat.code === mp.code ? { id: seat.id, key: seat.key } : null }));
+    clearInterval(mp.ping); mp.lastPong = performance.now();
+    mp.ping = setInterval(() => {   // heartbeat: no answer for 7 s (or stuck 'closing') = the connection is dead even if the browser has not noticed yet
+      if (mp.ws !== ws) return clearInterval(mp.ping);
+      if (ws.readyState > 1 || performance.now() - mp.lastPong > 7000) { ws.onclose = null; ws.onmessage = null; try { ws.close(); } catch { /* */ } lost(mp, ws); return; }
+      mp.pingAt = performance.now(); ws.send('ping'); }, 2500); lobbyUi(); };
+  ws.onmessage = e => { if (mp.ws !== ws) return; mp.lastPong = performance.now(); if (e.data === 'pong') { mp.rtt = Math.round(performance.now() - mp.pingAt); return; } let m; try { m = JSON.parse(e.data); } catch { return; } try { onNet(m); } catch (er) { report(er); } };
+  ws.onclose = () => lost(mp, ws);
+}
+function lost(mp, ws) {
+    if (mp.ws !== ws || G.mp !== mp) return; clearInterval(mp.ping);
+    if (mp.id && mp.tries < 10) { mp.tries++; if (mp.live) say('Connection lost: reconnecting…', 2.5); mp.note = 'Reconnecting…'; lobbyUi(); setTimeout(() => { if (G.mp === mp && mp.ws === ws) openWs(mp); }, Math.min(4000, 600 * mp.tries)); return; }
+    G.mp = null; if (mp.live && G.mode === 'play') toMenu(); $('online').classList.add('on'); lobbyUi(); $('onote').textContent = mp.id ? 'Disconnected from the room.' : 'Could not connect to the room.';
+}
+function rejoinMatch(M) {   // the page was reloaded / opened again during our match: rebuild it from what the room remembers
+  const mp = G.mp; mp.live = true; mp.host = M.host; mp.matchId = M.matchId; mp.t0 = performance.now() - M.since; mp.note = '';
+  $('online').classList.remove('on'); $('end').classList.remove('on'); $('menu').style.display = 'none';
+  startGame({ roster: M.roster, seed: M.seed, in: -M.since });
+  for (const [i, n] of Object.entries(M.boxes || {})) for (let k = 0; k < n; k++) if (crates[i]) hitCrate(crates[i]);
+  for (const d of M.deaths || []) { const v = G.byId.get(d.id); if (v && v.alive) die(v, d.by ? G.byId.get(d.by) : null, d); }
+  for (const c of M.taken || []) { const i = cubes.findIndex(q => q.id === c); if (i >= 0) { scene.remove(cubes[i].mesh); cubes.splice(i, 1); } }
+  for (const [id, p] of Object.entries(M.pos || {})) { const u = G.byId.get(id); if (u && u.alive) { u.x = u.tx = p.x; u.z = u.tz = p.z; u.hp = p.hp; u.cubes = p.cubes; } }
+  if (G.me) camLook.set(G.me.x, 0, G.me.z); say('Back in the match!', 1.6);
+}
+function leaveRoom() { const mp = G.mp; if (!mp) return; G.mp = null; mp.ws.onclose = null; try { mp.ws.send(JSON.stringify({ t: 'bye' })); mp.ws.close(1000); } catch { /* */ } clearInterval(mp.ping); history.replaceState(null, '', location.pathname); for (const u of units) u.own = false; }
 function lobbyUi() {
   const mp = G.mp, L = mp && mp.lobby, inRoom = !!(mp && mp.id);
   $('ojoin').style.display = inRoom ? 'none' : 'flex'; $('oroom').style.display = inRoom ? 'flex' : 'none';
@@ -448,7 +474,7 @@ function tutHud() {
 $('practice').onclick = () => { audioInit(); startTutorial(); };
 
 function update(dt) {
-  G.t += dt;
+  const mp = G.mp; G.t = mp && mp.live && mp.t0 != null ? 2.2 + (performance.now() - mp.t0) / 1000 : G.t + dt;   // online: the match clock is real time from the room's start, the same on a slow phone (the storm must close in at the same moment for everybody)
   if (G.mode === 'menu') { const a = G.t * 0.15; camPos.set(Math.cos(a) * 34, 24, Math.sin(a) * 34); camLook.set(0, 0, 0); return; }
   if (G.mode === 'play' || G.mode === 'end') {
     const tZ = G.tut ? 0 : clamp((G.t - T.ZONE_T0) / (T.ZONE_T1 - T.ZONE_T0), 0, 1); G.zone = T.ZONE0 + (T.ZONE1 - T.ZONE0) * tZ; if (G.tut) tutTick();
@@ -539,7 +565,7 @@ function drawHud() {
   if (DEBUG) { const i = renderer.info; hx.textAlign = 'left'; hx.font = '700 12px monospace'; outlined(`${Math.round(1 / perf.ema)} fps  ${(perf.ema * 1000).toFixed(0)}ms  pr ${pr}  calls ${i.render.calls}  geo ${i.memory.geometries}  prog ${i.programs.length}  bullets ${bullets.length}  puffs ${puffs.length}`, 10, H - 10, '#7CFC00'); }
   hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
   const alive = units.filter(u => u.alive).length, left = Math.max(0, T.ZONE_T1 - G.t), me = G.me;
-  setHtml('top', `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < T.ZONE_T0 ? '🌀 storm in <b>' + Math.ceil(T.ZONE_T0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}`);
+  setHtml('top', `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < T.ZONE_T0 ? '🌀 storm in <b>' + Math.ceil(T.ZONE_T0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}${G.mp && G.mp.rtt ? ` &nbsp; 📶 <b style="color:${G.mp.rtt > 250 ? '#ff6b6b' : G.mp.rtt > 120 ? '#ffd23f' : '#5df58e'}">${G.mp.rtt}</b>ms` : ''}`);
   if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); setStyle('hpb', 'width', (r * 100).toFixed(1) + '%'); const sp = Math.round(me.sup / T.SUPER_NEED * 100); setText('supd', sp >= 100 ? '⭐ SUPER READY · Space' : `SUPER ${sp}%`); setCls('supd', 'ready', sp >= 100); setStyle('tsup', '--p', sp + '%'); setCls('tsup', 'ready', sp >= 100);
     const outside = me.alive && G.mode === 'play' && Math.hypot(me.x, me.z) > G.zone; setStyle('warn', 'display', outside ? 'block' : 'none'); setStyle('vig', 'opacity', String(me.alive && G.mode === 'play' ? Math.max(outside ? 0.9 : 0, r < 0.3 ? 0.7 : 0, G.shake > 0.2 ? 0.5 : 0) : 0)); }
   if (G.tut) $('top').style.display = 'none';
