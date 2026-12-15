@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hexgrab · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffc83a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#101826;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#back{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:5;color:#fff9;font-size:.8rem;text-decoration:none}
+#top{position:fixed;left:0;right:0;top:max(26px,calc(env(safe-area-inset-top) + 20px));display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:0 8px;pointer-events:none}
+.chip{display:flex;align-items:center;gap:5px;padding:4px 9px 4px 5px;border-radius:99px;background:#0b1220d9;border:2px solid #fff2;font-weight:800;font-size:.85rem;font-variant-numeric:tabular-nums;transition:transform .2s}
+.chip i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:.7rem;color:#0008;border:2px solid #0005}
+.chip.me{border-color:var(--gold);transform:scale(1.07)}
+.chip small{opacity:.6;font-weight:600;font-size:.7rem}
+#round{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 78px);font-weight:800;font-size:.8rem;opacity:.75;letter-spacing:.08em;pointer-events:none}
+#bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 62px);width:min(70vw,360px);height:8px;border-radius:9px;background:#fff2;overflow:hidden;pointer-events:none}
+#bar b{display:block;height:100%;width:100%;background:var(--gold);transform-origin:left}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 100px);padding:6px 14px;border-radius:14px;background:#0b1220d9;font-weight:700;font-size:.9rem;text-align:center;max-width:92vw;pointer-events:none}
+#go{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom))}
+.btn{font:inherit;color:#241a00;border-radius:16px;border:2px solid #fff8;padding:13px 26px;cursor:pointer;min-width:200px;font-weight:900;letter-spacing:.06em;font-size:1.05rem;background:linear-gradient(#ffd75e,#f2a100);box-shadow:0 5px 0 #a56d00,0 8px 18px #0006}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a56d00}
+.btn:disabled{filter:grayscale(.8) brightness(.7)}
+.btn.ghost{background:#ffffff1c;color:#fff;box-shadow:none;min-width:0;padding:10px 16px}
+.btn.sel{outline:3px solid var(--gold)}
+#go.btn{transform:translateX(-50%)}#go.btn:active{transform:translateX(-50%) translateY(3px)}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:#0b1220e6;overflow-y:auto}
+.screen.on{display:flex}
+h1{margin:0;font-size:clamp(2.6rem,10vw,4.6rem);letter-spacing:.05em;line-height:1}h1 span{color:var(--gold)}
+.steps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:640px}
+.steps div{flex:1 1 150px;max-width:200px;padding:10px;border-radius:14px;background:#ffffff12;font-weight:700;font-size:.9rem}
+.steps em{display:block;font-style:normal;font-size:1.6rem}
+.row{display:flex;gap:8px;justify-content:center;align-items:center}
+#rank{display:grid;gap:5px;min-width:min(86vw,300px)}
+#rank div{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:#ffffff14;font-weight:800;text-align:left}
+#rank div.w{background:#ffc83a33;border:2px solid var(--gold)}
+#rank i{width:18px;height:18px;border-radius:50%;border:2px solid #0006}
+#rank span{margin-left:auto}
+</style></head><body>
+<a id="back" href="../">‹ Depth Arcade</a>
+<div id="top"></div><div id="hint" style="display:none"></div><div id="bar" style="display:none"><b></b></div><div id="round" style="display:none"></div>
+<button class="btn" id="go" style="display:none">LOCK IN</button>
+<div id="menu" class="screen on">
+  <h1>HEX<span>GRAB</span></h1>
+  <div class="steps"><div><em>👆</em>Tap a glowing tile next to your land</div><div><em>👀</em>Everyone reveals at the same time</div><div><em>💪</em>More neighbours wins. Ties bounce!</div></div>
+  <div class="row"><span style="opacity:.7;font-weight:700">Players</span><button class="btn ghost sel" data-n="6">6</button><button class="btn ghost" data-n="8">8</button></div>
+  <button class="btn" id="play">PLAY</button>
+</div>
+<div id="end" class="screen"><h1 id="etitle">You win!</h1><div id="rank"></div><div class="row"><button class="btn" id="again">PLAY AGAIN</button></div></div>
+<script type="module" src="./game.js"></script>
+</body></html>
