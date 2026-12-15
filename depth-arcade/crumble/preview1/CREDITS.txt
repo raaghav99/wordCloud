@@ -1,0 +1,5 @@
+Crumble (Depth Arcade preview)
+- Rules, code, bots: original (this repository).
+- three.js (MIT licence), vendored copy in /vendor (see vendor/LICENSE-three).
+- No other third-party art, audio or models are used; all objects are generated three.js primitives.
+- Inspired in spirit by the "collapsing floor, last one standing" genre (e.g. HexFall.io); no assets or code taken from it.
