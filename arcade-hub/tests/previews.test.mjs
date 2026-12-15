@@ -130,3 +130,37 @@ test('carrom preview1 (phone landscape + portrait): fine-aim and power controls 
     assert.ok(r.ins, JSON.stringify(vp)); assert.ok(!r.ov, 'overlap ' + JSON.stringify(vp)); await ctx.close();
   }
 });
+
+// ───────────── Carrom preview 1, round 2
+test('carrom preview1: fine-aim buttons do not overlap the player cards or the pause button (phone landscape, portrait, laptop)', { skip: !has('carrom', 1) }, async () => {
+  for (const vp of [{ width: 915, height: 412, m: true }, { width: 844, height: 390, m: true }, { width: 390, height: 780, m: true }, { width: 1280, height: 720 }]) {
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: !!vp.m, isMobile: !!vp.m }); const page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('cr-how', '1'));
+    await page.goto(`${base}/carrom/preview1/`); await page.waitForFunction(() => !!window.__cr); await page.click('#play'); await page.evaluate(() => { __cr.G.gen++; __cr.G.phase = 'place'; __cr.G.turn = 0; }); await page.waitForTimeout(500);
+    const bad = await page.evaluate(() => { const q = id => document.getElementById(id).getBoundingClientRect(), hit = (x, y) => !(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top), out = []; for (const a of ['anl', 'anr']) for (const b of ['pc0', 'pc1', 'pbtn', 'shoot', 'pbar', 'spos']) if (hit(q(a), q(b))) out.push(a + '/' + b); return out; });
+    assert.deepEqual(bad, [], JSON.stringify(vp)); await ctx.close();
+  }
+});
+test('carrom preview1: soft-lock guard: a hint after 8 shots nobody scores, the game ends by coins after 24', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  const r = await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.dry = __cr.DRY_NUDGE - 1; G.shotLog = { pocketed: [] }; __cr.movingDone(); const hint = G.msg, over1 = G.over;
+    G.dry = __cr.DRY_LIMIT - 1; G.turn = 0; G.ps.filter(p => p.kind === 'w').slice(0, 3).forEach(p => { p.inPlay = false; }); G.shotLog = { pocketed: [] }; __cr.movingDone(); return { hint, over1, over: G.over, title: document.getElementById('endt').textContent, text: document.getElementById('ends').textContent }; });
+  assert.ok(r.hint.includes('queen'), r.hint); assert.equal(r.over1, false); assert.ok(r.over); assert.ok(r.title.includes('YOU WIN'), r.title); assert.ok(r.text.includes('Nobody scored'));
+  const d = await page.evaluate(() => { __cr.newGame(); const { G } = __cr; G.gen++; G.dry = __cr.DRY_LIMIT - 1; G.shotLog = { pocketed: [] }; __cr.movingDone(); return document.getElementById('endt').textContent; });
+  assert.ok(d.includes('DRAW'), d); assert.deepEqual(errors, []); await close();
+});
+test('carrom preview1: a scoring shot resets the nobody-scores counter', { skip: !has('carrom', 1) }, async () => {
+  const { page, close } = await open('carrom', 1); await page.click('#play');
+  const dry = await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.dry = 20; const w = G.ps.find(p => p.kind === 'w'); w.inPlay = false; G.shotLog = { pocketed: [w] }; __cr.movingDone(); return G.dry; });
+  assert.equal(dry, 0); await close();
+});
+test('carrom preview1: holding the board to fast-forward never starts an aim, and a finger still down is released when my turn returns', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 1; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.striker.x = 0; G.striker.y = 29; G.striker.vx = 0; G.striker.vy = -100; });
+  await page.mouse.move(640, 300); await page.mouse.down(); await page.mouse.move(640, 380, { steps: 4 });
+  const mid = await page.evaluate(() => ({ ff: __cr.G.ff, drag: __cr.G.drag })); assert.notEqual(mid.ff, null); assert.equal(mid.drag, null);
+  await page.evaluate(() => { __cr.G.phase = 'place'; __cr.G.turn = 0; }); await page.waitForTimeout(200);   // my turn comes back while the finger is still down
+  assert.equal(await page.evaluate(() => __cr.G.ff), null); assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('ff')).display), 'none');
+  const aim0 = await page.evaluate(() => __cr.G.aim); await page.mouse.up(); assert.equal(await page.evaluate(() => __cr.G.phase), 'place', 'releasing did not shoot');
+  await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.move(340, 220, { steps: 3 }); const aim1 = await page.evaluate(() => __cr.G.aim); await page.mouse.up();
+  assert.notEqual(aim1, aim0, 'a fresh touch aims normally'); assert.deepEqual(errors, []); await close();
+});

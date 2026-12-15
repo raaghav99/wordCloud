@@ -144,10 +144,11 @@ function later(fn, ms) { const g = G.gen; const tick = () => { if (g !== G.gen) 
 function newGame() {
   G.gen++; for (const m of meshes.values()) scene.remove(m); meshes.clear(); nextId = 1;
   G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); G.striker.inPlay = true;
-  G.turn = 0; G.phase = 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
+  G.turn = 0; G.phase = 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
   G.stats = [{ shots: 0, fouls: 0 }, { shots: 0, fouls: 0 }]; G.t0 = performance.now(); localStorage.setItem('cr-assist', G.assist);
   syncMeshes(); G.mode = 'play'; $('menu').style.display = 'none'; $('back').style.display = 'none'; for (const id of ['pc0', 'pc1']) $(id).style.display = 'block'; $('pbtn').style.display = 'block'; layoutCam(); startTurn();
 }
+const DRY_NUDGE = 8, DRY_LIMIT = 24;   // shots in a row without any piece going in: hint, then end the game by coins
 const coinsLeft = t => G.ps.filter(p => p.kind === kinds[t] && p.inPlay).length;
 const strikerFree = () => { const s = G.striker; return G.ps.every(p => p === s || !p.inPlay || Math.hypot(p.x - s.x, p.y - s.y) > p.r + s.r + 0.02); };
 function startTurn() {
@@ -177,18 +178,22 @@ function movingDone() {
   G.score = [9 - coinsLeft(0), 9 - coinsLeft(1)];
   if (coinsLeft(t) === 0 && queenGone) { G.over = true; endGame(t); return; }
   if (coinsLeft(opp) === 0 && queenGone) { G.over = true; endGame(opp); return; }
+  // soft-lock guard: nobody scores for many shots in a row (e.g. everyone avoids the queen)
+  G.dry = log.pocketed.length ? 0 : (G.dry || 0) + 1;
+  if (G.dry >= DRY_LIMIT) { G.over = true; endGame(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : 2, true); return; }
+  if (G.dry === DRY_NUDGE) msgs.push(queenGone ? 'Nobody is scoring: go for your coins!' : '👑 Nobody is scoring: pocket the queen!');
   if (msgs.length) say(msgs.join(' · '), 2.4);
   G.aiStreak = t === 1 && again ? (G.aiStreak || 0) + 1 : 0;
   if (!again) G.turn = opp; else if (!msgs.length) say(t === 0 ? 'Play again!' : 'Computer plays again', 1.2);
   later(startTurn, msgs.length ? 900 : 600);
 }
 function placeFree(p, x, y) { const free = (px, py) => G.ps.every(o => o === p || !o.inPlay || Math.hypot(o.x - px, o.y - py) > o.r + p.r + 0.05); if (free(x, y)) { p.x = x; p.y = y; return; } for (let r = 0.4; r < 30; r += 0.4) for (let a = 0; a < 6.283; a += 0.35) { const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (free(px, py)) { p.x = px; p.y = py; return; } } p.x = x; p.y = y; }
-function endGame(w) {
+function endGame(w, stalemate) {
   G.phase = 'over'; G.gen++; const st = G.stats, min = Math.max(1, Math.round((performance.now() - G.t0) / 60000));
-  $('endt').innerHTML = w === 0 ? '🎉 <span>YOU WIN!</span>' : 'Computer <span>wins</span>';
-  $('ends').textContent = w === 0 ? 'All your coins and the queen are done.' : 'Tip: cut thin angles into the corner pockets, and keep the queen for when a coin is ready to cover it.';
+  $('endt').innerHTML = w === 2 ? '🤝 <span>DRAW</span>' : w === 0 ? '🎉 <span>YOU WIN!</span>' : 'Computer <span>wins</span>';
+  $('ends').textContent = stalemate ? 'Nobody scored for ' + DRY_LIMIT + ' shots in a row, so the game ended: most coins wins.' : w === 0 ? 'All your coins and the queen are done.' : 'Tip: cut thin angles into the corner pockets, and keep the queen for when a coin is ready to cover it.';
   $('endst').innerHTML = [[G.score[0] + '/9', 'your coins'], [G.score[1] + '/9', 'computer'], [G.queenCovered[0] ? 'You' : G.queenCovered[1] ? 'CPU' : '—', 'queen'], [st[0].shots, 'your shots'], [st[0].fouls, 'fouls'], [min + 'm', 'time']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
-  if (w === 0) localStorage.setItem('cr-wins', +(localStorage.getItem('cr-wins') || 0) + 1);
+  if (w === 0 && !stalemate) localStorage.setItem('cr-wins', +(localStorage.getItem('cr-wins') || 0) + 1);
   $('end').classList.add('on'); G.msgT = 0;
 }
 function toMenu() { G.gen++; G.mode = 'menu'; G.phase = 'idle'; G.paused = false; G.drag = null; for (const id of ['end', 'pause', 'how']) $(id).classList.remove('on'); $('menu').style.display = 'flex'; $('back').style.display = ''; for (const id of ['pc0', 'pc1', 'pbtn', 'hint', 'msg']) $(id).style.display = 'none'; menuChips(); }
@@ -210,7 +215,7 @@ function aiPlan() {
       const cd = cands[i], ps = clonePieces(base), s = ps[sIdx]; s.x = cd.sx; s.y = P.BASE_Y; if (ps.some(p => p !== s && p.inPlay && Math.hypot(p.x - s.x, p.y - s.y) < p.r + s.r)) continue;
       const aim = cd.a + rnd(-1, 1) * (1 - sk) * 0.05, v = 60 + cd.pw * 80; s.vx = Math.cos(aim) * v; s.vy = Math.sin(aim) * v;
       const out = []; for (let k = 0; k < 14; k++) { out.push(...stepSim(ps, 240)); if (!anyMoving(ps)) break; }
-      let score = 0, ownP = 0; for (const p of out) { if (p.kind === 's') score -= 40; else if (p.kind === 'b') { score += 10; ownP++; } else if (p.kind === 'w') score -= 7; else if (p.kind === 'q') score += G.queenPending[1] ? -2 : 6; }
+      let score = 0, ownP = 0; for (const p of out) { if (p.kind === 's') score -= 40; else if (p.kind === 'b') { score += 10; ownP++; } else if (p.kind === 'w') score -= 7; else if (p.kind === 'q') score += G.queenPending[1] ? -2 : (G.dry >= DRY_NUDGE ? 16 : 6); }
       if (G.queenPending[1] && ownP === 0) score -= 8; score += rnd(0, 1.5) * (1 - sk) * 6; res.push({ score, sx: cd.sx, aim, v });
     }
     if (i < take) { setTimeout(work, 0); return; }
@@ -228,7 +233,7 @@ function boardPoint(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / i
 const myTurn = () => G.mode === 'play' && !G.paused && G.phase === 'place' && G.turn === 0;
 const powerOf = d => clamp(Math.hypot(d.cx - d.sx, d.cy - d.sy) / (Math.min(innerWidth, innerHeight) * 0.35), 0, 1);
 canvas.addEventListener('pointerdown', e => {
-  audioInit(); if (G.mode === 'play' && (G.phase === 'moving' || G.phase === 'settle' || G.phase === 'ai')) { G.ff = e.pointerId; canvas.setPointerCapture(e.pointerId); return; } G.touch = e.pointerType !== 'mouse'; if (!myTurn() || G.drag) return; const b = boardPoint(e); if (!b) return; const s = G.striker;
+  audioInit(); if (G.mode === 'play' && (G.phase === 'moving' || G.phase === 'ai')) { G.ff = e.pointerId; canvas.setPointerCapture(e.pointerId); return; } G.touch = e.pointerType !== 'mouse'; if (!myTurn() || G.drag) return; const b = boardPoint(e); if (!b) return; const s = G.striker;
   const nearS = Math.abs(b.y - s.y) < 5.5 && Math.abs(b.x - s.x) < 8, easy = G.ctrl === 'easy';
   G.drag = { sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, b0: b, cur: b, id: e.pointerId, mode: nearS ? 'pending' : easy ? 'point' : 'aim', ox: s.x }; canvas.setPointerCapture(e.pointerId);
   if (G.drag.mode === 'point') pointAt(b);
@@ -387,7 +392,8 @@ function hud(pw) {
   if (key !== hudKey) { hudKey = key; $('pc0').innerHTML = card(0); $('pc1').innerHTML = card(1); }
   $('pc0').classList.toggle('turn', G.turn === 0 && !G.over); $('pc1').classList.toggle('turn', G.turn === 1 && !G.over);
   const m = $('msg'); if (G.phase !== 'over' && G.msgT > 0) { if (m.dataset.k !== String(G.msgK)) { m.dataset.k = G.msgK; m.textContent = G.msg; m.style.display = 'none'; void m.offsetWidth; } m.style.display = 'block'; } else m.style.display = 'none';
-  $('ff').style.display = G.ff != null && G.phase !== 'over' ? 'block' : 'none';
+  if (G.ff != null && G.phase !== 'moving' && G.phase !== 'ai') G.ff = null;   // my turn is back: a finger still down from fast-forwarding must not aim by accident
+  $('ff').style.display = G.ff != null ? 'block' : 'none';
   const h = $('hint'), easy = G.ctrl === 'easy' && myTurn() && !G.paused; $('ez').style.display = easy ? 'block' : 'none';
   if (easy) { const sp = $('spos'); if (document.activeElement !== sp || !sp.matches(':active')) sp.value = G.striker.x.toFixed(1); $('pfill').style.height = Math.round(G.pw * 100) + '%'; $('pnum').textContent = Math.round(G.pw * 100) + '%'; $('shoot').classList.toggle('bad', !strikerFree()); }
   if (easy) { h.style.display = 'block'; h.innerHTML = !strikerFree() ? '⚠ The striker is on a coin: <b>move it</b> with the slider' : G.touch === false ? '<b>Click</b> the board to aim · <b>Q/E</b> fine aim · <b>↑↓</b> or wheel = power · <b>Space</b> shoots' : '<b>Touch the board</b> where you want to hit · set <b>power</b> · press <b>SHOOT</b>'; }
@@ -399,4 +405,4 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 // show a tidy board behind the menu
 G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); syncMeshes(); for (const p of G.ps) { const m = meshes.get(p.id); m.position.set(p.x, 0, -p.y); }
 requestAnimationFrame(frame);
-window.__cr = { nudgeAim, pocketFx, G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };
+window.__cr = { DRY_NUDGE, DRY_LIMIT, nudgeAim, pocketFx, G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };
