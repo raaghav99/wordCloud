@@ -69,8 +69,8 @@ Rotation table (iterations done so far; NEXT = the pointer):
 | Game | Branch | Done | Notes |
 |---|---|---|---|
 | Bumper Rally (racing, new game 2) | claude/newgame2-preview | 2 (name tags scaled, leaderboard crash guard) | |
-| Carrom | claude/carrom-preview | 2 | NEXT |
-| Hexgrab | claude/newgame3-preview | 1 (+ partial round 2) | |
+| Carrom | claude/carrom-preview | 3 (preview2 fixed camera) | |
+| Hexgrab | claude/newgame3-preview | 2 | NEXT: tests for new features, real-touch tap test |
 | Fuse Fiasco | claude/newgame4-preview | 1 (+ partial round 2) | |
 | Mimic | claude/newgame5-preview | 2 | |
 | Brawl | claude/brawl-preview | 3 | |
@@ -80,3 +80,9 @@ Order after NEXT: Carrom, Hexgrab, Fuse Fiasco, Mimic, Brawl, Crumble, Dodge Fig
 
 ## Tick 2026-12-16 02:09 IST: Bumper Rally (racing)
 Name tags scale by camera distance; fixed a leaderboard crash (spare rows with fewer karts) exposed by the new test; 5/5 smoke tests; start-grid phone screenshot checked. Rotation pointer now: Carrom. All eight agents have stopped; sequential from here.
+
+## Release to main (owner, 2026-12-16 IST)
+Owner: Pages serves from main, so push there, but nothing may break. Done 02:25 IST: main d7f93ef = all preview builds, additive only (new preview folders; only Dodge Fight preview files and arcade-hub/tests/previews.test.mjs modified; no live game, hub, worker or build-pages changes; Crumble hub card NOT included). Full preview suite 29/29 before pushing. From now on each tick pushes preview-only changes to main via a worktree off origin/main (fast-forward only, scoped tests first, then verify the changed preview page loads with no errors). Never touch live games or the hub without the owner.
+
+## Tick 03:00 IST: Carrom
+Fixed camera default in 2v2 preview2. Rotation pointer: Hexgrab.

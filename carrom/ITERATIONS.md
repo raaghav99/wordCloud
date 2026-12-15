@@ -75,3 +75,5 @@ Tests (scoped): `node --test --test-name-pattern "carrom preview2" arcade-hub/te
 1. Add a human seat to preview2 (2v2: you + AI partner vs 2 AIs), fixed camera per player; decide the partner-cover rule.
 2. Add the points mode (white 10, black 5, queen 25, striker -10, fixed rounds) and playtest it with 4 then 5-6 seats before any 5/8-player work.
 3. Real-phone playtest of preview1 (fine-aim buttons, fast-forward hold, pocket pops); sounds from CC0 samples.
+
+- Round 3 (sequential loop, one tick): preview2 camera is now FIXED by default (no 90-degree spin per turn); a "Camera" menu option offers "Follow the shooter" for comparison. Test added; 4/4 carrom preview2 tests pass; phone and laptop screenshots checked (board steady, seat shown on the team card).

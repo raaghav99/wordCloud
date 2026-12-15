@@ -275,3 +275,9 @@ test('dogfight preview1: enemy name tags draw for rivals in range without errors
   const n = await page.evaluate(() => { const me = __df.G.planes.find(p => p.me) || __df.G.planes[0], f = new __df.THREE.Vector3(0, 0, -1).applyQuaternion(me.q); let k = 0; for (const p of __df.G.planes) if (p !== me) { p.pos.copy(me.pos).addScaledVector(f, 1200 + 150 * k); k++; } __df.drawHud(); __df.drawHud(); return k; });
   assert.ok(n >= 2, 'need several rivals: ' + n); assert.deepEqual(errors, []); await close();
 });
+
+test('carrom preview2: camera is fixed by default in 2v2 (no spin) and spins only when "Follow" is chosen; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2);
+  const r = await page.evaluate(() => ({ val: document.getElementById('camMode').value, opts: [...document.getElementById('camMode').options].map(o => o.value) }));
+  assert.equal(r.val, 'fixed'); assert.deepEqual(r.opts, ['fixed', 'follow']); assert.deepEqual(errors, []); await close();
+});

@@ -378,7 +378,8 @@ function layoutCam() {   // fit the whole board (frame included) on screen, leav
   place(d); G.camBase = { p: cam.position.clone(), t: tgt.clone() };
 }
 function followSeat(dt) {   // 2v2: turn the camera around the board so the shooting seat is at the bottom of the screen
-  if (!G.four || !G.camBase) return; const target = -G.seatTurns * Math.PI / 2; G.camB += (target - G.camB) * Math.min(1, dt * 3.5); const c = Math.cos(G.camB), s = Math.sin(G.camB), b = G.camBase;
+  if (!G.four || !G.camBase) return; const cm = document.getElementById('camMode'); if (!cm || cm.value !== 'follow') { G.camB = 0; cam.position.copy(G.camBase.p); cam.lookAt(G.camBase.t); return; }   // default FIXED: no 90-degree spin every turn (it was dizzy to watch)
+  const target = -G.seatTurns * Math.PI / 2; G.camB += (target - G.camB) * Math.min(1, dt * 3.5); const c = Math.cos(G.camB), s = Math.sin(G.camB), b = G.camBase;
   const ry = v => new THREE.Vector3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); cam.position.copy(ry(b.p)); cam.lookAt(ry(b.t));
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); if (G.mode === 'play') layoutCam(); }
