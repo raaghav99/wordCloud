@@ -16,7 +16,7 @@ describe('wing-tip vortices', () => {
     await g.race(); await g.place(40, { speed: 6 }); await g.sim(0.6);
     let s = await state(); assert.equal(s.pts[0] + s.pts[1], 0, 'slow: nothing');
     await g.place(40, { speed: 55 }); await g.sim(1.0); s = await state();
-    assert.equal(s.vis, true); assert.ok(s.pts[0] > 5 && s.pts[1] > 5, 'both tips: ' + s.pts);
+    assert.equal(s.vis, true); assert.ok(s.pts[0] >= 2 && s.pts[1] >= 2, 'both tips: ' + s.pts);
     assert.ok(s.maxA > 0.15 && s.maxA <= 0.5, 'visible, never above half opacity: ' + s.maxA); assert.equal(s.blend, 1, 'normal blending: shows on the road in daylight');
     await g.up('ArrowUp');
   });
@@ -25,13 +25,13 @@ describe('wing-tip vortices', () => {
     const a = await at(20), b = await at(40), c = await at(90);
     assert.ok(a > 0.03 && b > a * 1.5 && c > b && c <= 0.5, `72 km/h ${a.toFixed(2)}, 144 km/h ${b.toFixed(2)}, 320 km/h ${c.toFixed(2)}`);
   });
-  test('the trail starts at the rear wing tips, a car-width apart, and only a short streak (~0.5 s)', async () => {
+  test('the trail starts at the rear wing tips, a car-width apart, and only a very short line (~0.1 s, a few metres)', async () => {
     await g.race(); await g.place(40, { speed: 55 }); await g.down('ArrowUp'); await g.sim(1.5);
     const r = await g.ev(sr => { const p = sr.player, fx = Math.cos(p.h), fz = -Math.sin(p.h), sx = Math.sin(p.h), sz = Math.cos(p.h), D = sr.airDims();
       return { D, heads: sr.VTX.pts.map(P => { const q = P[0], dx = q.x - p.x, dz = q.z - p.z; return { f: dx * fx + dz * fz, s: dx * sx + dz * sz, y: q.y }; }), maxAge: Math.max(...sr.VTX.pts.flat().map(q => q.age)) }; });
     for (const h of r.heads) { assert.ok(h.f < r.D.tail + 1.5 && h.f > r.D.tail - 3.5, 'behind the tail: ' + JSON.stringify(h)); assert.ok(Math.abs(h.s) > r.D.hw * 0.6 && Math.abs(h.s) < r.D.hw + 0.4, 'at a tip'); }
     assert.ok(Math.sign(r.heads[0].s) !== Math.sign(r.heads[1].s), 'one each side');
-    assert.ok(r.maxAge <= 0.6, 'last ~0.5 s only: ' + r.maxAge);
+    assert.ok(r.maxAge <= 0.14, 'very short: the last ~0.12 s of path only: ' + r.maxAge);
     await g.up('ArrowUp');
   });
   test('a new race (or a respawn far away) starts with no trail', async () => {
