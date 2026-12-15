@@ -89,6 +89,16 @@ test('brawl: touch: fixed right joystick; inner ring only aims, outer FIRE ring 
   const left = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left); assert.ok(Math.abs(left - r0) < 2, 'joystick stays in place');
   assert.deepEqual(errors, []); await close();
 });
+test('brawl: no leaks across matches: GPU geometries stay flat, smoke never recompiles its shader, HUD does not rewrite the DOM every frame', async () => {
+  const { page, errors, close } = await open('brawl', { seenHow: true }); await page.click('#play'); await page.waitForTimeout(500);
+  const r = await page.evaluate(async () => { const B = __ba, i = B.renderer.info, out = [], raf = () => new Promise(r => requestAnimationFrame(r));
+    for (let m = 0; m < 6; m++) { B.startGame(); B.G.me.hp = 1e9; for (let k = 0; k < 8; k++) { B.sim(40); await raf(); } out.push({ geo: i.memory.geometries, prog: i.programs.length }); }
+    const top = document.getElementById('top'); let muts = 0; const mo = new MutationObserver(l => muts += l.length); mo.observe(top, { childList: true, subtree: true, characterData: true });
+    for (let k = 0; k < 20; k++) await raf(); mo.disconnect(); return { out, muts }; });
+  const d = k => r.out[5][k] - r.out[0][k];   // a leak adds ~50 geometries per match; first-time items (a cube, a crate puff) may add one or two once
+  assert.ok(d('geo') <= 3, 'geometries ' + JSON.stringify(r.out)); assert.ok(d('prog') <= 2, 'shaders ' + JSON.stringify(r.out));
+  assert.ok(r.muts < 20, `#top rewritten ${r.muts} times in 20 frames`); assert.deepEqual(errors, []); await close();
+});
 test('brawl: a diagonal drag on screen shoots along that same diagonal on screen (tilted camera corrected)', async () => {
   const { page, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
   const r = await page.evaluate(() => { const B = __ba, me = B.G.me; B.sim(80); for (const u of B.units) if (u !== me) u.alive = false; const a = B.screenDir(me, 1, -1), cam = B.cam;

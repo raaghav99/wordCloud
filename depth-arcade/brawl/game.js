@@ -79,19 +79,24 @@ function build() {
 // ───────────────────────── brawlers
 const COLORS = [0x3b82f6, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7, 0xec4899, 0x14b8a6, 0xf97316, 0x84cc16, 0x6366f1];
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c9a0, roughness: 0.6 }), darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a22, roughness: 0.5 }), gunMat = new THREE.MeshStandardMaterial({ color: 0x4a4f5c, metalness: 0.6, roughness: 0.35 });
+// shared brawler geometry: made once (before, every match made ~50 new geometries that were never freed: GPU memory grew match after match)
+const BG = { torso: new THREE.CapsuleGeometry(0.42, 0.55, 6, 14), head: new THREE.SphereGeometry(0.4, 20, 16), cap: new THREE.SphereGeometry(0.43, 20, 10, 0, 6.283, 0, 1.3), eye: new THREE.SphereGeometry(0.07, 8, 8),
+  leg: new THREE.CapsuleGeometry(0.16, 0.4, 4, 8), arm: new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), gun: new THREE.BoxGeometry(0.2, 0.22, 0.85), shadow: new THREE.CircleGeometry(0.7, 20).rotateX(-Math.PI / 2) };
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25 }), outlineMat = new THREE.MeshBasicMaterial({ color: 0x0b1020, side: THREE.BackSide });
+function disposeBrawler(g) { scene.remove(g); for (const m of g.userData.own || []) m.dispose(); }
 function makeBrawler(color) {
   const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.05 }), pants = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.45), roughness: 0.7 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.55, 6, 14), body); torso.position.y = 1.05; torso.castShadow = true; g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 16), skinMat); head.position.y = 1.85; head.castShadow = true; g.add(head);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 20, 10, 0, 6.283, 0, 1.3), body); cap.position.y = 1.9; g.add(cap);
-  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), darkMat); e.position.set(sx * 0.15, 1.85, 0.36); g.add(e); }
-  const legs = []; for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.4, 4, 8), pants); l.position.set(sx * 0.22, 0.38, 0); l.castShadow = true; g.add(l); legs.push(l); }
-  const arm = new THREE.Group(), a1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.45, 4, 8), skinMat); a1.rotation.x = Math.PI / 2; a1.position.z = 0.3; arm.add(a1);
-  const gun = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.85), gunMat); gun.position.set(0, 0.02, 0.72); gun.castShadow = true; arm.add(gun); arm.position.set(0.5, 1.15, 0); g.add(arm);
-  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.7, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25 })); sh.position.y = 0.02; g.add(sh);
-  const ol = new THREE.MeshBasicMaterial({ color: 0x0b1020, side: THREE.BackSide }), list = []; g.traverse(o => { if (o.isMesh && o !== sh && o.geometry) list.push(o); });
+  const torso = new THREE.Mesh(BG.torso, body); torso.position.y = 1.05; torso.castShadow = true; g.add(torso);
+  const head = new THREE.Mesh(BG.head, skinMat); head.position.y = 1.85; head.castShadow = true; g.add(head);
+  const cap = new THREE.Mesh(BG.cap, body); cap.position.y = 1.9; g.add(cap);
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(BG.eye, darkMat); e.position.set(sx * 0.15, 1.85, 0.36); g.add(e); }
+  const legs = []; for (const sx of [-1, 1]) { const l = new THREE.Mesh(BG.leg, pants); l.position.set(sx * 0.22, 0.38, 0); l.castShadow = true; g.add(l); legs.push(l); }
+  const arm = new THREE.Group(), a1 = new THREE.Mesh(BG.arm, skinMat); a1.rotation.x = Math.PI / 2; a1.position.z = 0.3; arm.add(a1);
+  const gun = new THREE.Mesh(BG.gun, gunMat); gun.position.set(0, 0.02, 0.72); gun.castShadow = true; arm.add(gun); arm.position.set(0.5, 1.15, 0); g.add(arm);
+  const sh = new THREE.Mesh(BG.shadow, shadowMat); sh.position.y = 0.02; g.add(sh);
+  const ol = outlineMat, list = []; g.traverse(o => { if (o.isMesh && o !== sh && o.geometry) list.push(o); });
   for (const o of list) { const e = new THREE.Mesh(o.geometry, ol); e.scale.setScalar(1.08); e.renderOrder = -1; o.add(e); }   // toon outline (inverted hull)
-  g.userData = { legs, torso, head };
+  g.userData = { legs, torso, head, own: [body, pants] };
   return g;
 }
 const units = [];
@@ -107,7 +112,11 @@ const bullets = [], cubes = [], puffs = [], pops = [];
 const bulletGeo = new THREE.SphereGeometry(0.22, 10, 8), bulletMat = new THREE.MeshBasicMaterial({ color: 0xfff2a0 }), bulletMatMe = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
 const cubeGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7), cubeMat = new THREE.MeshStandardMaterial({ color: 0x35e06f, emissive: 0x16a34a, emissiveIntensity: 0.8, roughness: 0.3 });
 const puffTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
-function puff(x, y, z, color, n = 6, speed = 4, size = 0.5) { n = Math.min(n, 140 - puffs.length); for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, depthWrite: false })); s.position.set(x, y, z); s.scale.setScalar(size); scene.add(s); puffs.push({ s, vx: rnd(-1, 1) * speed, vy: rnd(0.5, 1.6) * speed, vz: rnd(-1, 1) * speed, life: rnd(0.3, 0.6), max: 0.6 }); } }
+// smoke puffs: a fixed pool of 140 sprites made once and reused (before, every puff made a new material and disposed it,
+// so the shader was deleted and compiled again over and over: a stall each time, worst on phones)
+const PUFF_MAX = 140, puffFree = [];
+for (let i = 0; i < PUFF_MAX; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); puffFree.push(s); }
+function puff(x, y, z, color, n = 6, speed = 4, size = 0.5) { n = Math.min(n, puffFree.length); for (let i = 0; i < n; i++) { const s = puffFree.pop(); s.material.color.set(color); s.material.opacity = 1; s.position.set(x, y, z); s.scale.setScalar(size); s.visible = true; puffs.push({ s, vx: rnd(-1, 1) * speed, vy: rnd(0.5, 1.6) * speed, vz: rnd(-1, 1) * speed, life: rnd(0.3, 0.6), max: 0.6 }); } }
 const A = { ctx: null, noise: null, mute: false };
 function audioInit() { if (A.ctx) { A.ctx.resume(); return; } try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; A.noise = b; } catch { /* */ } }
 let blipN = 0, blipT = 0;
@@ -134,9 +143,11 @@ function autoShoot(u, ang) { return shoot(u, ang); }
 function shoot(u, ang) { if (u.ammo < 1 || u.cd > 0 || !u.alive) return false; u.ammo -= 1; u.cd = T.FIRE_CD; fire(u, ang, 0.03); return true; }
 function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; fire(u, ang, 0, 7, 1.1, T.RANGE + 2); blip(500, 0.3, 0.12, 'lp', 0.3); if (u === G.me) G.shake = 0.25; return true; }
 function hurt(v, dmg, by) {
-  if (!v.alive || G.over) return; v.hp -= dmg; v.flash = 0.18; v.lastHurt = G.t; puff(v.x, 1.3, v.z, 0xff4040, 4, 3, 0.35); if (v === G.me) { G.shake = 0.4; blip(300, 0.1, 0.12, 'lp'); }
+  if (!v.alive || G.over) return; v.hp -= dmg; v.lastHurt = G.t;
+  if (!by) v.sAcc = (v.sAcc || 0) + dmg; const fx = by || G.t - (v.fxT || -9) > 0.4, shown = by ? dmg : v.sAcc || dmg; if (fx && !by) v.sAcc = 0;   // storm damage comes every frame: show its smoke / number / sound at most every 0.4 s
+  if (fx) { v.fxT = G.t; v.flash = 0.18; puff(v.x, 1.3, v.z, 0xff4040, 4, 3, 0.35); if (v === G.me) { G.shake = 0.4; blip(300, 0.1, 0.12, 'lp'); } }
   if (by) { by.sup = Math.min(T.SUPER_NEED, by.sup + dmg * 0.9); by.dmgDone += dmg; }
-  if (by === G.me || v === G.me) pops.push({ x: v.x + rnd(-0.3, 0.3), z: v.z, y: 2.9, t: 0.9, txt: String(Math.round(dmg)), c: v === G.me ? '#ff6b6b' : '#ffffff' });
+  if (by && (by === G.me || v === G.me) || !by && v === G.me && fx) pops.push({ x: v.x + rnd(-0.3, 0.3), z: v.z, y: 2.9, t: 0.9, txt: String(Math.max(1, Math.round(shown))), c: v === G.me ? '#ff6b6b' : '#ffffff' });
   if (v.hp <= 0) die(v, by);
 }
 function die(v, by) {
@@ -275,7 +286,7 @@ $('tomenu').onclick = toMenu;
 // ───────────────────────── flow
 function startGame() {
   G.tut = null; tutMark.visible = false; $('tut').style.display = 'none';
-  for (const u of units) scene.remove(u.mesh); units.length = 0; for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; for (const c of cubes) scene.remove(c.mesh); cubes.length = 0; pops.length = 0;
+  for (const u of units) disposeBrawler(u.mesh); units.length = 0; for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; for (const c of cubes) scene.remove(c.mesh); cubes.length = 0; pops.length = 0;
   const n = clamp(+$('nbots').value || 7, 3, 9) + 1, sk = +$('skill').value; spawns.length = 0;
   for (let i = 0; i < n; i++) { const a = i / n * 6.283 + 0.3; spawns.push({ x: Math.sin(a) * (T.R - 5), z: Math.cos(a) * (T.R - 5) }); }
   build();
@@ -328,7 +339,7 @@ function tutCrate(x, z) { x = clamp(x, -25, 25); z = clamp(z, -25, 25); const m 
 function tutBush(x, z) { x = clamp(x, -25, 25); z = clamp(z, -25, 25); const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(bushGeo, bushMat); const a = i / 6 * 6.283; b.position.set(Math.cos(a) * 1.6, 0.9, Math.sin(a) * 1.6); b.scale.set(1.5, 1.2, 1.5); g.add(b); } const c = new THREE.Mesh(bushGeo, bushMat); c.position.y = 1.2; c.scale.set(2, 1.5, 2); g.add(c); g.position.set(x, 0, z); scene.add(g); const o = { k: 'bush', x, z, r: 3, mesh: g }; obs.push(o); return o; }
 function tutDummy(x, z) { const u = newUnit('Dummy', units.length, true, 0.5); u.dummy = true; u.x = clamp(x, -25, 25); u.z = clamp(z, -25, 25); u.face = Math.atan2(G.me.x - u.x, G.me.z - u.z); return u; }
 function startTutorial() {
-  startGame(); for (const u of units.slice(1)) scene.remove(u.mesh); units.length = 1; for (const o of obs) scene.remove(o.mesh); obs.length = 0;
+  startGame(); for (const u of units.slice(1)) disposeBrawler(u.mesh); units.length = 1; for (const o of obs) scene.remove(o.mesh); obs.length = 0;
   const me = G.me; me.x = 0; me.z = 4; camLook.set(0, 0, 4); G.t = 2.3; G.tut = { step: -1, t: 0 }; $('tut').style.display = 'block'; tutNext();
 }
 function tutNext() {
@@ -381,7 +392,7 @@ function update(dt) {
     for (let i = pops.length - 1; i >= 0; i--) { pops[i].t -= dt; pops[i].y += dt * 1.6; if (pops[i].t <= 0) pops.splice(i, 1); }
     for (const k of G.killFeed) k.t -= dt;
   }
-  for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.life -= dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.s.material.opacity = Math.max(0, p.life / p.max); if (p.life <= 0) { scene.remove(p.s); p.s.material.dispose(); puffs.splice(i, 1); } }
+  for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.life -= dt; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; p.s.material.opacity = Math.max(0, p.life / p.max); if (p.life <= 0) { p.s.visible = false; puffFree.push(p.s); puffs.splice(i, 1); } }
   G.msgT -= dt; G.shake = Math.max(0, G.shake - dt * 2);
 }
 function visuals(dt) {
@@ -417,6 +428,11 @@ function minimap(W) {
   for (const u of units) if (u.alive && (u === G.me || (G.me && visibleTo(G.me, u)))) { hx.fillStyle = u === G.me ? '#fff' : '#ef4444'; hx.beginPath(); hx.arc(c[0] + u.x * k, c[1] + u.z * k, u === G.me ? 4 : 3, 0, 7); hx.fill(); }
   hx.restore();
 }
+// DOM writes only when the value changes (before: innerHTML/textContent/styles were rewritten every frame = thousands of new DOM nodes + style recalcs per second)
+const domC = new Map(), elC = new Map(), el = id => { let e = elC.get(id); if (!e) { e = $(id); elC.set(id, e); } return e; };
+function upd(key, v, fn) { if (domC.get(key) !== v) { domC.set(key, v); fn(); } }
+const setHtml = (id, v) => upd(id + '#h', v, () => { el(id).innerHTML = v; }), setText = (id, v) => upd(id + '#t', v, () => { el(id).textContent = v; });
+const setStyle = (id, k, v) => upd(id + '#s' + k, v, () => { k.startsWith('--') ? el(id).style.setProperty(k, v) : (el(id).style[k] = v); }), setCls = (id, c, on) => upd(id + '#c' + c, on, () => el(id).classList.toggle(c, on));
 function drawHud() {
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight; if (hc.width !== Math.round(W * dpr) || hc.height !== Math.round(H * dpr)) { hc.width = Math.round(W * dpr); hc.height = Math.round(H * dpr); }
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H); if (G.mode === 'menu') return;
@@ -436,11 +452,11 @@ function drawHud() {
   minimap(W); if (G.tut) tutHud();
   hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
   const alive = units.filter(u => u.alive).length, left = Math.max(0, T.ZONE_T1 - G.t), me = G.me;
-  $('top').innerHTML = `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < T.ZONE_T0 ? '🌀 storm in <b>' + Math.ceil(T.ZONE_T0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}`;
-  if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); $('hpb').style.width = r * 100 + '%'; const sp = Math.round(me.sup / T.SUPER_NEED * 100); $('supd').textContent = sp >= 100 ? '⭐ SUPER READY · Space' : `SUPER ${sp}%`; $('supd').classList.toggle('ready', sp >= 100); $('tsup').style.setProperty('--p', sp + '%'); $('tsup').classList.toggle('ready', sp >= 100);
-    const outside = me.alive && G.mode === 'play' && Math.hypot(me.x, me.z) > G.zone; $('warn').style.display = outside ? 'block' : 'none'; $('vig').style.opacity = me.alive && G.mode === 'play' ? Math.max(outside ? 0.9 : 0, r < 0.3 ? 0.7 : 0, G.shake > 0.2 ? 0.5 : 0) : 0; }
+  setHtml('top', `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < T.ZONE_T0 ? '🌀 storm in <b>' + Math.ceil(T.ZONE_T0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}`);
+  if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); setStyle('hpb', 'width', (r * 100).toFixed(1) + '%'); const sp = Math.round(me.sup / T.SUPER_NEED * 100); setText('supd', sp >= 100 ? '⭐ SUPER READY · Space' : `SUPER ${sp}%`); setCls('supd', 'ready', sp >= 100); setStyle('tsup', '--p', sp + '%'); setCls('tsup', 'ready', sp >= 100);
+    const outside = me.alive && G.mode === 'play' && Math.hypot(me.x, me.z) > G.zone; setStyle('warn', 'display', outside ? 'block' : 'none'); setStyle('vig', 'opacity', String(me.alive && G.mode === 'play' ? Math.max(outside ? 0.9 : 0, r < 0.3 ? 0.7 : 0, G.shake > 0.2 ? 0.5 : 0) : 0)); }
   if (G.tut) $('top').style.display = 'none';
-  if (G.mode === 'play') { const m = $('msg'), cd = G.t < 2.2; m.style.display = G.msgT > 0 || cd ? 'block' : 'none'; m.classList.toggle('big', cd); if (cd) m.textContent = G.t < 0.8 ? '3' : G.t < 1.5 ? '2' : G.t < 2.1 ? '1' : 'GO!'; else if (G.msgT > 0) m.textContent = G.msg; }
+  if (G.mode === 'play') { const cd = G.t < 2.2; setStyle('msg', 'display', G.msgT > 0 || cd ? 'block' : 'none'); setCls('msg', 'big', cd); if (cd) setText('msg', G.t < 0.8 ? '3' : G.t < 1.5 ? '2' : G.t < 2.1 ? '1' : 'GO!'); else if (G.msgT > 0) setText('msg', G.msg); }
 }
 
 // ───────────────────────── loop
@@ -456,4 +472,4 @@ function governor(raw) {   // lower the render resolution when the frame rate dr
 }
 function frame(now) { const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; governor(raw); if (!G.paused) update(dt); visuals(dt); renderer.render(scene, cam); drawHud(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__ba = { G, T, cam, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };

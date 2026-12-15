@@ -29,3 +29,9 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 ## v1.3 (owner: aim stick = shoot stick)
 - [x] Right joystick has 2 concentric circles: inside = aim only (white line), knob touching the outer red FIRE circle = keeps shooting (red line); pull back in = stop. No tap / release shot.
 - [x] 6 shots (was 3), reload 1.0 s per shot (was 1.15); joysticks bigger
+
+## v1.4 hang / leak fix (found by a 3.5-min real-time soak: arcade-hub/tests/brawl-soak.cjs)
+- [x] GPU geometry leak: every match made ~50 new brawler geometries that were never freed (62 → 446 after 7 matches). Now shared + per-match materials disposed: flat at 20.
+- [x] Smoke puffs made + disposed a material each: the shader was deleted and recompiled again and again (stall). Now a fixed pool of 140 sprites.
+- [x] HUD rewrote innerHTML / text / styles every frame (~4700 layouts in 200 s, thousands of DOM nodes/s). Now only on change (~200 layouts).
+- [x] Storm damage spawned smoke + a damage number + sound every frame; now every 0.4 s with the summed damage.
