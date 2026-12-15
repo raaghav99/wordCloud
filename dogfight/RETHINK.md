@@ -12,3 +12,6 @@ Prototype B or C as a separate preview2 (a separate experiment, preview1 stays),
 
 ## Evidence needed
 A human playtest on a real phone: can a first-time player say who they are, who to shoot and what hit them within 30 seconds?
+
+## Update (owner, 2026-12-16 IST): build all options as previews so the owner can try each and pick the best
+Dodge Fight visits in the rotation now build the options as SEPARATE previews, one per visit, keeping each small and single-player vs AI: preview2 = option A (cut-down 3D), preview3 = option B (flat 2.5D dogfight), preview4 = option C (top-down arena dodge). Each is added to depth-arcade/previews.html so the owner can compare them. Preview1 stays untouched.

@@ -89,3 +89,6 @@ Fixed camera default in 2v2 preview2. Rotation pointer: Hexgrab.
 
 ## PRIORITY CHANGE (owner, 2026-12-16 IST)
 Focus on Brawl, Carrom and the new games. Dodge Fight is the problem child and LAST priority: it needs a redesign or rethink (see dogfight/RETHINK.md), not more patches. New rotation order (repeat): Brawl, Carrom, Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, then Dodge Fight (rethink/prototype work only, low effort). Pointer now: Brawl. Previous order in the table above is superseded.
+
+## All previews in one place
+depth-arcade/previews.html lists every preview (https://raaghav99.github.io/wordCloud/depth-arcade/previews.html). Every tick must add its new/updated preview to that page. Dodge Fight visits build rethink options A, B, C as preview2, preview3, preview4 (one per visit), added to the page.
