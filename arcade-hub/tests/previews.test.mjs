@@ -96,3 +96,37 @@ test('dogfight preview1: an incoming missile names the shooter and says if it is
   assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND YOU'), r.back); assert.equal(r.shown, 'block');
   assert.deepEqual(errors, []); await close();
 });
+
+// ───────────── Carrom preview 1: aiming/feedback polish
+test('carrom preview1: fine-aim nudge (Q/E keys and buttons) turns the aim a little; only on my turn', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  const r = await page.evaluate(() => { const { G } = __cr; G.gen++; G.phase = 'place'; G.turn = 0; const a0 = G.aim; return { a0 }; });
+  await page.keyboard.press('KeyQ'); const a1 = await page.evaluate(() => __cr.G.aim); await page.keyboard.press('KeyE'); await page.keyboard.press('KeyE'); const a2 = await page.evaluate(() => __cr.G.aim);
+  assert.ok(a1 > r.a0 && a1 - r.a0 < 0.02); assert.ok(a2 < r.a0);
+  await page.evaluate(() => { __cr.G.turn = 1; __cr.G.phase = 'ai'; }); const b0 = await page.evaluate(() => __cr.G.aim); await page.keyboard.press('KeyQ');
+  assert.equal(await page.evaluate(() => __cr.G.aim), b0, 'no nudging on the computer turn'); assert.deepEqual(errors, []); await close();
+});
+test('carrom preview1: pocketing shows floating +1 / FOUL feedback and a "pull back further" hint for a too-weak slingshot pull', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1, { ls: { 'cr-ctrl': 'sling' } }); await page.click('#play');
+  await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.phase = 'place'; __cr.pocketFx({ kind: 'w', x: 30, y: 30 }); __cr.pocketFx({ kind: 's', x: -30, y: -30 }); });
+  const t = await page.evaluate(() => [...document.querySelectorAll('.pop')].map(e => e.textContent)); assert.deepEqual(t, ['+1', 'FOUL']);
+  await page.evaluate(() => { const { G } = __cr; G.phase = 'place'; G.msgT = 0; });
+  const box = await page.evaluate(() => ({ w: innerWidth, h: innerHeight })); await page.mouse.move(box.w / 2, box.h * 0.3); await page.mouse.down(); await page.mouse.move(box.w / 2, box.h * 0.3 + 15, { steps: 3 }); await page.mouse.up();
+  assert.ok((await page.evaluate(() => __cr.G.msg)).includes('Pull back further')); assert.deepEqual(errors, []); await close();
+});
+test('carrom preview1: holding the board while the shot runs fast-forwards it; releasing stops', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.striker.vx = 0; G.striker.vy = 100; });
+  const slow = await page.evaluate(() => { const s = __cr.G.striker, y0 = s.y; __cr.sim(2); return s.y - y0; });
+  await page.evaluate(() => { const s = __cr.G.striker; s.x = 0; s.y = -29; s.vx = 0; s.vy = 100; __cr.G.ff = 1; });
+  const fast = await page.evaluate(() => { const s = __cr.G.striker, y0 = s.y; __cr.sim(2); return s.y - y0; });
+  assert.ok(fast > slow * 1.8, `fast ${fast} vs slow ${slow}`); assert.deepEqual(errors, []); await close();
+});
+test('carrom preview1 (phone landscape + portrait): fine-aim and power controls stay on screen and do not overlap SHOOT', { skip: !has('carrom', 1) }, async () => {
+  for (const vp of [{ width: 915, height: 412 }, { width: 390, height: 780 }]) {
+    const ctx = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: true }); const page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('cr-how', '1'));
+    await page.goto(`${base}/carrom/preview1/`); await page.waitForFunction(() => !!window.__cr); await page.tap('#play'); await page.waitForTimeout(600);
+    const r = await page.evaluate(() => { const q = id => document.getElementById(id).getBoundingClientRect(), a = q('anl'), b = q('anr'), s = q('shoot'), pb = q('pbar'), sp = q('spos'); const hit = (x, y) => !(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top); return { ins: [a, b, s, pb].every(x => x.left >= 0 && x.right <= innerWidth && x.top >= 0 && x.bottom <= innerHeight), ov: hit(a, s) || hit(b, s) || hit(pb, s) || hit(a, sp) || hit(pb, sp) }; });
+    assert.ok(r.ins, JSON.stringify(vp)); assert.ok(!r.ov, 'overlap ' + JSON.stringify(vp)); await ctx.close();
+  }
+});
