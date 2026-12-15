@@ -33,6 +33,7 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 #menu h1{margin:0;font-size:clamp(2.4rem,8vw,4.4rem);letter-spacing:.05em;text-shadow:0 6px 0 #0008;line-height:1}
 #menu h1 span{color:var(--gold)}
 .tag{opacity:.85;font-size:.95rem;max-width:520px}
+.mg{display:contents}
 .card{background:#0b1a2ecc;border:2px solid #ffffff2a;border-radius:18px;padding:12px 16px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:.82rem;opacity:.9}
 .chips span{background:#ffffff14;border:1px solid #ffffff30;border-radius:999px;padding:4px 10px}
@@ -79,7 +80,7 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 #dsk .bar i{display:block;height:100%;background:linear-gradient(#5df58e,#16a34a);width:100%}
 #dsk .sup{padding:6px 12px;border-radius:12px;background:#0b1a2ecc;border:2px solid #ffffff44;font-weight:800;font-size:.85rem}
 #dsk .sup.ready{background:linear-gradient(#ffe45c,#ffb000);color:#2a1600;animation:glow .7s infinite alternate}
-@media (max-height:520px){.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.lang{margin-bottom:2px}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.2rem}.panel h2{font-size:1.2rem}#msg.big{font-size:3.4rem}.stk{width:134px;height:134px;margin:-67px 0 0 -67px}.stk .kn{width:48px;height:48px;margin:-24px}#tsup{width:66px;height:66px;bottom:20px;right:calc(max(20px,env(safe-area-inset-right)) + 158px)}}
+@media (max-height:520px){#menu .mg{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}#menu .tag,#menu .chips{display:none}#menu .card{padding:6px 10px;gap:6px}#menu input,#menu select{padding:5px 8px;font-size:.85rem;border-radius:10px}#menu .btn{min-width:0!important;padding:7px 12px;font-size:.88rem;box-shadow:0 3px 0 #0006}#menu .btn.ghost{padding:7px 10px}.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.lang{margin-bottom:2px}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.2rem}.panel h2{font-size:1.2rem}#msg.big{font-size:3.4rem}.stk{width:134px;height:134px;margin:-67px 0 0 -67px}.stk .kn{width:48px;height:48px;margin:-24px}#tsup{width:66px;height:66px;bottom:20px;right:calc(max(20px,env(safe-area-inset-right)) + 158px)}}
 .feel{min-width:0!important;font-size:.8rem!important;padding:7px 12px!important}.feel.off{opacity:.55}
 </style></head><body>
 <canvas id="gl"></canvas><canvas id="hc" style="pointer-events:none"></canvas>
@@ -96,15 +97,15 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
  <div class="card row">
   <input id="name" maxlength="12" placeholder="Your name" style="width:170px">
   <label>Rivals <select id="nbots"><option>3</option><option>5</option><option selected>7</option><option>9</option></select></label>
-  <label>Brawler <select id="kit"><option value="blaster">🔫 Blaster: balanced</option><option value="sniper">🎯 Sniper: long range, slow</option><option value="scatter">💥 Scatter: 3 pellets, close, fast</option></select></label>
-  <label>Rules <select id="rules"><option value="classic">Classic</option><option value="blitz">⚡ Blitz: fast storm</option></select></label>
+  <label>Brawler <select id="kit"><option value="blaster">🔫 Blaster (balanced)</option><option value="sniper">🎯 Sniper (far, slow)</option><option value="scatter">💥 Scatter (close, 3x)</option></select></label>
+  <label>Rules <select id="rules"><option value="classic">Classic</option><option value="blitz">⚡ Blitz (fast storm)</option></select></label>
   <label>Bots <select id="skill"><option value="0.5">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
  </div>
- <button class="btn" id="play">▶ PLAY — SHOWDOWN</button>
- <button class="btn" id="onl" style="background:linear-gradient(#5df58e,#16a34a);color:#06260f;box-shadow:0 5px 0 #0d6b30,0 8px 18px #0006">🌐 PLAY ONLINE — WITH FRIENDS</button>
- <button class="btn blue" id="practice">🎓 PRACTICE (learn in 1 min)</button>
+ <div class="mg"><button class="btn" id="play">▶ PLAY — SHOWDOWN</button>
+ <button class="btn" id="onl" style="background:linear-gradient(#5df58e,#16a34a);color:#06260f;box-shadow:0 5px 0 #0d6b30,0 8px 18px #0006">🌐 PLAY ONLINE — WITH FRIENDS</button></div>
+ <div class="mg"> <button class="btn blue" id="practice">🎓 PRACTICE (learn in 1 min)</button>
  <button class="btn ghost" id="howbtn" style="min-width:230px">❓ HOW TO PLAY</button>
- <div class="row" style="gap:8px"><button class="btn ghost feel" id="fvib">📳 Vibrate: ON</button><button class="btn ghost feel" id="fshake">💥 Shake: ON</button></div>
+ <div class="row" style="gap:8px"><button class="btn ghost feel" id="fvib">📳 Vibrate: ON</button><button class="btn ghost feel" id="fshake">💥 Shake: ON</button></div></div>
  <div class="chips" id="ctl"></div>
 </div>
 <div class="ov" id="online"><div class="panel" style="max-width:520px;overflow-y:auto">

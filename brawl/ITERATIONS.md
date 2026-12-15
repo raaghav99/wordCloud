@@ -8,3 +8,10 @@ Experiment: replayability through brawler kits and a fast rule set (offline only
 4 Preview: depth-arcade/brawl/preview2/ (built with sh arcade-hub/build-preview.sh brawl 2). Scoped tests (node --test --test-name-pattern "brawl preview2|preview: brawl preview"): 4 pass, 0 fail, 0 skipped. First run: 1 failure was my test threshold (Blitz zone 20.16 vs assert 20), fixed. Brawl preview1 tests were not re-run (not touched).
 5 QA: Playwright Chromium, phone 740x360 and laptop 1280x720 screenshots: no page errors, ammo bar shows kit ammo, menu fits (one extra row; on a 360 px tall phone the menu scrolls slightly more). Not done: human playtest, balance tuning (kit numbers are first guesses), bot-vs-bot balance sim.
 Decision: continue in preview2. Next: balance sim of kits, show kit icon over bots, kit pick in online lobby (room.js change), per-kit supers.
+
+## Iteration 2: preview2 (same preview, same idea), 2026-12-15
+- Balance sim (bot-only 10-brawler matches, hardest bots, kits rotated per match, in Chromium via __ba.sim; 120 matches per rules): before tuning (60 matches) classic wins B17/Sn24/Sc19, blitz B26/Sn20/Sc14. Tuned Sniper dmg 46 -> 43, Scatter dmg 17 -> 18 and speed 1.08 -> 1.1. After (120 matches): classic B38/Sn45/Sc37, blitz B39/Sn46/Sc35; mean death order within ~0.5 of each other. Even within noise (SE about 4 wins); bots do not exploit kits like humans, so human balance is still untested.
+- Kit icon before every brawler's name (offline only); kit labels shortened ("Sniper (far, slow)").
+- Menu fix: the 360 px tall menu needed 481 px (scrolled). Now play/online and practice/how/vibrate/shake are two compact rows, tag + chips hidden on short screens: fits 360 (also 640x360, 915x412, 1280x720). Regression test added (menu fits 360 px tall, every brawler has a kit icon).
+- Tests (scoped, node --test --test-name-pattern "brawl preview2|preview: brawl preview"): 5 pass, 0 fail, 0 skip. Screenshots phone 740x360 + laptop 1280x720 checked, no page errors.
+- Next: human balance feedback; online kit pick (room.js); per-kit supers.

@@ -105,8 +105,8 @@ function makeBrawler(color) {
 // PREVIEW 2: three brawler kits (offline) + two rule sets. 'blaster' is exactly the old brawler. Online matches always use the blaster.
 const KITS = {
   blaster: { id: 'blaster', ico: '🔫', ammo: 6, reload: 1.0, range: 13.5, dmg: 26, pellets: 1, cd: 0.3, spd: 1, hp: 1 },
-  sniper:  { id: 'sniper',  ico: '🎯', ammo: 3, reload: 1.5, range: 19,   dmg: 46, pellets: 1, cd: 0.5, spd: 0.9, hp: 0.85 },
-  scatter: { id: 'scatter', ico: '💥', ammo: 4, reload: 1.2, range: 9,    dmg: 17, pellets: 3, cd: 0.45, spd: 1.08, hp: 1.1 },
+  sniper:  { id: 'sniper',  ico: '🎯', ammo: 3, reload: 1.5, range: 19,   dmg: 43, pellets: 1, cd: 0.5, spd: 0.9, hp: 0.85 },
+  scatter: { id: 'scatter', ico: '💥', ammo: 4, reload: 1.2, range: 9,    dmg: 18, pellets: 3, cd: 0.45, spd: 1.1, hp: 1.1 },
 };
 const KIT_IDS = Object.keys(KITS);
 const RULES = { classic: { t0: T.ZONE_T0, t1: T.ZONE_T1, dps: T.ZONE_DPS }, blitz: { t0: 6, t1: 65, dps: 12 } };
@@ -587,7 +587,7 @@ function drawHud() {
   for (const u of units) {
     if (!u.alive || !u.mesh.visible) continue; const me = u === G.me, [x, y] = proj(u.x, 2.7, u.z), w = me ? 70 : 60, ratio = clamp(u.hp / maxHp(u), 0, 1);
     hx.fillStyle = '#000a'; hx.fillRect(x - w / 2 - 2, y - 2, w + 4, 12); hx.fillStyle = me ? (ratio < 0.3 ? '#facc15' : '#35e06f') : '#ef4444'; hx.fillRect(x - w / 2, y, w * ratio, 8);
-    hx.font = '800 13px system-ui'; outlined(`${me && isHidden(u) ? '🌿 ' : ''}${u.name}${u.cubes ? '  ⬢' + u.cubes : ''}`, x, y - 6, me ? '#9fe8ff' : '#fff');
+    hx.font = '800 13px system-ui'; outlined(`${G.mp ? '' : u.k.ico + ' '}${me && isHidden(u) ? '🌿 ' : ''}${u.name}${u.cubes ? '  ⬢' + u.cubes : ''}`, x, y - 6, me ? '#9fe8ff' : '#fff');
     if (me) { for (let i = 0; i < u.k.ammo; i++) { const part = i < u.ammo ? 1 : i === u.ammo ? u.reload / u.k.reload : 0; hx.fillStyle = '#0009'; hx.fillRect(x - w / 2 + i * (w / u.k.ammo) + 1, y + 13, w / u.k.ammo - 3, 6); hx.fillStyle = part >= 1 ? '#ffd23f' : '#ffd23f77'; hx.fillRect(x - w / 2 + i * (w / u.k.ammo) + 1, y + 13, (w / u.k.ammo - 3) * part, 6); } hx.fillStyle = '#0009'; hx.fillRect(x - w / 2, y + 22, w, 5); hx.fillStyle = u.sup >= T.SUPER_NEED ? '#ffe45c' : '#c084fc'; hx.fillRect(x - w / 2, y + 22, w * u.sup / T.SUPER_NEED, 5); }
   }
   hx.font = '900 18px system-ui'; for (const p of pops) { const [x, y] = proj(p.x, p.y, p.z); hx.globalAlpha = clamp(p.t / 0.4, 0, 1); outlined(p.txt, x, y, p.c); } hx.globalAlpha = 1;

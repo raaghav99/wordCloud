@@ -104,7 +104,7 @@ test('brawl preview2: kits differ (ammo, range, pellets, hp, speed); the blaster
   const r = await page.evaluate(() => { const { G, units, bullets, KITS, T } = __ba; __ba.sim(150); const me = G.me, out = { kit: me.k.id, ammo: me.ammo, hp: me.hp, bots: units.filter(u => u !== me).every(u => u.k && KITS[u.k.id]) };
     const e = units.find(u => u !== me); for (const u of units) if (u !== me) { u.x = 30; u.z = 30; u.vx = u.vz = 0; u.bot = false; } me.x = 0; me.z = 0; bullets.length = 0; me.cd = 0; __ba.shoot(me, 0); out.pellets = bullets.length; out.life = bullets[0].life * T.BULLET_V; out.dmg = bullets[0].dmg; out.ammoAfter = me.ammo;
     out.blaster = KITS.blaster.ammo === T.AMMO && KITS.blaster.range === T.RANGE && KITS.blaster.dmg === T.DMG && KITS.blaster.hp === 1 && KITS.blaster.reload === T.RELOAD; return out; });
-  assert.equal(r.kit, 'scatter'); assert.equal(r.ammo, 4); assert.ok(Math.abs(r.hp - 110) < 0.01); assert.ok(r.bots); assert.equal(r.pellets, 3); assert.ok(Math.abs(r.life - 9) < 0.1); assert.ok(Math.abs(r.dmg - 17) < 0.01); assert.equal(r.ammoAfter, 3); assert.ok(r.blaster);
+  assert.equal(r.kit, 'scatter'); assert.equal(r.ammo, 4); assert.ok(Math.abs(r.hp - 110) < 0.01); assert.ok(r.bots); assert.equal(r.pellets, 3); assert.ok(Math.abs(r.life - 9) < 0.1); assert.ok(Math.abs(r.dmg - 18) < 0.01); assert.equal(r.ammoAfter, 3); assert.ok(r.blaster);
   assert.deepEqual(errors, []); await close();
 });
 test('brawl preview2: sniper reaches farther than the blaster; kit + rules are remembered; Blitz closes the storm sooner', { skip: !has('brawl', 2) }, async () => {
@@ -115,4 +115,10 @@ test('brawl preview2: sniper reaches farther than the blaster; kit + rules are r
   assert.equal(r.kit, 'sniper'); assert.equal(r.ammo, 2); assert.ok(Math.abs(r.range - 19) < 0.1); assert.equal(r.rules, 'blitz'); assert.ok(r.zone40 < 25, 'blitz zone has shrunk a lot by 40 s: ' + r.zone40);
   await page.reload(); await page.waitForFunction(() => !!window.__ba);
   assert.equal(await page.inputValue('#kit'), 'sniper'); assert.equal(await page.inputValue('#rules'), 'blitz'); await close();
+});
+test('brawl preview2: regression: the main menu (with kit + rules selects) fits a 360 px tall phone without scrolling; every brawler has a kit icon', { skip: !has('brawl', 2) }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('ba-how', '1')); await page.goto(`${base}/brawl/preview2/`); await page.waitForFunction(() => !!window.__ba, null, { timeout: 60000 });
+  const m = await page.evaluate(() => { const e = document.getElementById('menu'); return [e.scrollHeight, e.clientHeight]; }); assert.ok(m[0] <= m[1], 'menu scrolls: ' + m);
+  await page.tap('#play'); assert.ok(await page.evaluate(() => __ba.units.every(u => u.k && u.k.ico))); await ctx.close();
 });
