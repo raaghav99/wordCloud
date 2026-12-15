@@ -200,7 +200,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=97')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=98')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -260,7 +260,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=97')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=98')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
@@ -297,8 +297,11 @@ test('phone: the results popup is a compact card inside the screen, above everyt
     assert.ok(r.big <= 36, 'heading sized for a phone: ' + r.big + 'px');
     await g.tick(1, 1600); await g.page.mouse.click(380, 160); await g.page.mouse.click(40, 300);
     assert.equal(await g.ev(sr => sr.state.mode), 'finished', '(preview 28) phone: a touch on the card or the screen does NOT start the next race');
-    await g.page.click('#again');
-    assert.deepEqual(await g.ev(sr => [sr.state.mode, getComputedStyle(document.getElementById('touch')).display]), ['countdown', 'flex'], 'Next button: race again, controls back');
+    const rb = await g.ev(() => { const b = document.getElementById('retry').getBoundingClientRect(); return [b.top, b.bottom, document.getElementById('retry').textContent]; });
+    assert.ok(rb[1] <= 330 && /Retry/.test(rb[2]), '(preview 28) a Retry button next to Next, visible: ' + rb);
+    const t0 = await g.ev(sr => sr.track.idx); await g.page.click('#retry');
+    assert.deepEqual(await g.ev(sr => [sr.state.mode, sr.track.idx]), ['countdown', t0], 'Retry: the same track again');
+    await g.ev(sr => sr.resetRace(0));
   } finally { await g.close(); }
 });
 

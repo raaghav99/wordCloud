@@ -41,7 +41,7 @@ describe('HUD at runtime', () => {
     assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
     assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '100%', 'full tank at the start'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
-    assert.equal(r.trackBtns, 8, 'Valley + Eifel Ring + 3 weather + garage + online + menu button');
+    assert.equal(r.trackBtns, 9, 'camera + Valley + Eifel Ring + 3 weather + garage + online + menu button');
   });
   test('speed readout, nitro bar and burst label follow the game state', async () => {
     await g.race(); await g.place(40, { speed: 20 }); await g.ev(sr => { sr.player.nitro = 0.3; sr.tryBurst(); });
@@ -62,7 +62,7 @@ describe('HUD at runtime', () => {
     assert.ok(nonBlank > 1000, 'minimap pixels: ' + nonBlank);
   });
   test('Auto button toggles auto-accelerate: the car moves without holding gas', async () => {
-    await g.ev(() => { document.getElementById('touch').style.display = 'flex'; });
+    await g.ev(() => { document.getElementById('touch').style.setProperty('display', 'flex', 'important'); });
     await g.page.click('#autobtn');
     assert.match(await g.ev(() => document.getElementById('autobtn').textContent), /Auto: on/);
     await g.race(); await g.sim(2);
@@ -71,7 +71,7 @@ describe('HUD at runtime', () => {
     assert.match(await g.ev(() => document.getElementById('autobtn').textContent), /Auto: off/);
   });
   test('touch buttons drive the car (pointer events on #touch gas/left)', async () => {
-    await g.ev(() => { document.getElementById('touch').style.display = 'flex'; });
+    await g.ev(() => { document.getElementById('touch').style.setProperty('display', 'flex', 'important'); });
     await g.race(); await g.place(40, { speed: 0 });
     const box = await g.page.locator('#touch button[data-k=gas]').boundingBox();
     await g.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await g.page.mouse.down();

@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Runs the full test suite against the newest preview (PREVIEW 13; PREVIEW=previewN to pick another, with matching tests), without touching the live game files in the root of this repo.
 # It copies the repo to a temporary folder, lays the preview game files over the root of that copy, puts the preview's tests in place and runs `npm test`.
-# usage: preview-src/run-tests.sh [node --test arguments...]     (needs node_modules in the repo root: `npm install` once)
+# usage: preview-src/run-tests.sh [scope... | node --test arguments...]     (needs node_modules in the repo root: `npm install` once)
+# Scopes (owner: "test by scope, not the whole 270 every time"): run sanity + the scope(s) a change touches; the full suite only before a big release.
+#   sanity  smoke + ui + race (loads, HUD, buttons, a race start to finish)      ~2 min
+#   mp      multiplayer: client, server, a real room with two browsers
+#   drive   physics, driving, collisions, drift, race feel
+#   look    graphics / effects: features, perf, LOD, vortex, crowns, camera
+#   menu    menus, settings, results card, fixes
+#   all     everything (npm test)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"; TMP="$(mktemp -d)"
 cd "$REPO"
@@ -10,5 +17,10 @@ PREVIEW="${PREVIEW:-preview28}"; cp -r "$REPO/$PREVIEW/." "$TMP/"
 sed -i 's#"three": "../vendor/three.module.js"#"three": "./vendor/three.module.js"#' "$TMP/index.html"     # the preview shares three.js with the root; here root == preview
 rm -rf "$TMP/tests"; cp -r "$HERE/tests" "$TMP/tests"
 ln -s "$REPO/node_modules" "$TMP/node_modules"
+declare -A SC=( [sanity]="smoke ui race" [mp]="mp-client mp-server multiplayer" [drive]="physics drive collision drift20 feel14 ai track"
+  [look]="features perf13 lod15 vortex21 crown24 cam17 lite19 assets audio" [menu]="menu fixes podium16 kbd28" )
+ARGS=(); ALL=0; for a in "$@"; do if [ "$a" = all ]; then ALL=1; elif [ -n "${SC[$a]+x}" ]; then for f in ${SC[$a]}; do ARGS+=("tests/$f.test.mjs"); done; else ARGS+=("$a"); fi; done
+[ "$ALL" = 1 ] && ARGS=()
+set -- "${ARGS[@]+"${ARGS[@]}"}"
 echo "running in $TMP"; cd "$TMP"
 if [ "$#" -gt 0 ]; then NODE_PATH="$(npm root -g)" node --test --test-concurrency=1 "$@"; else NODE_PATH="$(npm root -g)" npm test; fi

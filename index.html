@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Sculta Racer</title>
@@ -16,9 +17,14 @@
   .hud { position: fixed; text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; font-weight: 700; }
   #draft { position: fixed; left: 50%; top: 58px; transform: translateX(-50%) scale(.9); padding: 3px 14px; border-radius: 14px; font: 700 13px system-ui, sans-serif; letter-spacing: .14em; color: #fff; background: linear-gradient(90deg, rgba(0,160,255,.0), rgba(0,170,255,.75), rgba(0,160,255,.0)); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; text-shadow: 0 1px 4px #000a; }
   #draft.on { opacity: 1; transform: translateX(-50%) scale(1); }
-  #speed { right: 18px; bottom: 16px; width: 168px; height: 168px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 50px; text-align: center; line-height: 1; --p: 0; --rc: #4fc3f7; }
+  #speed { right: 18px; bottom: 16px; width: 188px; height: 188px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 54px; text-align: center; line-height: 1; --p: 0; --rc: #4fc3f7; }
   #speed::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; background: conic-gradient(from 225deg, var(--rc) 0, var(--rc) calc(var(--p) * 2.7deg), rgba(255,255,255,.16) calc(var(--p) * 2.7deg), rgba(255,255,255,.16) 270deg, transparent 270deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); filter: drop-shadow(0 0 6px rgba(0,0,0,.5)); }
   #speed::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; z-index: -2; background: radial-gradient(circle, rgba(8,14,28,.55), rgba(8,14,28,.25)); }
+  #speed::before, #speed::after { display: none; }   /* the old ring: the dial is drawn on the canvas below (rev counter with ticks and numbers, needle, blue -> red arc) */
+  #gauge { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  #spdtxt { position: relative; width: 100%; text-align: center; line-height: 1; margin-top: -6px; text-shadow: 0 0 10px rgba(80,170,255,.35), 0 2px 6px rgba(0,0,0,.7); }
+  #spdtxt small.gear { position: absolute; right: 17%; bottom: -34%; font-size: 15px; letter-spacing: .04em; opacity: .95; color: #bfe6ff; }
+  #spdtxt small.u { display: block; margin-top: 3px; font-style: italic; font-weight: 500; }
   #speed small { font-size: 18px; opacity: .85; }
   #speed small.flow { color: #ffb74d; opacity: 1; }
   #info { left: 16px; top: 14px; font-size: 16px; line-height: 1.4; padding: 10px 14px 10px 12px; min-width: 150px; border-radius: 12px; border-left: 3px solid #ff5252; background: linear-gradient(135deg, rgba(8,14,28,.72), rgba(8,14,28,.38)); backdrop-filter: blur(3px); }
@@ -166,11 +172,12 @@
   .gbox { max-height: min(92svh, calc(var(--vh, 1svh) * 92)); overscroll-behavior: contain; }
   #msg .card { max-height: min(84svh, calc(var(--vh, 1svh) * 84)); }
   #menu .gbox { width: min(600px, 94vw); }
+  #menu .gbox.setpage { width: min(740px, 96vw); } .sets .set { min-width: 0; }   /* (preview 14) six settings in one row */
   #mp .gbox { width: min(720px, 94vw); }
   .mrow { display: flex; gap: 10px; } .mrow > .big { flex: 1; margin-top: 8px; }
   #menu .big small { display: block; font-weight: 400; opacity: .8; font-size: 12px; }
   #msettings h1 .sub { display: block; font-size: 13px; font-style: normal; font-weight: 400; letter-spacing: 0; margin: 2px 0 0; }
-  .sets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 2px; }
+  .sets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 10px 0 2px; }
   .sets .set { flex-direction: column; align-items: stretch; text-align: center; margin: 0 !important; gap: 6px; }
   .sets .set small { min-height: 2.6em; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
@@ -180,6 +187,9 @@
   #mpplayers { display: flex; flex-wrap: wrap; gap: 4px 6px; } #mpplayers li { background: #1c2638; border-radius: 14px; padding: 3px 10px !important; font-size: 13px !important; }
   #mpstart, #mpleave { margin-top: 6px !important; }
   @media (max-width: 520px) { .cols { grid-template-columns: 1fr; } .sets { grid-template-columns: 1fr; } .sets .set { flex-direction: row; align-items: center; text-align: left; } .sets .set small { min-height: 0; } }
+  @media (max-height: 300px) { #menu .sets .set small { display: none; } }
+  @media (max-height: 520px) { #mpqr { width: 88px !important; height: 88px !important; } }
+  @media (max-height: 300px) { #mpqrbox { display: none !important; } }   /* a phone in landscape does not need to show a QR code: the link button is enough */   /* very short phone screens: the one-line notes make way so all six settings fit */
   @media (max-height: 520px) {
     .gbox { padding: 8px 14px; } .gbox h2 { font-size: 17px; margin-bottom: 4px; padding-right: 30px; } .gbox h2 small { display: none; }
     #menu h1 { font-size: 22px; } #menu .sub { font-size: 12px; margin-bottom: 2px; } #menu .big { font-size: 15px; padding: 8px; }
@@ -197,7 +207,8 @@
   @media (max-width: 520px) { #menu .gbox.home { width: 92vw; margin: 0 auto; } }
   /* online panel over the lobby art; a 1st-place finish over the trophy art */
   #mp { background: linear-gradient(rgba(6,12,24,.45), rgba(6,12,24,.7)), url(assets/lobby-bg.jpg) center / cover no-repeat, #0b1020; }
-  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,.05), rgba(0,0,0,.45) 55%, rgba(0,0,0,.55)), url(assets/win-bg.jpg) left center / cover no-repeat; }
+  /* (preview 23, owner) no trophy picture over the finish: the camera circling your car stays in view; only a light shade behind the card */
+  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.3)); }
   #msg.win .card { margin-left: auto; margin-right: 4vw; }
   #garage { touch-action: none; }
   #gview { position: absolute; right: 2vw; bottom: 12px; display: flex; align-items: center; gap: 6px; }
@@ -214,6 +225,58 @@
   @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
   /* phones with curved / rounded screens: keep the HUD and the buttons ~3.5 % of the width away from the left and right edges (and honour the cut-out insets if the browser gives them) */
   @media (pointer: coarse) { #info { left: max(10px, 3.5vw, env(safe-area-inset-left)); } #speed { right: max(10px, 3.5vw, env(safe-area-inset-right)) !important; } #mini { right: max(8px, 3.2vw, env(safe-area-inset-right)) !important; } #touch { padding-left: max(14px, 3.5vw, env(safe-area-inset-left)); padding-right: max(14px, 3.5vw, env(safe-area-inset-right)); } #hamb { left: max(10px, 3vw, env(safe-area-inset-left)); } }
+
+  /* (preview 14) race feel: start lights, lap banner, position pop-up */
+  #lights { left: 50%; top: 13%; transform: translate(-50%, -14px); display: flex; gap: 10px; padding: 9px 14px; border-radius: 14px; background: rgba(10,14,22,.82); box-shadow: 0 6px 22px rgba(0,0,0,.45); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+  #lights.on { opacity: 1; transform: translate(-50%, 0); }
+  #lights i { width: 30px; height: 30px; border-radius: 50%; background: #2a0d0d; box-shadow: inset 0 2px 5px rgba(0,0,0,.7); transition: background .08s, box-shadow .08s; }
+  #lights i.lit { background: radial-gradient(circle at 40% 35%, #ff8a8a, #ff1f1f 55%, #a00000); box-shadow: 0 0 14px #ff2a2a; }
+  #lights.go i { background: radial-gradient(circle at 40% 35%, #b9ffb0, #26e04b 55%, #0a8a22); box-shadow: 0 0 16px #2cff5a; }
+  #lapban { left: 50%; top: 24%; transform: translate(-50%, -10px); font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 6px 16px; border-radius: 10px; background: rgba(8,14,28,.72); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+  #lapban.on { opacity: 1; transform: translate(-50%, 0); }
+  #lapban span { color: #a9e4ff; font-size: .75em; margin-right: 4px; } #lapban b { margin-left: 6px; } #lapban b.good { color: #4dff88; } #lapban b.bad { color: #ff6b6b; }
+  #lapban em { display: block; text-align: center; font-style: normal; font-size: .62em; color: #ffd54f; letter-spacing: .08em; }
+  #poschg { left: 178px; top: 58px; font-size: 22px; font-weight: 900; padding: 2px 10px; border-radius: 8px; opacity: 0; transform: scale(.7); transition: opacity .2s, transform .2s; pointer-events: none; }
+  #fpsbox { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; max-width: 96vw; background: rgba(0,0,0,.72); color: #9f9; font: 11px/1.35 monospace; padding: 4px 8px; border-radius: 6px; pointer-events: none; }   /* (preview 19) diagnostics: F3 / ` / ?diag */
+  #fpsbox pre { margin: 0; white-space: pre-wrap; user-select: text; pointer-events: auto; } #fpsbox button { pointer-events: auto; margin-top: 3px; font: 11px sans-serif; padding: 2px 8px; border-radius: 5px; border: 0; background: #2a6; color: #fff; cursor: pointer; }
+  #poschg.on { opacity: 1; transform: scale(1); } #poschg.good { color: #4dff88; background: rgba(10,60,25,.6); } #poschg.bad { color: #ff6b6b; background: rgba(70,10,10,.6); }
+  #gearwarn { color: #ffcf6b; font-size: 12px; font-weight: 700; margin: 2px 0 0; min-height: 0; } #gearwarn:empty { display: none; }
+  .srow.gwarn { grid-column: 1 / -1; color: #ffcf6b; font-size: 12px; line-height: 1.35; border-bottom: none; } .srow.gwarn i { flex: none; height: auto; background: none; font-style: italic; }
+  @media (max-height: 520px) { #lights i { width: 20px; height: 20px; } #lights { gap: 7px; padding: 6px 10px; top: 10%; } #lapban { font-size: 17px; top: 21%; } #poschg { font-size: 16px; left: 140px; top: 46px; } }
+  body.garage #lights, body.garage #lapban, body.garage #poschg { display: none !important; }
+  /* (preview 16) podium on the results card */
+  .podium { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 6px; margin: 6px auto 2px; max-width: 360px; }
+  .podium .pd { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 12px; line-height: 1.2; }
+  .podium .pd b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .podium .pd small { opacity: .8; font-variant-numeric: tabular-nums; }
+  .podium .pd i.dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; margin-bottom: 2px; }
+  .podium .blk { width: 100%; margin-top: 3px; border-radius: 6px 6px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 3px; font-weight: 900; font-size: 18px; color: rgba(0,0,0,.55);
+    background: linear-gradient(180deg, #e9eef7, #9aa6bb); box-shadow: inset 0 -6px 10px rgba(0,0,0,.2); }
+  .podium .p1 .blk { height: 54px; background: linear-gradient(180deg, #ffe58a, #d4a017); } .podium .p2 .blk { height: 38px; } .podium .p3 .blk { height: 26px; background: linear-gradient(180deg, #f3c59a, #b87333); }
+  .podium .pd.me b { color: #ffd54f; }
+  .podium.rise .pd { animation: pdrise .6s cubic-bezier(.2,.9,.3,1.2) both; } .podium.rise .p1 { animation-delay: .35s; } .podium.rise .p2 { animation-delay: .15s; } .podium.rise .p3 { animation-delay: 0s; }
+  @keyframes pdrise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+  .podium .confetti { position: absolute; inset: -40px 0 0 0; pointer-events: none; overflow: hidden; }
+  .podium .confetti i { position: absolute; top: -10px; width: 6px; height: 10px; border-radius: 1px; opacity: 0; animation: conf 1.8s ease-in .4s both; }
+  @keyframes conf { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(150px) rotate(540deg); } }
+  @media (max-height: 420px) { .podium .p1 .blk { height: 30px; } .podium .p2 .blk { height: 21px; } .podium .p3 .blk { height: 14px; } .podium .blk { font-size: 12px; padding-top: 1px; } .podium .pd { font-size: 10px; } .podium .pd b { font-size: 11px; } .podium .pd i.dot { width: 11px; height: 11px; } .podium { margin: 2px auto 0; } }
+  @media (max-height: 300px) { .podium { display: none; } }
+  /* (preview 28, owner) only the left / right steering buttons a little bigger */
+  #touch button[data-k=left], #touch button[data-k=right] { width: 92px; height: 92px; font-size: 34px; }
+  @media (max-height: 520px) { #touch button[data-k=left], #touch button[data-k=right] { width: 84px; height: 84px; } }
+  /* (preview 28, owner: "on a laptop these buttons must be hidden") a device with a mouse / touchpad (hover) never shows them, even with a touch screen;
+     and once a driving key is pressed they hide (a touch on the screen brings them back) */
+  @media (hover: hover) and (pointer: fine), (any-hover: hover) and (any-pointer: fine) { #touch { display: none !important; } }
+  body.kbd #touch { display: none !important; }
+  /* (preview 28, owner: "the Next button is cut off on the phone") results card: the Next button always in view (sticks to the
+     card's bottom), a tighter card on short screens, and the map / speedometer step aside while the results show */
+  #msg .card .btns { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: center; background: rgba(10,16,28,.92); box-shadow: 0 -6px 12px rgba(10,16,28,.9); }
+  #msg .card .btns button { margin-left: 0; margin-right: 0; } #msg .card #retry { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); }
+  @media (pointer: coarse) { body.results #mini, body.results #speed { display: none !important; } }
+  @media (max-height: 440px) {
+    #msg { padding: 2vh 3vw; } #msg .card { max-height: 94svh; padding: 6px 14px 8px; }
+    #msg .card .big { font-size: clamp(20px, 7vmin, 34px); } #msg .card .small { margin-top: 2px; line-height: 1.25; }
+    #msg .card .rtable { margin: 2px auto 0; } #msg .card .rtable td { padding: 0 6px; } #msg .card button { margin-top: 5px; padding: 5px 20px; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js" } }
@@ -222,7 +285,7 @@
 <body class="menu">
 <canvas id="game"></canvas>
 <div id="info" class="hud"></div>
-<div id="speed" class="hud">0 <small>km/h</small></div>
+<div id="speed" class="hud"><canvas id="gauge" width="360" height="360"></canvas><div id="spdtxt">0 <small>km/h</small></div></div>
 <div id="draft" class="hud" aria-live="off">SLIPSTREAM</div>
 <canvas id="mini" width="300" height="300"></canvas>
 <div id="fx"></div>
@@ -230,6 +293,7 @@
 <div id="nitrolbl" class="hud">NITRO</div>
 <div id="heat" class="hud"><i></i></div>
 <div id="warn" class="hud"></div>
+<div id="lights" class="hud"><i></i><i></i><i></i><i></i><i></i></div><div id="lapban" class="hud"></div><div id="poschg" class="hud"></div>
 <div id="nitro" class="hud"><i></i></div>
 <div id="wheel" class="hud"></div>
 <button id="hamb" type="button" aria-label="Menu: tracks, garage, online">☰</button>
@@ -238,11 +302,13 @@
 <div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
   <div id="mpjoin" class="cols">
     <div><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
+      <label for="mpnewcode">Room code <small>(optional: pick your own, or leave empty)</small></label><input id="mpnewcode" maxlength="12" placeholder="e.g. RAAGHAV" autocapitalize="characters" autocomplete="off">
       <button id="mpcreate" class="big" type="button">Create a room</button></div>
     <div><label for="mpcode">Or join a friend's room</label><input id="mpcode" maxlength="12" placeholder="ROOM CODE" autocapitalize="characters">
       <button id="mpjoinbtn" class="big alt" type="button">Join</button></div></div>
   <div id="mproom" class="cols" style="display:none">
     <div><label>Room code</label><div class="row" style="align-items:center"><div id="mproomcode"></div><button id="mpcopy" class="big alt" type="button" style="margin:0">🔗 Copy link</button></div>
+      <div id="mpqrbox" style="margin:8px 0;display:flex;align-items:center;gap:10px"><canvas id="mpqr" width="132" height="132" style="background:#fff;border-radius:8px;image-rendering:pixelated"></canvas><small>Scan with a phone camera to join this room</small></div>
       <ul id="mpplayers"></ul><p id="mpwait"></p><div id="mpresults"></div></div>
     <div><label>Your car colour</label><div id="mppaint"></div>
       <div class="row"><select id="mptrack" aria-label="Track"><option value="0">☀️ Green Valley</option><option value="3">🏁 Eifel Ring</option></select><button id="mpgarage" class="big alt" type="button">🔧 Customise car</button></div>
@@ -259,6 +325,8 @@
     <div class="set"><div>🎮 Tilt steering<small id="mtiltnote">Steer by tilting your phone</small></div><button id="mtilt" class="tog" type="button">Off</button></div>
     <div class="set"><div>⚡ Auto accelerate<small>The car drives forward by itself: you steer, brake, drift</small></div><button id="mauto" class="tog" type="button">Off</button></div>
     <div class="set"><div>🎵 Race music<small>Soft music while you race</small></div><button id="mmusic" class="tog" type="button">On</button></div>
+    <div class="set"><div>🤖 AI difficulty<small id="mdiffnote">How fast and brave the rivals are</small></div><button id="mdiff" class="tog" type="button">Medium</button></div>
+    <div class="set"><div>📳 Vibration<small>Phone buzz on crashes, nitro and kerbs</small></div><button id="mhapt" class="tog" type="button">On</button></div>
     <div class="set"><div>✨ Graphics<small>More levels (Medium, High, Ultra) coming soon</small></div><button id="mgfx" class="tog" type="button" disabled>Coming soon</button></div></div>
     <div class="mrow"><button id="mback" class="big alt" type="button">← Back</button><button id="mplay" class="big" type="button">▶ Play</button></div></div>
 </div></div>
@@ -268,6 +336,6 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=65"></script>
+<script type="module" src="./game.js?v=98"></script>
 </body>
 </html>

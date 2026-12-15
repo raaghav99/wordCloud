@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import BODY from './assets/people/body.js';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.
@@ -36,18 +37,28 @@ export const tickCrowd = t => { crowdTime.value = t; };
 function animate(mat, kind) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = crowdTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;' + (kind === 'person' ? '\nattribute float aPart; attribute float aTile;' : ''))
+      .replace('#include <uv_vertex>', '#include <uv_vertex>' + (kind === 'person' ? '\n#ifdef USE_MAP\n vMapUv = (vMapUv + vec2(mod(aTile, 3.0), floor(aTile / 3.0))) * vec2(0.33333334, 0.5);\n#endif' : ''))
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
+      ${kind === 'person' ? `{ float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
+        float cheer = step(0.45, fract(ph * 0.37 + 0.2)), up = max(0.0, sin(uTime * sp + ph));
+        transformed.y += up * 0.2 * (1.0 + cheer);
+        if (aPart > 2.5 && aPart < 4.5) {   // arms: swing about the shoulder; the cheering half throw them up
+          bool left = aPart < 3.5; vec3 piv = vec3(left ? 0.4 : -0.4, 1.1, -0.1); vec3 d = transformed - piv;
+          float ang = (left ? 1.0 : -1.0) * (0.12 + 0.1 * sin(uTime * sp * 0.7 + ph) + cheer * up * 2.5), cs = cos(ang), sn = sin(ang);
+          transformed = piv + vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
+        }
+        transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05;
+      }` : `{ float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
         ${kind === 'flag' ? 'transformed.z += sin(uTime * 7.0 + ph + position.x * 5.0) * 0.14 * (position.x - 0.3); transformed.x += sin(uTime * 3.0 + ph) * 0.12 * position.y * 0.3;'
-          : 'float up = max(0.0, sin(uTime * sp + ph)); transformed.y += up * 0.14; transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05 * position.y;'} }`);
+          : 'float up = max(0.0, sin(uTime * sp + ph)); transformed.y += up * 0.14; transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05 * position.y;'} }`}`);
   };
   mat.customProgramCacheKey = () => 'crowd-' + kind;
 }
 export function addSpectators(o) {
   const { group, pts, tans, nors, N, BARRIER, spacing, mobile, rnd, count } = o;
   const keepOut = [], up = new THREE.Vector3(0, 1, 0);
-  const dens = mobile ? 0.6 : 1;
+  const dens = mobile ? 0.45 : 1;
 
   // ----- where do the stands go? on the straightest stretches, with nothing else of the track close behind them -----
   const heading = i => Math.atan2(tans[(i + N) % N].z, tans[(i + N) % N].x);
@@ -72,7 +83,7 @@ export function addSpectators(o) {
   const mkBox = (w, h, d, x, y, z, M, color, arr) => {
     const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); g.applyMatrix4(M); g.userData.color = new THREE.Color(color); arr.push(g);
   };
-  const person = (x, y, z, sc, rot) => people.push({ x, y, z, sc, rot, shirt: SHIRTS[Math.floor(rnd() * SHIRTS.length)], skin: SKINS[Math.floor(rnd() * SKINS.length)], flag: 0 });
+  const person = (x, y, z, sc, rot) => people.push({ x, y, z, sc, rot, shirt: SHIRTS[Math.floor(rnd() * SHIRTS.length)], skin: SKINS[Math.floor(rnd() * SKINS.length)], flag: 0, tile: Math.floor(rnd() * 6) });
 
   sites.forEach(({ i, side }) => {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-tans[i].z, tans[i].x) + (side < 0 ? Math.PI : 0));
@@ -92,7 +103,7 @@ export function addSpectators(o) {
     const gb = new THREE.BoxGeometry(LEN, 0.9, 0.12).toNonIndexed(); gb.translate(0, 0.55, -0.7); gb.applyMatrix4(M); gb.userData.color = new THREE.Color(0xffffff); boards.push(gb);
     // the crowd: one person every ~0.8 m on every row
     for (let r = 0; r < ROWS; r++) for (let x = -LEN / 2 + 0.6; x < LEN / 2 - 0.4; x += 0.8) {
-      if (rnd() > 0.9 * dens + (r > 6 ? -0.1 : 0)) continue;
+      if (rnd() > 0.7 * dens + (r > 6 ? -0.1 : 0)) continue;
       const w = world(x + (rnd() - 0.5) * 0.25, RISE * (r + 1), DEPTH * (r + 0.5) + (rnd() - 0.5) * 0.2);
       person(w.x, w.y, w.z, 1, rnd() * 6.28);
     }
@@ -187,22 +198,27 @@ export function addSpectators(o) {
     im.castShadow = !mobile; group.add(im);
   }
   if (people.length) {
-    // light people (about 28 triangles each), in one instanced mesh per 150 m cell so the ones off screen are not drawn
-    const bodyG = new THREE.CylinderGeometry(0.2, 0.25, 0.72, 5).translate(0, 0.36, 0), headG = new THREE.OctahedronGeometry(0.19, 0).translate(0, 0.88, 0);
-    const bodyM = new THREE.MeshStandardMaterial({ roughness: 0.9 }), headM = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-    animate(bodyM, 'fan'); animate(headM, 'fan');
+    // people: Kenney "Blocky Characters" (CC0): 72 triangles each, six looks in ONE texture atlas (one draw call per 150 m cell). Their arms swing
+    // and the cheering half throw them up, all in the vertex shader (see animate()).
+    const bodyG0 = new THREE.BufferGeometry();
+    bodyG0.setAttribute('position', new THREE.Float32BufferAttribute(BODY.pos, 3)); bodyG0.setAttribute('normal', new THREE.Float32BufferAttribute(BODY.nor, 3));
+    bodyG0.setAttribute('uv', new THREE.Float32BufferAttribute(BODY.uv, 2)); bodyG0.setAttribute('aPart', new THREE.Float32BufferAttribute(BODY.part, 1)); bodyG0.setIndex(BODY.idx);
+    const atlas = new THREE.TextureLoader().load('./assets/people/atlas.png'); atlas.colorSpace = THREE.SRGBColorSpace; atlas.flipY = false; atlas.magFilter = THREE.NearestFilter; atlas.anisotropy = 4;
+    const bodyM = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.95 });
+    animate(bodyM, 'person');
     const poleG = new THREE.BoxGeometry(0.04, 2.3, 0.04).translate(0.3, 1.5, 0), clothG = new THREE.PlaneGeometry(0.8, 0.5).translate(0.7, 2.4, 0);
     const poleM = new THREE.MeshStandardMaterial({ color: 0xdddddd }), clothM = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 });
     animate(poleM, 'fan'); animate(clothM, 'flag');
     const cells = new Map(); for (const p of people) { const key = Math.floor(p.x / 150) + ',' + Math.floor(p.z / 150); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
     for (const list of cells.values()) {
-      const bodies = new THREE.InstancedMesh(bodyG, bodyM, list.length), heads = new THREE.InstancedMesh(headG, headM, list.length);
+      const g = bodyG0.clone(), tiles = new Float32Array(list.length), bodies = new THREE.InstancedMesh(g, bodyM, list.length);
       list.forEach((p, k) => {
-        m4.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rot), new THREE.Vector3(1, p.sc, 1)); bodies.setMatrixAt(k, m4); heads.setMatrixAt(k, m4);
-        bodies.setColorAt(k, c.setHex(p.shirt)); heads.setColorAt(k, c.setHex(p.skin));
+        const kScale = 0.5 + (p.sc - 1) * 0.857;   // stand rows ~1.0 m (seated / far), fans at the fence ~1.6 m
+        m4.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rot), new THREE.Vector3(kScale, kScale, kScale)); bodies.setMatrixAt(k, m4); tiles[k] = p.tile;
       });
-      bodies.computeBoundingSphere(); heads.computeBoundingSphere(); group.add(bodies, heads);
+      g.setAttribute('aTile', new THREE.InstancedBufferAttribute(tiles, 1));
+      bodies.computeBoundingSphere(); group.add(bodies);
       const flags = list.filter(p => p.flag);
       if (flags.length) {
         const poles = new THREE.InstancedMesh(poleG, poleM, flags.length), cloth = new THREE.InstancedMesh(clothG, clothM, flags.length);

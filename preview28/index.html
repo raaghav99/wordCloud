@@ -269,7 +269,8 @@
   body.kbd #touch { display: none !important; }
   /* (preview 28, owner: "the Next button is cut off on the phone") results card: the Next button always in view (sticks to the
      card's bottom), a tighter card on short screens, and the map / speedometer step aside while the results show */
-  #msg .card #again { position: sticky; bottom: 0; box-shadow: 0 -6px 12px rgba(10,16,28,.9); }
+  #msg .card .btns { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: center; background: rgba(10,16,28,.92); box-shadow: 0 -6px 12px rgba(10,16,28,.9); }
+  #msg .card .btns button { margin-left: 0; margin-right: 0; } #msg .card #retry { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); }
   @media (pointer: coarse) { body.results #mini, body.results #speed { display: none !important; } }
   @media (max-height: 440px) {
     #msg { padding: 2vh 3vw; } #msg .card { max-height: 94svh; padding: 6px 14px 8px; }
@@ -335,7 +336,7 @@
   <div class="grp"><button data-k="left">◀</button><button data-k="right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button></div></div>
   <div class="grp"><button data-k="shiftdn" class="shf">⬇</button><button data-k="shiftup" class="shf">⬆</button><button data-k="drift" class="drf">DRIFT</button><button data-k="nitro" class="nit">NOS</button><button data-k="brake">■</button><button data-k="gas">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=97"></script>
+<script type="module" src="./game.js?v=98"></script>
 <div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW28 BUILD</div>
 </body>
 </html>
