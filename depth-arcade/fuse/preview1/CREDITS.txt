@@ -1,0 +1,3 @@
+Fuse Fiasco / Depth Arcade credits
+- three.js (MIT), vendored from /vendor (LICENSE-three).
+- All 3D pieces (people, bomb, table, blast) are procedural three.js primitives written for this game; no external assets.
