@@ -1,0 +1,134 @@
+// Depth Arcade regression tests: Brawl Arena + Carrom 3D. Builds the Pages copy into a temp folder, serves it, drives it in headless Chromium.
+// Run: npm run test:arcade   (or: node --test arcade-hub/tests/*.test.mjs)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'arcade-'));
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary' };
+let server, base, browser;
+function loadPlaywright() {
+  const roots = [process.env.NODE_PATH, (() => { try { return execSync('npm root -g', { encoding: 'utf8' }).trim(); } catch { return ''; } })()].filter(Boolean).flatMap(p => p.split(path.delimiter));
+  for (const r of roots) { try { return createRequire(path.join(r, 'x.js'))('playwright'); } catch { /* next */ } }
+  return createRequire(import.meta.url)('playwright');
+}
+before(async () => {
+  execSync(`sh "${ROOT}/arcade-hub/build-pages.sh" "${OUT}"`, { stdio: 'ignore' });
+  server = http.createServer((req, res) => { let u = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (u.endsWith('/')) u += 'index.html'; const f = path.join(OUT, u); if (!f.startsWith(OUT)) { res.writeHead(403).end(); return; } fs.readFile(f, (e, b) => { if (e) { res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); res.end(b); }); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); base = `http://127.0.0.1:${server.address().port}`;
+  browser = await loadPlaywright().chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+});
+after(async () => { await browser?.close(); server?.close(); fs.rmSync(OUT, { recursive: true, force: true }); });
+
+async function open(game, opts = {}) {
+  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  if (opts.seenHow) await page.addInitScript(k => localStorage.setItem(k, '1'), game === 'brawl' ? 'ba-how' : 'cr-how');
+  await page.goto(`${base}/${game}/`); await page.waitForFunction(g => g === 'brawl' ? !!window.__ba : !!window.__cr, game);
+  return { page, errors, close: () => ctx.close() };
+}
+
+// ───────────── Brawl Arena
+test('brawl: first PLAY shows How to play, then the match starts; no errors', async () => {
+  const { page, errors, close } = await open('brawl');
+  await page.click('#play'); assert.ok(await page.isVisible('#how')); assert.ok((await page.textContent('#steps')).includes('3 shots'));
+  await page.click('.lang button[data-l="hi"]'); assert.ok((await page.textContent('#steps')).includes('गोली'));
+  await page.click('#howok'); assert.equal(await page.evaluate(() => __ba.G.mode), 'play');
+  await page.evaluate(() => __ba.sim(120)); assert.deepEqual(errors, []); await close();
+});
+test('brawl: holding fire does not empty all 3 shots in one go (fire cooldown)', async () => {
+  const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(() => { __ba.sim(80); const me = __ba.G.me, n0 = __ba.bullets.filter(b => b.owner === me).length; __ba.shoot(me, 0); __ba.shoot(me, 0); __ba.shoot(me, 0); return { shots: __ba.bullets.filter(b => b.owner === me).length - n0, ammo: me.ammo }; });
+  assert.equal(r.shots, 1); assert.equal(r.ammo, 2); await close();
+});
+test('brawl: tap auto-aim points at the nearest visible enemy', async () => {
+  const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
+  const d = await page.evaluate(() => { const me = __ba.G.me, e = __ba.units[1]; for (const u of __ba.units) if (u !== me) { u.x = 30; u.z = 30; } me.x = 0; me.z = 0; e.x = 6; e.z = 0; e.vx = e.vz = 0; e.hidden = false; return __ba.autoAim(me); });
+  assert.ok(Math.abs(d - Math.PI / 2) < 0.05, `aim ${d}`); await close();
+});
+test('brawl: HP heals after 3 s without hits or shots; pause freezes the game', async () => {
+  const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(() => { const me = __ba.G.me; for (const u of __ba.units) if (u !== me) u.bot = false; __ba.sim(90); me.x = me.z = 0; me.hp = 30; me.lastHurt = me.lastShot = -99; __ba.sim(30); const hp = me.hp; __ba.setPause(true); const t = __ba.G.t; return { hp, paused: __ba.G.paused, t }; });
+  assert.ok(r.hp > 30, `hp ${r.hp}`); assert.ok(r.paused); assert.ok(await page.isVisible('#pause'));
+  await page.waitForTimeout(300); assert.equal(await page.evaluate(() => __ba.G.t), r.t); await page.click('#resume'); assert.equal(await page.evaluate(() => __ba.G.paused), false); await close();
+});
+test('brawl: a death timer from a quit match does not end the next match', async () => {
+  const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
+  await page.evaluate(() => { __ba.sim(90); const me = __ba.G.me; me.hp = 1; me.x = 999; __ba.sim(2); });   // dies in the storm -> endGame in 1.4 s
+  await page.evaluate(() => { __ba.setPause(true); }); await page.click('#quit'); await page.click('#play');
+  await page.waitForTimeout(1800); assert.equal(await page.evaluate(() => __ba.G.mode), 'play'); assert.equal(await page.isVisible('#end'), false); await close();
+});
+test('brawl: end screen shows rank and stats; PLAY AGAIN restarts', async () => {
+  const { page, close } = await open('brawl', { seenHow: true }); await page.click('#play');
+  await page.evaluate(() => { __ba.G.rank = 4; __ba.endGame(false); }); assert.ok(await page.isVisible('#end')); assert.ok((await page.textContent('#endt')).includes('#4'));
+  await page.click('#again'); assert.equal(await page.evaluate(() => __ba.G.mode), 'play'); await close();
+});
+test('brawl: touch: right half drag aims, lift shoots; floating sticks show', async () => {
+  const { page, errors, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
+  await page.evaluate(() => __ba.sim(80)); assert.ok(await page.isVisible('#sr')); assert.ok(await page.isVisible('#tsup'));
+  const cdp = await page.context().newCDPSession(page), tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const before = await page.evaluate(() => __ba.G.me.ammo);
+  await tp('touchStart', 700, 200); await tp('touchMove', 740, 200); await tp('touchMove', 780, 200); await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'no shot while aiming');
+  await tp('touchEnd'); await page.waitForTimeout(50);
+  const r = await page.evaluate(() => ({ ammo: __ba.G.me.ammo, face: __ba.G.me.face }));
+  assert.equal(r.ammo, before - 1); assert.ok(Math.abs(r.face - Math.PI / 2) < 0.2, `face ${r.face}`); assert.deepEqual(errors, []); await close();
+});
+
+// ───────────── Carrom 3D
+const setup = fn => `(() => { const G = __cr.G; __cr.newGame(); G.gen++; ${fn} })()`;   // gen++ stops the opening turn's timers
+test('carrom: first PLAY shows How to play (EN/HI); board fits the screen; no errors', async () => {
+  for (const touch of [false, true]) {
+    const { page, errors, close } = await open('carrom', { touch }); await page.click('#play'); assert.ok(await page.isVisible('#how'));
+    await page.click('.lang button[data-l="hi"]'); assert.ok((await page.textContent('#steps')).includes('रानी')); await page.click('#howok');
+    const out = await page.evaluate(() => { const c = __cr.cam, res = []; for (const x of [-45.5, 45.5]) for (const z of [-45.5, 45.5]) { const v = c.position.clone().set(x, 0, z).project(c); res.push(Math.max(Math.abs(v.x), Math.abs(v.y))); } return Math.max(...res); });
+    assert.ok(out < 1, `board corner off screen (${out})`); assert.deepEqual(errors, []); await close();
+  }
+});
+test('carrom: you win with all coins when the OPPONENT covered the queen', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(setup(`G.queenCovered = [false, true]; const q = G.ps.find(p => p.kind === 'q'); q.inPlay = false;
+    const w = G.ps.filter(p => p.kind === 'w'); w.forEach(p => { p.inPlay = false; }); G.turn = 0; G.shotLog = { pocketed: [w[0]] }; __cr.movingDone(); return { over: G.over, phase: G.phase };`));
+  assert.ok(r.over); assert.ok(await page.isVisible('#end')); assert.ok((await page.textContent('#endt')).includes('WIN')); await close();
+});
+test("carrom: sinking the opponent's last coin before the queen is gone returns it (no endless game)", async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(setup(`const b = G.ps.filter(p => p.kind === 'b'); b.forEach(p => { p.inPlay = false; }); G.turn = 0; G.shotLog = { pocketed: [b[0]] }; __cr.movingDone(); return { left: __cr.coinsLeft(1), over: G.over, turn: G.turn };`));
+  assert.equal(r.left, 1); assert.equal(r.over, false); assert.equal(r.turn, 1); await close();
+});
+test('carrom: striker in a pocket is a foul: a coin comes back and the turn passes', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(setup(`const w = G.ps.filter(p => p.kind === 'w'); w[0].inPlay = false; w[1].inPlay = false; G.striker.inPlay = false; G.turn = 0; G.shotLog = { pocketed: [w[1], G.striker] }; __cr.movingDone(); return { left: __cr.coinsLeft(0), turn: G.turn, fouls: G.stats[0].fouls };`));
+  assert.equal(r.left, 8); assert.equal(r.turn, 1); assert.equal(r.fouls, 1); await close();
+});
+test('carrom: queen covered with own coin on the next shot; uncovered queen returns', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(setup(`const q = G.ps.find(p => p.kind === 'q'), w = G.ps.filter(p => p.kind === 'w');
+    q.inPlay = false; G.turn = 0; G.shotLog = { pocketed: [q] }; __cr.movingDone(); const pend = G.queenPending[0], turn1 = G.turn;
+    w[0].inPlay = false; G.shotLog = { pocketed: [w[0]] }; __cr.movingDone(); return { pend, turn1, covered: G.queenCovered[0] };`));
+  assert.ok(r.pend); assert.equal(r.turn1, 0); assert.ok(r.covered); await close();
+});
+test('carrom: striker on top of a coin cannot shoot; aim guide finds the coin ahead', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  const r = await page.evaluate(() => { const G = __cr.G; G.gen++; G.phase = 'place'; G.turn = 0; const s = G.striker, c = G.ps.find(p => p.kind === 'w'); c.x = 10; c.y = -10; s.x = 10; s.y = -29; const pr = __cr.predict(s.x, s.y, 0, 1, 60); c.x = s.x; c.y = s.y; return { hit: pr.coin === c }; });
+  assert.ok(r.hit);
+  const box = await page.evaluate(() => [innerWidth / 2, innerHeight * 0.4]);
+  await page.mouse.move(box[0], box[1]); await page.mouse.down(); await page.mouse.move(box[0], box[1] + 120, { steps: 4 }); await page.mouse.up();
+  assert.equal(await page.evaluate(() => __cr.G.phase), 'place'); await close();
+});
+test('carrom: dragging the striker sideways places it; pulling back shoots', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  await page.waitForFunction(() => __cr.G.phase === 'place');
+  const p = await page.evaluate(() => { const s = __cr.G.striker, v = __cr.cam.position.clone().set(s.x, 1, -s.y).project(__cr.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+  await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0] + 60, p[1], { steps: 6 }); await page.mouse.up();
+  const x = await page.evaluate(() => __cr.G.striker.x); assert.ok(x > 3, `striker x ${x}`); assert.equal(await page.evaluate(() => __cr.G.phase), 'place');
+  await page.mouse.move(p[0] + 60, p[1] - 150); await page.mouse.down(); await page.mouse.move(p[0] + 60, p[1] - 30, { steps: 6 }); await page.mouse.up();
+  assert.equal(await page.evaluate(() => __cr.G.phase), 'moving'); await close();
+});

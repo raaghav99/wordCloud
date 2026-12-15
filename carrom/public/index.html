@@ -4,37 +4,103 @@
 <title>Carrom 3D · Depth Arcade</title>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <style>
-:root{color-scheme:dark}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#2a1a10;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+:root{color-scheme:dark;--gold:#ffb62e;--ink:#1a0f08}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1a10;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-.pill{position:fixed;padding:7px 14px;border-radius:12px;background:#1a0f08cc;border:2px solid #ffd9a055;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0006}
-#score{left:50%;top:10px;transform:translateX(-50%);display:none;white-space:nowrap}
-#msg{left:50%;top:18%;transform:translateX(-50%);font-size:1.6rem;display:none;text-align:center;background:#1a0f08dd}
-#slider{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(420px,80vw);display:none;text-align:center}
-#slider input{width:100%;accent-color:#ffb62e;height:34px}
-#slider small{opacity:.8}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow-y:auto;background:radial-gradient(900px 500px at 50% 0,#6b3f1ecc,#1a0d06f2)}
-#menu::before,#menu::after{content:'';flex:1 0 0}
-#menu h1{margin:0;font-size:clamp(2.2rem,8vw,4rem);letter-spacing:.05em;text-shadow:0 5px 0 #0007}
-#menu h1 span{color:#ffb62e}
-button,input[type=text],select{font:inherit;color:inherit;border-radius:14px;border:2px solid #ffffff66;background:#3a2414;padding:12px 22px}
-button{cursor:pointer;min-width:230px;font-weight:800;background:linear-gradient(#ffb62e,#f08a00);color:#2a1600;border-color:#fff8}
-button:hover{filter:brightness(1.1)}
-.help{max-width:560px;opacity:.88;font-size:.92rem;line-height:1.5}
-#back{position:fixed;left:12px;top:12px;z-index:5;color:#fff;font-size:.85rem;text-shadow:0 1px 3px #000}
-@media (max-height:520px){#menu{gap:6px;padding:8px}#menu h1{font-size:1.7rem}button,select{padding:7px 14px}.help{font-size:.75rem}}
+.pill{position:fixed;padding:7px 14px;border-radius:14px;background:#1a0f08d9;border:2px solid #ffd9a055;font-weight:800;text-shadow:0 2px 0 #0006;box-shadow:0 4px 0 #0005;pointer-events:none}
+#msg{left:50%;top:16%;transform:translateX(-50%);font-size:1.45rem;display:none;text-align:center;white-space:nowrap;animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateX(-50%) scale(.7);opacity:0}}
+#hint{left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:none;font-weight:600;font-size:.82rem;opacity:.92;text-align:center;max-width:94vw}
+#hint b{color:var(--gold)}
+#pw{display:none;font-variant-numeric:tabular-nums}
+/* player cards */
+.pc{position:fixed;top:max(10px,env(safe-area-inset-top));display:none;min-width:150px;padding:8px 12px;border-radius:16px;background:#1a0f08d9;border:2px solid #ffd9a033;box-shadow:0 4px 0 #0005;transition:border-color .2s,box-shadow .2s,transform .2s;pointer-events:none}
+.pc.turn{border-color:var(--gold);box-shadow:0 0 0 3px #ffb62e55,0 4px 0 #0005;transform:scale(1.04)}
+#pc0{left:max(12px,env(safe-area-inset-left))}#pc1{right:max(64px,calc(env(safe-area-inset-right) + 64px))}
+.pc .nm{font-weight:900;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pc .nm i{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #0006}
+.pc .tray{display:flex;gap:3px;margin-top:6px}
+.pc .tray s{display:block;width:11px;height:11px;border-radius:50%;border:1.5px solid #ffffff55;text-decoration:none}
+.pc .sub{font-size:.75rem;opacity:.85;margin-top:4px;white-space:nowrap}
+.pc .sub b{color:var(--gold)}
+.btn{font:inherit;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:12px 22px;cursor:pointer;min-width:230px;font-weight:900;letter-spacing:.03em;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a45a00,0 8px 18px #0006;pointer-events:auto}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a45a00}
+.btn:hover{filter:brightness(1.08)}
+.btn.wood{background:linear-gradient(#8a5a32,#5a3319);color:#fff;box-shadow:0 5px 0 #2e1a0c,0 8px 18px #0006}
+.btn.ghost{background:#ffffff14;color:#fff;box-shadow:none}
+select{font:inherit;color:inherit;border-radius:12px;border:2px solid #ffffff55;background:#3a2414;padding:10px 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+#back{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:5;color:#fff;font-size:.85rem;text-shadow:0 1px 3px #000}
+#pbtn{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#1a0f08d9;color:#fff;font-size:1.1rem;display:none;cursor:pointer}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow-y:auto}
+.screen::before,.screen::after{content:'';flex:1 0 0}
+#menu{background:radial-gradient(900px 500px at 50% 0,#6b3f1ecc,#1a0d06f2)}
+#menu h1{margin:0;font-size:clamp(2.4rem,8vw,4.4rem);letter-spacing:.05em;text-shadow:0 6px 0 #0008;line-height:1}
+#menu h1 span{color:var(--gold)}
+.tag{opacity:.88;font-size:.95rem;max-width:520px}
+.card{background:#1a0f08cc;border:2px solid #ffd9a033;border-radius:18px;padding:12px 16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:.82rem;opacity:.9}
+.chips span{background:#ffffff12;border:1px solid #ffffff30;border-radius:999px;padding:4px 10px}
+.chips b{color:var(--gold)}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0c0603b8;z-index:20;padding:14px;backdrop-filter:blur(3px)}
+.ov.on{display:flex}
+.panel{display:flex;flex-direction:column;align-items:center;background:linear-gradient(#5a3519,#2a170b);border:2px solid #ffd9a055;border-radius:22px;padding:18px 20px;max-width:700px;width:100%;max-height:100%;overflow:hidden;box-shadow:0 12px 40px #000a;text-align:center}
+.panel h2{margin:0 0 8px;font-size:1.6rem;letter-spacing:.04em}
+.panel h2 span{color:var(--gold)}
+.panel>.btn,.panel>.row{flex:none}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;text-align:left;margin:10px 0 14px;overflow-y:auto;min-height:0;flex:1 1 auto;width:100%}
+.steps::-webkit-scrollbar{width:6px}.steps::-webkit-scrollbar-thumb{background:#fff4;border-radius:3px}
+.step{background:#ffffff10;border:1px solid #ffffff26;border-radius:14px;padding:10px 12px;font-size:.88rem;line-height:1.4}
+.step .ic{font-size:1.5rem;display:block;margin-bottom:2px}
+.step b{color:var(--gold)}
+.lang{display:inline-flex;gap:4px;margin-bottom:6px}
+.lang button{font:inherit;font-size:.8rem;padding:4px 12px;border-radius:999px;border:1px solid #fff6;background:transparent;color:#fff;cursor:pointer}
+.lang button.on{background:#fff;color:#2a1600;font-weight:800}
+.stats{display:flex;gap:8px;justify-content:center;margin:10px 0 16px;width:100%}
+.stats div{background:#ffffff12;border-radius:14px;padding:8px 6px;flex:1 1 0;min-width:0}
+.stats b{display:block;font-size:1.45rem;color:var(--gold);white-space:nowrap}
+.stats small{opacity:.8;font-size:.72rem}
+@media (min-aspect-ratio:3/2){#msg{left:max(12px,env(safe-area-inset-left));top:130px;transform:none;white-space:normal;text-align:left;font-size:1.05rem;max-width:calc((100vw - 100vh) / 2 - 24px);animation:none}}
+@media (min-aspect-ratio:3/2) and (max-height:520px){#msg{top:112px;font-size:.9rem}}
+@media (max-aspect-ratio:1/1){.pc{min-width:0;padding:6px 9px}.pc .tray s{width:9px;height:9px}#pc0{top:58px}#pc1{top:58px;right:max(12px,env(safe-area-inset-right))}#msg{top:22%}}
+@media (max-height:520px){.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.15rem}.panel h2{font-size:1.2rem}.pc{min-width:0;padding:6px 9px}#pc0{top:50px}#msg{font-size:1.15rem}}
 </style></head><body>
 <canvas id="gl"></canvas>
-<div class="pill" id="score"></div><div class="pill" id="msg"></div>
-<div id="slider"><input id="pos" type="range" min="-1000" max="1000" value="0"><br><small>Slide to place the striker · then drag back on the board and release to shoot</small></div>
+<div class="pc" id="pc0"></div><div class="pc" id="pc1"></div>
+<div class="pill" id="msg"></div><div class="pill" id="hint"></div>
+<button id="pbtn" title="Menu (Esc)">⏸</button>
 <a id="back" href="../">← Depth Arcade</a>
-<div id="menu">
+<div id="menu" class="screen">
  <h1>CARROM <span>3D</span></h1>
- <div class="help">You play <b>white</b> (bottom), the computer plays <b>black</b> (top). Pocket all 9 of your coins and the red <b>queen</b> (cover it by pocketing one of your coins right after). Pocketing your own coin gives another turn. Pocketing the striker is a foul.</div>
- <label>Computer skill <select id="skill"><option value="0.45">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
- <button id="play">PLAY</button>
- <div class="help">Slide the striker along your line, then <b>drag backwards</b> on the board (like a sling) and release. Longer drag = harder shot.</div>
+ <div class="tag">You play <b>white</b> ⚪ from the bottom · the computer plays <b>black</b> ⚫</div>
+ <div class="card row"><label>Computer <select id="skill"><option value="0.45">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
+  <label>Aim guide <select id="assist"><option value="2" selected>Full</option><option value="1">Short</option><option value="0">Off</option></select></label></div>
+ <button class="btn" id="play">▶ PLAY</button>
+ <button class="btn wood" id="howbtn">❓ HOW TO PLAY</button>
+ <div class="chips" id="chips"></div>
 </div>
-<script type="module" src="game.js?v=1"></script>
+<div class="ov" id="how"><div class="panel">
+ <div class="lang"><button data-l="en" class="on">English</button><button data-l="hi">हिंदी</button></div>
+ <h2>HOW TO <span>PLAY</span></h2>
+ <div class="steps" id="steps"></div>
+ <button class="btn" id="howok">GOT IT!</button>
+</div></div>
+<div class="ov" id="pause"><div class="panel" style="max-width:380px">
+ <h2>PAUSED</h2>
+ <div class="row" style="flex-direction:column;margin-top:10px">
+  <button class="btn" id="resume">▶ RESUME</button>
+  <button class="btn wood" id="phow">❓ HOW TO PLAY</button>
+  <button class="btn ghost" id="quit">⟵ QUIT TO MENU</button>
+ </div>
+</div></div>
+<div class="ov" id="end"><div class="panel" style="max-width:520px">
+ <h2 id="endt"></h2><div id="ends" class="tag"></div>
+ <div class="stats" id="endst"></div>
+ <div class="row" style="flex-direction:column">
+  <button class="btn" id="again">↻ PLAY AGAIN</button>
+  <button class="btn ghost" id="tomenu">MENU</button>
+ </div>
+</div></div>
+<script type="module" src="game.js?v=2"></script>
 </body></html>
