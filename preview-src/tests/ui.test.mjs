@@ -62,7 +62,7 @@ describe('HUD at runtime', () => {
     assert.ok(nonBlank > 1000, 'minimap pixels: ' + nonBlank);
   });
   test('Auto button toggles auto-accelerate: the car moves without holding gas', async () => {
-    await g.ev(() => { document.getElementById('touch').style.display = 'flex'; });
+    await g.ev(() => { document.getElementById('touch').style.setProperty('display', 'flex', 'important'); });
     await g.page.click('#autobtn');
     assert.match(await g.ev(() => document.getElementById('autobtn').textContent), /Auto: on/);
     await g.race(); await g.sim(2);
@@ -71,7 +71,7 @@ describe('HUD at runtime', () => {
     assert.match(await g.ev(() => document.getElementById('autobtn').textContent), /Auto: off/);
   });
   test('touch buttons drive the car (pointer events on #touch gas/left)', async () => {
-    await g.ev(() => { document.getElementById('touch').style.display = 'flex'; });
+    await g.ev(() => { document.getElementById('touch').style.setProperty('display', 'flex', 'important'); });
     await g.race(); await g.place(40, { speed: 0 });
     const box = await g.page.locator('#touch button[data-k=gas]').boundingBox();
     await g.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await g.page.mouse.down();
