@@ -15,3 +15,6 @@ Next ideas:
 - [x] Bright warm table (was near-black)
 - [ ] sounds from CC0 samples
 - [x] Pockets: depth gradient + net, gold rim
+
+## v1.2
+- [x] Striker position slider instead of ◀ ▶ buttons

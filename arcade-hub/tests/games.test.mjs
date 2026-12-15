@@ -70,16 +70,27 @@ test('brawl: end screen shows rank and stats; PLAY AGAIN restarts', async () => 
   await page.evaluate(() => { __ba.G.rank = 4; __ba.endGame(false); }); assert.ok(await page.isVisible('#end')); assert.ok((await page.textContent('#endt')).includes('#4'));
   await page.click('#again'); assert.equal(await page.evaluate(() => __ba.G.mode), 'play'); await close();
 });
-test('brawl: touch: right half drag aims, lift shoots; floating sticks show', async () => {
+test('brawl: touch: fixed right joystick, drag aims, lift shoots; touches elsewhere do nothing', async () => {
   const { page, errors, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
   await page.evaluate(() => __ba.sim(80)); assert.ok(await page.isVisible('#sr')); assert.ok(await page.isVisible('#tsup'));
   const cdp = await page.context().newCDPSession(page), tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const home = await page.evaluate(() => { const r = document.getElementById('sr').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   const before = await page.evaluate(() => __ba.G.me.ammo);
-  await tp('touchStart', 700, 200); await tp('touchMove', 740, 200); await tp('touchMove', 780, 200); await page.waitForTimeout(50);
+  await tp('touchStart', 460, 150); await tp('touchMove', 520, 150); await tp('touchEnd'); await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'a touch in the middle must not shoot');
+  await tp('touchStart', home[0], home[1]); await tp('touchMove', home[0] + 30, home[1]); await tp('touchMove', home[0] + 60, home[1]); await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => __ba.G.me.ammo), before, 'no shot while aiming');
+  const r0 = await page.evaluate(() => document.getElementById('sr').getBoundingClientRect().left);
   await tp('touchEnd'); await page.waitForTimeout(50);
-  const r = await page.evaluate(() => ({ ammo: __ba.G.me.ammo, face: __ba.G.me.face }));
-  assert.equal(r.ammo, before - 1); assert.ok(Math.abs(r.face - Math.PI / 2) < 0.2, `face ${r.face}`); assert.deepEqual(errors, []); await close();
+  const r = await page.evaluate(() => ({ ammo: __ba.G.me.ammo, face: __ba.G.me.face, left: document.getElementById('sr').getBoundingClientRect().left }));
+  assert.equal(r.ammo, before - 1); assert.ok(Math.abs(r.face - Math.PI / 2) < 0.25, `face ${r.face}`); assert.ok(Math.abs(r.left - r0) < 2, 'joystick stays in place'); assert.deepEqual(errors, []); await close();
+});
+test('brawl: a diagonal drag on screen shoots along that same diagonal on screen (tilted camera corrected)', async () => {
+  const { page, close } = await open('brawl', { seenHow: true, touch: true }); await page.tap('#play');
+  const r = await page.evaluate(() => { const B = __ba, me = B.G.me; B.sim(80); for (const u of B.units) if (u !== me) u.alive = false; const a = B.screenDir(me, 1, -1), cam = B.cam;
+    const p0 = new B.THREE.Vector3(me.x, 1.2, me.z).project(cam), p1 = new B.THREE.Vector3(me.x + Math.sin(a) * 10, 1.2, me.z + Math.cos(a) * 10).project(cam);
+    return Math.atan2((p1.y - p0.y) * innerHeight, (p1.x - p0.x) * innerWidth) * 180 / Math.PI; });
+  assert.ok(Math.abs(r - 45) < 3, `on-screen angle ${r}`); await close();
 });
 
 // ───────────── Carrom 3D
@@ -126,6 +137,7 @@ test('carrom EASY controls: touch the board aims at it, SHOOT fires with the pow
   const p = await page.evaluate(() => { const s = __cr.G.striker, v = __cr.cam.position.clone().set(s.x, 1, -s.y).project(__cr.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
   await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0] + 60, p[1], { steps: 6 }); await page.mouse.up();
   assert.ok(await page.evaluate(() => __cr.G.striker.x) > 3);
+  await page.$eval('#spos', el => { el.value = '-12'; el.dispatchEvent(new Event('input')); }); assert.equal(await page.evaluate(() => __cr.G.striker.x), -12);
   await page.mouse.click(p[0] + 200, p[1] - 200);
   const a = await page.evaluate(() => __cr.G.aim); assert.ok(a > 0.2 && a < 1.4, `aim ${a}`);
   await page.click('#shoot'); assert.equal(await page.evaluate(() => __cr.G.phase), 'moving'); await close();

@@ -18,3 +18,9 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - [ ] Brawlers still simple capsules: real character GLB + outline
 - [ ] Ground is flat checker lawn: add flowers/props, water outside the ring
 - [x] Flowers on lawn
+
+## v1.2 (phone)
+- [x] Fixed joysticks: touch must start on the stick, origin stays at its home
+- [x] Screen-correct aim (no "curved" shots from the tilted camera), faster bullets, assist on drag shots
+- [x] Phone performance: pixel ratio 1.25, smaller shadows, governor clamps long frames, sound throttle
+- [ ] Brawler / weapon choice

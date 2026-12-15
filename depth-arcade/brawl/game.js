@@ -8,21 +8,21 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const T = {
-  R: 34, ZONE0: 40, ZONE1: 6, ZONE_T0: 12, ZONE_T1: 130, ZONE_DPS: 9, UNIT_R: 0.62, SPEED: 7.4, HP: 100, AMMO: 3, RELOAD: 1.15, BULLET_V: 30, RANGE: 13.5, DMG: 26,
+  R: 34, ZONE0: 40, ZONE1: 6, ZONE_T0: 12, ZONE_T1: 130, ZONE_DPS: 9, UNIT_R: 0.62, SPEED: 7.4, HP: 100, AMMO: 3, RELOAD: 1.15, BULLET_V: 36, RANGE: 13.5, DMG: 26,
   SUPER_NEED: 100, CUBE_BOOST: 0.1, BUSH_SEE: 2.8, FIRE_CD: 0.3, REGEN_DELAY: 3, REGEN: 0.13, REVEAL: 0.9, SIGHT: 17,
 };
 
 // ───────────────────────── renderer + scene
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // graphics level: ?gfx=low|high; otherwise start at 1.5x and let the governor in frame() lower the resolution when frames get slow (laptop lag)
-const GFX = new URLSearchParams(location.search).get('gfx') || 'auto', PR_MAX = Math.min(devicePixelRatio || 1, GFX === 'high' ? 2 : 1.5);
+const GFX = new URLSearchParams(location.search).get('gfx') || 'auto', PR_MAX = Math.min(devicePixelRatio || 1, GFX === 'high' ? 2 : TOUCH ? 1.25 : 1.5);
 let pr = GFX === 'low' ? Math.min(1, PR_MAX) : PR_MAX; renderer.setPixelRatio(pr);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = TOUCH || GFX === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd4ff); scene.fog = new THREE.Fog(0xa9d8ff, 70, 190);
 const cam = new THREE.PerspectiveCamera(38, 1, 1, 400); const camPos = new THREE.Vector3(0, 30, 20), camLook = new THREE.Vector3();
 scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x5a7a3a, 1.25));
-const sun = new THREE.DirectionalLight(0xfff1d2, 2.8); sun.position.set(18, 40, 12); sun.castShadow = true; sun.shadow.mapSize.set(GFX === 'low' ? 1024 : 2048, GFX === 'low' ? 1024 : 2048);
+const sun = new THREE.DirectionalLight(0xfff1d2, 2.8); sun.position.set(18, 40, 12); sun.castShadow = true; { const ms = GFX === 'low' || (TOUCH && GFX !== 'high') ? 1024 : 2048; sun.shadow.mapSize.set(ms, ms); }
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun); scene.add(sun.target);
 
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep, rep); t.anisotropy = 8; return t; }
@@ -108,7 +108,8 @@ const puffTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 
 function puff(x, y, z, color, n = 6, speed = 4, size = 0.5) { n = Math.min(n, 140 - puffs.length); for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, depthWrite: false })); s.position.set(x, y, z); s.scale.setScalar(size); scene.add(s); puffs.push({ s, vx: rnd(-1, 1) * speed, vy: rnd(0.5, 1.6) * speed, vz: rnd(-1, 1) * speed, life: rnd(0.3, 0.6), max: 0.6 }); } }
 const A = { ctx: null, noise: null, mute: false };
 function audioInit() { if (A.ctx) { A.ctx.resume(); return; } try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; A.noise = b; } catch { /* */ } }
-function blip(f, dur, vol, type = 'bp', sw = 0) { if (!A.ctx || A.mute) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.setValueAtTime(f, c.currentTime); if (sw) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f * sw), c.currentTime + dur); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
+let blipN = 0, blipT = 0;
+function blip(f, dur, vol, type = 'bp', sw = 0, at = null) { if (!A.ctx || A.mute) return; if (at && G.me && Math.hypot(at.x - G.me.x, at.z - G.me.z) > 20) return; const now = performance.now(); if (now - blipT > 1000) { blipT = now; blipN = 0; } if (++blipN > 30) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.setValueAtTime(f, c.currentTime); if (sw) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f * sw), c.currentTime + dur); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
 
 // ───────────────────────── game state
 const G = { mode: 'menu', t: 0, me: null, zone: T.ZONE0, msg: '', msgT: 0, over: false, rank: 0, paused: false, match: 0, mouse: { down: false }, keys: new Set(), shake: 0, killFeed: [], input: TOUCH ? 'touch' : 'mouse', aimPreview: null };
@@ -123,7 +124,7 @@ function moveUnit(u, dx, dz, dt) {
 }
 function fire(u, ang, spread = 0, n = 1, dmgMulX = 1, range = T.RANGE) {
   for (let i = 0; i < n; i++) { const a = ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)); const b = { x: u.x + Math.sin(a) * 0.9, z: u.z + Math.cos(a) * 0.9, vx: Math.sin(a) * T.BULLET_V, vz: Math.cos(a) * T.BULLET_V, life: range / T.BULLET_V, owner: u, dmg: T.DMG * dmgMul(u) * dmgMulX, mesh: new THREE.Mesh(bulletGeo, u === G.me ? bulletMatMe : bulletMat) }; b.mesh.position.set(b.x, 1.2, b.z); scene.add(b.mesh); bullets.push(b); }
-  u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04);
+  u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04, 'bp', 0, u);
 }
 // one shot: needs ammo AND the short cooldown between shots (holding the button no longer empties all 3 at once)
 function shoot(u, ang) { if (u.ammo < 1 || u.cd > 0 || !u.alive) return false; u.ammo -= 1; u.cd = T.FIRE_CD; fire(u, ang, 0.03); return true; }
@@ -207,8 +208,8 @@ canvas.addEventListener('pointerdown', e => {
   audioInit();
   if (e.pointerType === 'mouse') { setInput('mouse'); if (e.button === 2) { if (G.me) doSuper(G.me.face); return; } G.mouse.down = true; G.mouse.px = e.clientX; G.mouse.py = e.clientY; return; }
   setInput('touch'); if (G.mode !== 'play' || G.paused) return;
-  const s = e.clientX < innerWidth / 2 ? stick.l : stick.r; if (s.id !== null) return;
-  s.id = e.pointerId; s.ox = e.clientX; s.oy = e.clientY; s.x = s.y = 0; s.aiming = false; s.t0 = performance.now(); canvas.setPointerCapture(e.pointerId); placeStick(s, s.ox, s.oy, 0, 0, false);
+  const near = k => Math.hypot(e.clientX - k.hx, e.clientY - k.hy) < SR() * 1.9, s = near(stick.l) ? stick.l : near(stick.r) ? stick.r : null; if (!s || s.id !== null) return;
+  s.id = e.pointerId; s.ox = s.hx; s.oy = s.hy; s.x = s.y = 0; s.aiming = false; s.t0 = performance.now(); canvas.setPointerCapture(e.pointerId); placeStick(s, s.ox, s.oy, 0, 0, false);
 });
 canvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') { G.mouse.px = e.clientX; G.mouse.py = e.clientY; return; }
@@ -217,7 +218,7 @@ canvas.addEventListener('pointermove', e => {
 function touchUp(e) {
   if (e.pointerType === 'mouse') { G.mouse.down = false; return; }
   for (const s of [stick.l, stick.r]) if (e.pointerId === s.id) {
-    if (s === stick.r && playing()) { const m = Math.hypot(s.x, s.y); if (s.aiming && m > 0.2) shoot(G.me, Math.atan2(s.x, s.y)); else if (!s.aiming) shoot(G.me, autoAim(G.me)); }
+    if (s === stick.r && playing()) { const m = Math.hypot(s.x, s.y); if (s.aiming && m > 0.2) shoot(G.me, assist(G.me, screenDir(G.me, s.x, s.y))); else if (!s.aiming) shoot(G.me, autoAim(G.me)); }
     s.id = null; s.x = s.y = 0; s.aiming = false; placeStick(s, s.hx, s.hy, 0, 0, true);
   }
 }
@@ -225,18 +226,21 @@ addEventListener('pointerup', touchUp); addEventListener('pointercancel', touchU
 { // SUPER button: tap = auto-aim at the nearest enemy, drag = aim it yourself, release = fire
   const b = $('tsup'), st = { id: null, x: 0, y: 0 };
   b.addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); st.id = e.pointerId; st.x = st.y = 0; b.setPointerCapture(e.pointerId); });
-  b.addEventListener('pointermove', e => { if (e.pointerId !== st.id) return; const r = b.getBoundingClientRect(); st.x = e.clientX - (r.left + r.width / 2); st.y = e.clientY - (r.top + r.height / 2); G.aimPreview = Math.hypot(st.x, st.y) > 24 && G.me ? { a: Math.atan2(st.x, st.y), sup: true } : null; });
-  const up = e => { if (e.pointerId !== st.id) return; st.id = null; G.aimPreview = null; doSuper(Math.hypot(st.x, st.y) > 24 ? Math.atan2(st.x, st.y) : undefined); };
+  b.addEventListener('pointermove', e => { if (e.pointerId !== st.id) return; const r = b.getBoundingClientRect(); st.x = e.clientX - (r.left + r.width / 2); st.y = e.clientY - (r.top + r.height / 2); G.aimPreview = Math.hypot(st.x, st.y) > 24 && G.me ? { a: screenDir(G.me, st.x, st.y), sup: true } : null; });
+  const up = e => { if (e.pointerId !== st.id) return; st.id = null; G.aimPreview = null; doSuper(Math.hypot(st.x, st.y) > 24 && G.me ? screenDir(G.me, st.x, st.y) : undefined); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', e => { st.id = null; G.aimPreview = null; });
 }
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2), _sp = new THREE.Vector3();
+function screenDir(u, dx, dy) { // the world angle whose on-screen direction from the player is (dx, dy)
+  const d = Math.hypot(dx, dy) || 1; _sp.set(u.x, 1.2, u.z).project(cam); const sx = (_sp.x * 0.5 + 0.5) * innerWidth + dx / d * 120, sy = (-_sp.y * 0.5 + 0.5) * innerHeight + dy / d * 120;
+  ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); return ray.ray.intersectPlane(aimPlane, hit) ? Math.atan2(hit.x - u.x, hit.z - u.z) : Math.atan2(dx, dy); }
 function playerInput(u) {
   let mx = (G.keys.has('KeyD') || G.keys.has('ArrowRight') ? 1 : 0) - (G.keys.has('KeyA') || G.keys.has('ArrowLeft') ? 1 : 0), mz = (G.keys.has('KeyS') || G.keys.has('ArrowDown') ? 1 : 0) - (G.keys.has('KeyW') || G.keys.has('ArrowUp') ? 1 : 0);
-  if (stick.l.id !== null) { mx = stick.l.x; mz = stick.l.y; }
+  if (stick.l.id !== null) { const m0 = Math.hypot(stick.l.x, stick.l.y); if (m0 > 0.05) { const a = screenDir(u, stick.l.x, stick.l.y); mx = Math.sin(a) * m0; mz = Math.cos(a) * m0; } else mx = mz = 0; }
   // camera looks toward -z, so screen-up = -z: matches W
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } u.wx = mx; u.wz = mz;
   let aim = null;
-  if (G.input === 'touch') { if (stick.r.id !== null && stick.r.aiming) { aim = Math.atan2(stick.r.x, stick.r.y); G.aimPreview = { a: aim }; } else if (!G.aimPreview || !G.aimPreview.sup) G.aimPreview = null; }
+  if (G.input === 'touch') { if (stick.r.id !== null && stick.r.aiming) { aim = screenDir(u, stick.r.x, stick.r.y); G.aimPreview = { a: aim }; } else if (!G.aimPreview || !G.aimPreview.sup) G.aimPreview = null; }
   else if (G.mouse.px !== undefined) { ndc.set(G.mouse.px / innerWidth * 2 - 1, -(G.mouse.py / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); if (ray.ray.intersectPlane(plane, hit)) aim = Math.atan2(hit.x - u.x, hit.z - u.z); if (aim !== null && (G.mouse.down || G.keys.has('KeyF'))) shoot(u, assist(u, aim)); }
   if (aim !== null) u.face = aim;
   else if (m > 0.2) u.face = Math.atan2(mx, mz);
@@ -245,9 +249,9 @@ function playerInput(u) {
 // ───────────────────────── screens: menu, how to play, pause, end
 const HOW = {
   en: { mouse: [['🏃', '<b>Move</b>: W A S D or the arrow keys.'], ['🎯', '<b>Aim</b> with the mouse, <b>click</b> (or hold) to shoot. You have <b>3 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b>: hitting enemies charges it (purple bar). When it glows press <b>Space</b>, <b>E</b> or <b>right-click</b>: 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: each one = +10% HP and damage. Knocked-out brawlers drop theirs too.'], ['🌿', 'Stand in a <b>bush</b> to hide: enemies only see you up close. Shooting shows you for a moment.'], ['☠️', 'The red <b>storm</b> closes in after 12 s. Stay inside the circle or you lose HP fast.'], ['❤️', 'Don\'t shoot and don\'t get hit for 3 s and your <b>HP heals</b>.'], ['🏆', '<b>Last brawler standing wins.</b> Esc = pause, M = mute.']],
-    touch: [['👈', '<b>Left half</b> of the screen: put your thumb anywhere and drag = <b>move</b>.'], ['👉', '<b>Right half</b>: drag to <b>aim</b> (you see a line), <b>lift your thumb to shoot</b>. Just <b>tap</b> = auto-aim at the nearest enemy.'], ['🔫', 'You have <b>3 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b> button fills when you hit enemies. Tap = auto-aim, or drag from it to aim. 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: +10% HP and damage each.'], ['🌿', 'Hide in <b>bushes</b>. Stay inside the circle: the red <b>storm</b> hurts. Not shooting for 3 s heals you.'], ['🏆', '<b>Last brawler standing wins.</b> ⏸ top right = pause.']] },
+    touch: [['👈', '<b>Left joystick</b> (bottom left): drag = <b>move</b>.'], ['👉', '<b>Right joystick</b> (bottom right): drag to <b>aim</b> (you see a line), <b>lift your thumb to shoot</b>. Just <b>tap</b> it = auto-aim at the nearest enemy.'], ['🔫', 'You have <b>3 shots</b> (yellow bars under you); they reload by themselves.'], ['⭐', '<b>SUPER</b> button fills when you hit enemies. Tap = auto-aim, or drag from it to aim. 7 bullets at once!'], ['📦', 'Break <b>crates</b> for green <b>power cubes</b>: +10% HP and damage each.'], ['🌿', 'Hide in <b>bushes</b>. Stay inside the circle: the red <b>storm</b> hurts. Not shooting for 3 s heals you.'], ['🏆', '<b>Last brawler standing wins.</b> ⏸ top right = pause.']] },
   hi: { mouse: [['🏃', '<b>चलना</b>: W A S D या ऐरो की।'], ['🎯', '<b>माउस</b> से निशाना, <b>क्लिक</b> (या दबाकर रखो) = गोली। <b>3 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b>: दुश्मन को मारने से भरता है (बैंगनी पट्टी)। चमके तो <b>Space</b>, <b>E</b> या <b>राइट-क्लिक</b>: एक साथ 7 गोलियाँ!'], ['📦', '<b>लकड़ी के बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> मिलेगा: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो: दुश्मन पास आकर ही देख पाएगा। गोली चलाओगे तो थोड़ी देर दिख जाओगे।'], ['☠️', '12 सेकंड बाद लाल <b>तूफ़ान</b> अंदर आता है। गोले के अंदर रहो, वरना HP तेज़ी से घटेगा।'], ['❤️', '3 सेकंड तक न गोली चलाओ न चोट खाओ तो <b>HP वापस भरता</b> है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> Esc = रोकें, M = आवाज़ बंद।']],
-    touch: [['👈', 'स्क्रीन का <b>बायाँ हिस्सा</b>: कहीं भी अंगूठा रखकर खींचो = <b>चलना</b>।'], ['👉', '<b>दायाँ हिस्सा</b>: खींचकर <b>निशाना</b> लगाओ (लाइन दिखेगी), <b>अंगूठा उठाओ = गोली</b>। सिर्फ़ <b>टैप</b> = सबसे पास वाले दुश्मन पर अपने आप निशाना।'], ['🔫', '<b>3 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b> बटन दुश्मन को मारने से भरता है। टैप = अपने आप निशाना, या बटन से खींचकर निशाना। एक साथ 7 गोलियाँ!'], ['📦', '<b>बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> लो: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो। गोले के अंदर रहो: लाल <b>तूफ़ान</b> चोट देता है। 3 सेकंड गोली न चलाओ तो HP भरता है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> ऊपर दाएँ ⏸ = रोकें।']] },
+    touch: [['👈', '<b>बायाँ जॉयस्टिक</b> (नीचे बाएँ): खींचो = <b>चलना</b>।'], ['👉', '<b>दायाँ जॉयस्टिक</b> (नीचे दाएँ): खींचकर <b>निशाना</b> लगाओ (लाइन दिखेगी), <b>अंगूठा उठाओ = गोली</b>। उस पर सिर्फ़ <b>टैप</b> = सबसे पास वाले दुश्मन पर अपने आप निशाना।'], ['🔫', '<b>3 गोलियाँ</b> हैं (नीचे पीली पट्टियाँ), अपने आप भर जाती हैं।'], ['⭐', '<b>SUPER</b> बटन दुश्मन को मारने से भरता है। टैप = अपने आप निशाना, या बटन से खींचकर निशाना। एक साथ 7 गोलियाँ!'], ['📦', '<b>बक्से</b> तोड़ो, हरा <b>पावर क्यूब</b> लो: हर एक = +10% HP और डैमेज।'], ['🌿', '<b>झाड़ी</b> में छिपो। गोले के अंदर रहो: लाल <b>तूफ़ान</b> चोट देता है। 3 सेकंड गोली न चलाओ तो HP भरता है।'], ['🏆', '<b>जो आख़िर तक बचे वही जीते।</b> ऊपर दाएँ ⏸ = रोकें।']] },
 };
 let lang = localStorage.getItem('ba-lang') || ((navigator.language || '').startsWith('hi') ? 'hi' : 'en'), afterHow = null;
 function renderHow() { const k = G.input === 'touch' ? 'touch' : 'mouse'; $('steps').innerHTML = HOW[lang][k].map(([i, t]) => `<div class="step"><span class="ic">${i}</span>${t}</div>`).join(''); for (const b of document.querySelectorAll('.lang button')) b.classList.toggle('on', b.dataset.l === lang); }
@@ -290,23 +294,23 @@ function endGame(win) {
 }
 $('play').onclick = () => { audioInit(); if (!localStorage.getItem('ba-how')) showHow(startGame); else startGame(); };
 $('name').value = localStorage.getItem('ba-name') || '';
-function menuChips() { const best = localStorage.getItem('ba-best'); $('ctl').innerHTML = (G.input === 'touch' ? '<span><b>Left</b> thumb: move</span><span><b>Right</b> thumb: drag aim · lift = shoot</span><span><b>Tap</b> right side = auto-aim</span>' : '<span><b>WASD</b> move</span><span><b>Mouse</b> aim · <b>click</b> shoot</span><span><b>Space</b> super</span><span><b>Esc</b> pause</span>') + (best ? `<span>🏆 best: <b>#${best}</b></span>` : ''); }
+function menuChips() { const best = localStorage.getItem('ba-best'); $('ctl').innerHTML = (G.input === 'touch' ? '<span><b>Left</b> joystick: move</span><span><b>Right</b> joystick: drag aim · lift = shoot</span><span><b>Tap</b> it = auto-aim</span>' : '<span><b>WASD</b> move</span><span><b>Mouse</b> aim · <b>click</b> shoot</span><span><b>Space</b> super</span><span><b>Esc</b> pause</span>') + (best ? `<span>🏆 best: <b>#${best}</b></span>` : ''); }
 menuChips();
 
 // ───────────────────────── PRACTICE: a guided tutorial, phone or mouse wording, one task at a time
 const tutMark = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false })); tutMark.position.y = 0.06; tutMark.visible = false; scene.add(tutMark);
 const TUT = [
-  { mouse: 'Walk to the <b>yellow circle</b>: keys <b>W A S D</b> (or arrows).', touch: 'Walk to the <b>yellow circle</b>: put your <b>LEFT thumb</b> anywhere on the left half and drag.',
-    hi_m: '<b>पीले गोले</b> तक चलो: <b>W A S D</b> (या ऐरो) दबाओ।', hi_t: '<b>पीले गोले</b> तक चलो: <b>बाएँ अंगूठे</b> से स्क्रीन के बाएँ हिस्से में कहीं भी छूकर खींचो।',
+  { mouse: 'Walk to the <b>yellow circle</b>: keys <b>W A S D</b> (or arrows).', touch: 'Walk to the <b>yellow circle</b>: drag the <b>LEFT joystick</b> (bottom left).',
+    hi_m: '<b>पीले गोले</b> तक चलो: <b>W A S D</b> (या ऐरो) दबाओ।', hi_t: '<b>पीले गोले</b> तक चलो: <b>बायाँ जॉयस्टिक</b> (नीचे बाएँ) खींचो।',
     setup: () => { G.tut.goal = { x: 0, z: -9 }; }, done: me => Math.hypot(me.x - G.tut.goal.x, me.z - G.tut.goal.z) < 1.6 },
-  { mouse: 'Break the <b>crate</b>: point the <b>mouse</b> at it and <b>click</b> (3 hits).', touch: 'Break the <b>crate</b>: drag your <b>RIGHT thumb</b> towards it and <b>lift</b> to shoot (3 hits). A quick <b>tap</b> on the right also aims for you.',
-    hi_m: '<b>बक्सा</b> तोड़ो: <b>माउस</b> उस पर रखो और <b>क्लिक</b> करो (3 बार)।', hi_t: '<b>बक्सा</b> तोड़ो: <b>दाएँ अंगूठे</b> से उसकी तरफ़ खींचो और <b>उठाओ</b> = गोली (3 बार)। दाईं तरफ़ बस <b>टैप</b> करने से भी निशाना अपने आप लगता है।',
+  { mouse: 'Break the <b>crate</b>: point the <b>mouse</b> at it and <b>click</b> (3 hits).', touch: 'Break the <b>crate</b>: drag the <b>RIGHT joystick</b> towards it and <b>lift</b> to shoot (3 hits). A quick <b>tap</b> on it also aims for you.',
+    hi_m: '<b>बक्सा</b> तोड़ो: <b>माउस</b> उस पर रखो और <b>क्लिक</b> करो (3 बार)।', hi_t: '<b>बक्सा</b> तोड़ो: <b>दाएँ जॉयस्टिक</b> को उसकी तरफ़ खींचो और <b>छोड़ो</b> = गोली (3 बार)। उस पर बस <b>टैप</b> करने से भी निशाना अपने आप लगता है।',
     setup: () => { const me = G.me; G.tut.crate = tutCrate(me.x + 5, me.z - 4); G.tut.goal = G.tut.crate; }, done: () => G.tut.crate.k === 'gone' },
   { mouse: 'Grab the green <b>power cube</b>: walk over it. (+10% HP and damage)', touch: 'Grab the green <b>power cube</b>: walk over it. (+10% HP and damage)',
     hi_m: 'हरा <b>पावर क्यूब</b> उठाओ: उसके ऊपर से चलो। (+10% HP और डैमेज)', hi_t: 'हरा <b>पावर क्यूब</b> उठाओ: उसके ऊपर से चलो। (+10% HP और डैमेज)',
     setup: () => { G.tut.goal = cubes[0] || null; }, done: me => me.cubes > 0 },
-  { mouse: 'Knock out the <b>dummy</b>: aim and click. Shots refill by themselves (yellow bars).', touch: 'Knock out the <b>dummy</b>: <b>tap</b> the right side again and again, or drag-aim and lift. Shots refill (yellow bars).',
-    hi_m: '<b>डमी</b> को गिराओ: निशाना लगाकर क्लिक करो। गोलियाँ अपने आप भरती हैं (पीली पट्टियाँ)।', hi_t: '<b>डमी</b> को गिराओ: दाईं तरफ़ बार-बार <b>टैप</b> करो, या खींचकर उठाओ। गोलियाँ अपने आप भरती हैं।',
+  { mouse: 'Knock out the <b>dummy</b>: aim and click. Shots refill by themselves (yellow bars).', touch: 'Knock out the <b>dummy</b>: <b>tap</b> the right joystick again and again, or drag-aim and lift. Shots refill (yellow bars).',
+    hi_m: '<b>डमी</b> को गिराओ: निशाना लगाकर क्लिक करो। गोलियाँ अपने आप भरती हैं (पीली पट्टियाँ)।', hi_t: '<b>डमी</b> को गिराओ: दाएँ जॉयस्टिक पर बार-बार <b>टैप</b> करो, या खींचकर छोड़ो। गोलियाँ अपने आप भरती हैं।',
     setup: () => { const me = G.me; G.tut.dummy = tutDummy(me.x - 6, me.z - 5); G.tut.goal = G.tut.dummy; }, done: () => !G.tut.dummy.alive },
   { mouse: 'Your <b>SUPER</b> is charged: press <b>Space</b> (or right-click) at the dummies: 7 bullets!', touch: 'Your <b>SUPER</b> is charged: <b>tap the SUPER button</b> (bottom right) near the dummies: 7 bullets!',
     hi_m: '<b>SUPER</b> भर गया: डमी की तरफ़ <b>Space</b> (या राइट-क्लिक) दबाओ: 7 गोलियाँ!', hi_t: '<b>SUPER</b> भर गया: डमी के पास <b>SUPER बटन</b> (नीचे दाएँ) दबाओ: 7 गोलियाँ!',
@@ -338,7 +342,7 @@ function tutHud() {
   // arrow over the player pointing to the goal + finger hints for touch
   const me = G.me, a = Math.atan2(g.x - me.x, g.z - me.z), [x0, y0] = proj(me.x + Math.sin(a) * 2.2, 0.3, me.z + Math.cos(a) * 2.2), [x1, y1] = proj(me.x + Math.sin(a) * 3.6, 0.3, me.z + Math.cos(a) * 3.6);
   if (Math.hypot(g.x - me.x, g.z - me.z) > 4) { hx.strokeStyle = '#ffd23f'; hx.fillStyle = '#ffd23f'; hx.lineWidth = 6; hx.lineCap = 'round'; hx.beginPath(); hx.moveTo(x0, y0); hx.lineTo(x1, y1); hx.stroke(); const ang = Math.atan2(y1 - y0, x1 - x0); hx.beginPath(); hx.moveTo(x1 + Math.cos(ang) * 10, y1 + Math.sin(ang) * 10); hx.lineTo(x1 + Math.cos(ang + 2.4) * 12, y1 + Math.sin(ang + 2.4) * 12); hx.lineTo(x1 + Math.cos(ang - 2.4) * 12, y1 + Math.sin(ang - 2.4) * 12); hx.fill(); }
-  if (touch) { const side = tu.step === 0 || tu.step === 2 || tu.step === 5 ? 'l' : tu.step === 4 ? null : 'r'; if (side) { const W = innerWidth, H = innerHeight, cx = side === 'l' ? W * 0.18 : W * 0.82, cy = H * 0.72, p = (G.t * 1.2) % 1; hx.globalAlpha = 0.85 - p * 0.6; hx.strokeStyle = '#fff'; hx.lineWidth = 3; hx.beginPath(); hx.arc(cx, cy, 26 + p * 40, 0, 7); hx.stroke(); hx.globalAlpha = 1; hx.font = '40px system-ui'; hx.textAlign = 'center'; hx.fillText('👆', cx + Math.sin(G.t * 3) * 18, cy + 14); } }
+  if (touch) { const side = tu.step === 0 || tu.step === 2 || tu.step === 5 ? 'l' : tu.step === 4 ? null : 'r'; if (side) { const W = innerWidth, H = innerHeight, cx = side === 'l' ? stick.l.hx : stick.r.hx, cy = side === 'l' ? stick.l.hy : stick.r.hy, p = (G.t * 1.2) % 1; hx.globalAlpha = 0.85 - p * 0.6; hx.strokeStyle = '#fff'; hx.lineWidth = 3; hx.beginPath(); hx.arc(cx, cy, 26 + p * 40, 0, 7); hx.stroke(); hx.globalAlpha = 1; hx.font = '40px system-ui'; hx.textAlign = 'center'; hx.fillText('👆', cx + Math.sin(G.t * 3) * 18, cy + 14); } }
 }
 $('practice').onclick = () => { audioInit(); startTutorial(); };
 
@@ -441,10 +445,10 @@ build(); showTouchUi();
 let last = performance.now();
 const perf = { ema: 1 / 60, slow: 0, fast: 0 };
 function governor(raw) {   // lower the render resolution when the frame rate drops, raise it again when there is headroom
-  if (GFX !== 'auto' || document.hidden || raw > 0.25) return; perf.ema += (raw - perf.ema) * 0.05;
+  if (GFX !== 'auto' || document.hidden) return; raw = Math.min(raw, 0.2); perf.ema += (raw - perf.ema) * 0.05;
   if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
   else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.fast = 0; } } else perf.slow = perf.fast = 0;
 }
 function frame(now) { const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; governor(raw); if (!G.paused) update(dt); visuals(dt); renderer.render(scene, cam); drawHud(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__ba = { G, T, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { G, T, cam, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
