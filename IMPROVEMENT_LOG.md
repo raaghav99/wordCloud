@@ -26,3 +26,11 @@ Full plan now lives in PLAN.md (Dodge Fight focus + Brawl, Carrom, new games, mu
 
 ## Priority update (owner, 2026-12-16 IST)
 All games are equal priority, not just Dodge Fight. Each loop tick: one Dodge Fight iteration AND check/advance the Brawl, Carrom and new-game agents so none falls behind. Iteration 2 test fix: the missile test asserted the old banner text; updated to the shortened text.
+
+## New games target (owner, 2026-12-16 IST): at least 5
+1 Crumble (hex collapsing floor) -> branch claude/newgame-preview
+2 racing/chase -> claude/newgame2-preview
+3 casual strategy/territory -> claude/newgame3-preview
+4 party/reaction -> claude/newgame4-preview
+5 original asymmetric/social design -> claude/newgame5-preview
+All single-player vs AI first (6-8 players total), rules separable from rendering for later mp.js multiplayer. Each tick: check these agents, restart stopped ones, keep every game improving.
