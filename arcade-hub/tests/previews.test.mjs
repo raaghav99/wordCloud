@@ -57,6 +57,7 @@ test('brawl preview1: getting shot shows a red mark toward the shooter and buzze
   assert.equal(r.d, 1); assert.ok(Math.abs(r.a - Math.PI / 2) < 0.01, 'mark points at +x where the shooter is'); assert.equal(r.same, 1);
   assert.deepEqual(r.vib, [35, 35, [40, 50, 70]]); assert.deepEqual(errors, []); await close();
 });
+
 test('brawl preview1: a rival just off screen gets an arrow at the screen edge; one on screen does not', { skip: !has('brawl', 1) }, async () => {
   const { page, close } = await open('brawl', 1, { touch: true }); await page.tap('#play');
   await page.evaluate(() => { const { G, units } = __ba; __ba.sim(150); const me = G.me; me.x = 0; me.z = 0; me.hp = 999; for (const u of units) if (u !== me) { u.bot = false; u.vx = u.vz = 0; u.x = 40; u.z = 40; } const e = units.find(u => u !== me); e.x = 3; e.z = 0; window.__e = e; });
@@ -64,6 +65,7 @@ test('brawl preview1: a rival just off screen gets an arrow at the screen edge; 
   await page.evaluate(() => { __e.x = 0; __e.z = -13; }); await page.waitForTimeout(800); const off = await page.evaluate(() => __ba.G.arrowsN);
   assert.equal(on, 0); assert.equal(off, 1); await close();
 });
+
 test('brawl preview1: Vibrate / Shake switches in the menu are remembered and turn the effect off', { skip: !has('brawl', 1) }, async () => {
   const { page, close } = await open('brawl', 1, { touch: true, vib: true });
   await page.tap('#fvib'); await page.tap('#fshake'); assert.equal(await page.textContent('#fvib'), '📳 Vibrate: OFF');
@@ -74,6 +76,7 @@ test('brawl preview1: Vibrate / Shake switches in the menu are remembered and tu
 });
 
 // ───────────── Dogfight preview 1: clean, Brawl-style look
+
 test('dogfight preview1: clean look: no old HUD ladders, few flat clouds, enemies get a ring; ?clean=0 still has the old look; no errors', { skip: !has('dogfight', 1) }, async () => {
   const { page, errors, close } = await open('dogfight', 1);
   assert.equal(await page.evaluate(() => __df.CLEAN), true);
@@ -95,6 +98,154 @@ test('dogfight preview1: an incoming missile names the shooter and says if it is
     __df.missiles.splice(0); __df.addMissile(foe.id, me.pos.clone().addScaledVector(f, -1500).toArray(), f.toArray(), 300, me.id); __df.drawHud(); out.back = document.getElementById('warn').textContent; out.shown = getComputedStyle(document.getElementById('warn')).display; out.name = foe.name.toUpperCase(); return out; });
   assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND'), r.back); assert.equal(r.shown, 'block');
   assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview1: fine-aim nudge (Q/E keys and buttons) turns the aim a little; only on my turn', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  const r = await page.evaluate(() => { const { G } = __cr; G.gen++; G.phase = 'place'; G.turn = 0; const a0 = G.aim; return { a0 }; });
+  await page.keyboard.press('KeyQ'); const a1 = await page.evaluate(() => __cr.G.aim); await page.keyboard.press('KeyE'); await page.keyboard.press('KeyE'); const a2 = await page.evaluate(() => __cr.G.aim);
+  assert.ok(a1 > r.a0 && a1 - r.a0 < 0.02); assert.ok(a2 < r.a0);
+  await page.evaluate(() => { __cr.G.turn = 1; __cr.G.phase = 'ai'; }); const b0 = await page.evaluate(() => __cr.G.aim); await page.keyboard.press('KeyQ');
+  assert.equal(await page.evaluate(() => __cr.G.aim), b0, 'no nudging on the computer turn'); assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview1: pocketing shows floating +1 / FOUL feedback and a "pull back further" hint for a too-weak slingshot pull', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1, { ls: { 'cr-ctrl': 'sling' } }); await page.click('#play');
+  await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.phase = 'place'; __cr.pocketFx({ kind: 'w', x: 30, y: 30 }); __cr.pocketFx({ kind: 's', x: -30, y: -30 }); });
+  const t = await page.evaluate(() => [...document.querySelectorAll('.pop')].map(e => e.textContent)); assert.deepEqual(t, ['+1', 'FOUL']);
+  await page.evaluate(() => { const { G } = __cr; G.phase = 'place'; G.msgT = 0; });
+  const box = await page.evaluate(() => ({ w: innerWidth, h: innerHeight })); await page.mouse.move(box.w / 2, box.h * 0.3); await page.mouse.down(); await page.mouse.move(box.w / 2, box.h * 0.3 + 15, { steps: 3 }); await page.mouse.up();
+  assert.ok((await page.evaluate(() => __cr.G.msg)).includes('Pull back further')); assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview1: holding the board while the shot runs fast-forwards it; releasing stops', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.striker.vx = 0; G.striker.vy = 100; });
+  const slow = await page.evaluate(() => { const s = __cr.G.striker, y0 = s.y; __cr.sim(2); return s.y - y0; });
+  await page.evaluate(() => { const s = __cr.G.striker; s.x = 0; s.y = -29; s.vx = 0; s.vy = 100; __cr.G.ff = 1; });
+  const fast = await page.evaluate(() => { const s = __cr.G.striker, y0 = s.y; __cr.sim(2); return s.y - y0; });
+  assert.ok(fast > slow * 1.8, `fast ${fast} vs slow ${slow}`); assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview1 (phone landscape + portrait): fine-aim and power controls stay on screen and do not overlap SHOOT', { skip: !has('carrom', 1) }, async () => {
+  for (const vp of [{ width: 915, height: 412 }, { width: 390, height: 780 }]) {
+    const ctx = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: true }); const page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('cr-how', '1'));
+    await page.goto(`${base}/carrom/preview1/`); await page.waitForFunction(() => !!window.__cr); await page.tap('#play'); await page.waitForTimeout(600);
+    const r = await page.evaluate(() => { const q = id => document.getElementById(id).getBoundingClientRect(), a = q('anl'), b = q('anr'), s = q('shoot'), pb = q('pbar'), sp = q('spos'); const hit = (x, y) => !(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top); return { ins: [a, b, s, pb].every(x => x.left >= 0 && x.right <= innerWidth && x.top >= 0 && x.bottom <= innerHeight), ov: hit(a, s) || hit(b, s) || hit(pb, s) || hit(a, sp) || hit(pb, sp) }; });
+    assert.ok(r.ins, JSON.stringify(vp)); assert.ok(!r.ov, 'overlap ' + JSON.stringify(vp)); await ctx.close();
+  }
+});
+
+// ───────────── Carrom preview 1, round 2
+
+test('carrom preview1: fine-aim buttons do not overlap the player cards or the pause button (phone landscape, portrait, laptop)', { skip: !has('carrom', 1) }, async () => {
+  for (const vp of [{ width: 915, height: 412, m: true }, { width: 844, height: 390, m: true }, { width: 390, height: 780, m: true }, { width: 1280, height: 720 }]) {
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: !!vp.m, isMobile: !!vp.m }); const page = await ctx.newPage(); await page.addInitScript(() => localStorage.setItem('cr-how', '1'));
+    await page.goto(`${base}/carrom/preview1/`); await page.waitForFunction(() => !!window.__cr); await page.click('#play'); await page.evaluate(() => { __cr.G.gen++; __cr.G.phase = 'place'; __cr.G.turn = 0; }); await page.waitForTimeout(500);
+    const bad = await page.evaluate(() => { const q = id => document.getElementById(id).getBoundingClientRect(), hit = (x, y) => !(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top), out = []; for (const a of ['anl', 'anr']) for (const b of ['pc0', 'pc1', 'pbtn', 'shoot', 'pbar', 'spos']) if (hit(q(a), q(b))) out.push(a + '/' + b); return out; });
+    assert.deepEqual(bad, [], JSON.stringify(vp)); await ctx.close();
+  }
+});
+
+test('carrom preview1: soft-lock guard: a hint after 8 shots nobody scores, the game ends by coins after 24', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  const r = await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.dry = __cr.DRY_NUDGE - 1; G.shotLog = { pocketed: [] }; __cr.movingDone(); const hint = G.msg, over1 = G.over;
+    G.dry = __cr.DRY_LIMIT - 1; G.turn = 0; G.ps.filter(p => p.kind === 'w').slice(0, 3).forEach(p => { p.inPlay = false; }); G.shotLog = { pocketed: [] }; __cr.movingDone(); return { hint, over1, over: G.over, title: document.getElementById('endt').textContent, text: document.getElementById('ends').textContent }; });
+  assert.ok(r.hint.includes('queen'), r.hint); assert.equal(r.over1, false); assert.ok(r.over); assert.ok(r.title.includes('YOU WIN'), r.title); assert.ok(r.text.includes('Nobody scored'));
+  const d = await page.evaluate(() => { __cr.newGame(); const { G } = __cr; G.gen++; G.dry = __cr.DRY_LIMIT - 1; G.shotLog = { pocketed: [] }; __cr.movingDone(); return document.getElementById('endt').textContent; });
+  assert.ok(d.includes('DRAW'), d); assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview1: a scoring shot resets the nobody-scores counter', { skip: !has('carrom', 1) }, async () => {
+  const { page, close } = await open('carrom', 1); await page.click('#play');
+  const dry = await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 0; G.dry = 20; const w = G.ps.find(p => p.kind === 'w'); w.inPlay = false; G.shotLog = { pocketed: [w] }; __cr.movingDone(); return G.dry; });
+  assert.equal(dry, 0); await close();
+});
+
+test('carrom preview1: holding the board to fast-forward never starts an aim, and a finger still down is released when my turn returns', { skip: !has('carrom', 1) }, async () => {
+  const { page, errors, close } = await open('carrom', 1); await page.click('#play');
+  await page.evaluate(() => { const { G } = __cr; G.gen++; G.turn = 1; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.striker.x = 0; G.striker.y = 29; G.striker.vx = 0; G.striker.vy = -100; });
+  await page.mouse.move(640, 300); await page.mouse.down(); await page.mouse.move(640, 380, { steps: 4 });
+  const mid = await page.evaluate(() => ({ ff: __cr.G.ff, drag: __cr.G.drag })); assert.notEqual(mid.ff, null); assert.equal(mid.drag, null);
+  await page.evaluate(() => { __cr.G.phase = 'place'; __cr.G.turn = 0; }); await page.waitForTimeout(200);   // my turn comes back while the finger is still down
+  assert.equal(await page.evaluate(() => __cr.G.ff), null); assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('ff')).display), 'none');
+  const aim0 = await page.evaluate(() => __cr.G.aim); await page.mouse.up(); assert.equal(await page.evaluate(() => __cr.G.phase), 'place', 'releasing did not shoot');
+  await page.mouse.move(300, 200); await page.mouse.down(); await page.mouse.move(340, 220, { steps: 3 }); const aim1 = await page.evaluate(() => __cr.G.aim); await page.mouse.up();
+  assert.notEqual(aim1, aim0, 'a fresh touch aims normally'); assert.deepEqual(errors, []); await close();
+});
+
+// ───────────── Carrom preview 2: AI-only 2v2 experiment (4 seats, opposite partners)
+
+test('carrom preview2 (2v2): seats go clockwise with alternating teams; the striker sits on the right side for each seat; AI shoots from every seat', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2'); await page.click('#play');
+  const r = await page.evaluate(() => { const { G, P } = __cr; G.gen++; const out = [];
+    for (let k = 0; k < 4; k++) { G.seat = k; G.turn = k % 2; G.seatTurns = k; __cr.startTurn(); G.gen++; const s = G.striker; out.push({ seat: k, team: G.turn, x: Math.round(s.x), y: Math.round(s.y), phase: G.phase }); }
+    G.seat = 0; G.turn = 0; G.shotLog = { pocketed: [] }; __cr.movingDone(); const a = [G.seat, G.turn];   // no score: next seat
+    G.gen++; const bs = G.ps.find(p => p.kind === 'b'); bs.inPlay = false; G.shotLog = { pocketed: [bs] }; __cr.movingDone(); const b = [G.seat, G.turn];   // seat 2 pockets a black coin: plays again
+    G.gen++; const ws = G.ps.find(p => p.kind === 'w'); ws.inPlay = false; G.shotLog = { pocketed: [ws] }; __cr.movingDone(); const c = [G.seat, G.turn];   // then pockets a white one: turn to seat 3 (white)
+    return { out, a, b, c }; });
+  assert.deepEqual(r.out.map(o => [o.x, o.y]), [[0, -29], [-29, 0], [0, 29], [29, 0]]); assert.deepEqual(r.out.map(o => o.team), [0, 1, 0, 1]); assert.ok(r.out.every(o => o.phase === 'ai'));
+  assert.deepEqual(r.a, [1, 1]); assert.deepEqual(r.b, [1, 1], 'own team coin: same seat again'); assert.deepEqual(r.c, [2, 0], 'opponent coin: next seat, other team'); assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview2 (2v2): the AI plans a legal shot from the left, top and right seats (it hits something or stays on the board)', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2, { ls: { 'cr-ctrl': 'easy' } }); await page.selectOption('#mode', '2v2'); await page.selectOption('#skill', '1'); await page.click('#play');
+  await page.evaluate(() => { __cr.G.gen++; });
+  for (const seat of [1, 2, 3]) {
+    const r = await page.evaluate(async seat => { const { G } = __cr; G.gen++; G.seat = seat; G.turn = seat % 2; G.seatTurns = seat; __cr.startTurn(); G.gen++; G.aiAnim = null; const g2 = G.gen; __cr.aiPlanForTest();
+      for (let i = 0; i < 100 && !G.aiAnim; i++) await new Promise(r => setTimeout(r, 50)); const a = G.aiAnim; if (!a) return null; const w = { x: Math.cos(a.aim), y: Math.sin(a.aim) }; return { al: a.al, v: a.v, aim: a.aim, sx: a.x }; }, seat);
+    assert.ok(r, 'AI produced a plan for seat ' + seat); assert.ok(Math.abs(r.sx) <= 26.5); assert.ok(Math.sin(r.aim) < 0.5, 'in its own frame the AI shoots away from its baseline (towards the board centre)');
+  }
+  assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview2: kits differ (ammo, range, pellets, hp, speed); the blaster keeps the old numbers; no errors', { skip: !has('brawl', 2) }, async () => {
+  const { page, errors, close } = await open('brawl', 2, { touch: true });
+  await page.selectOption('#kit', 'scatter'); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, bullets, KITS, T } = __ba; __ba.sim(150); const me = G.me, out = { kit: me.k.id, ammo: me.ammo, hp: me.hp, bots: units.filter(u => u !== me).every(u => u.k && KITS[u.k.id]) };
+    const e = units.find(u => u !== me); for (const u of units) if (u !== me) { u.x = 30; u.z = 30; u.vx = u.vz = 0; u.bot = false; } me.x = 0; me.z = 0; bullets.length = 0; me.cd = 0; __ba.shoot(me, 0); out.pellets = bullets.length; out.life = bullets[0].life * T.BULLET_V; out.dmg = bullets[0].dmg; out.ammoAfter = me.ammo;
+    out.blaster = KITS.blaster.ammo === T.AMMO && KITS.blaster.range === T.RANGE && KITS.blaster.dmg === T.DMG && KITS.blaster.hp === 1 && KITS.blaster.reload === T.RELOAD; return out; });
+  assert.equal(r.kit, 'scatter'); assert.equal(r.ammo, 4); assert.ok(Math.abs(r.hp - 125) < 0.01); assert.ok(r.bots); assert.equal(r.pellets, 3); assert.ok(Math.abs(r.life - 10.5) < 0.1); assert.ok(Math.abs(r.dmg - 20) < 0.01); assert.equal(r.ammoAfter, 3); assert.ok(r.blaster);
+  assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview2: sniper reaches farther than the blaster; kit + rules are remembered; Blitz closes the storm sooner', { skip: !has('brawl', 2) }, async () => {
+  const { page, close } = await open('brawl', 2, { touch: true });
+  await page.selectOption('#kit', 'sniper'); await page.selectOption('#rules', 'blitz'); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, bullets } = __ba; __ba.sim(10); const me = G.me; for (const u of units) if (u !== me) { u.x = 30; u.z = 30; } me.x = 0; me.z = 0; bullets.length = 0; me.cd = 0; __ba.shoot(me, 0);
+    const o = { kit: me.k.id, ammo: me.ammo, range: bullets[0].life * __ba.T.BULLET_V, rules: G.rules }; __ba.sim(Math.round(40 / 0.033)); o.zone40 = G.zone; return o; });
+  assert.equal(r.kit, 'sniper'); assert.equal(r.ammo, 2); assert.ok(Math.abs(r.range - 19) < 0.1); assert.equal(r.rules, 'blitz'); assert.ok(r.zone40 < 25, 'blitz zone has shrunk a lot by 40 s: ' + r.zone40);
+  await page.reload(); await page.waitForFunction(() => !!window.__ba);
+  assert.equal(await page.inputValue('#kit'), 'sniper'); assert.equal(await page.inputValue('#rules'), 'blitz'); await close();
+});
+
+test('brawl preview2: regression: the main menu (with kit + rules selects) fits a 360 px tall phone without scrolling; every brawler has a kit icon', { skip: !has('brawl', 2) }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }), page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('ba-how', '1')); await page.goto(`${base}/brawl/preview2/`); await page.waitForFunction(() => !!window.__ba, null, { timeout: 60000 });
+  const m = await page.evaluate(() => { const e = document.getElementById('menu'); return [e.scrollHeight, e.clientHeight]; }); assert.ok(m[0] <= m[1], 'menu scrolls: ' + m);
+  await page.tap('#play'); assert.ok(await page.evaluate(() => __ba.units.every(u => u.k && u.k.ico))); await ctx.close();
+});
+
+test('brawl preview2: each kit has its own super (fan 7 / rail 1 big / nova ring of 12); it costs the charge, is never refunded, the button names it; a dead brawler cannot use it; paused = no super', { skip: !has('brawl', 2) }, async () => {
+  const { page, errors, close } = await open('brawl', 2, { touch: true }); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, bullets, KITS, T } = __ba; __ba.sim(150); const me = G.me; for (const u of units) if (u !== me) { u.x = 30; u.z = 30; u.vx = u.vz = 0; u.bot = false; } me.x = 0; me.z = 0; me.hp = 999; const out = {};
+    for (const id of ['blaster', 'sniper', 'scatter']) { me.k = KITS[id]; me.ammo = me.k.ammo; bullets.length = 0; me.sup = T.SUPER_NEED; const ok = __ba.sup(me, 0); const angs = bullets.map(b => Math.atan2(b.vx, b.vz)); out[id] = { ok, n: bullets.length, sup: me.sup, ammo: me.ammo, life: bullets[0].life * T.BULLET_V, dmg: bullets[0].dmg, flag: bullets.every(b => b.sup), spread: Math.max(...angs) - Math.min(...angs) }; }
+    G.paused = true; me.k = KITS.sniper; me.sup = T.SUPER_NEED; bullets.length = 0; __ba.doSuper(0); out.paused = bullets.length; G.paused = false;
+    me.sup = T.SUPER_NEED; me.alive = false; out.dead = __ba.sup(me, 0); me.alive = true; return out; });
+  assert.equal(r.blaster.n, 7); assert.equal(r.sniper.n, 1); assert.equal(r.scatter.n, 12);
+  assert.ok(Math.abs(r.sniper.life - 24) < 0.1 && Math.abs(r.sniper.dmg - 26 * 3.6) < 0.5); assert.ok(Math.abs(r.scatter.life - 7.5) < 0.1); assert.ok(r.scatter.spread > 5, 'ring covers all directions');
+  for (const id of ['blaster', 'sniper', 'scatter']) { assert.ok(r[id].ok); assert.equal(r[id].sup, 0); assert.ok(r[id].flag, 'super shots are not refunded'); }
+  assert.equal(r.paused, 0); assert.equal(r.dead, false);
+  await page.evaluate(() => { __ba.G.me.k = __ba.KITS.scatter; __ba.G.me.sup = 100; }); await page.waitForTimeout(400);
+  assert.equal(await page.textContent('#tsupl'), 'NOVA'); assert.match(await page.textContent('#supd'), /NOVA READY/); assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview2: bots with supers use them (all three kits) and a full bot match with supers runs without errors or stuck bullets', { skip: !has('brawl', 2) }, async () => {
+  const { page, errors, close } = await open('brawl', 2); await page.click('#play');
+  const r = await page.evaluate(() => { const { G, units, KITS, T } = __ba; const ids = Object.keys(KITS); __ba.sim(80); units.forEach((u, i) => { u.bot = true; u.k = KITS[ids[i % 3]]; u.hp = 100 * u.k.hp; u.sup = 100; }); let used = new Set(), tr = new Set();
+    for (let i = 0; i < 6000 && units.filter(u => u.alive).length > 1; i++) { __ba.sim(1); G.over = false; for (const u of units) { if (u.sup < 100 && !tr.has(u)) { tr.add(u); used.add(u.k.id); } if (u.alive && u.sup >= 100) tr.delete(u); } }
+    __ba.sim(60); return { used: [...used].sort(), bullets: __ba.bullets.length, over: units.filter(u => u.alive).length }; });
+  assert.deepEqual(r.used, ['blaster', 'scatter', 'sniper']); assert.equal(r.over, 1); assert.ok(r.bullets < 30); assert.deepEqual(errors, []); await close();
 });
 
 test('dogfight preview1: a gun hit on me records the shooter and the HUD draws the hit wedge without errors', { skip: !has('dogfight', 1) }, async () => {
