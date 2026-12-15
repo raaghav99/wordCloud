@@ -40,11 +40,27 @@ test('full match with AI: ends after CFG.rounds, strikes sum = rounds, winners h
   for (const n of [6, 7, 8]) for (const seed of [1, 2, 3]) {
     let s = newGame(n, seed); const ai = newAI(n, seed); let steps = 0;
     while (s.phase !== 'over' && steps++ < 60 * 200) s = step(s, aiTaps(ai, s, -1, 1 / 60), 1 / 60);
-    assert.equal(s.phase, 'over', `n=${n} seed=${seed} finished`); assert.equal(s.strikes.reduce((a, b) => a + b), CFG.rounds);
+    assert.equal(s.phase, 'over', `n=${n} seed=${seed} finished`); assert.equal(s.strikes.reduce((a, b) => a + b), s.round); assert.ok(s.round >= CFG.rounds && s.round <= CFG.rounds + CFG.extra);
     const m = Math.min(...s.strikes); assert.ok(s.winners.length && s.winners.every(w => s.strikes[w] === m));
-    assert.ok(steps / 60 < 120, 'match under 2 minutes');
+    assert.ok(steps / 60 < 150, 'match under 2.5 minutes');
   }
 });
 test('bomb always lands on a legal seat and holder never targets self', () => {
   for (let i = 0; i < 8; i++) assert.notEqual(nearestSeat(seatAngle(i, 8), 8, i), i);
+});
+
+test('tie after the last round triggers sudden death; sole winner is far more common; cap respected', () => {
+  let sole = 0, total = 0, sudden = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    let s = newGame(8, seed); const ai = newAI(8, seed); let steps = 0;
+    while (s.phase !== 'over' && steps++ < 60 * 300) { s = step(s, aiTaps(ai, s, -1, 1 / 60), 1 / 60); if (s.sudden) sudden++; }
+    total++; if (s.winners.length === 1) sole++; assert.ok(s.round <= CFG.rounds + CFG.extra);
+  }
+  console.log('sole winners', sole, '/', total, 'sudden-death steps seen', sudden > 0);
+  assert.ok(sole / total > 0.7, 'sole winner share ' + sole / total); assert.ok(sudden > 0, 'sudden death happened at least once');
+});
+test('regression: each throw gets a unique flight id (AI block plan cannot go stale on repeat throws)', () => {
+  let s = newGame(8, 5); const ai = newAI(8, 5), ids = new Set(); let n = 0;
+  while (s.phase !== 'over' && n++ < 60 * 200) { s = step(s, aiTaps(ai, s, -1, 1 / 60), 1 / 60); if (s.flight) ids.add(s.flight.id); }
+  assert.ok(ids.size > 10 && s.throws === ids.size, `ids ${ids.size} throws ${s.throws}`);
 });

@@ -9,12 +9,12 @@ export function aiTaps(ai, s, humanSeat, dt) {
   const taps = Array(s.n).fill(false);
   if (s.phase !== 'play') { ai.plan.fill(null); return taps; }
   for (let i = 0; i < s.n; i++) {
-    if (i === humanSeat) continue;
+    if (i === humanSeat || !s.active[i]) continue;
     if (!s.flight && s.holder === i) {
       let p = ai.plan[i];
       if (!p || p.kind !== 'throw') { // choose a victim: prefer the one with the fewest strikes (not me), human slightly more
         let best = -1, bs = -9;
-        for (let k = 0; k < s.n; k++) { if (k === i) continue; const sc = -s.strikes[k] + r(ai) * 1.6 + (k === humanSeat ? 0.4 : 0); if (sc > bs) { bs = sc; best = k; } }
+        for (let k = 0; k < s.n; k++) { if (k === i || !s.active[k]) continue; const sc = -s.strikes[k] + r(ai) * 1.6 + (k === humanSeat ? 0.4 : 0); if (sc > bs) { bs = sc; best = k; } }
         p = ai.plan[i] = { kind: 'throw', target: best, wait: 0.35 + r(ai) * 0.9 / ai.skill[i] };
       }
       p.wait -= dt;
@@ -22,7 +22,7 @@ export function aiTaps(ai, s, humanSeat, dt) {
       if (p.wait <= 0 && d < 0.2 + (1 - ai.skill[i]) * 0.5) taps[i] = true;
     } else if (s.flight && s.flight.to === i && !s.flight.reflected) {
       let p = ai.plan[i];
-      if (!p || p.kind !== 'block' || p.id !== s.flight.from + ':' + s.round) p = ai.plan[i] = { kind: 'block', id: s.flight.from + ':' + s.round, wait: 0.12 + r(ai) * 0.25, will: s.shields[i] && r(ai) < 0.35 + 0.6 * (s.fuse < 3 ? 1 : 0.5) * ai.skill[i] };
+      if (!p || p.kind !== 'block' || p.id !== s.flight.id) p = ai.plan[i] = { kind: 'block', id: s.flight.id, wait: 0.12 + r(ai) * 0.25, will: s.shields[i] && r(ai) < 0.35 + 0.6 * (s.fuse < 3 ? 1 : 0.5) * ai.skill[i] };
       p.wait -= dt;
       if (p.will && p.wait <= 0) taps[i] = true;
     } else if (ai.plan[i] && !(s.flight && s.flight.to === i)) ai.plan[i] = null;

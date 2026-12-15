@@ -27,3 +27,30 @@ test('bot match runs to the results screen', async () => {
   await page.goto(base + '?bot&seed=3'); await page.waitForFunction(() => window.__fuse.state.phase === 'over', null, { timeout: 120000 });
   assert.equal(await page.locator('#end.on').count(), 1); assert.deepEqual(errs, []); await page.close();
 });
+
+for (const [name, vp] of [['phone 390x844', { width: 390, height: 844 }], ['small phone 360x640', { width: 360, height: 640 }], ['laptop 1280x720', { width: 1280, height: 720 }]]) {
+  test(`${name}: every seat is on screen and the action button does not cover a seat; coach + YOU marker + mute`, async () => {
+    const page = await browser.newPage({ viewport: vp, hasTouch: vp.width < 700 }); const errs = [];
+    page.on('pageerror', e => errs.push(String(e))); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
+    await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+    await page.waitForFunction(() => window.__fuse.state.phase === 'play', null, { timeout: 8000 });
+    const seats = await page.evaluate(() => [...Array(8).keys()].map(i => window.__fuse.seatScreen(i)));
+    for (const p of seats) assert.ok(p.x > 0 && p.x < vp.width && p.y > 0 && p.y < vp.height, 'seat on screen ' + JSON.stringify(p));
+    // force the human to hold so the THROW button shows, then compare with the projected seats
+    await page.waitForFunction(() => document.getElementById('btn').style.display === 'block', null, { timeout: 20000 });
+    const b = await page.locator('#btn').boundingBox();
+    const hit = seats.filter(p => p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height);
+    assert.equal(hit.length, 0, 'button covers a seat centre: ' + JSON.stringify(hit));
+    assert.ok(await page.evaluate(() => window.__fuse.state.round <= 2) && (await page.textContent('#coach')).length > 5, 'coach line visible in the first rounds');
+    const m0 = await page.evaluate(() => window.__fuse.muted); await page.click('#mute'); assert.equal(await page.evaluate(() => window.__fuse.muted), !m0);
+    assert.deepEqual(errs, []); await page.close();
+  });
+}
+test('regression: a tap is not lost on a frame without a sim step (tap still consumed within 400 ms)', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+  await page.waitForFunction(() => window.__fuse.state.phase === 'play' && window.__fuse.state.holder === 0 && !window.__fuse.state.flight && window.__fuse.state.hold > 0.35, null, { timeout: 30000 });
+  const throws0 = await page.evaluate(() => window.__fuse.state.throws);
+  await page.evaluate(() => window.__fuse.tap()); await page.waitForFunction(t => window.__fuse.state.throws > t, throws0, { timeout: 1500 });
+  await page.close();
+});

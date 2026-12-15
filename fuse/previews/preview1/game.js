@@ -46,6 +46,7 @@ for (let i = 0; i < N; i++) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7fe0ff, transparent: true, opacity: 0.12 })); shield.position.y = 1.1; g.add(shield);
   const lab = label(NAMES[i], '#' + col.toString(16).padStart(6, '0')); lab.position.y = 2.7; g.add(lab);
+  if (i === HUMAN) { const ar = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 4), new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false })); ar.rotation.x = Math.PI; ar.position.y = 3.35; ar.name = 'youArrow'; ar.renderOrder = 6; g.add(ar); }
   const a = seatAngle(i, N); g.rotation.y = a + Math.PI; scene.add(g);
   people.push({ g, mat, shield, body });
 }
@@ -64,14 +65,20 @@ arrow.position.y = 0.06; scene.add(arrow);
 const blast = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0 })); scene.add(blast);
 let blastT = 99, blastAt = new THREE.Vector3();
 
+// ---- sound (synth, no assets)
+let actx = null, muted = localStorage.getItem('fuse:mute') === '1';
+function tone(f, d, type = 'sine', v = 0.2, slide = 0, delay = 0) { if (muted) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) { } }
+const SFX = { throw: () => tone(500, 0.12, 'triangle', 0.2, 500), block: () => { tone(900, 0.1, 'square', 0.15); tone(1300, 0.12, 'square', 0.12, 0, 0.06); }, boom: () => { tone(140, 0.5, 'sawtooth', 0.35, -100); tone(70, 0.6, 'square', 0.25, -30); }, go: () => tone(660, 0.15, 'triangle', 0.2), win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.2, 0, i * 0.12)), tick: () => tone(1500, 0.03, 'square', 0.05) };
+const mb = $('mute'); const paintMute = () => { mb.textContent = muted ? '🔇' : '🔊'; mb.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on'); };
+mb.onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('fuse:mute', muted ? '1' : '0'); paintMute(); }; paintMute();
 // ---- game state
-let S, AI, acc = 0, tapQueued = false, last = 0, started = false, bot = Q.has('bot');
+let S, AI, acc = 0, tapQueued = false, tapAt = 0, last = 0, started = false, bot = Q.has('bot');
 function reset() { S = newGame(N, SEED + (resetCount++)); AI = newAI(N, SEED); acc = 0; }
 let resetCount = 0;
 reset();
 const chips = [];
 for (let i = 0; i < N; i++) { const d = document.createElement('div'); d.className = 'chip' + (i === HUMAN ? ' me' : ''); d.innerHTML = `<i style="background:#${COLORS[i].toString(16).padStart(6, '0')}"></i><span>${NAMES[i]}</span><em></em>`; $('chips').appendChild(d); chips.push(d); }
-function tap() { tapQueued = true; }
+function tap() { tapQueued = true; tapAt = performance.now(); }
 addEventListener('pointerdown', e => { if (e.target.closest('.ov,a')) return; tap(); });
 addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (started && !e.repeat) tap(); } });
 function begin() { $('start').classList.remove('on'); $('end').classList.remove('on'); started = true; }
@@ -89,16 +96,18 @@ function frame(now) {
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
       const taps = aiTaps(AI, S, bot ? -1 : HUMAN, 1 / 60);
-      if (tapQueued) { taps[HUMAN] = true; tapQueued = false; }
+      if (tapQueued) { if (performance.now() - tapAt < 400) taps[HUMAN] = true; tapQueued = false; }   // kept until a sim step consumes it (high-refresh displays have frames with no step); stale taps are dropped
       const prev = S; S = step(S, taps, 1 / 60);
       for (const ev of S.events) onEvent(ev);
       if (prev.phase !== 'over' && S.phase === 'over') showEnd();
     }
   }
-  tapQueued = false;
+  if (!started || S.phase === 'over') tapQueued = false;
   draw(now / 1000, dt);
 }
 function onEvent(ev) {
+  if (ev.type === 'throw' || ev.type === 'reflect') SFX.throw(); else if (ev.type === 'go') SFX.go();
+  if (ev.type === 'block') SFX.block(); if (ev.type === 'boom') SFX.boom(); if (ev.type === 'over') SFX.win();
   if (ev.type === 'boom') { blastT = 0; blastAt.copy(seatPos(ev.at)).setY(1.2); if (navigator.vibrate && ev.at === HUMAN) navigator.vibrate(200); }
   if (ev.type === 'block') { const p = people[ev.at]; p.flash = 0.4; }
 }
@@ -123,6 +132,7 @@ function draw(t, dt) {
     shaft.scale.z = Math.max(0.5, len - 1.2); shaft.position.z = -0.45; head.position.z = len / 2 - 0.5;
   }
   const target = holding ? nearest() : (fl ? fl.to : -1);
+  const ya = people[HUMAN].g.getObjectByName('youArrow'); if (ya) ya.position.y = 3.35 + Math.sin(t * 5) * 0.15;
   people.forEach((p, i) => {
     const hot = (holding && i === S.holder) || (S.phase === 'boom' && i === S.loser);
     const pr = new THREE.Vector3().copy(seatPos(i)); p.g.position.x = pr.x; p.g.position.z = pr.z;
@@ -138,10 +148,10 @@ function draw(t, dt) {
   hud(target);
   renderer.render(scene, cam);
 }
-function nearest() { let b = -1, bd = 9; for (let i = 0; i < N; i++) { if (i === S.holder) continue; const d = Math.abs(((S.aim - seatAngle(i, N)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (d < bd) { bd = d; b = i; } } return b; }
+function nearest() { let b = -1, bd = 9; for (let i = 0; i < N; i++) { if (i === S.holder || !S.active[i]) continue; const d = Math.abs(((S.aim - seatAngle(i, N)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI); if (d < bd) { bd = d; b = i; } } return b; }
 let lastMsg = '';
 function hud(target) {
-  $('round').textContent = `Round ${Math.min(S.round, CFG.rounds)} / ${CFG.rounds}`;
+  $('round').textContent = S.round > CFG.rounds ? `SUDDEN DEATH ${S.round - CFG.rounds}/${CFG.extra}` : `Round ${S.round} / ${CFG.rounds}`;
   chips.forEach((c, i) => { c.querySelector('em').textContent = '💥'.repeat(S.strikes[i]); c.classList.toggle('hot', S.holder === i && S.phase === 'play' && !S.flight); });
   let msg = '', btn = '', cls = '';
   const you = S.holder === HUMAN && !S.flight && S.phase === 'play';
@@ -150,9 +160,11 @@ function hud(target) {
   else if (S.phase === 'boom') msg = S.loser === HUMAN ? 'BOOM! You got it' : `BOOM! ${NAMES[S.loser]}`;
   else if (you) { msg = ''; btn = 'THROW!'; }
   else if (inc) { msg = ''; btn = 'BLOCK!'; cls = 'block'; }
+  else if (S.phase === 'play' && !S.active[HUMAN]) { btn = 'Sudden death: you are safe, watch'; cls = 'idle'; }
   else if (S.phase === 'play') { btn = S.shields[HUMAN] ? 'Get ready to block' : 'Shield used'; cls = 'idle'; }
   if (msg !== lastMsg) { $('msg').innerHTML = msg; lastMsg = msg; }
   const b = $('btn'); b.style.display = btn && started ? 'block' : 'none'; b.textContent = btn; b.className = cls;
+  const co = $('coach'); const want = started && S.round <= 2 && S.phase !== 'over' ? (you ? 'Tap THROW when the arrow points at someone' : inc ? 'The bomb is flying at YOU: tap BLOCK now!' : S.phase === 'intro' || S.phase === 'play' ? 'Tap to throw the bomb at others. Tap when it flies at YOU to block.' : '') : ''; if (co.textContent !== want) { co.textContent = want; co.style.display = want ? 'block' : 'none'; }
   document.body.dataset.phase = S.phase; 
 }
 function showEnd() {
@@ -161,5 +173,5 @@ function showEnd() {
   $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('');
   $('end').classList.add('on');
 }
-window.__fuse = { get state() { return S; }, get started() { return started; }, tap, N };
+window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
 resize(); requestAnimationFrame(frame);
