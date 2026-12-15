@@ -38,3 +38,51 @@ test('bots-only full match (8 players, fast mode) reaches the results screen wit
   assert.ok((await page.locator('#rank div.w').count()) >= 1);
   assert.deepEqual(page.errs, []);
 });
+
+// ---- round 3: owed tests for the round-2 features
+test('YOU chip, symbols per seat, coach hint in the first rounds', async () => {
+  const page = await open({ width: 390, height: 844 }, '?seed=4', true); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  assert.equal(await page.locator('#top .chip.me').count(), 1);
+  assert.match(await page.textContent('#top .chip.me'), /^\s*\S*YOU/);
+  const syms = await page.$$eval('#top .chip i', els => els.map(e => e.textContent.trim()));
+  assert.ok(syms.length >= 6 && new Set(syms).size === syms.length && syms.every(Boolean), 'unique non-empty symbol per seat: ' + syms);
+  assert.match(await page.textContent('#hint'), /next to your land/);
+  assert.deepEqual(page.errs, []);
+});
+test('real touch tap picks a tile; LOCK IN plays the round; labels explain contested tiles over a match', async () => {
+  const page = await open({ width: 390, height: 844 }, '?seed=9&n=6', true); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  const t = await page.evaluate(() => window.__hexgrab.valid[0]), pt = await page.evaluate(t => window.__hexgrab.tileScreen(t), t);
+  await page.touchscreen.tap(pt.x, pt.y); assert.equal(await page.evaluate(() => window.__hexgrab.pick), t);
+  const seen = new Set();
+  for (let r = 0; r < 12; r++) {
+    await page.waitForFunction(() => ['pick', 'over'].includes(window.__hexgrab.phase), null, { timeout: 15000 });
+    if (await page.evaluate(() => window.__hexgrab.phase) === 'over') break;
+    const v = await page.evaluate(() => window.__hexgrab.valid); if (v.length) { const q = await page.evaluate(t => window.__hexgrab.tileScreen(t), v[r % v.length]); await page.touchscreen.tap(q.x, q.y); if (await page.evaluate(() => !document.getElementById('go').disabled && document.getElementById('go').style.display !== 'none')) await page.click('#go', { timeout: 3000 }).catch(() => { }); }
+    for (let k = 0; k < 20; k++) { (await page.evaluate(() => window.__hexgrab.labels)).forEach(l => seen.add(l)); await page.waitForTimeout(100); }
+  }
+  console.log('labels seen:', [...seen].join(' | '));
+  for (const l of seen) assert.match(l, /^\d( vs \d| = \d)+( guard)?$/, 'label wording: ' + l);
+  assert.deepEqual(page.errs, []);
+});
+test('mute toggles; restart mid-match resets the board; resize/rotate keeps every tile on screen', async () => {
+  const page = await open({ width: 390, height: 844 }, '?seed=5&n=8', true); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  const m0 = await page.evaluate(() => window.__hexgrab.muted); await page.click('#mute'); assert.equal(await page.evaluate(() => window.__hexgrab.muted), !m0);
+  await page.evaluate(() => window.__hexgrab.restart()); await page.waitForFunction(() => window.__hexgrab.phase === 'pick' && window.__hexgrab.state.round === 0);
+  assert.equal(await page.evaluate(() => window.__hexgrab.state.round), 0);
+  for (const vp of [{ width: 844, height: 390 }, { width: 1280, height: 720 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp); await page.waitForTimeout(300);
+    const bad = await page.evaluate(() => { let b = 0; for (let t = 0; t < 61; t++) { const p = window.__hexgrab.tileScreen(t); if (p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) b++; } return b; });
+    assert.equal(bad, 0, `tiles off-screen at ${vp.width}x${vp.height}`);
+  }
+  assert.deepEqual(page.errs, []);
+});
+test('label wording: equal attacker and guard strength reads as "=" (bounce), not "vs"', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6&fast=1&auto=1&start=1');
+  const seen = new Set(); const end = Date.now() + 40000;
+  while (Date.now() < end && !(await page.evaluate(() => window.__hexgrab.phase === 'over'))) { (await page.evaluate(() => window.__hexgrab.labels)).forEach(l => seen.add(l)); await page.waitForTimeout(15); }
+  for (const l of seen) { const m = l.match(/^(\d) vs (\d) guard$/); if (m) assert.notEqual(m[1], m[2], 'tie shown as vs: ' + l); }
+  assert.deepEqual(page.errs, []);
+});

@@ -34,3 +34,7 @@ Added: YOU chip + pulsing outline on your land, first-rounds coach line, strengt
 1. Playwright touchscreen tap test (hasTouch), restart-mid-match, 2-player and resize/rotate regression tests; eyeball the strength labels on a real contested reveal.
 2. Verify the label wording reads clearly for three-way ties; add a "steal preview" (defence number) on hover.
 3. Wire mp.js (host runs step(), clients send picks) and add a hub card when the owner approves.
+
+## Round 3 (sequential loop, full cycle 2026-12-16)
+Ideas: (1) paid-off test debt for round-2 features (YOU chip, unique seat symbols, coach hint, real touch tap, mute, restart mid-match, rotate/resize), DONE; (2) fine-tune found by the tests: a tie on a guarded tile read "3 vs 3 guard" although ties bounce; now reads "3 = 3 guard", DONE; (3) steal preview (show the defence number on hover/tap before locking in), deferred; (4) Blotto troop-split second mode, deferred (large); (5) mp.js picks relay + hub card, needs owner approval; (6) end-screen stats, deferred.
+Tests: 17/17 pass (rules 7, smoke 10; 4 new). Label wording is now asserted against a regex across a whole match.

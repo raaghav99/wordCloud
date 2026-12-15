@@ -144,7 +144,7 @@ function showLabels(ev) {
     let txt;
     if (tied) txt = sorted.slice(0, 3).join(' = ');
     else if (sorted.length > 1) txt = sorted[0] + ' vs ' + sorted[1];
-    else txt = sorted[0] + ' vs ' + def + (owned ? ' guard' : '');
+    else txt = sorted[0] + (owned && sorted[0] === def ? ' = ' : ' vs ') + def + (owned ? ' guard' : '');   // equal strength on a guarded tile bounces, so show "="
     if (sorted.length > 1 && owned && !tied) txt += ' vs ' + def + ' guard';
     const el = document.createElement('div'); el.className = 'lbl ' + (won ? 'ok' : 'bad'); el.textContent = txt;
     const p = tileScreen(t, 1.3); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; $('lbls').appendChild(el);
