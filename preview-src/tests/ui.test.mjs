@@ -17,8 +17,7 @@ describe('index.html (static)', () => {
   });
   test('touch buttons carry exactly the data-k set the input code understands', () => {
     const keys = [...html.matchAll(/<button[^>]*\bdata-k="(\w+)"/g)].map(m => m[1]).sort();
-    assert.deepEqual(keys, ['drift', 'nitro', 'shiftdn', 'shiftup']);   // (preview 25) steering and gas/brake are sliders
-    assert.match(html, /id="steerpad"/); assert.match(html, /id="thrpad"/);
+    assert.deepEqual(keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
   });
   test('viewport meta, importmap and module script present', () => {
     assert.match(html, /<meta name="viewport"/); assert.match(html, /"three":\s*"\.\/vendor\/three\.module\.js"/); assert.match(html, /<script type="module" src="\.\/game\.js\?v=\w+"/);
@@ -39,7 +38,7 @@ describe('HUD at runtime', () => {
       return { missing: ids.filter(i => !document.getElementById(i)), keys, speed: document.getElementById('speed').textContent, info: document.getElementById('info').textContent, nitroW: document.querySelector('#nitro i').style.width, heatW: document.querySelector('#heat i').style.width, lbl: document.getElementById('nitrolbl').textContent, trackBtns: document.querySelectorAll('#tracks button').length };
     });
     assert.deepEqual(r.missing, []);
-    assert.deepEqual(r.keys, ['drift', 'nitro', 'shiftdn', 'shiftup']);
+    assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
     assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '100%', 'full tank at the start'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
     assert.equal(r.trackBtns, 9, 'camera + Valley + Eifel Ring + 3 weather + garage + online + menu button');
@@ -71,11 +70,11 @@ describe('HUD at runtime', () => {
     await g.page.click('#autobtn');      // leave auto off for the following tests
     assert.match(await g.ev(() => document.getElementById('autobtn').textContent), /Auto: off/);
   });
-  test('the gas slider drives the car (drag #thrpad up)', async () => {
+  test('touch buttons drive the car (pointer events on #touch gas/left)', async () => {
     await g.ev(() => { document.getElementById('touch').style.display = 'flex'; });
     await g.race(); await g.place(40, { speed: 0 });
-    const box = await g.page.locator('#thrpad').boundingBox();
-    await g.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await g.page.mouse.down(); await g.page.mouse.move(box.x + box.width / 2, box.y + 4);
+    const box = await g.page.locator('#touch button[data-k=gas]').boundingBox();
+    await g.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await g.page.mouse.down();
     await g.sim(1.5);
     assert.ok((await g.ev(sr => sr.player.vf)) > 5, 'gas button should accelerate');
     await g.page.mouse.up();
