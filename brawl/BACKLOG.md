@@ -14,3 +14,7 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - [ ] Tests: Playwright (menu→play→bots fight→win/lose screen), regression tests for every fixed bug
 - [ ] Bot AI: use bushes, dodge bullets, retreat when low HP, target crates smarter
 - [ ] Phone performance: shadow map size / pixel ratio by `?gfx=`
+- [x] Camera closer (brawlers bigger)
+- [ ] Brawlers still simple capsules: real character GLB + outline
+- [ ] Ground is flat checker lawn: add flowers/props, water outside the ring
+- [x] Flowers on lawn

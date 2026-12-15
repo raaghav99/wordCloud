@@ -103,7 +103,7 @@ function heightAt(x, z) { return Math.max(0, rawHeight(x, z)); }   // sea is fla
     else if (y < 420) c.setRGB(0.16 + n * 0.08, 0.34 + n * 0.1, 0.11).lerp(new THREE.Color(0.1, 0.24, 0.1), clamp(y / 420, 0, 1) * 0.6);
     else if (y < 900) c.setRGB(0.42, 0.38, 0.33).lerp(new THREE.Color(0.2, 0.3, 0.14), clamp((650 - y) / 230, 0, 1));
     else c.setRGB(0.93, 0.95, 0.98).lerp(new THREE.Color(0.45, 0.42, 0.4), clamp((1000 - y) / 100, 0, 1));
-    if (slope > 0.22 && y > 9) c.lerp(new THREE.Color(0.38, 0.35, 0.31), clamp((slope - 0.22) * 4, 0, 0.9));
+    if (slope > 0.22 && y > 9) { const strata = Math.sin(y * 0.35 + sn.noise(x / 25, z / 25) * 4) * 0.5 + 0.5, grit = sn.noise(x / 6, z / 6) * 0.5 + 0.5; c.lerp(new THREE.Color(0.2 + strata * 0.1 + grit * 0.06, 0.18 + strata * 0.08 + grit * 0.05, 0.16 + strata * 0.06 + grit * 0.04), clamp((slope - 0.2) * 5, 0, 0.95)); } // dark layered rock
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -111,10 +111,15 @@ function heightAt(x, z) { return Math.max(0, rawHeight(x, z)); }   // sea is fla
   for (let i = 0; i < 256 * 256; i++) { const v = 170 + Math.random() * 85; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
   g.putImageData(id, 0, 0);
   const tex = new THREE.CanvasTexture(dc); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(900, 900); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }));
+  // rock/ground relief: random cracks + blotches as a bump map (procedural, no download)
+  const bc = document.createElement('canvas'); bc.width = bc.height = 512; const bg = bc.getContext('2d'); bg.fillStyle = '#808080'; bg.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 2600; i++) { const v = 90 + Math.random() * 90 | 0; bg.fillStyle = `rgb(${v},${v},${v})`; bg.globalAlpha = 0.35; bg.beginPath(); bg.ellipse(Math.random() * 512, Math.random() * 512, 3 + Math.random() * 18, 2 + Math.random() * 8, Math.random() * 3, 0, 6.3); bg.fill(); }
+  bg.globalAlpha = 0.5; bg.strokeStyle = '#303030'; for (let i = 0; i < 160; i++) { bg.lineWidth = 1 + Math.random() * 1.5; bg.beginPath(); let x = Math.random() * 512, y = Math.random() * 512; bg.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * 50; y += (Math.random() - 0.5) * 50; bg.lineTo(x, y); } bg.stroke(); }
+  const bump = new THREE.CanvasTexture(bc); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(220, 220); bump.anisotropy = 4;
+  const land = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, bumpMap: bump, bumpScale: 2.2, roughness: 0.95, metalness: 0, envMapIntensity: 0.3 }));
   scene.add(land);
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x1b5f8f, roughness: 0.18, metalness: 0.15, transparent: true, opacity: 0.93, envMapIntensity: 1.3 }));
+    new THREE.MeshStandardMaterial({ color: 0x1b5f8f, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.93, envMapIntensity: 1.3 }));
   sea.position.y = 0.2; scene.add(sea);
   // trees
   const treeGeo = new THREE.ConeGeometry(1, 3.4, 6).translate(0, 1.7, 0), TN = 14000, trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshStandardMaterial({ color: 0x1f4a22, roughness: 1, flatShading: true }), TN);
@@ -197,7 +202,8 @@ function makePlane(color, jetIdx = 0) {
   const g = new THREE.Group();
   if (JETS.length) {
     const J = JETS[jetIdx % JETS.length], m = J.wrap.clone(true);
-    const mat = new THREE.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.4, flatShading: false });
+    const paint = new THREE.Color(0x8d939a).lerp(new THREE.Color(color), 0.12); // navy-grey fighter paint, team tint only slight
+    const mat = new THREE.MeshStandardMaterial({ color: paint, metalness: 0.25, roughness: 0.5, flatShading: false });
     m.traverse(o => { if (o.isMesh) { o.material = mat; } });
     g.add(m);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); glow.position.set(J.twin ? -1.1 : 0, 0, J.tail); glow.scale.set(6, 6, 1); g.add(glow); g.userData.glow = glow;
@@ -218,7 +224,7 @@ function makePlane(color, jetIdx = 0) {
 const JETS = [];
 const jetsReady = (async () => {
   const L = new GLTFLoader();
-  for (const [file, len] of [['jet-phantom.glb', 17], ['jet-mig.glb', 14]]) {
+  for (const [file, len] of [['jet-phantom.glb', 24], ['jet-mig.glb', 20]]) {
     try {
       const g = await L.loadAsync('models/' + file), root = g.scene;
       const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());

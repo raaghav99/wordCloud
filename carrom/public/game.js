@@ -64,7 +64,7 @@ let blipHook = null;
 // ───────────────────────── scene
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x24150c);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9b8a2); { const tb = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0xb98a5c })); tb.rotation.x = -Math.PI / 2; tb.position.y = -9; tb.receiveShadow = true; scene.add(tb); } // day room: warm table top
 const cam = new THREE.PerspectiveCamera(36, 1, 1, 600);
 // soft studio reflections for the glossy coins
 { const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.background = new THREE.Color(0x6a5040);
@@ -94,7 +94,9 @@ const boardTex = canvasTex(S, S, (g) => {
     g.strokeStyle = ln; g.lineWidth = 4; g.beginPath(); g.moveTo(cx(a * 33), cy(b * 33)); g.lineTo(cx(a * 20), cy(b * 20)); g.stroke();
     g.beginPath(); g.arc(cx(a * 36), cy(b * 36), 8 * K, 0, 7); g.lineWidth = 2; g.stroke();
   }
-  for (const [px, py] of POCKETS) { g.fillStyle = '#120a05'; g.beginPath(); g.arc(cx(px), cy(py), P.POCKET_R * K, 0, 7); g.fill(); g.strokeStyle = '#b08a4a'; g.lineWidth = 6; g.stroke(); }
+  for (const [px, py] of POCKETS) { const R = P.POCKET_R * K, gr = g.createRadialGradient(cx(px), cy(py), R * 0.1, cx(px), cy(py), R); gr.addColorStop(0, '#000'); gr.addColorStop(0.7, '#1a0e07'); gr.addColorStop(1, '#3a2312'); g.fillStyle = gr; g.beginPath(); g.arc(cx(px), cy(py), R, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(cx(px), cy(py), R, 0, 7); g.clip(); g.strokeStyle = '#6b4a2a88'; g.lineWidth = 1.5; for (let k = -R; k < R; k += R / 4) { g.beginPath(); g.moveTo(cx(px) + k - R, cy(py) - R); g.lineTo(cx(px) + k + R, cy(py) + R); g.moveTo(cx(px) + k + R, cy(py) - R); g.lineTo(cx(px) + k - R, cy(py) + R); g.stroke(); } g.restore(); // net
+    g.strokeStyle = '#c99d55'; g.lineWidth = 7; g.beginPath(); g.arc(cx(px), cy(py), R, 0, 7); g.stroke(); }
 });
 const board = new THREE.Mesh(new THREE.BoxGeometry(80, 3, 80), [new THREE.MeshStandardMaterial({ color: 0x3c2414 }), new THREE.MeshStandardMaterial({ color: 0x3c2414 }), new THREE.MeshPhysicalMaterial({ map: boardTex, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.25 }), new THREE.MeshStandardMaterial({ color: 0x2a190d }), new THREE.MeshStandardMaterial({ color: 0x3c2414 }), new THREE.MeshStandardMaterial({ color: 0x3c2414 })]);
 board.position.y = -1.5; board.receiveShadow = true; scene.add(board);
@@ -102,7 +104,7 @@ board.position.y = -1.5; board.receiveShadow = true; scene.add(board);
   const wood = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5a3319'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${30 + Math.random() * 40 | 0},15,5,.25)`; g.fillRect(0, Math.random() * h, w, 1 + Math.random() * 3); } });
   const fm = new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.4, clearcoat: 0.5 });
   for (const [x, z, w, d] of [[0, -41.5, 91, 9], [0, 41.5, 91, 9], [-41.5, 0, 9, 74], [41.5, 0, 9, 74]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 4.2, d), fm); m.position.set(x, 0.6, z); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1b100a, roughness: 0.9 })); table.position.y = -3.1; table.receiveShadow = true; scene.add(table);
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa97a50, roughness: 0.8 })); table.position.y = -3.1; table.receiveShadow = true; scene.add(table);
 }
 // pieces
 const coinTop = (base, ring) => canvasTex(256, 256, (g) => { g.fillStyle = base; g.fillRect(0, 0, 256, 256); g.strokeStyle = ring; for (const [r, w] of [[112, 8], [82, 4], [52, 3]]) { g.lineWidth = w; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } });

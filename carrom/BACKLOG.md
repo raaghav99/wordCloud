@@ -12,3 +12,6 @@ Next ideas:
 - Thumb-flick ("thumbing") and the rule that the striker must touch both baselines
 - Points scoring over several boards (real carrom: 25 points)
 - Undo last shot on Easy; replay of the last shot
+- [x] Bright warm table (was near-black)
+- [ ] sounds from CC0 samples
+- [x] Pockets: depth gradient + net, gold rim
