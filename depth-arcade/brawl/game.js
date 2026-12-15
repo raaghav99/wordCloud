@@ -466,22 +466,24 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect
 addEventListener('resize', resize); resize();
 build(); showTouchUi();
 let last = performance.now();
-const perf = { ema: 1 / 60, slow: 0, fast: 0 };
+const perf = { ema: 1 / 60, slow: 0, fast: 0, drops: 0 };   // drops: after the quality was lowered, wait longer before raising it again (no up-down see-saw)
 function governor(raw) {   // lower the render resolution when the frame rate drops, raise it again when there is headroom
   if (GFX !== 'auto' || document.hidden) return; raw = Math.min(raw, 0.2); perf.ema += (raw - perf.ema) * 0.05;
-  if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
-  else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.fast = 0; } } else perf.slow = perf.fast = 0;
+  if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { perf.drops++; pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
+  else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 + 12 * perf.drops && pr < PR_MAX && perf.drops < 3) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.fast = 0; } } else perf.slow = perf.fast = 0;
 }
 // the next frame is booked FIRST and the frame body is guarded: before, any error thrown in one frame stopped the loop for good (= the game froze)
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   try { governor(raw); if (!G.paused) update(dt); visuals(dt); if (!glLost) renderer.render(scene, cam); drawHud(); } catch (e) { report(e); }
+  // a frame that came > 0.7 s late while playing = a stall: note what was going on, so a 'hang' can be traced (shown in the red strip + ba-errlog)
+  if (raw > 0.7 && G.mode === 'play' && !G.paused && !document.hidden && G.t > 3) { const i = renderer.info, me = G.me, near = me && units.filter(u => u !== me && u.alive && Math.hypot(u.x - me.x, u.z - me.z) < 8).map(u => u.name).join('+'); report(`Stall ${Math.round(raw * 1000)}ms @${G.t.toFixed(0)}s near:${near || '-'} bullets ${bullets.length} puffs ${puffs.length} calls ${i.render.calls} prog ${i.programs.length} pr ${pr}`, true); }
 }
 // error report: kept in localStorage (ba-errlog) and shown as a small strip, so a freeze can be traced
 const errSeen = new Set();
-function report(e) {
-  const msg = String(e && (e.stack || e.message) || e).split('\n').slice(0, 3).join(' | ').slice(0, 300); if (errSeen.has(msg)) return; errSeen.add(msg);
+function report(e, stall) {
+  const msg = String(e && (e.stack || e.message) || e).split('\n').slice(0, 3).join(' | ').slice(0, 300); if (!stall && errSeen.has(msg)) return; errSeen.add(msg);
   try { const log = JSON.parse(localStorage.getItem('ba-errlog') || '[]'); log.unshift({ t: new Date().toISOString(), msg, mode: G.mode, gt: +G.t.toFixed(1) }); localStorage.setItem('ba-errlog', JSON.stringify(log.slice(0, 8))); } catch { /* */ }
   let b = $('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:6px;z-index:50;font:600 11px system-ui;color:#fff;background:#b91c1ccc;border-radius:8px;padding:5px 9px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(b); }
   b.textContent = '⚠ ' + msg; clearTimeout(report.t); report.t = setTimeout(() => b.remove(), 12000);
