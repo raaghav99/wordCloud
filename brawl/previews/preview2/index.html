@@ -72,7 +72,7 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 #tsup{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 178px);bottom:34px;width:78px;height:78px;border-radius:50%;display:none;z-index:4;font:900 .78rem system-ui;color:#2a1600;border:3px solid #fff;background:conic-gradient(#ffd23f var(--p,0%),#ffffff30 0);box-shadow:0 4px 0 #0005;touch-action:none;pointer-events:auto}
 #tsup.ready{animation:glow .7s infinite alternate}
 @keyframes glow{to{box-shadow:0 0 22px #ffd23f,0 4px 0 #0005}}
-#tsup span{display:flex;align-items:center;justify-content:center;position:absolute;inset:7px;border-radius:50%;background:#1d3b73;color:#fff}
+#tsup span{font-size:.7rem;display:flex;align-items:center;justify-content:center;position:absolute;inset:7px;border-radius:50%;background:#1d3b73;color:#fff}
 #tsup.ready span{background:linear-gradient(#ffe45c,#ffb000);color:#2a1600}
 #pbtn{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#0b1a2ecc;color:#fff;font-size:1.1rem;display:none;cursor:pointer;pointer-events:auto}
 #dsk{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:12px;align-items:center;pointer-events:none}
@@ -88,7 +88,7 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 <div class="pill" id="top"></div><div class="pill" id="msg"></div><div class="pill" id="tut"></div><div class="pill" id="warn">⚠ GET INSIDE THE SAFE ZONE!</div>
 <div id="dsk"><div class="bar"><i id="hpb"></i></div><div class="sup" id="supd">SUPER 0%</div></div>
 <div class="stk" id="sl"><div class="kn"></div><small>MOVE</small></div><div class="stk" id="sr"><div class="kn"></div><small>AIM · EDGE = FIRE</small></div>
-<button id="tsup"><span>SUPER</span></button>
+<button id="tsup"><span id="tsupl">SUPER</span></button>
 <button id="pbtn" title="Pause (Esc)">⏸</button>
 <a id="back" href="../">← Depth Arcade</a>
 <div id="menu" class="screen">

@@ -104,9 +104,9 @@ function makeBrawler(color) {
 }
 // PREVIEW 2: three brawler kits (offline) + two rule sets. 'blaster' is exactly the old brawler. Online matches always use the blaster.
 const KITS = {
-  blaster: { id: 'blaster', ico: '🔫', ammo: 6, reload: 1.0, range: 13.5, dmg: 26, pellets: 1, cd: 0.3, spd: 1, hp: 1 },
-  sniper:  { id: 'sniper',  ico: '🎯', ammo: 3, reload: 1.5, range: 19,   dmg: 43, pellets: 1, cd: 0.5, spd: 0.9, hp: 0.85 },
-  scatter: { id: 'scatter', ico: '💥', ammo: 4, reload: 1.2, range: 9,    dmg: 18, pellets: 3, cd: 0.45, spd: 1.1, hp: 1.1 },
+  blaster: { id: 'blaster', ico: '🔫', ammo: 6, reload: 1.0, range: 13.5, dmg: 26, pellets: 1, cd: 0.3, spd: 1, hp: 1, sup: { name: 'FAN', n: 7, range: 15.5, dmgX: 1.1 } },
+  sniper:  { id: 'sniper',  ico: '🎯', ammo: 3, reload: 1.5, range: 19,   dmg: 40, pellets: 1, cd: 0.5, spd: 0.9, hp: 0.85, sup: { name: 'RAIL', n: 1, range: 24, dmgX: 3.6 } },
+  scatter: { id: 'scatter', ico: '💥', ammo: 4, reload: 1.2, range: 10.5,    dmg: 20, pellets: 3, cd: 0.4, spd: 1.1, hp: 1.25, sup: { name: 'NOVA', n: 12, ring: true, range: 7.5, dmgX: 1.1 } },
 };
 const KIT_IDS = Object.keys(KITS);
 const RULES = { classic: { t0: T.ZONE_T0, t1: T.ZONE_T1, dps: T.ZONE_DPS }, blitz: { t0: 6, t1: 65, dps: 12 } };
@@ -150,20 +150,20 @@ function moveUnit(u, dx, dz, dt) {
   const r = Math.hypot(u.x, u.z); if (r > T.R) { u.x *= T.R / r; u.z *= T.R / r; }
   for (const v of units) if (v !== u && v.alive) { const d = Math.hypot(u.x - v.x, u.z - v.z); if (d < T.UNIT_R * 2 && d > 1e-6) { const p = (T.UNIT_R * 2 - d) / 2 / d; u.x += (u.x - v.x) * p; u.z += (u.z - v.z) * p; } }
 }
-function fire(u, ang, spread = 0, n = 1, dmgMulX = 1, range = T.RANGE) {
-  const angs = []; for (let i = 0; i < n; i++) angs.push(ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)));
-  spawnBullets(u, u.x, u.z, angs, dmgMulX, range);
+function fire(u, ang, spread = 0, n = 1, dmgMulX = 1, range = T.RANGE, mode = '') {
+  const angs = []; for (let i = 0; i < n; i++) angs.push(mode === 'ring' ? ang + i / n * 6.2832 : ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)));
+  spawnBullets(u, u.x, u.z, angs, dmgMulX, range, mode === 'sup');
   if (G.mp) net({ t: 'f', id: u.uid, x: u.x, z: u.z, a: angs });   // online: the others see the same bullets
   u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.fired = (u.fired || 0) + 1; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04, 'bp', 0, u);
 }
 // one shot: needs ammo AND the short cooldown between shots (holding the button no longer empties all 3 at once)
 // right stick pushed into its outer FIRE ring: keeps shooting while it stays there, but only the shots you have (6), then the normal reload
-function spawnBullets(u, x0, z0, angs, dmgMulX = 1, range = T.RANGE) {
-  for (const a of angs) { const b = { x: x0 + Math.sin(a) * 0.9, z: z0 + Math.cos(a) * 0.9, vx: Math.sin(a) * T.BULLET_V, vz: Math.cos(a) * T.BULLET_V, life: range / T.BULLET_V, owner: u, sup: angs.length > 1, local: owned(u), dmg: T.DMG * dmgMul(u) * dmgMulX, mesh: new THREE.Mesh(bulletGeo, u === G.me ? bulletMatMe : bulletMat) }; b.mesh.position.set(b.x, 1.2, b.z); scene.add(b.mesh); bullets.push(b); }
+function spawnBullets(u, x0, z0, angs, dmgMulX = 1, range = T.RANGE, isSup = false) {
+  for (const a of angs) { const b = { x: x0 + Math.sin(a) * 0.9, z: z0 + Math.cos(a) * 0.9, vx: Math.sin(a) * T.BULLET_V, vz: Math.cos(a) * T.BULLET_V, life: range / T.BULLET_V, owner: u, sup: angs.length > 1 || isSup, local: owned(u), dmg: T.DMG * dmgMul(u) * dmgMulX, mesh: new THREE.Mesh(bulletGeo, u === G.me ? bulletMatMe : bulletMat) }; b.mesh.position.set(b.x, 1.2, b.z); scene.add(b.mesh); bullets.push(b); }
 }
 function autoShoot(u, ang) { return shoot(u, ang); }
 function shoot(u, ang) { if (u.ammo < 1 || u.cd > 0 || !u.alive) return false; const k = u.k; u.ammo -= 1; u.cd = k.cd; fire(u, ang, k.pellets > 1 ? 0 : 0.03, k.pellets, k.dmg / T.DMG, k.range); return true; }
-function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; fire(u, ang, 0, 7, 1.1, T.RANGE + 2); blip(500, 0.3, 0.12, 'lp', 0.3); if (u === G.me) G.shake = 0.25; return true; }
+function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; const S = u.k.sup; fire(u, ang, 0, S.n, S.dmgX, S.range, S.ring ? 'ring' : 'sup'); puff(u.x, 1.2, u.z, 0xffd23f, S.ring ? 20 : 8, S.ring ? 9 : 5, 0.5); blip(500, 0.3, 0.12, 'lp', 0.3); if (u === G.me) G.shake = 0.25; return true; }
 function hurt(v, dmg, by) {
   if (!v.alive || G.over) return; v.hp -= dmg; v.lastHurt = G.t;
   if (!by) v.sAcc = (v.sAcc || 0) + dmg; const fx = by || G.t - (v.fxT || -9) > 0.4, shown = by ? dmg : v.sAcc || dmg; if (fx && !by) v.sAcc = 0;   // storm damage comes every frame: show its smoke / number / sound at most every 0.4 s
@@ -205,7 +205,7 @@ function aiThink(u, dt) {
     const lead = d / T.BULLET_V; aim = Math.atan2(v.x + v.vx * lead - u.x, v.z + v.vz * lead - u.z) + A_.aimErr;
     const f = d > want + 1.5 ? 1 : d < want - 2 ? -1 : 0; mx = dx / d * f + (-dz / d) * A_.strafe * 0.8; mz = dz / d * f + (dx / d) * A_.strafe * 0.8;
     if (d < u.k.range - 1 && u.ammo >= 1 && Math.random() < dt * (3 + 5 * sk)) shoot(u, aim);
-    if (d < T.RANGE - 2 && u.sup >= T.SUPER_NEED && Math.random() < dt * 2 * sk) sup(u, aim);
+    if (d < u.k.sup.range - (u.k.sup.ring ? 0.5 : 2) && u.sup >= T.SUPER_NEED && Math.random() < dt * 2 * sk) sup(u, aim);
   } else if (A_.goal) { const g = A_.goal, dx = g.x - u.x, dz = g.z - u.z, d = Math.hypot(dx, dz) || 1; if (g.k === 'box') { aim = Math.atan2(dx, dz); if (d < 9) { mx = dx / d * (d > 4 ? 1 : 0); mz = dz / d * (d > 4 ? 1 : 0); if (u.ammo >= 1 && Math.random() < dt * 4) shoot(u, aim); } else { mx = dx / d; mz = dz / d; } } else { mx = dx / d; mz = dz / d; } }
   else { const a = Math.atan2(-u.x, -u.z) + Math.sin(G.t * 0.3 + u.idx) * 1.2; mx = Math.sin(a) * 0.6; mz = Math.cos(a) * 0.6; }
   // steer around obstacles ahead
@@ -224,7 +224,7 @@ function autoAim(u, range = u.k.range + 1) {
 // aim assist for the mouse: a shot that is close (< ~13°) to a visible enemy in range goes straight at it
 function assist(u, ang, cone = 0.23) { let best = null, bd = cone; for (const v of units) { if (v === u || !v.alive || !visibleTo(u, v)) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d > u.k.range + 1) continue; const lead = d / T.BULLET_V, a = Math.atan2(v.x + v.vx * lead - u.x, v.z + v.vz * lead - u.z); let da = Math.abs(Math.atan2(Math.sin(a - ang), Math.cos(a - ang))); if (da < bd) { bd = da; best = a; } } return best ?? ang; }
 const playing = () => G.mode === 'play' && !G.paused && G.me && G.me.alive && G.t >= 2.2;
-function doSuper(ang) { if (playing()) sup(G.me, ang ?? autoAim(G.me, T.RANGE + 3)); }
+function doSuper(ang) { if (playing()) sup(G.me, ang ?? autoAim(G.me, G.me.k.sup.range + 1)); }
 function setInput(kind) { if (G.input === kind) return; G.input = kind; showTouchUi(); menuChips(); }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; setInput('mouse'); G.keys.add(e.code);
@@ -541,9 +541,10 @@ const hc = $('hc'), hx = hc.getContext('2d'), _p = new THREE.Vector3(), _v = new
 const proj = (x, y, z) => { _p.set(x, y, z).project(cam); return [(_p.x * 0.5 + 0.5) * innerWidth, (-_p.y * 0.5 + 0.5) * innerHeight]; };
 function outlined(t, x, y, fill = '#fff') { hx.strokeStyle = '#000b'; hx.lineWidth = 3; hx.strokeText(t, x, y); hx.fillStyle = fill; hx.fillText(t, x, y); }
 function aimLine(u, a, superShot, firing) {
-  const rays = superShot ? [-3, -2, -1, 0, 1, 2, 3].map(i => a + i * 0.16) : [a], L = superShot ? T.RANGE + 2 : u.k.range;
+  const S = u.k.sup, rays = superShot ? (S.ring ? [] : S.n === 1 ? [a] : [-3, -2, -1, 0, 1, 2, 3].map(i => a + i * 0.16)) : [a], L = superShot ? S.range : u.k.range;
+  if (superShot && S.ring) { const [cx, cy] = proj(u.x, 0.1, u.z), [ex, ey] = proj(u.x + S.range, 0.1, u.z); hx.strokeStyle = 'rgba(255,214,64,.8)'; hx.lineWidth = 4; hx.beginPath(); hx.ellipse(cx, cy, Math.abs(ex - cx), Math.abs(ex - cx) * 0.8, 0, 0, 7); hx.stroke(); }
   hx.lineCap = 'round';
-  for (const r of rays) { const [x0, y0] = proj(u.x + Math.sin(r) * 0.9, 1.2, u.z + Math.cos(r) * 0.9), [x1, y1] = proj(u.x + Math.sin(r) * L, 1.2, u.z + Math.cos(r) * L); hx.strokeStyle = superShot ? 'rgba(255,214,64,.75)' : firing ? 'rgba(255,70,50,.85)' : 'rgba(255,255,255,.6)'; hx.lineWidth = superShot ? 4 : 7; hx.setLineDash(superShot ? [] : [2, 12]); hx.beginPath(); hx.moveTo(x0, y0); hx.lineTo(x1, y1); hx.stroke(); }
+  for (const r of rays) { const [x0, y0] = proj(u.x + Math.sin(r) * 0.9, 1.2, u.z + Math.cos(r) * 0.9), [x1, y1] = proj(u.x + Math.sin(r) * L, 1.2, u.z + Math.cos(r) * L); hx.strokeStyle = superShot ? 'rgba(255,214,64,.75)' : firing ? 'rgba(255,70,50,.85)' : 'rgba(255,255,255,.6)'; hx.lineWidth = superShot ? (S.n === 1 ? 7 : 4) : 7; hx.setLineDash(superShot ? [] : [2, 12]); hx.beginPath(); hx.moveTo(x0, y0); hx.lineTo(x1, y1); hx.stroke(); }
   hx.setLineDash([]);
 }
 function minimap(W) {
@@ -596,7 +597,7 @@ function drawHud() {
   hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
   const alive = units.filter(u => u.alive).length, left = Math.max(0, ZT().t1 - G.t), me = G.me;
   setHtml('top', `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < ZT().t0 ? '🌀 storm in <b>' + Math.ceil(ZT().t0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}${G.mp && G.mp.rtt ? ` &nbsp; 📶 <b style="color:${G.mp.rtt > 250 ? '#ff6b6b' : G.mp.rtt > 120 ? '#ffd23f' : '#5df58e'}">${G.mp.rtt}</b>ms` : ''}`);
-  if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); setStyle('hpb', 'width', (r * 100).toFixed(1) + '%'); const sp = Math.round(me.sup / T.SUPER_NEED * 100); setText('supd', sp >= 100 ? '⭐ SUPER READY · Space' : `SUPER ${sp}%`); setCls('supd', 'ready', sp >= 100); setStyle('tsup', '--p', sp + '%'); setCls('tsup', 'ready', sp >= 100);
+  if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); setStyle('hpb', 'width', (r * 100).toFixed(1) + '%'); const sp = Math.round(me.sup / T.SUPER_NEED * 100); const sn = me.k.sup.name; setText('supd', sp >= 100 ? `⭐ ${sn} READY · Space` : `${sn} ${sp}%`); setText('tsupl', sp >= 100 ? sn : 'SUPER'); setCls('supd', 'ready', sp >= 100); setStyle('tsup', '--p', sp + '%'); setCls('tsup', 'ready', sp >= 100);
     const outside = me.alive && G.mode === 'play' && Math.hypot(me.x, me.z) > G.zone; setStyle('warn', 'display', outside ? 'block' : 'none'); setStyle('vig', 'opacity', String(me.alive && G.mode === 'play' ? Math.max(outside ? 0.9 : 0, r < 0.3 ? 0.7 : 0, G.shake > 0.2 ? 0.5 : 0) : 0)); }
   if (G.tut) $('top').style.display = 'none';
   if (G.mode === 'play') { const cd = G.t < 2.2; setStyle('msg', 'display', G.msgT > 0 || cd ? 'block' : 'none'); setCls('msg', 'big', cd); if (cd) setText('msg', G.t < 0.8 ? '3' : G.t < 1.5 ? '2' : G.t < 2.1 ? '1' : 'GO!'); else if (G.msgT > 0) setText('msg', G.msg); }
@@ -636,4 +637,4 @@ let glLost = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; say('Graphics restarting…', 3); report('WebGL context lost'); });
 canvas.addEventListener('webglcontextrestored', () => { glLost = false; say('Graphics back', 1.5); });
 requestAnimationFrame(frame);
-window.__ba = { KITS, RULES, FEEL, hitDirs, hudEdges, report, hurt, connect, leaveRoom, net, crates, get mp() { return G.mp; }, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { doSuper, sup, KITS, RULES, FEEL, hitDirs, hudEdges, report, hurt, connect, leaveRoom, net, crates, get mp() { return G.mp; }, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };

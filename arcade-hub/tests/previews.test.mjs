@@ -104,7 +104,7 @@ test('brawl preview2: kits differ (ammo, range, pellets, hp, speed); the blaster
   const r = await page.evaluate(() => { const { G, units, bullets, KITS, T } = __ba; __ba.sim(150); const me = G.me, out = { kit: me.k.id, ammo: me.ammo, hp: me.hp, bots: units.filter(u => u !== me).every(u => u.k && KITS[u.k.id]) };
     const e = units.find(u => u !== me); for (const u of units) if (u !== me) { u.x = 30; u.z = 30; u.vx = u.vz = 0; u.bot = false; } me.x = 0; me.z = 0; bullets.length = 0; me.cd = 0; __ba.shoot(me, 0); out.pellets = bullets.length; out.life = bullets[0].life * T.BULLET_V; out.dmg = bullets[0].dmg; out.ammoAfter = me.ammo;
     out.blaster = KITS.blaster.ammo === T.AMMO && KITS.blaster.range === T.RANGE && KITS.blaster.dmg === T.DMG && KITS.blaster.hp === 1 && KITS.blaster.reload === T.RELOAD; return out; });
-  assert.equal(r.kit, 'scatter'); assert.equal(r.ammo, 4); assert.ok(Math.abs(r.hp - 110) < 0.01); assert.ok(r.bots); assert.equal(r.pellets, 3); assert.ok(Math.abs(r.life - 9) < 0.1); assert.ok(Math.abs(r.dmg - 18) < 0.01); assert.equal(r.ammoAfter, 3); assert.ok(r.blaster);
+  assert.equal(r.kit, 'scatter'); assert.equal(r.ammo, 4); assert.ok(Math.abs(r.hp - 125) < 0.01); assert.ok(r.bots); assert.equal(r.pellets, 3); assert.ok(Math.abs(r.life - 10.5) < 0.1); assert.ok(Math.abs(r.dmg - 20) < 0.01); assert.equal(r.ammoAfter, 3); assert.ok(r.blaster);
   assert.deepEqual(errors, []); await close();
 });
 test('brawl preview2: sniper reaches farther than the blaster; kit + rules are remembered; Blitz closes the storm sooner', { skip: !has('brawl', 2) }, async () => {
@@ -121,4 +121,24 @@ test('brawl preview2: regression: the main menu (with kit + rules selects) fits 
   await page.addInitScript(() => localStorage.setItem('ba-how', '1')); await page.goto(`${base}/brawl/preview2/`); await page.waitForFunction(() => !!window.__ba, null, { timeout: 60000 });
   const m = await page.evaluate(() => { const e = document.getElementById('menu'); return [e.scrollHeight, e.clientHeight]; }); assert.ok(m[0] <= m[1], 'menu scrolls: ' + m);
   await page.tap('#play'); assert.ok(await page.evaluate(() => __ba.units.every(u => u.k && u.k.ico))); await ctx.close();
+});
+test('brawl preview2: each kit has its own super (fan 7 / rail 1 big / nova ring of 12); it costs the charge, is never refunded, the button names it; a dead brawler cannot use it; paused = no super', { skip: !has('brawl', 2) }, async () => {
+  const { page, errors, close } = await open('brawl', 2, { touch: true }); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, bullets, KITS, T } = __ba; __ba.sim(150); const me = G.me; for (const u of units) if (u !== me) { u.x = 30; u.z = 30; u.vx = u.vz = 0; u.bot = false; } me.x = 0; me.z = 0; me.hp = 999; const out = {};
+    for (const id of ['blaster', 'sniper', 'scatter']) { me.k = KITS[id]; me.ammo = me.k.ammo; bullets.length = 0; me.sup = T.SUPER_NEED; const ok = __ba.sup(me, 0); const angs = bullets.map(b => Math.atan2(b.vx, b.vz)); out[id] = { ok, n: bullets.length, sup: me.sup, ammo: me.ammo, life: bullets[0].life * T.BULLET_V, dmg: bullets[0].dmg, flag: bullets.every(b => b.sup), spread: Math.max(...angs) - Math.min(...angs) }; }
+    G.paused = true; me.k = KITS.sniper; me.sup = T.SUPER_NEED; bullets.length = 0; __ba.doSuper(0); out.paused = bullets.length; G.paused = false;
+    me.sup = T.SUPER_NEED; me.alive = false; out.dead = __ba.sup(me, 0); me.alive = true; return out; });
+  assert.equal(r.blaster.n, 7); assert.equal(r.sniper.n, 1); assert.equal(r.scatter.n, 12);
+  assert.ok(Math.abs(r.sniper.life - 24) < 0.1 && Math.abs(r.sniper.dmg - 26 * 3.6) < 0.5); assert.ok(Math.abs(r.scatter.life - 7.5) < 0.1); assert.ok(r.scatter.spread > 5, 'ring covers all directions');
+  for (const id of ['blaster', 'sniper', 'scatter']) { assert.ok(r[id].ok); assert.equal(r[id].sup, 0); assert.ok(r[id].flag, 'super shots are not refunded'); }
+  assert.equal(r.paused, 0); assert.equal(r.dead, false);
+  await page.evaluate(() => { __ba.G.me.k = __ba.KITS.scatter; __ba.G.me.sup = 100; }); await page.waitForTimeout(400);
+  assert.equal(await page.textContent('#tsupl'), 'NOVA'); assert.match(await page.textContent('#supd'), /NOVA READY/); assert.deepEqual(errors, []); await close();
+});
+test('brawl preview2: bots with supers use them (all three kits) and a full bot match with supers runs without errors or stuck bullets', { skip: !has('brawl', 2) }, async () => {
+  const { page, errors, close } = await open('brawl', 2); await page.click('#play');
+  const r = await page.evaluate(() => { const { G, units, KITS, T } = __ba; const ids = Object.keys(KITS); __ba.sim(80); units.forEach((u, i) => { u.bot = true; u.k = KITS[ids[i % 3]]; u.hp = 100 * u.k.hp; u.sup = 100; }); let used = new Set(), tr = new Set();
+    for (let i = 0; i < 6000 && units.filter(u => u.alive).length > 1; i++) { __ba.sim(1); G.over = false; for (const u of units) { if (u.sup < 100 && !tr.has(u)) { tr.add(u); used.add(u.k.id); } if (u.alive && u.sup >= 100) tr.delete(u); } }
+    __ba.sim(60); return { used: [...used].sort(), bullets: __ba.bullets.length, over: units.filter(u => u.alive).length }; });
+  assert.deepEqual(r.used, ['blaster', 'scatter', 'sniper']); assert.equal(r.over, 1); assert.ok(r.bullets < 30); assert.deepEqual(errors, []); await close();
 });
