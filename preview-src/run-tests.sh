@@ -6,7 +6,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"; TMP="$(mktemp -d)"
 cd "$REPO"
 tar --exclude=./node_modules --exclude=./.git --exclude='./preview*' --exclude=./server/static.gen.js -cf - . | tar -xf - -C "$TMP"
-PREVIEW="${PREVIEW:-preview19}"; cp -r "$REPO/$PREVIEW/." "$TMP/"
+PREVIEW="${PREVIEW:-preview20}"; cp -r "$REPO/$PREVIEW/." "$TMP/"
 sed -i 's#"three": "../vendor/three.module.js"#"three": "./vendor/three.module.js"#' "$TMP/index.html"     # the preview shares three.js with the root; here root == preview
 rm -rf "$TMP/tests"; cp -r "$HERE/tests" "$TMP/tests"
 ln -s "$REPO/node_modules" "$TMP/node_modules"
