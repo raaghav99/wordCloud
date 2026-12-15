@@ -86,3 +86,6 @@ Owner: Pages serves from main, so push there, but nothing may break. Done 02:25 
 
 ## Tick 03:00 IST: Carrom
 Fixed camera default in 2v2 preview2. Rotation pointer: Hexgrab.
+
+## PRIORITY CHANGE (owner, 2026-12-16 IST)
+Focus on Brawl, Carrom and the new games. Dodge Fight is the problem child and LAST priority: it needs a redesign or rethink (see dogfight/RETHINK.md), not more patches. New rotation order (repeat): Brawl, Carrom, Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, then Dodge Fight (rethink/prototype work only, low effort). Pointer now: Brawl. Previous order in the table above is superseded.
