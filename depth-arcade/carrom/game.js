@@ -63,7 +63,7 @@ let blipHook = null;
 // ───────────────────────── scene
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x24150c);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xc9b8a2); { const tb = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0xb98a5c })); tb.rotation.x = -Math.PI / 2; tb.position.y = -9; tb.receiveShadow = true; scene.add(tb); } // day room: warm table top
 const cam = new THREE.PerspectiveCamera(36, 1, 1, 600);
 // soft studio reflections for the glossy coins
 { const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.background = new THREE.Color(0x6a5040);
@@ -101,7 +101,7 @@ board.position.y = -1.5; board.receiveShadow = true; scene.add(board);
   const wood = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5a3319'; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${30 + Math.random() * 40 | 0},15,5,.25)`; g.fillRect(0, Math.random() * h, w, 1 + Math.random() * 3); } });
   const fm = new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.4, clearcoat: 0.5 });
   for (const [x, z, w, d] of [[0, -41.5, 91, 9], [0, 41.5, 91, 9], [-41.5, 0, 9, 74], [41.5, 0, 9, 74]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 4.2, d), fm); m.position.set(x, 0.6, z); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1b100a, roughness: 0.9 })); table.position.y = -3.1; table.receiveShadow = true; scene.add(table);
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa97a50, roughness: 0.8 })); table.position.y = -3.1; table.receiveShadow = true; scene.add(table);
 }
 // pieces
 const coinTop = (base, ring) => canvasTex(256, 256, (g) => { g.fillStyle = base; g.fillRect(0, 0, 256, 256); g.strokeStyle = ring; for (const [r, w] of [[112, 8], [82, 4], [52, 3]]) { g.lineWidth = w; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } });
