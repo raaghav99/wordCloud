@@ -117,18 +117,62 @@ test('carrom: queen covered with own coin on the next shot; uncovered queen retu
 });
 test('carrom: striker on top of a coin cannot shoot; aim guide finds the coin ahead', async () => {
   const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
-  const r = await page.evaluate(() => { const G = __cr.G; G.gen++; G.phase = 'place'; G.turn = 0; const s = G.striker, c = G.ps.find(p => p.kind === 'w'); c.x = 10; c.y = -10; s.x = 10; s.y = -29; const pr = __cr.predict(s.x, s.y, 0, 1, 60); c.x = s.x; c.y = s.y; return { hit: pr.coin === c }; });
-  assert.ok(r.hit);
-  const box = await page.evaluate(() => [innerWidth / 2, innerHeight * 0.4]);
-  await page.mouse.move(box[0], box[1]); await page.mouse.down(); await page.mouse.move(box[0], box[1] + 120, { steps: 4 }); await page.mouse.up();
-  assert.equal(await page.evaluate(() => __cr.G.phase), 'place'); await close();
+  const r = await page.evaluate(() => { const G = __cr.G; G.gen++; G.phase = 'place'; G.turn = 0; const s = G.striker, c = G.ps.find(p => p.kind === 'w'); c.x = 10; c.y = -10; s.x = 10; s.y = -29; const pr = __cr.predict(s.x, s.y, 0, 1, 60); c.x = s.x; c.y = s.y; __cr.easyShoot(); return { hit: pr.coin === c, phase: G.phase }; });
+  assert.ok(r.hit); assert.equal(r.phase, 'place'); await close();
 });
-test('carrom: dragging the striker sideways places it; pulling back shoots', async () => {
+test('carrom EASY controls: touch the board aims at it, SHOOT fires with the power bar', async () => {
   const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
-  await page.waitForFunction(() => __cr.G.phase === 'place');
+  await page.waitForFunction(() => __cr.G.phase === 'place'); assert.ok(await page.isVisible('#shoot'));
   const p = await page.evaluate(() => { const s = __cr.G.striker, v = __cr.cam.position.clone().set(s.x, 1, -s.y).project(__cr.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
   await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0] + 60, p[1], { steps: 6 }); await page.mouse.up();
-  const x = await page.evaluate(() => __cr.G.striker.x); assert.ok(x > 3, `striker x ${x}`); assert.equal(await page.evaluate(() => __cr.G.phase), 'place');
-  await page.mouse.move(p[0] + 60, p[1] - 150); await page.mouse.down(); await page.mouse.move(p[0] + 60, p[1] - 30, { steps: 6 }); await page.mouse.up();
+  assert.ok(await page.evaluate(() => __cr.G.striker.x) > 3);
+  await page.mouse.click(p[0] + 200, p[1] - 200);
+  const a = await page.evaluate(() => __cr.G.aim); assert.ok(a > 0.2 && a < 1.4, `aim ${a}`);
+  await page.click('#shoot'); assert.equal(await page.evaluate(() => __cr.G.phase), 'moving'); await close();
+});
+test('carrom SLINGSHOT controls: pulling back shoots', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.selectOption('#ctrl', 'sling'); await page.click('#play');
+  await page.waitForFunction(() => __cr.G.phase === 'place');
+  const p = await page.evaluate(() => [innerWidth / 2 + 40, innerHeight * 0.3]);
+  await page.mouse.move(p[0], p[1]); await page.mouse.down(); await page.mouse.move(p[0], p[1] + 140, { steps: 6 }); await page.mouse.up();
   assert.equal(await page.evaluate(() => __cr.G.phase), 'moving'); await close();
+});
+test('brawl: PRACTICE walks through all steps (move, crate, cube, dummy, super, bush) and ends on "ready"', async () => {
+  const { page, errors, close } = await open('brawl', { seenHow: true }); await page.click('#practice');
+  assert.ok(await page.isVisible('#tut')); assert.equal(await page.evaluate(() => __ba.units.length), 1);
+  const steps = await page.evaluate(async () => {
+    const B = __ba, me = B.G.me, seen = [], wait = () => new Promise(r => setTimeout(r, 1000));
+    const go = async fn => { seen.push(B.G.tut.step); fn(); B.sim(2); await wait(); B.sim(2); };
+    await go(() => { me.x = B.G.tut.goal.x; me.z = B.G.tut.goal.z; });
+    await go(() => { const c = B.G.tut.crate; for (let i = 0; i < 3; i++) { me.cd = 0; me.ammo = 3; B.shoot(me, Math.atan2(c.x - me.x, c.z - me.z)); B.sim(30); } });
+    await go(() => { const c = B.cubes[0]; me.x = c.x; me.z = c.z; });
+    await go(() => { B.G.tut.dummy.hp = 0.5; me.cd = 0; me.ammo = 3; const d = B.G.tut.dummy; B.shoot(me, Math.atan2(d.x - me.x, d.z - me.z)); B.sim(40); });
+    await go(() => { me.sup = 100; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })); });
+    await go(() => { me.x = B.G.tut.bush.x; me.z = B.G.tut.bush.z; });
+    return seen;
+  });
+  assert.deepEqual(steps, [0, 1, 2, 3, 4, 5]); assert.ok(await page.isVisible('#end')); assert.ok((await page.textContent('#endt')).includes('ready'));
+  await page.click('#again'); assert.equal(await page.evaluate(() => __ba.units.length > 3), true); assert.deepEqual(errors, []); await close();
+});
+test('carrom: the computer does not clear the board in one turn (hand error grows with each extra turn)', async () => {
+  const { page, close } = await open('carrom', { seenHow: true }); await page.click('#play');
+  await page.evaluate(() => { __cr.G.gen++; });
+  // run the AI planner headlessly many times from the opening layout and count pocketed black coins in a single uninterrupted turn
+  const best = await page.evaluate(async () => {
+    let maxRun = 0;
+    for (let game = 0; game < 3; game++) {
+      __cr.newGame(); const G = __cr.G; G.gen++; G.skill = 1; G.turn = 1; let run = 0;
+      for (let shot = 0; shot < 12; shot++) {
+        G.phase = 'ai'; G.aiAnim = null; const s = G.striker; s.inPlay = true; s.vx = s.vy = 0; s.y = __cr.P.BASE_Y; s.x = 0;
+        const gen = G.gen; await new Promise(r => { const t = setInterval(() => { if (G.aiAnim) { clearInterval(t); r(); } }, 5); __cr.aiPlanForTest(); });
+        const a = G.aiAnim; s.x = a.x; G.aiAnim = null; __cr.shoot(Math.cos(a.aim) * a.v, Math.sin(a.aim) * a.v);
+        const before = __cr.coinsLeft(1); for (let k = 0; k < 40 && __cr.anyMoving(G.ps); k++) __cr.stepSim(G.ps, 240);
+        const got = before - __cr.coinsLeft(1), foul = !G.striker.inPlay; G.aiStreak = got > 0 && !foul ? (G.aiStreak || 0) + 1 : 0;
+        if (got > 0 && !foul) run += got; else break;
+      }
+      maxRun = Math.max(maxRun, run);
+    }
+    return maxRun;
+  });
+  assert.ok(best < 9, `AI cleared ${best} coins in one turn`); await close();
 });

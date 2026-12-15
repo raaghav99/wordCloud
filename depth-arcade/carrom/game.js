@@ -131,14 +131,14 @@ function later(fn, ms) { const g = G.gen; const tick = () => { if (g !== G.gen) 
 function newGame() {
   G.gen++; for (const m of meshes.values()) scene.remove(m); meshes.clear(); nextId = 1;
   G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); G.striker.inPlay = true;
-  G.turn = 0; G.phase = 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.score = [0, 0]; G.aiAnim = null; G.drag = null;
+  G.turn = 0; G.phase = 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
   G.stats = [{ shots: 0, fouls: 0 }, { shots: 0, fouls: 0 }]; G.t0 = performance.now(); localStorage.setItem('cr-assist', G.assist);
   syncMeshes(); G.mode = 'play'; $('menu').style.display = 'none'; $('back').style.display = 'none'; for (const id of ['pc0', 'pc1']) $(id).style.display = 'block'; $('pbtn').style.display = 'block'; layoutCam(); startTurn();
 }
 const coinsLeft = t => G.ps.filter(p => p.kind === kinds[t] && p.inPlay).length;
 const strikerFree = () => { const s = G.striker; return G.ps.every(p => p === s || !p.inPlay || Math.hypot(p.x - s.x, p.y - s.y) > p.r + s.r + 0.02); };
 function startTurn() {
-  const s = G.striker; s.vx = s.vy = 0; s.inPlay = true; s.sink = 0; s.y = (G.turn === 0 ? -1 : 1) * P.BASE_Y; s.x = 0;
+  const s = G.striker; s.vx = s.vy = 0; s.inPlay = true; s.sink = 0; s.y = (G.turn === 0 ? -1 : 1) * P.BASE_Y; s.x = 0; G.aim = Math.PI / 2;
   // never start overlapping a coin on the baseline: nudge sideways
   for (let tries = 0; tries < 60 && !strikerFree(); tries++) s.x = (tries % 2 ? 1 : -1) * Math.ceil(tries / 2) * 1.5;
   G.phase = G.turn === 0 ? 'place' : 'ai';
@@ -165,7 +165,8 @@ function movingDone() {
   if (coinsLeft(t) === 0 && queenGone) { G.over = true; endGame(t); return; }
   if (coinsLeft(opp) === 0 && queenGone) { G.over = true; endGame(opp); return; }
   if (msgs.length) say(msgs.join(' · '), 2.4);
-  if (!again) G.turn = opp; else if (!msgs.length) say('Play again!', 1.2);
+  G.aiStreak = t === 1 && again ? (G.aiStreak || 0) + 1 : 0;
+  if (!again) G.turn = opp; else if (!msgs.length) say(t === 0 ? 'Play again!' : 'Computer plays again', 1.2);
   later(startTurn, msgs.length ? 900 : 600);
 }
 function placeFree(p, x, y) { const free = (px, py) => G.ps.every(o => o === p || !o.inPlay || Math.hypot(o.x - px, o.y - py) > o.r + p.r + 0.05); if (free(x, y)) { p.x = x; p.y = y; return; } for (let r = 0.4; r < 30; r += 0.4) for (let a = 0; a < 6.283; a += 0.35) { const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (free(px, py)) { p.x = px; p.y = py; return; } } p.x = x; p.y = y; }
@@ -188,7 +189,7 @@ function aiPlan() {
     for (let sx = -26; sx <= 26; sx += 4.3) { const a = Math.atan2(gy - P.BASE_Y, gx - sx); if (gy < P.BASE_Y - 3 && Math.abs(Math.cos(a)) < 0.9) cands.push({ sx, a, c, pw: rnd(0.55, 1) }); }
   }
   for (let i = 0; i < 14; i++) cands.push({ sx: rnd(-26, 26), a: Math.atan2(rnd(-20, 5) - P.BASE_Y, rnd(-30, 30)), c: null, pw: rnd(0.6, 1) });   // random fallback shots
-  cands.sort(() => Math.random() - 0.5); const take = Math.min(cands.length, Math.round(70 + 90 * sk)), res = []; let i = 0;
+  cands.sort(() => Math.random() - 0.5); const take = Math.min(cands.length, Math.round(30 + 110 * sk * sk)), res = []; let i = 0;
   const work = () => {
     if (gen !== G.gen) return;
     const end = Math.min(take, i + 8);
@@ -201,7 +202,9 @@ function aiPlan() {
     }
     if (i < take) { setTimeout(work, 0); return; }
     res.sort((a, b) => b.score - a.score); const pick = res[Math.min(res.length - 1, Math.floor(Math.random() * (1 - sk) * 5))] || { sx: 0, aim: -Math.PI / 2 - 0.3, v: 100 };
-    G.aiAnim = { x: pick.sx, aim: pick.aim, v: pick.v, show: 0 };   // slide the striker over, show the aim, then shoot (see update)
+    // a human hand: execution error that grows with skill gap and with every extra turn in a row (no clearing the board in one go)
+    const streak = G.aiStreak || 0, err = [0.05, 0.03, 0.016][sk < 0.6 ? 0 : sk < 0.9 ? 1 : 2] * (1 + streak * 0.6), g = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    G.aiAnim = { x: pick.sx, aim: pick.aim + g() * err, v: pick.v * (1 + g() * err * 2.5), show: 0 };   // slide the striker over, show the aim, then shoot (see update)
   };
   work();
 }
@@ -213,13 +216,15 @@ const myTurn = () => G.mode === 'play' && !G.paused && G.phase === 'place' && G.
 const powerOf = d => clamp(Math.hypot(d.cx - d.sx, d.cy - d.sy) / (Math.min(innerWidth, innerHeight) * 0.35), 0, 1);
 canvas.addEventListener('pointerdown', e => {
   audioInit(); G.touch = e.pointerType !== 'mouse'; if (!myTurn() || G.drag) return; const b = boardPoint(e); if (!b) return; const s = G.striker;
-  const nearS = Math.abs(b.y - s.y) < 5.5 && Math.abs(b.x - s.x) < 8;
-  G.drag = { sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, b0: b, cur: b, id: e.pointerId, mode: nearS ? 'pending' : 'aim', ox: s.x }; canvas.setPointerCapture(e.pointerId);
+  const nearS = Math.abs(b.y - s.y) < 5.5 && Math.abs(b.x - s.x) < 8, easy = G.ctrl === 'easy';
+  G.drag = { sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, b0: b, cur: b, id: e.pointerId, mode: nearS ? 'pending' : easy ? 'point' : 'aim', ox: s.x }; canvas.setPointerCapture(e.pointerId);
+  if (G.drag.mode === 'point') pointAt(b);
 });
 canvas.addEventListener('pointermove', e => {
   const d = G.drag; if (!d || e.pointerId !== d.id || !myTurn()) return; d.cx = e.clientX; d.cy = e.clientY; const b = boardPoint(e); if (b) d.cur = b;
-  if (d.mode === 'pending' && Math.hypot(d.cx - d.sx, d.cy - d.sy) > 8) d.mode = Math.abs(d.cx - d.sx) > Math.abs(d.cy - d.sy) ? 'place' : 'aim';
+  if (d.mode === 'pending' && Math.hypot(d.cx - d.sx, d.cy - d.sy) > 8) d.mode = Math.abs(d.cx - d.sx) > Math.abs(d.cy - d.sy) ? 'place' : G.ctrl === 'easy' ? 'point' : 'aim';
   if (d.mode === 'place' && b) G.striker.x = clamp(d.ox + (b.x - d.b0.x), -27, 27);
+  if (d.mode === 'point' && b) pointAt(b);
 });
 const release = e => {
   const d = G.drag; if (!d || e.pointerId !== d.id) return; G.drag = null; if (!myTurn() || d.mode !== 'aim') return;
@@ -227,12 +232,25 @@ const release = e => {
   if (!strikerFree()) { say('The striker is on a coin: slide it a bit', 1.6); return; }
   const ax = d.b0.x - d.cur.x, ay = d.b0.y - d.cur.y, al = Math.hypot(ax, ay); if (al < 0.2) return; const v = 30 + pw * 125; shoot(ax / al * v, ay / al * v);
 };
+// EASY controls: the striker points at your finger; set power on the bar; press SHOOT
+function pointAt(b) { const s = G.striker, dx = b.x - s.x, dy = b.y - s.y; if (Math.hypot(dx, dy) > 2.5) G.aim = Math.atan2(dy, dx); }
+function easyShoot() { if (!myTurn()) return; if (!strikerFree()) { say('The striker is on a coin: slide it a bit', 1.6); return; } const v = 30 + G.pw * 125; shoot(Math.cos(G.aim) * v, Math.sin(G.aim) * v); }
+function setPw(v) { G.pw = clamp(v, 0.05, 1); localStorage.setItem('cr-pw', G.pw.toFixed(2)); }
+G.pw = +(localStorage.getItem('cr-pw') || 0.55); G.aim = Math.PI / 2;
+{ const bar = $('pbar'), set = e => { const r = bar.getBoundingClientRect(); setPw(1 - (e.clientY - r.top) / r.height); }; let id = null;
+  bar.addEventListener('pointerdown', e => { id = e.pointerId; bar.setPointerCapture(id); set(e); }); bar.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
+  bar.addEventListener('pointerup', () => { id = null; }); bar.addEventListener('pointercancel', () => { id = null; });
+  $('shoot').addEventListener('click', () => { audioInit(); easyShoot(); });
+  for (const [bid, dx] of [['sl', -1], ['sr', 1]]) { const b = $(bid); let t = null; const stop = () => { clearInterval(t); t = null; };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); const step = () => { if (myTurn()) G.striker.x = clamp(G.striker.x + dx * 0.6, -27, 27); }; step(); stop(); t = setInterval(step, 40); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop); } }
 canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', () => { G.drag = null; });
 addEventListener('keydown', e => {
   G.touch = false;
   if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play' && G.phase !== 'over') { setPause(!G.paused); return; }
   if (!myTurn()) return; const dx = (e.code === 'ArrowLeft' || e.code === 'KeyA') ? -1 : (e.code === 'ArrowRight' || e.code === 'KeyD') ? 1 : 0;
   if (dx) { G.striker.x = clamp(G.striker.x + dx * (e.shiftKey ? 0.3 : 1.2), -27, 27); e.preventDefault(); }
+  if (G.ctrl === 'easy') { if (e.code === 'ArrowUp' || e.code === 'KeyW') { setPw(G.pw + 0.05); e.preventDefault(); } if (e.code === 'ArrowDown' || e.code === 'KeyS') { setPw(G.pw - 0.05); e.preventDefault(); } if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); easyShoot(); } }
 });
 addEventListener('blur', () => { G.drag = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && G.phase !== 'over') setPause(true); });
@@ -244,15 +262,19 @@ let lastClack = 0; blipHook = (k) => { const n = performance.now(); if (n - last
 // ───────────────────────── screens: how to play, pause
 const HOW = {
   en: [['🎯', '<b>Goal</b>: you are <b>white ⚪</b>. Pocket all <b>9 white coins</b> and the red <b>queen 👑</b> before the computer does the same with black ⚫.'],
-    ['↔️', '<b>Place the striker</b> (big yellow disc): drag it <b>left/right</b> along your line. Keyboard: ← → (Shift = fine).'],
-    ['🏹', '<b>Shoot</b>: touch the board, <b>pull back</b> like a slingshot (the line shows where it goes) and <b>let go</b>. Longer pull = harder shot. Pull back to a tiny length to cancel.'],
+    ['↔️', '<b>Place the striker</b> (big yellow disc): drag it <b>left/right</b> along your line, or use the <b>◀ ▶</b> buttons / ← → keys.'],
+    ['👆', '<b>Aim</b>: touch (or click) the board where you want the striker to go. The <b>black dotted line</b> shows its path; the <b>blue dots</b> show where the coin it hits will roll.'],
+    ['💪', '<b>Power</b>: slide the bar on the right up/down (keyboard ↑ ↓). Then press <b>SHOOT</b> (or Space).'],
+    ['🏹', 'Prefer a slingshot? Choose <b>Controls: Slingshot</b> in the menu: pull back on the board and let go.'],
     ['🔁', 'Pocket one of <b>your</b> coins = <b>you play again</b>. Otherwise the turn passes.'],
     ['👑', '<b>Queen</b>: after you pocket it, you must <b>cover</b> it: pocket one of your coins on the same or the very next shot. If not, it goes back to the centre.'],
     ['⚠️', '<b>Foul</b>: striker falls into a pocket → one of your coins comes back and your turn ends. Your last coin can\'t go in before the queen is covered.'],
     ['💡', 'The dotted line shows the striker\'s path; the short line from a coin shows where that coin will roll. Change the guide in the menu.']],
   hi: [['🎯', '<b>मक़सद</b>: आप <b>सफ़ेद ⚪</b> हो। सारी <b>9 सफ़ेद गोटियाँ</b> और लाल <b>रानी 👑</b> पॉकेट में डालो, कंप्यूटर से पहले (वो काली ⚫ खेलता है)।'],
-    ['↔️', '<b>स्ट्राइकर रखो</b> (बड़ी पीली गोटी): उसे अपनी लाइन पर <b>दाएँ-बाएँ खींचो</b>। कीबोर्ड: ← → (Shift = बारीक)।'],
-    ['🏹', '<b>मारो</b>: बोर्ड को छूकर गुलेल की तरह <b>पीछे खींचो</b> (लाइन दिखाएगी कहाँ जाएगा) और <b>छोड़ दो</b>। ज़्यादा खींचोगे = ज़ोर से लगेगा। बहुत छोटा खींचकर छोड़ो = रद्द।'],
+    ['↔️', '<b>स्ट्राइकर रखो</b> (बड़ी पीली गोटी): अपनी लाइन पर <b>दाएँ-बाएँ खींचो</b>, या <b>◀ ▶</b> बटन / ← → की।'],
+    ['👆', '<b>निशाना</b>: बोर्ड पर वहाँ छुओ (या क्लिक करो) जहाँ स्ट्राइकर भेजना है। <b>काली बिंदु वाली लाइन</b> रास्ता दिखाती है, <b>नीले बिंदु</b> बताते हैं जिस गोटी को लगेगा वो किधर जाएगी।'],
+    ['💪', '<b>ज़ोर (पावर)</b>: दाईं तरफ़ वाली पट्टी ऊपर-नीचे करो (कीबोर्ड ↑ ↓)। फिर <b>SHOOT</b> दबाओ (या Space)।'],
+    ['🏹', 'गुलेल जैसा पसंद है? मेन्यू में <b>Controls: Slingshot</b> चुनो: बोर्ड पर पीछे खींचो और छोड़ दो।'],
     ['🔁', '<b>अपनी</b> गोटी पॉकेट हुई = <b>फिर से आपकी बारी</b>। वरना बारी बदल जाती है।'],
     ['👑', '<b>रानी</b>: रानी डालने के बाद उसे <b>कवर</b> करना होता है: उसी या अगले शॉट में अपनी एक गोटी डालो। नहीं डाली तो रानी बीच में वापस।'],
     ['⚠️', '<b>फ़ाउल</b>: स्ट्राइकर पॉकेट में गिरा → आपकी एक गोटी वापस आएगी और बारी ख़त्म। रानी कवर होने से पहले आख़िरी गोटी नहीं डाल सकते।'],
@@ -270,16 +292,16 @@ $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
 $('again').onclick = () => { $('end').classList.remove('on'); newGame(); };
 $('play').onclick = () => { audioInit(); if (!localStorage.getItem('cr-how')) showHow(newGame); else newGame(); };
-$('assist').value = localStorage.getItem('cr-assist') || '2';
-function menuChips() { const w = localStorage.getItem('cr-wins'); $('chips').innerHTML = '<span><b>Drag</b> striker ↔ to place</span><span><b>Pull back</b> + release = shoot</span><span><b>Esc</b> pause</span>' + (w ? `<span>🏆 wins: <b>${w}</b></span>` : ''); }
+$('assist').value = localStorage.getItem('cr-assist') || '2'; $('ctrl').value = localStorage.getItem('cr-ctrl') || 'easy'; G.ctrl = $('ctrl').value;
+function menuChips() { const w = localStorage.getItem('cr-wins'); $('chips').innerHTML = '<span><b>Touch</b> the board to aim</span><span><b>Power</b> bar + <b>SHOOT</b></span><span><b>◀ ▶</b> move striker</span><span><b>Esc</b> pause</span>' + (w ? `<span>🏆 wins: <b>${w}</b></span>` : ''); }
 menuChips();
 
 // ───────────────────────── aim guide: striker path (one bank shot), ghost striker at the first coin, that coin's direction
 const W3 = (x, y, h = 1.25) => new THREE.Vector3(x, h, -y);
 function dots(color, r) { const m = new THREE.InstancedMesh(new THREE.CircleGeometry(r, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false }), 160); m.count = 0; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); return m; }
-const guide = dots(0xff8a00, 0.48), coinLine = dots(0x00b84a, 0.44), guideMat = guide.material, _m4 = new THREE.Matrix4();
+const guide = dots(0x111111, 0.5), coinLine = dots(0x0b3d91, 0.46), guideMat = guide.material, _m4 = new THREE.Matrix4();
 function setDots(m, pts, gap) { let n = 0; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], L = Math.hypot(x1 - x0, y1 - y0); for (let t = i === 1 ? gap * 0.9 : 0; t < L && n < 160; t += gap) { _m4.makeTranslation(x0 + (x1 - x0) * t / L, 1.25, -(y0 + (y1 - y0) * t / L)); m.setMatrixAt(n++, _m4); } } m.count = n; m.instanceMatrix.needsUpdate = true; m.visible = n > 0; }
-const ghost = new THREE.Mesh(new THREE.RingGeometry(P.STRIKER_R - 0.32, P.STRIKER_R, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3a2008, transparent: true, opacity: 0.85, depthTest: false })); ghost.visible = false; ghost.renderOrder = 5; scene.add(ghost);
+const ghost = new THREE.Mesh(new THREE.RingGeometry(P.STRIKER_R - 0.32, P.STRIKER_R, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.9, depthTest: false })); ghost.visible = false; ghost.renderOrder = 5; scene.add(ghost);
 const halo = new THREE.Mesh(new THREE.RingGeometry(P.STRIKER_R + 0.25, P.STRIKER_R + 0.85, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, depthWrite: false })); halo.visible = false; halo.renderOrder = 4; scene.add(halo);
 const lane = new THREE.Mesh(new THREE.PlaneGeometry(54, 2.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.12, depthWrite: false })); lane.visible = false; scene.add(lane);
 function predict(x, y, ux, uy, L) {
@@ -297,7 +319,6 @@ function predict(x, y, ux, uy, L) {
 function showAim(ux, uy, pw, level) {
   const s = G.striker, L = level >= 2 ? 22 + pw * 70 : level === 1 ? 16 : 7, pr = level >= 2 ? predict(s.x, s.y, ux, uy, L) : { pts: [[s.x, s.y], [s.x + ux * L, s.y + uy * L]], coin: null };
   setDots(guide, pr.pts, 1.5);
-  guideMat.color.setHSL(0.1 - pw * 0.1, 1, 0.5);
   if (pr.coin) { const c = pr.coin, nx = c.x - pr.cx, ny = c.y - pr.cy, nl = Math.hypot(nx, ny) || 1; ghost.position.copy(W3(pr.cx, pr.cy, 1.2)); ghost.visible = true; setDots(coinLine, [[c.x, c.y], [c.x + nx / nl * 13, c.y + ny / nl * 13]], 1.2); }
 }
 
@@ -335,6 +356,7 @@ function drawAim(now) {
   guide.visible = coinLine.visible = ghost.visible = false; const s = G.striker, mine = myTurn();
   halo.visible = lane.visible = (mine || (G.phase === 'ai' && G.mode === 'play')) && !!s;
   if (halo.visible) { const ok = strikerFree(); halo.position.copy(W3(s.x, s.y, 0.03)); halo.material.color.setHex(ok ? (G.turn === 0 ? 0xffd23f : 0x9aa4b8) : 0xff3b3b); halo.material.opacity = 0.55 + Math.sin(now / 180) * 0.25; lane.position.copy(W3(0, s.y, 0.02)); lane.visible = mine && (!G.drag || G.drag.mode !== 'aim'); }
+  if (mine && G.ctrl === 'easy') { showAim(Math.cos(G.aim), Math.sin(G.aim), G.pw, Math.max(1, G.assist)); return G.pw; }
   if (mine && G.drag && G.drag.mode === 'aim') { const d = G.drag, ax = d.b0.x - d.cur.x, ay = d.b0.y - d.cur.y, al = Math.hypot(ax, ay), pw = powerOf(d); if (al > 0.2 && pw >= 0.07) showAim(ax / al, ay / al, pw, G.assist); return pw; }
   if (G.phase === 'ai' && G.aiAnim && G.aiAnim.show > 0) showAim(Math.cos(G.aiAnim.aim), Math.sin(G.aiAnim.aim), clamp((G.aiAnim.v - 30) / 125, 0, 1), 1);
   return -1;
@@ -349,8 +371,10 @@ function hud(pw) {
   if (key !== hudKey) { hudKey = key; $('pc0').innerHTML = card(0); $('pc1').innerHTML = card(1); }
   $('pc0').classList.toggle('turn', G.turn === 0 && !G.over); $('pc1').classList.toggle('turn', G.turn === 1 && !G.over);
   const m = $('msg'); if (G.phase !== 'over' && G.msgT > 0) { if (m.dataset.k !== String(G.msgK)) { m.dataset.k = G.msgK; m.textContent = G.msg; m.style.display = 'none'; void m.offsetWidth; } m.style.display = 'block'; } else m.style.display = 'none';
-  const h = $('hint');
-  if (myTurn() && !G.paused) { h.style.display = 'block'; h.innerHTML = pw >= 0 ? `Power <b>${Math.round(pw * 100)}%</b> · let go to shoot` : !strikerFree() ? '⚠ The striker is on a coin: <b>slide it</b> left or right' : G.touch === false ? '<b>Drag the striker</b> ↔ (or ← →) · then <b>pull back</b> on the board and release' : '<b>Drag the striker</b> ↔ to place it · then <b>pull back</b> anywhere and let go'; }
+  const h = $('hint'), easy = G.ctrl === 'easy' && myTurn() && !G.paused; $('ez').style.display = easy ? 'block' : 'none';
+  if (easy) { $('pfill').style.height = Math.round(G.pw * 100) + '%'; $('pnum').textContent = Math.round(G.pw * 100) + '%'; $('shoot').classList.toggle('bad', !strikerFree()); }
+  if (easy) { h.style.display = 'block'; h.innerHTML = !strikerFree() ? '⚠ The striker is on a coin: <b>move it</b> with ◀ ▶' : G.touch === false ? '<b>Click</b> on the board to aim · <b>↑↓</b> power · <b>Space</b> = shoot' : '<b>Touch the board</b> where you want to hit · set <b>power</b> · press <b>SHOOT</b>'; }
+  else if (myTurn() && !G.paused) { h.style.display = 'block'; h.innerHTML = pw >= 0 ? `Power <b>${Math.round(pw * 100)}%</b> · let go to shoot` : !strikerFree() ? '⚠ The striker is on a coin: <b>slide it</b> left or right' : G.touch === false ? '<b>Drag the striker</b> ↔ (or ← →) · then <b>pull back</b> on the board and release' : '<b>Drag the striker</b> ↔ to place it · then <b>pull back</b> anywhere and let go'; }
   else h.style.display = 'none';
 }
 let last = performance.now();
@@ -358,4 +382,4 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 // show a tidy board behind the menu
 G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); syncMeshes(); for (const p of G.ps) { const m = meshes.get(p.id); m.position.set(p.x, 0, -p.y); }
 requestAnimationFrame(frame);
-window.__cr = { G, P, cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };
+window.__cr = { G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };

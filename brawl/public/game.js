@@ -8,19 +8,21 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 const T = {
-  R: 34, ZONE0: 40, ZONE1: 6, ZONE_T0: 12, ZONE_T1: 130, ZONE_DPS: 9, UNIT_R: 0.62, SPEED: 6.2, HP: 100, AMMO: 3, RELOAD: 1.15, BULLET_V: 30, RANGE: 13.5, DMG: 26,
+  R: 34, ZONE0: 40, ZONE1: 6, ZONE_T0: 12, ZONE_T1: 130, ZONE_DPS: 9, UNIT_R: 0.62, SPEED: 7.4, HP: 100, AMMO: 3, RELOAD: 1.15, BULLET_V: 30, RANGE: 13.5, DMG: 26,
   SUPER_NEED: 100, CUBE_BOOST: 0.1, BUSH_SEE: 2.8, FIRE_CD: 0.3, REGEN_DELAY: 3, REGEN: 0.13, REVEAL: 0.9, SIGHT: 17,
 };
 
 // ───────────────────────── renderer + scene
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2));
+// graphics level: ?gfx=low|high; otherwise start at 1.5x and let the governor in frame() lower the resolution when frames get slow (laptop lag)
+const GFX = new URLSearchParams(location.search).get('gfx') || 'auto', PR_MAX = Math.min(devicePixelRatio || 1, GFX === 'high' ? 2 : 1.5);
+let pr = GFX === 'low' ? Math.min(1, PR_MAX) : PR_MAX; renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd4ff); scene.fog = new THREE.Fog(0xa9d8ff, 70, 190);
 const cam = new THREE.PerspectiveCamera(38, 1, 1, 400); const camPos = new THREE.Vector3(0, 30, 20), camLook = new THREE.Vector3();
 scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x5a7a3a, 1.25));
-const sun = new THREE.DirectionalLight(0xfff1d2, 2.8); sun.position.set(18, 40, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+const sun = new THREE.DirectionalLight(0xfff1d2, 2.8); sun.position.set(18, 40, 12); sun.castShadow = true; sun.shadow.mapSize.set(GFX === 'low' ? 1024 : 2048, GFX === 'low' ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 120 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; scene.add(sun); scene.add(sun.target);
 
 function canvasTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep, rep); t.anisotropy = 8; return t; }
@@ -99,7 +101,7 @@ const bullets = [], cubes = [], puffs = [], pops = [];
 const bulletGeo = new THREE.SphereGeometry(0.22, 10, 8), bulletMat = new THREE.MeshBasicMaterial({ color: 0xfff2a0 }), bulletMatMe = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
 const cubeGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7), cubeMat = new THREE.MeshStandardMaterial({ color: 0x35e06f, emissive: 0x16a34a, emissiveIntensity: 0.8, roughness: 0.3 });
 const puffTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
-function puff(x, y, z, color, n = 6, speed = 4, size = 0.5) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, depthWrite: false })); s.position.set(x, y, z); s.scale.setScalar(size); scene.add(s); puffs.push({ s, vx: rnd(-1, 1) * speed, vy: rnd(0.5, 1.6) * speed, vz: rnd(-1, 1) * speed, life: rnd(0.3, 0.6), max: 0.6 }); } }
+function puff(x, y, z, color, n = 6, speed = 4, size = 0.5) { n = Math.min(n, 140 - puffs.length); for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, depthWrite: false })); s.position.set(x, y, z); s.scale.setScalar(size); scene.add(s); puffs.push({ s, vx: rnd(-1, 1) * speed, vy: rnd(0.5, 1.6) * speed, vz: rnd(-1, 1) * speed, life: rnd(0.3, 0.6), max: 0.6 }); } }
 const A = { ctx: null, noise: null, mute: false };
 function audioInit() { if (A.ctx) { A.ctx.resume(); return; } try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; A.noise = b; } catch { /* */ } }
 function blip(f, dur, vol, type = 'bp', sw = 0) { if (!A.ctx || A.mute) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.setValueAtTime(f, c.currentTime); if (sw) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f * sw), c.currentTime + dur); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
@@ -136,6 +138,7 @@ function die(v, by) {
   const left = units.filter(u => u.alive);
   v.rank = left.length + 1; v.deathT = G.t;
   const m = G.match;   // a timer from an old match must not end a new one
+  if (G.tut) { if (v === G.me) { v.alive = true; v.mesh.visible = true; v.hp = maxHp(v); } return; }
   if (v === G.me) { G.over = true; G.rank = v.rank; setTimeout(() => { if (m === G.match) endGame(false); }, 1400); }
   else if (left.length === 1 && left[0] === G.me) { G.over = true; G.rank = 1; setTimeout(() => { if (m === G.match) endGame(true); }, 900); }
 }
@@ -173,6 +176,8 @@ function autoAim(u, range = T.RANGE + 1) {
   for (const o of obs) if (o.k === 'box') { const d = Math.hypot(o.x - u.x, o.z - u.z); if (d < bd && d < range) { bd = d; best = o; } }
   return best ? Math.atan2(best.x - u.x, best.z - u.z) : u.face;
 }
+// aim assist for the mouse: a shot that is close (< ~13°) to a visible enemy in range goes straight at it
+function assist(u, ang) { let best = null, bd = 0.23; for (const v of units) { if (v === u || !v.alive || !visibleTo(u, v)) continue; const d = Math.hypot(v.x - u.x, v.z - u.z); if (d > T.RANGE + 1) continue; const lead = d / T.BULLET_V, a = Math.atan2(v.x + v.vx * lead - u.x, v.z + v.vz * lead - u.z); let da = Math.abs(Math.atan2(Math.sin(a - ang), Math.cos(a - ang))); if (da < bd) { bd = da; best = a; } } return best ?? ang; }
 const playing = () => G.mode === 'play' && !G.paused && G.me && G.me.alive && G.t >= 2.2;
 function doSuper(ang) { if (playing()) sup(G.me, ang ?? autoAim(G.me, T.RANGE + 3)); }
 function setInput(kind) { if (G.input === kind) return; G.input = kind; showTouchUi(); menuChips(); }
@@ -184,7 +189,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => G.keys.delete(e.code));
 addEventListener('blur', () => { G.keys.clear(); G.mouse.down = false; releaseSticks(); if (G.mode === 'play') setPause(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') setPause(true); });
+document.addEventListener('visibilitychange', () => { G.keys.clear(); if (document.hidden && G.mode === 'play') setPause(true); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // floating twin sticks: a touch on the left half becomes the MOVE stick where the finger lands, on the right half the AIM stick
 const stick = { l: { el: $('sl'), id: null, ox: 0, oy: 0, x: 0, y: 0 }, r: { el: $('sr'), id: null, ox: 0, oy: 0, x: 0, y: 0, aiming: false } };
@@ -228,7 +233,7 @@ function playerInput(u) {
   const m = Math.hypot(mx, mz); if (m > 1) { mx /= m; mz /= m; } u.wx = mx; u.wz = mz;
   let aim = null;
   if (G.input === 'touch') { if (stick.r.id !== null && stick.r.aiming) { aim = Math.atan2(stick.r.x, stick.r.y); G.aimPreview = { a: aim }; } else if (!G.aimPreview || !G.aimPreview.sup) G.aimPreview = null; }
-  else if (G.mouse.px !== undefined) { ndc.set(G.mouse.px / innerWidth * 2 - 1, -(G.mouse.py / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); if (ray.ray.intersectPlane(plane, hit)) aim = Math.atan2(hit.x - u.x, hit.z - u.z); if (aim !== null && (G.mouse.down || G.keys.has('KeyF'))) shoot(u, aim); }
+  else if (G.mouse.px !== undefined) { ndc.set(G.mouse.px / innerWidth * 2 - 1, -(G.mouse.py / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); if (ray.ray.intersectPlane(plane, hit)) aim = Math.atan2(hit.x - u.x, hit.z - u.z); if (aim !== null && (G.mouse.down || G.keys.has('KeyF'))) shoot(u, assist(u, aim)); }
   if (aim !== null) u.face = aim;
   else if (m > 0.2) u.face = Math.atan2(mx, mz);
 }
@@ -250,12 +255,13 @@ function setPause(p) { if (G.mode !== 'play') p = false; G.paused = p; $('pause'
 $('pbtn').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
 $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('pause').classList.add('on')); };
 $('quit').onclick = () => { setPause(false); toMenu(); };
-function toMenu() { G.match++; G.mode = 'menu'; for (const id of ['end', 'pause']) $(id).classList.remove('on'); $('menu').style.display = 'flex'; $('top').style.display = 'none'; $('msg').style.display = 'none'; $('warn').style.display = 'none'; $('back').style.display = ''; showTouchUi(); menuChips(); }
-$('again').onclick = () => { $('end').classList.remove('on'); startGame(); };
+function toMenu() { G.tut = null; tutMark.visible = false; $('tut').style.display = 'none'; G.match++; G.mode = 'menu'; for (const id of ['end', 'pause']) $(id).classList.remove('on'); $('menu').style.display = 'flex'; $('top').style.display = 'none'; $('msg').style.display = 'none'; $('warn').style.display = 'none'; $('back').style.display = ''; showTouchUi(); menuChips(); }
+$('again').onclick = () => { $('end').classList.remove('on'); $('again').textContent = '↻ PLAY AGAIN'; startGame(); };
 $('tomenu').onclick = toMenu;
 
 // ───────────────────────── flow
 function startGame() {
+  G.tut = null; tutMark.visible = false; $('tut').style.display = 'none';
   for (const u of units) scene.remove(u.mesh); units.length = 0; for (const b of bullets) scene.remove(b.mesh); bullets.length = 0; for (const c of cubes) scene.remove(c.mesh); cubes.length = 0; pops.length = 0;
   const n = clamp(+$('nbots').value || 7, 3, 9) + 1, sk = +$('skill').value; spawns.length = 0;
   for (let i = 0; i < n; i++) { const a = i / n * 6.283 + 0.3; spawns.push({ x: Math.sin(a) * (T.R - 5), z: Math.cos(a) * (T.R - 5) }); }
@@ -283,16 +289,65 @@ $('name').value = localStorage.getItem('ba-name') || '';
 function menuChips() { const best = localStorage.getItem('ba-best'); $('ctl').innerHTML = (G.input === 'touch' ? '<span><b>Left</b> thumb: move</span><span><b>Right</b> thumb: drag aim · lift = shoot</span><span><b>Tap</b> right side = auto-aim</span>' : '<span><b>WASD</b> move</span><span><b>Mouse</b> aim · <b>click</b> shoot</span><span><b>Space</b> super</span><span><b>Esc</b> pause</span>') + (best ? `<span>🏆 best: <b>#${best}</b></span>` : ''); }
 menuChips();
 
+// ───────────────────────── PRACTICE: a guided tutorial, phone or mouse wording, one task at a time
+const tutMark = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthWrite: false })); tutMark.position.y = 0.06; tutMark.visible = false; scene.add(tutMark);
+const TUT = [
+  { mouse: 'Walk to the <b>yellow circle</b>: keys <b>W A S D</b> (or arrows).', touch: 'Walk to the <b>yellow circle</b>: put your <b>LEFT thumb</b> anywhere on the left half and drag.',
+    hi_m: '<b>पीले गोले</b> तक चलो: <b>W A S D</b> (या ऐरो) दबाओ।', hi_t: '<b>पीले गोले</b> तक चलो: <b>बाएँ अंगूठे</b> से स्क्रीन के बाएँ हिस्से में कहीं भी छूकर खींचो।',
+    setup: () => { G.tut.goal = { x: 0, z: -9 }; }, done: me => Math.hypot(me.x - G.tut.goal.x, me.z - G.tut.goal.z) < 1.6 },
+  { mouse: 'Break the <b>crate</b>: point the <b>mouse</b> at it and <b>click</b> (3 hits).', touch: 'Break the <b>crate</b>: drag your <b>RIGHT thumb</b> towards it and <b>lift</b> to shoot (3 hits). A quick <b>tap</b> on the right also aims for you.',
+    hi_m: '<b>बक्सा</b> तोड़ो: <b>माउस</b> उस पर रखो और <b>क्लिक</b> करो (3 बार)।', hi_t: '<b>बक्सा</b> तोड़ो: <b>दाएँ अंगूठे</b> से उसकी तरफ़ खींचो और <b>उठाओ</b> = गोली (3 बार)। दाईं तरफ़ बस <b>टैप</b> करने से भी निशाना अपने आप लगता है।',
+    setup: () => { const me = G.me; G.tut.crate = tutCrate(me.x + 5, me.z - 4); G.tut.goal = G.tut.crate; }, done: () => G.tut.crate.k === 'gone' },
+  { mouse: 'Grab the green <b>power cube</b>: walk over it. (+10% HP and damage)', touch: 'Grab the green <b>power cube</b>: walk over it. (+10% HP and damage)',
+    hi_m: 'हरा <b>पावर क्यूब</b> उठाओ: उसके ऊपर से चलो। (+10% HP और डैमेज)', hi_t: 'हरा <b>पावर क्यूब</b> उठाओ: उसके ऊपर से चलो। (+10% HP और डैमेज)',
+    setup: () => { G.tut.goal = cubes[0] || null; }, done: me => me.cubes > 0 },
+  { mouse: 'Knock out the <b>dummy</b>: aim and click. Shots refill by themselves (yellow bars).', touch: 'Knock out the <b>dummy</b>: <b>tap</b> the right side again and again, or drag-aim and lift. Shots refill (yellow bars).',
+    hi_m: '<b>डमी</b> को गिराओ: निशाना लगाकर क्लिक करो। गोलियाँ अपने आप भरती हैं (पीली पट्टियाँ)।', hi_t: '<b>डमी</b> को गिराओ: दाईं तरफ़ बार-बार <b>टैप</b> करो, या खींचकर उठाओ। गोलियाँ अपने आप भरती हैं।',
+    setup: () => { const me = G.me; G.tut.dummy = tutDummy(me.x - 6, me.z - 5); G.tut.goal = G.tut.dummy; }, done: () => !G.tut.dummy.alive },
+  { mouse: 'Your <b>SUPER</b> is charged: press <b>Space</b> (or right-click) at the dummies: 7 bullets!', touch: 'Your <b>SUPER</b> is charged: <b>tap the SUPER button</b> (bottom right) near the dummies: 7 bullets!',
+    hi_m: '<b>SUPER</b> भर गया: डमी की तरफ़ <b>Space</b> (या राइट-क्लिक) दबाओ: 7 गोलियाँ!', hi_t: '<b>SUPER</b> भर गया: डमी के पास <b>SUPER बटन</b> (नीचे दाएँ) दबाओ: 7 गोलियाँ!',
+    setup: () => { const me = G.me; me.sup = T.SUPER_NEED; G.tut.d2 = [tutDummy(me.x + 2, me.z - 6), tutDummy(me.x + 4, me.z - 5.5)]; G.tut.goal = G.tut.d2[0]; }, done: me => me.sup < T.SUPER_NEED },
+  { mouse: 'Hide in the <b>bush</b>: walk into it. Enemies only see you up close (🌿 over your name).', touch: 'Hide in the <b>bush</b>: walk into it. Enemies only see you up close (🌿 over your name).',
+    hi_m: '<b>झाड़ी</b> में छिपो: अंदर चले जाओ। दुश्मन पास आकर ही देख पाएगा (नाम पर 🌿)।', hi_t: '<b>झाड़ी</b> में छिपो: अंदर चले जाओ। दुश्मन पास आकर ही देख पाएगा (नाम पर 🌿)।',
+    setup: () => { const me = G.me; G.tut.bush = tutBush(me.x - 7, me.z + 4); G.tut.goal = G.tut.bush; }, done: me => me.hidden },
+];
+function tutCrate(x, z) { x = clamp(x, -25, 25); z = clamp(z, -25, 25); const m = new THREE.Mesh(crateGeo, crateMat); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; scene.add(m); const o = { k: 'box', x, z, hx: 1, hz: 1, r: 1.5, hp: 3, mesh: m }; obs.push(o); return o; }
+function tutBush(x, z) { x = clamp(x, -25, 25); z = clamp(z, -25, 25); const g = new THREE.Group(); for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(bushGeo, bushMat); const a = i / 6 * 6.283; b.position.set(Math.cos(a) * 1.6, 0.9, Math.sin(a) * 1.6); b.scale.set(1.5, 1.2, 1.5); g.add(b); } const c = new THREE.Mesh(bushGeo, bushMat); c.position.y = 1.2; c.scale.set(2, 1.5, 2); g.add(c); g.position.set(x, 0, z); scene.add(g); const o = { k: 'bush', x, z, r: 3, mesh: g }; obs.push(o); return o; }
+function tutDummy(x, z) { const u = newUnit('Dummy', units.length, true, 0.5); u.dummy = true; u.x = clamp(x, -25, 25); u.z = clamp(z, -25, 25); u.face = Math.atan2(G.me.x - u.x, G.me.z - u.z); return u; }
+function startTutorial() {
+  startGame(); for (const u of units.slice(1)) scene.remove(u.mesh); units.length = 1; for (const o of obs) scene.remove(o.mesh); obs.length = 0;
+  const me = G.me; me.x = 0; me.z = 4; camLook.set(0, 0, 4); G.t = 2.3; G.tut = { step: -1, t: 0 }; $('tut').style.display = 'block'; tutNext();
+}
+function tutNext() {
+  const tu = G.tut; tu.step++; tu.t = 0; blip(1800, 0.25, 0.1);
+  if (tu.step >= TUT.length) { G.tut = null; tutMark.visible = false; $('tut').style.display = 'none'; G.mode = 'end'; showTouchUi();
+    $('endt').innerHTML = '🎓 <span>You are ready!</span>'; $('ends').innerHTML = lang === 'hi' ? 'असली मैच में 12 सेकंड बाद लाल तूफ़ान अंदर आता है: गोले के अंदर रहो। जो आख़िर तक बचे वो जीते!' : 'In a real match the red storm closes in after 12 s: stay inside the circle. Last brawler standing wins!';
+    $('endst').innerHTML = ''; $('again').textContent = '▶ PLAY SHOWDOWN'; $('end').classList.add('on'); localStorage.setItem('ba-tut', '1'); return; }
+  TUT[tu.step].setup();
+}
+function tutTick() { const tu = G.tut; tu.t += 1 / 60; const st = TUT[tu.step]; if (st && G.me && st.done(G.me) && !tu.wait) { tu.wait = true; say('✔ Done!', 0.9); setTimeout(() => { if (G.tut === tu) { tu.wait = false; tutNext(); } }, 900); } }
+function tutHud() {
+  const tu = G.tut, st = TUT[tu.step]; if (!st) return; const touch = G.input === 'touch', hi = lang === 'hi';
+  $('tut').innerHTML = `<small>${hi ? 'अभ्यास' : 'PRACTICE'} ${tu.step + 1}/${TUT.length}</small> ${hi ? (touch ? st.hi_t : st.hi_m) : (touch ? st.touch : st.mouse)}`;
+  const g = tu.goal && (tu.goal.alive !== false) && tu.goal.k !== 'gone' ? tu.goal : null; tutMark.visible = !!g; if (!g) return;
+  tutMark.position.set(g.x, 0.06, g.z); tutMark.scale.setScalar(1 + Math.sin(G.t * 6) * 0.12 + (g.k === 'bush' ? 1.2 : 0));
+  // arrow over the player pointing to the goal + finger hints for touch
+  const me = G.me, a = Math.atan2(g.x - me.x, g.z - me.z), [x0, y0] = proj(me.x + Math.sin(a) * 2.2, 0.3, me.z + Math.cos(a) * 2.2), [x1, y1] = proj(me.x + Math.sin(a) * 3.6, 0.3, me.z + Math.cos(a) * 3.6);
+  if (Math.hypot(g.x - me.x, g.z - me.z) > 4) { hx.strokeStyle = '#ffd23f'; hx.fillStyle = '#ffd23f'; hx.lineWidth = 6; hx.lineCap = 'round'; hx.beginPath(); hx.moveTo(x0, y0); hx.lineTo(x1, y1); hx.stroke(); const ang = Math.atan2(y1 - y0, x1 - x0); hx.beginPath(); hx.moveTo(x1 + Math.cos(ang) * 10, y1 + Math.sin(ang) * 10); hx.lineTo(x1 + Math.cos(ang + 2.4) * 12, y1 + Math.sin(ang + 2.4) * 12); hx.lineTo(x1 + Math.cos(ang - 2.4) * 12, y1 + Math.sin(ang - 2.4) * 12); hx.fill(); }
+  if (touch) { const side = tu.step === 0 || tu.step === 2 || tu.step === 5 ? 'l' : tu.step === 4 ? null : 'r'; if (side) { const W = innerWidth, H = innerHeight, cx = side === 'l' ? W * 0.18 : W * 0.82, cy = H * 0.72, p = (G.t * 1.2) % 1; hx.globalAlpha = 0.85 - p * 0.6; hx.strokeStyle = '#fff'; hx.lineWidth = 3; hx.beginPath(); hx.arc(cx, cy, 26 + p * 40, 0, 7); hx.stroke(); hx.globalAlpha = 1; hx.font = '40px system-ui'; hx.textAlign = 'center'; hx.fillText('👆', cx + Math.sin(G.t * 3) * 18, cy + 14); } }
+}
+$('practice').onclick = () => { audioInit(); startTutorial(); };
+
 function update(dt) {
   G.t += dt;
   if (G.mode === 'menu') { const a = G.t * 0.15; camPos.set(Math.cos(a) * 34, 24, Math.sin(a) * 34); camLook.set(0, 0, 0); return; }
   if (G.mode === 'play' || G.mode === 'end') {
-    const tZ = clamp((G.t - T.ZONE_T0) / (T.ZONE_T1 - T.ZONE_T0), 0, 1); G.zone = T.ZONE0 + (T.ZONE1 - T.ZONE0) * tZ;
+    const tZ = G.tut ? 0 : clamp((G.t - T.ZONE_T0) / (T.ZONE_T1 - T.ZONE_T0), 0, 1); G.zone = T.ZONE0 + (T.ZONE1 - T.ZONE0) * tZ; if (G.tut) tutTick();
     for (const u of units) {
       if (!u.alive) continue;
       const wait = G.t < 2.2;   // short freeze at the start
       u.hidden = obs.some(o => o.k === 'bush' && Math.hypot(u.x - o.x, u.z - o.z) < o.r); u.reveal = Math.max(0, u.reveal - dt); u.cd = Math.max(0, u.cd - dt);
-      if (wait) { u.wx = u.wz = 0; } else if (u === G.me && G.mode === 'play') playerInput(u); else if (u.bot) aiThink(u, dt); else { u.wx = u.wz = 0; }
+      if (wait) { u.wx = u.wz = 0; } else if (u === G.me && G.mode === 'play') playerInput(u); else if (u.dummy) { u.wx = u.wz = 0; } else if (u.bot) aiThink(u, dt); else { u.wx = u.wz = 0; }
       const sp = T.SPEED * (1 + u.cubes * 0.02); u.vx = (u.wx || 0) * sp; u.vz = (u.wz || 0) * sp; moveUnit(u, u.vx, u.vz, dt);
       u.reload += dt; if (u.ammo < T.AMMO && u.reload >= T.RELOAD) { u.ammo++; u.reload = 0; } if (u.ammo >= T.AMMO) u.reload = 0;
       const out = Math.hypot(u.x, u.z) - G.zone; if (out > 0) hurt(u, T.ZONE_DPS * dt * (1 + out * 0.05), null);
@@ -326,7 +381,7 @@ function visuals(dt) {
     u.mesh.visible = u === G.me || !isHidden(u) || (G.me && Math.hypot(G.me.x - u.x, G.me.z - u.z) < T.BUSH_SEE);
     const fl = u.flash > 0; u.mesh.userData.torso.material.emissive.setHex(fl ? 0xff2222 : 0x000000);
   }
-  if (G.mode !== 'menu' && G.me) { const m = G.me; const t = new THREE.Vector3(m.x, 0, m.z); camLook.lerp(t, 1 - Math.exp(-8 * dt)); camPos.set(camLook.x, 25, camLook.z + 16); if (G.shake > 0) camPos.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(G.shake * 0.5)); sun.position.set(camLook.x + 18, 40, camLook.z + 12); sun.target.position.set(camLook.x, 0, camLook.z); }
+  if (G.mode !== 'menu' && G.me) { const m = G.me; const t = new THREE.Vector3(m.x, 0, m.z); camLook.lerp(t, 1 - Math.exp(-11 * dt)); camPos.set(camLook.x, 25, camLook.z + 16); if (G.shake > 0) camPos.add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(G.shake * 0.5)); sun.position.set(camLook.x + 18, 40, camLook.z + 12); sun.target.position.set(camLook.x, 0, camLook.z); }
   cam.position.copy(camPos); cam.lookAt(camLook);
 }
 
@@ -365,12 +420,13 @@ function drawHud() {
     if (me) { for (let i = 0; i < T.AMMO; i++) { const part = i < u.ammo ? 1 : i === u.ammo ? u.reload / T.RELOAD : 0; hx.fillStyle = '#0009'; hx.fillRect(x - w / 2 + i * (w / T.AMMO) + 1, y + 13, w / T.AMMO - 3, 6); hx.fillStyle = part >= 1 ? '#ffd23f' : '#ffd23f77'; hx.fillRect(x - w / 2 + i * (w / T.AMMO) + 1, y + 13, (w / T.AMMO - 3) * part, 6); } hx.fillStyle = '#0009'; hx.fillRect(x - w / 2, y + 22, w, 5); hx.fillStyle = u.sup >= T.SUPER_NEED ? '#ffe45c' : '#c084fc'; hx.fillRect(x - w / 2, y + 22, w * u.sup / T.SUPER_NEED, 5); }
   }
   hx.font = '900 18px system-ui'; for (const p of pops) { const [x, y] = proj(p.x, p.y, p.z); hx.globalAlpha = clamp(p.t / 0.4, 0, 1); outlined(p.txt, x, y, p.c); } hx.globalAlpha = 1;
-  minimap(W);
+  minimap(W); if (G.tut) tutHud();
   hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
   const alive = units.filter(u => u.alive).length, left = Math.max(0, T.ZONE_T1 - G.t), me = G.me;
   $('top').innerHTML = `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < T.ZONE_T0 ? '🌀 storm in <b>' + Math.ceil(T.ZONE_T0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}`;
   if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); $('hpb').style.width = r * 100 + '%'; const sp = Math.round(me.sup / T.SUPER_NEED * 100); $('supd').textContent = sp >= 100 ? '⭐ SUPER READY · Space' : `SUPER ${sp}%`; $('supd').classList.toggle('ready', sp >= 100); $('tsup').style.setProperty('--p', sp + '%'); $('tsup').classList.toggle('ready', sp >= 100);
     const outside = me.alive && G.mode === 'play' && Math.hypot(me.x, me.z) > G.zone; $('warn').style.display = outside ? 'block' : 'none'; $('vig').style.opacity = me.alive && G.mode === 'play' ? Math.max(outside ? 0.9 : 0, r < 0.3 ? 0.7 : 0, G.shake > 0.2 ? 0.5 : 0) : 0; }
+  if (G.tut) $('top').style.display = 'none';
   if (G.mode === 'play') { const m = $('msg'), cd = G.t < 2.2; m.style.display = G.msgT > 0 || cd ? 'block' : 'none'; m.classList.toggle('big', cd); if (cd) m.textContent = G.t < 0.8 ? '3' : G.t < 1.5 ? '2' : G.t < 2.1 ? '1' : 'GO!'; else if (G.msgT > 0) m.textContent = G.msg; }
 }
 
@@ -379,6 +435,12 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect
 addEventListener('resize', resize); resize();
 build(); showTouchUi();
 let last = performance.now();
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!G.paused) update(dt); visuals(dt); renderer.render(scene, cam); drawHud(); requestAnimationFrame(frame); }
+const perf = { ema: 1 / 60, slow: 0, fast: 0 };
+function governor(raw) {   // lower the render resolution when the frame rate drops, raise it again when there is headroom
+  if (GFX !== 'auto' || document.hidden || raw > 0.25) return; perf.ema += (raw - perf.ema) * 0.05;
+  if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
+  else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 && pr < PR_MAX) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.fast = 0; } } else perf.slow = perf.fast = 0;
+}
+function frame(now) { const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; governor(raw); if (!G.paused) update(dt); visuals(dt); renderer.render(scene, cam); drawHud(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__ba = { G, T, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { G, T, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };

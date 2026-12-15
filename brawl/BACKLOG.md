@@ -6,6 +6,7 @@ v1 (2026-12-15, owner: "hard is fine, but how to play is unclear; phone must be 
 - UI: How to play (English/हिंदी, auto on first PLAY), pause menu (Esc / ⏸, auto-pause on tab switch), end screen with stats + best rank, striped storm on the ground + warning + red vignette, minimap, damage numbers, ammo reload fill, desktop HP/super bar.
 - Gameplay: HP heals after 3 s without hits/shots; shooting reveals you in a bush for 0.9 s; low-HP bots back off.
 - Tests: arcade-hub/tests/games.test.mjs (`npm run test:arcade`).
+v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for phone and laptop"): PRACTICE mode (6 guided steps, phone or mouse wording, EN/HI, arrow + finger hints), speed 6.2 → 7.4, mouse aim assist (~13°), adaptive resolution (?gfx=low|high|auto) against laptop lag, puff cap.
 - [ ] PEAK look: real character models (CC0 GLB, e.g. Kenney Blocky Characters in Sculta's assets/people, or bpy-made), toon outline shader, animated attack/hit/death, water + props, better bullets/FX, nicer UI (Brawl-Stars-like HUD)
 - [ ] Brawler choice (several kits: shotgun, sniper, thrower), per-kit super
 - [ ] Sound: real CC0 SFX (OpenGameArt "100 CC0 SFX") instead of synth

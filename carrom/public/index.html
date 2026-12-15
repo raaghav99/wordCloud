@@ -61,20 +61,34 @@ select{font:inherit;color:inherit;border-radius:12px;border:2px solid #ffffff55;
 .stats div{background:#ffffff12;border-radius:14px;padding:8px 6px;flex:1 1 0;min-width:0}
 .stats b{display:block;font-size:1.45rem;color:var(--gold);white-space:nowrap}
 .stats small{opacity:.8;font-size:.72rem}
+#ez{display:none}
+#ez .mv{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:10px;z-index:4}
+#ez .mv button{width:64px;height:64px;border-radius:50%;border:2px solid #fff8;background:#1a0f08d9;color:#fff;font-size:1.5rem;touch-action:none;cursor:pointer}
+#ez .pw{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 96px);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:4}
+#ez .pw small{font-weight:800;font-size:.7rem;opacity:.85}
+#pbar{position:relative;width:46px;height:min(190px,34vh);border-radius:14px;border:2px solid #fff8;background:#1a0f08d9;overflow:hidden;touch-action:none;cursor:ns-resize}
+#pfill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#ff3b30,#ffb62e 45%,#4ade80)}
+#pnum{position:absolute;left:0;right:0;top:4px;text-align:center;font-weight:900;font-size:.75rem;text-shadow:0 1px 2px #000}
+#shoot{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:3px solid #fff;background:linear-gradient(#ffc94a,#f08a00);color:#2a1600;font:900 .95rem system-ui;box-shadow:0 5px 0 #a45a00;z-index:4;cursor:pointer;touch-action:manipulation}
+#shoot:active{transform:translateY(3px);box-shadow:0 2px 0 #a45a00}
+#shoot.bad{filter:grayscale(1) brightness(.7)}
+@media (max-aspect-ratio:1/1){#hint{bottom:96px}}
 @media (min-aspect-ratio:3/2){#msg{left:max(12px,env(safe-area-inset-left));top:130px;transform:none;white-space:normal;text-align:left;font-size:1.05rem;max-width:calc((100vw - 100vh) / 2 - 24px);animation:none}}
-@media (min-aspect-ratio:3/2) and (max-height:520px){#msg{top:112px;font-size:.9rem}}
+@media (min-aspect-ratio:3/2) and (max-height:520px){#msg{top:140px;font-size:.9rem}}
 @media (max-aspect-ratio:1/1){.pc{min-width:0;padding:6px 9px}.pc .tray s{width:9px;height:9px}#pc0{top:58px}#pc1{top:58px;right:max(12px,env(safe-area-inset-right))}#msg{top:22%}}
 @media (max-height:520px){.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.15rem}.panel h2{font-size:1.2rem}.pc{min-width:0;padding:6px 9px}#pc0{top:50px}#msg{font-size:1.15rem}}
 </style></head><body>
 <canvas id="gl"></canvas>
 <div class="pc" id="pc0"></div><div class="pc" id="pc1"></div>
 <div class="pill" id="msg"></div><div class="pill" id="hint"></div>
+<div id="ez"><div class="mv"><button id="sl">◀</button><button id="sr">▶</button></div><div class="pw"><div id="pbar"><i id="pfill"></i><span id="pnum"></span></div><small>POWER</small></div><button id="shoot">SHOOT</button></div>
 <button id="pbtn" title="Menu (Esc)">⏸</button>
 <a id="back" href="../">← Depth Arcade</a>
 <div id="menu" class="screen">
  <h1>CARROM <span>3D</span></h1>
  <div class="tag">You play <b>white</b> ⚪ from the bottom · the computer plays <b>black</b> ⚫</div>
  <div class="card row"><label>Computer <select id="skill"><option value="0.45">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
+  <label>Controls <select id="ctrl"><option value="easy" selected>Easy: tap + SHOOT</option><option value="sling">Slingshot</option></select></label>
   <label>Aim guide <select id="assist"><option value="2" selected>Full</option><option value="1">Short</option><option value="0">Off</option></select></label></div>
  <button class="btn" id="play">▶ PLAY</button>
  <button class="btn wood" id="howbtn">❓ HOW TO PLAY</button>
@@ -102,5 +116,5 @@ select{font:inherit;color:inherit;border-radius:12px;border:2px solid #ffffff55;
   <button class="btn ghost" id="tomenu">MENU</button>
  </div>
 </div></div>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=3"></script>
 </body></html>
