@@ -40,3 +40,4 @@ v1.1 (owner: "still tricky, movement not swift, laptop lagged; needs a demo for 
 - Touch auto-aim: an enemy within ~26° of the right stick's direction gets the aim (the aim line snaps to it). Mouse keeps the small 13° assist.
 - A shot that misses everyone (no brawler, no crate) comes back to you; hits and super shots do not.
 - Frame-stall recorder (>0.7 s) in the red error strip + ba-errlog; quality governor no longer see-saws.
+- Owner's phone showed "Stall 1626ms, nobody near, 0 bullets, 0 puffs, pr 1": not combat. Phones now keep a fixed 1x resolution (no mid-game canvas re-allocation); the stall report now splits the time into logic / 3D / HUD and says when the resolution last changed.

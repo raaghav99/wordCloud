@@ -15,7 +15,7 @@ const T = {
 // ───────────────────────── renderer + scene
 const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // graphics level: ?gfx=low|high; otherwise start at 1.5x and let the governor in frame() lower the resolution when frames get slow (laptop lag)
-const GFX = new URLSearchParams(location.search).get('gfx') || 'auto', PR_MAX = Math.min(devicePixelRatio || 1, GFX === 'high' ? 2 : TOUCH ? 1.25 : 1.5);
+const GFX = new URLSearchParams(location.search).get('gfx') || 'auto', PR_MAX = Math.min(devicePixelRatio || 1, GFX === 'high' ? 2 : TOUCH ? 1 : 1.5);   // phones: a fixed 1x (changing the resolution mid-game re-allocates the GPU buffers = a long freeze on phones)
 let pr = GFX === 'low' ? Math.min(1, PR_MAX) : PR_MAX; renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = TOUCH || GFX === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -466,27 +466,28 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect
 addEventListener('resize', resize); resize();
 build(); showTouchUi();
 let last = performance.now();
-const perf = { ema: 1 / 60, slow: 0, fast: 0, drops: 0 };   // drops: after the quality was lowered, wait longer before raising it again (no up-down see-saw)
+const perf = { ema: 1 / 60, slow: 0, fast: 0, drops: 0, seg: [0, 0, 0, 0], prev: [0, 0, 0, 0], prT: -1 };   // drops: after the quality was lowered, wait longer before raising it again (no up-down see-saw)
 function governor(raw) {   // lower the render resolution when the frame rate drops, raise it again when there is headroom
-  if (GFX !== 'auto' || document.hidden) return; raw = Math.min(raw, 0.2); perf.ema += (raw - perf.ema) * 0.05;
-  if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { perf.drops++; pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
-  else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 + 12 * perf.drops && pr < PR_MAX && perf.drops < 3) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.fast = 0; } } else perf.slow = perf.fast = 0;
+  if (GFX !== 'auto' || TOUCH || document.hidden) return; raw = Math.min(raw, 0.2); perf.ema += (raw - perf.ema) * 0.05;
+  if (perf.ema > 1 / 42) { perf.fast = 0; if ((perf.slow += raw) > 1.5 && pr > 0.75) { perf.drops++; pr = Math.max(0.75, pr - 0.25); renderer.setPixelRatio(pr); resize(); perf.prT = G.t; perf.slow = 0; if (pr <= 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; } } }
+  else if (perf.ema < 1 / 57) { perf.slow = 0; if ((perf.fast += raw) > 8 + 12 * perf.drops && pr < PR_MAX && perf.drops < 3) { pr = Math.min(PR_MAX, pr + 0.25); renderer.setPixelRatio(pr); resize(); perf.prT = G.t; perf.fast = 0; } } else perf.slow = perf.fast = 0;
 }
 // the next frame is booked FIRST and the frame body is guarded: before, any error thrown in one frame stopped the loop for good (= the game froze)
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-  try { governor(raw); if (!G.paused) update(dt); visuals(dt); if (!glLost) renderer.render(scene, cam); drawHud(); } catch (e) { report(e); }
+  const sg = perf.seg; perf.prev = sg.slice(); let t0 = performance.now(), t1;   // time per part: logic / 3D / HUD / rest, to tell where a stall comes from
+  try { governor(raw); if (!G.paused) update(dt); visuals(dt); t1 = performance.now(); sg[0] = t1 - t0; t0 = t1; if (!glLost) renderer.render(scene, cam); t1 = performance.now(); sg[1] = t1 - t0; t0 = t1; drawHud(); sg[2] = performance.now() - t0; } catch (e) { report(e); }
   // a frame that came > 0.7 s late while playing = a stall: note what was going on, so a 'hang' can be traced (shown in the red strip + ba-errlog)
-  if (raw > 0.7 && G.mode === 'play' && !G.paused && !document.hidden && G.t > 3) { const i = renderer.info, me = G.me, near = me && units.filter(u => u !== me && u.alive && Math.hypot(u.x - me.x, u.z - me.z) < 8).map(u => u.name).join('+'); report(`Stall ${Math.round(raw * 1000)}ms @${G.t.toFixed(0)}s near:${near || '-'} bullets ${bullets.length} puffs ${puffs.length} calls ${i.render.calls} prog ${i.programs.length} pr ${pr}`, true); }
+  if (raw > 0.7 && G.mode === 'play' && !G.paused && !document.hidden && G.t > 3) { const i = renderer.info, me = G.me, near = me && units.filter(u => u !== me && u.alive && Math.hypot(u.x - me.x, u.z - me.z) < 8).map(u => u.name).join('+'); report(`Stall ${Math.round(raw * 1000)}ms @${G.t.toFixed(0)}s near:${near || '-'} bullets ${bullets.length} puffs ${puffs.length} calls ${i.render.calls} prog ${i.programs.length} pr ${pr} | before: logic ${perf.prev[0] | 0} 3D ${perf.prev[1] | 0} hud ${perf.prev[2] | 0} | now: logic ${perf.seg[0] | 0} 3D ${perf.seg[1] | 0} hud ${perf.seg[2] | 0} ms${perf.prT >= 0 ? ' | res changed @' + perf.prT.toFixed(0) + 's' : ''} | ${navigator.userAgent.match(/Chrome\/\d+|Firefox\/\d+|Version\/[\d.]+ Safari/)?.[0] || ''}`, true); }
 }
 // error report: kept in localStorage (ba-errlog) and shown as a small strip, so a freeze can be traced
 const errSeen = new Set();
 function report(e, stall) {
   const msg = String(e && (e.stack || e.message) || e).split('\n').slice(0, 3).join(' | ').slice(0, 300); if (!stall && errSeen.has(msg)) return; errSeen.add(msg);
   try { const log = JSON.parse(localStorage.getItem('ba-errlog') || '[]'); log.unshift({ t: new Date().toISOString(), msg, mode: G.mode, gt: +G.t.toFixed(1) }); localStorage.setItem('ba-errlog', JSON.stringify(log.slice(0, 8))); } catch { /* */ }
-  let b = $('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:6px;z-index:50;font:600 11px system-ui;color:#fff;background:#b91c1ccc;border-radius:8px;padding:5px 9px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; document.body.appendChild(b); }
-  b.textContent = '⚠ ' + msg; clearTimeout(report.t); report.t = setTimeout(() => b.remove(), 12000);
+  let b = $('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;left:8px;right:8px;bottom:6px;z-index:50;font:600 11px system-ui;color:#fff;background:#b91c1ccc;border-radius:8px;padding:5px 9px;pointer-events:none;white-space:normal;line-height:1.35'; document.body.appendChild(b); }
+  b.textContent = '⚠ ' + msg; clearTimeout(report.t); report.t = setTimeout(() => b.remove(), 20000);
 }
 addEventListener('error', e => report(e.error || e.message)); addEventListener('unhandledrejection', e => report(e.reason));
 // the phone / browser can take the GPU back ("context lost"): ask for it back instead of staying frozen
