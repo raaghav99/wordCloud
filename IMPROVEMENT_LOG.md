@@ -13,3 +13,6 @@
 - Every reproducible bug found gets added to the regression suite (a test that fails before the fix), but the suite is not re-run each iteration.
 - The FULL regression suite (`npm run test:arcade` and `npm test`) runs only once per 10 previews/iterations. Counter: iterations since last full regression run = 1 (iteration 1 ran the preview file only). Run it at iteration 10, 20, ... and reset.
 - Known failing: brawl preview1 "getting shot" test (outside Dodge Fight scope; check at the next full regression).
+
+## Plan update (2026-12-15)
+Full plan now lives in PLAN.md (Dodge Fight focus + Brawl, Carrom, new games, multi-agent). The Dodge Fight loop continues unchanged; other workstreams start only once the owner confirms the open questions (branches, GitHub Pages, new-game multiplayer scope).
