@@ -811,6 +811,12 @@ function drawHud() {
       hx.save(); hx.globalAlpha = 0.35 + 0.65 * k; hx.translate(ex, ey); hx.rotate(-a); hx.fillStyle = '#ff2a2a'; hx.beginPath(); hx.moveTo(26 * S, 0); hx.lineTo(-10 * S, -22 * S); hx.lineTo(-10 * S, 22 * S); hx.closePath(); hx.fill(); hx.restore();
       hx.globalAlpha = 1; hx.fillStyle = '#fff'; hx.textAlign = 'center'; hx.font = `800 ${Math.round(12 * S)}px Rajdhani,Arial Narrow,system-ui`; hx.fillText(sh.name.toUpperCase(), ex - Math.cos(a) * 40 * S, ey + Math.sin(a) * 40 * S + 4); }
   }
+  {   // PREVIEW: one-line coach for first-time players (fades out after 2 kills): tells the NEXT action in plain words
+    let t = '', best = null, bd = 1e18; for (const p of G.planes) if (p !== me && p.alive) { const d = p.pos.distanceTo(me.pos); if (d < bd) { bd = d; best = p; } }
+    if (me.lock && me.lock.alive) { best = me.lock; bd = best.pos.distanceTo(me.pos); }   // coach about the locked target first
+    if (me.alive && best && scoreOf(me.id).kills < 2 && !G.mp) { const s2 = scr(best.pos), on = s2.ok && s2.x > 0 && s2.x < W && s2.y > 0 && s2.y < H, full = me.lock && me.lockT >= lockTime(me.lock);
+      t = !on ? 'Turn toward the red arrow: that is an enemy' : full && me.missiles > 0 ? 'Locked! Tap MISSILE' : bd < 900 ? 'Close! Hold FIRE (guns)' : me.lock ? 'Keep the enemy in the ring to lock on' : 'Fly at the red ring, then fire'; }
+    setT('coach', t); $('coach').style.display = t ? 'block' : 'none'; }
   drawRadar(fwd);
   // DOM panels
   const hp = clamp(Math.round(me.hp), 0, 100); setT('hullt', `HULL: ${hp}%`); $('hbar').firstElementChild.style.width = hp + '%'; $('hbar').classList.toggle('low', hp < 35);

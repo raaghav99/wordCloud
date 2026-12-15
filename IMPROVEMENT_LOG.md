@@ -34,3 +34,9 @@ All games are equal priority, not just Dodge Fight. Each loop tick: one Dodge Fi
 4 party/reaction -> claude/newgame4-preview
 5 original asymmetric/social design -> claude/newgame5-preview
 All single-player vs AI first (6-8 players total), rules separable from rendering for later mp.js multiplayer. Each tick: check these agents, restart stopped ones, keep every game improving.
+
+## Iteration 3 (2026-12-16 IST)
+- Baseline: first-time players got no plain-language "what do I do now" prompt; objective text lived only in the how-to sheet.
+- Change (preview1): one-line coach pill under the score bar for the first 2 kills in offline play: "Fly at the red ring, then fire" / "Turn toward the red arrow: that is an enemy" / "Keep the enemy in the ring to lock on" / "Locked! Tap MISSILE" / "Close! Hold FIRE (guns)". Coaches about the locked target first.
+- Tests: scoped dogfight tests (4 preview tests incl. new coach test); screenshots phone 740x360 and laptop; no page errors. Observed: on a short phone the lock label, coach pill and missile banner stack near the top: next iteration should lay these out in one HUD column.
+- Counter since last full regression: 3.

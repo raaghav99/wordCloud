@@ -103,3 +103,10 @@ test('dogfight preview1: a gun hit on me records the shooter and the HUD draws t
   const r = await page.evaluate(() => { const me = __df.G.planes.find(p => p.me) || __df.G.planes[0], foe = __df.G.planes.find(p => p !== me); __df.G.hitFrom = { id: foe.id, t: __df.G.time }; __df.drawHud(); return { id: foe.id, hf: __df.G.hitFrom.id }; });
   assert.equal(r.id, r.hf); assert.deepEqual(errors, []); await close();
 });
+
+test('dogfight preview1: coach line shows the next action for a new player in practice and disappears after 2 kills', { skip: !has('dogfight', 1) }, async () => {
+  const { page, errors, close } = await open('dogfight', 1);
+  await page.click('#bPractice'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { __df.drawHud(); const el = document.getElementById('coach'), a = { shown: getComputedStyle(el).display, text: el.textContent }; const me = __df.G.planes.find(p => p.me) || __df.G.planes[0]; const sc = __df.G.score.get(me.id); sc.kills = 2; __df.drawHud(); a.after = getComputedStyle(el).display; return a; });
+  assert.equal(r.shown, 'block'); assert.ok(r.text.length > 10, r.text); assert.equal(r.after, 'none'); assert.deepEqual(errors, []); await close();
+});
