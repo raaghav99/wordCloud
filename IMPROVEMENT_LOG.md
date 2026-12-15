@@ -68,7 +68,7 @@ No new subagents unless the owner asks. Subagents were told to finish their curr
 Rotation table (iterations done so far; NEXT = the pointer):
 | Game | Branch | Done | Notes |
 |---|---|---|---|
-| Racing/chase (new game 2) | claude/newgame2-preview | 1 build, no report yet | check what was pushed first; NEXT |
+| Bumper Rally (racing, new game 2) | claude/newgame2-preview | 1 build (76a2b43), 16/16 tests | NEXT: shrink kart labels by distance, open the last screenshots, real-touch check, lap-end feel |
 | Carrom | claude/carrom-preview | 1 (+ partial round 2) | |
 | Hexgrab | claude/newgame3-preview | 1 (+ partial round 2) | |
 | Fuse Fiasco | claude/newgame4-preview | 1 (+ partial round 2) | |
