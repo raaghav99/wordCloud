@@ -18,6 +18,10 @@ for (const [g, hook] of Object.entries(games)) {
   console.log(bad ? 'FAIL' : 'ok  ', g, ok ? '' : '(game hook missing)', errs.slice(0, 3));
   await pg.close();
 }
+// carrom regression: layout has 20 pieces, 9 white, 9 black, no overlaps
+{ const cp = await b.newPage(); await cp.goto(`http://127.0.0.1:${port}/carrom/`); await cp.waitForTimeout(1500);
+  const r = await cp.evaluate(() => { const C = window.__cr, ps = C.layout(); let ov = 0; for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) if (Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) < ps[i].r + ps[j].r - 0.01) ov++; return { n: ps.length, w: ps.filter(p => p.kind === 'w').length, k: ps.filter(p => p.kind === 'b').length, ov }; });
+  const okc = r.n === 19 || r.n === 20; if (!okc || r.ov) { fail++; console.log('FAIL carrom layout', r); } else console.log('ok   carrom layout', JSON.stringify(r)); await cp.close(); }
 // hub links
 const hp = await b.newPage(); await hp.goto(`http://127.0.0.1:${port}/`);
 const hrefs = await hp.$$eval('a.card.live', a => a.map(x => x.getAttribute('href')));

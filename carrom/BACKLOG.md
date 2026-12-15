@@ -4,4 +4,4 @@
 - Tests (regression) for rules: queen cover, foul
 - Sounds from CC0 samples
 - [x] Bright warm table (was near-black)
-- [ ] Pocket holes flat: add net/depth; striker aim line; sounds from CC0 samples
+- [ ] Pocket holes flat: add net/depth; sounds from CC0 samples
