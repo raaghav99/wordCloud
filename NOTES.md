@@ -119,3 +119,4 @@ Findings / bugs:
 - 2026-12-15 04:40 UTC — upstream brought 11 commits from other sessions: previews 13-18 of Sculta (e.g. 'preview18: higher default speed, cruise ~172 km/h'), Carrom 3D, etc. Root Sculta files still byte-identical to live v65. Added preview13..18 to .assetsignore (a Cloudflare deploy must not bundle them: ~10 MB each, limit 64 MiB). Someone else (probably a second chat using HANDOFF.md) is iterating on previews: ask the owner / read NOTES before touching them.
 - 2026-12-15 05:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=3 rootSameAsLive=yes latestPreview=18). Owner silent.
 - 2026-12-15 06:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=3 rootSameAsLive=yes latestPreview=18). Owner silent.
+- 2026-12-15 07:35 UTC — tick: health check only (live: 200 game.js?v=65 pages12=200 upstream_new=3 rootSameAsLive=yes latestPreview=18). Owner silent.
