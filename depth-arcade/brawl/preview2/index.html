@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta name="robots" content="noindex"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Brawl Arena · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f;--ink:#0b1a2e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#8cc8ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pill{position:fixed;padding:6px 14px;border-radius:14px;background:#0b1a2ecc;border:2px solid #ffffff3a;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #0006;box-shadow:0 4px 0 #0004}
+#top{left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:none;white-space:nowrap;pointer-events:none;font-size:.95rem}
+#top b{color:var(--gold)}
+#msg{left:50%;top:24%;transform:translateX(-50%);font-size:2.2rem;background:none;border:0;box-shadow:none;display:none;text-align:center;text-shadow:0 4px 0 #0008,0 0 18px #000a;pointer-events:none;white-space:nowrap}
+#msg.big{font-size:4.6rem;color:var(--gold)}
+#tut{left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:none;pointer-events:none;max-width:min(620px,78vw);text-align:center;font-weight:700;font-size:1rem;line-height:1.35;background:#0b1a2ef0;border-color:#ffd23f}
+#tut b{color:var(--gold)}#tut small{display:block;font-size:.7rem;color:#9fe8ff;letter-spacing:.08em}
+#warn{left:50%;top:36%;transform:translateX(-50%);display:none;background:#b91c1ccc;border-color:#fff8;pointer-events:none;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{transform:translateX(-50%) scale(1.08)}}
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,#ff000088 100%);transition:opacity .2s}
+.btn{font:inherit;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:12px 22px;cursor:pointer;min-width:230px;font-weight:900;letter-spacing:.03em;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a45a00,0 8px 18px #0006;pointer-events:auto}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a45a00}
+.btn:hover{filter:brightness(1.08)}
+.btn.blue{background:linear-gradient(#5aa8ff,#2563eb);color:#fff;box-shadow:0 5px 0 #173f99,0 8px 18px #0006}
+.btn.ghost{background:#ffffff1a;color:#fff;box-shadow:none;min-width:0}
+input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #ffffff55;background:#12284d;padding:10px 14px;text-align:center;pointer-events:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+#back{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:5;color:#fff;font-size:.85rem;text-shadow:0 1px 3px #000}
+/* menu */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow-y:auto}
+.screen::before,.screen::after{content:'';flex:1 0 0}
+#menu{background:radial-gradient(800px 420px at 50% 10%,#2a5fa8dd,#071327f5)}
+#menu h1{margin:0;font-size:clamp(2.4rem,8vw,4.4rem);letter-spacing:.05em;text-shadow:0 6px 0 #0008;line-height:1}
+#menu h1 span{color:var(--gold)}
+.tag{opacity:.85;font-size:.95rem;max-width:520px}
+.card{background:#0b1a2ecc;border:2px solid #ffffff2a;border-radius:18px;padding:12px 16px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:.82rem;opacity:.9}
+.chips span{background:#ffffff14;border:1px solid #ffffff30;border-radius:999px;padding:4px 10px}
+.chips b{color:var(--gold)}
+/* overlays */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#020812b8;z-index:20;padding:14px;backdrop-filter:blur(3px)}
+.ov.on{display:flex}
+.panel{display:flex;flex-direction:column;align-items:center;background:linear-gradient(#173a6e,#0b1d3a);border:2px solid #ffffff40;border-radius:22px;padding:18px 20px;max-width:680px;width:100%;max-height:100%;overflow:hidden;box-shadow:0 12px 40px #000a;text-align:center}
+.panel h2{margin:0 0 8px;font-size:1.6rem;letter-spacing:.04em}
+.panel h2 span{color:var(--gold)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;text-align:left;margin:10px 0 14px;overflow-y:auto;min-height:0;flex:1 1 auto;width:100%}
+.steps::-webkit-scrollbar{width:6px}.steps::-webkit-scrollbar-thumb{background:#fff4;border-radius:3px}
+.panel>.btn,.panel>.row{flex:none}
+.step{background:#ffffff10;border:1px solid #ffffff26;border-radius:14px;padding:10px 12px;font-size:.88rem;line-height:1.4}
+.step .ic{font-size:1.6rem;display:block;margin-bottom:2px}
+.step b{color:var(--gold)}
+.lang{display:inline-flex;gap:4px;margin-bottom:6px}
+.lang button{font:inherit;font-size:.8rem;padding:4px 12px;border-radius:999px;border:1px solid #fff6;background:transparent;color:#fff;cursor:pointer}
+.lang button.on{background:#fff;color:#0b1a2e;font-weight:800}
+#oplayers span{border-width:2px}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0 16px}
+.stats{flex-wrap:nowrap}.stats div{background:#ffffff12;border-radius:14px;padding:8px 6px;flex:1 1 0;min-width:0}
+.stats b{display:block;font-size:1.45rem;color:var(--gold);white-space:nowrap}
+.stats small{font-size:.72rem}
+.stats small{opacity:.8}
+/* touch controls */
+.stk{position:fixed;width:156px;height:156px;margin:-78px 0 0 -78px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff55;display:none;pointer-events:none;z-index:3}
+.stk .kn{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:#ffffffbb;box-shadow:0 3px 8px #0006}
+#sr .kn{background:#ffd23fdd;transition:background .1s}
+#sr{border:0;background:radial-gradient(circle closest-side,#ffffff1e 0 84%,#ffffffcc 84% 87%,#ff3b2f55 87% 97%,#ff5a4a 97%);box-shadow:0 0 0 1px #0005}
+#sr::after{content:'FIRE';position:absolute;left:0;right:0;top:-15px;text-align:center;font-size:.62rem;font-weight:900;color:#ffd2cc;letter-spacing:.1em;text-shadow:0 1px 2px #000}
+#sr.fire{background:radial-gradient(circle closest-side,#ffffff1e 0 84%,#ffffffcc 84% 87%,#ff3b2fcc 87% 97%,#ff2a1a 97%);box-shadow:0 0 22px #ff3b2fcc}
+#sr.fire .kn{background:#ff4a3a}
+.stk.idle{opacity:.45}
+.stk small{position:absolute;left:0;right:0;top:100%;margin-top:4px;font-size:.7rem;font-weight:700;opacity:.8;text-align:center;text-shadow:0 1px 2px #000}
+#tsup{position:fixed;right:calc(max(26px,env(safe-area-inset-right)) + 178px);bottom:34px;width:78px;height:78px;border-radius:50%;display:none;z-index:4;font:900 .78rem system-ui;color:#2a1600;border:3px solid #fff;background:conic-gradient(#ffd23f var(--p,0%),#ffffff30 0);box-shadow:0 4px 0 #0005;touch-action:none;pointer-events:auto}
+#tsup.ready{animation:glow .7s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 22px #ffd23f,0 4px 0 #0005}}
+#tsup span{display:flex;align-items:center;justify-content:center;position:absolute;inset:7px;border-radius:50%;background:#1d3b73;color:#fff}
+#tsup.ready span{background:linear-gradient(#ffe45c,#ffb000);color:#2a1600}
+#pbtn{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#0b1a2ecc;color:#fff;font-size:1.1rem;display:none;cursor:pointer;pointer-events:auto}
+#dsk{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:12px;align-items:center;pointer-events:none}
+#dsk .bar{width:min(260px,30vw);height:16px;border-radius:9px;background:#0009;border:2px solid #fff6;overflow:hidden}
+#dsk .bar i{display:block;height:100%;background:linear-gradient(#5df58e,#16a34a);width:100%}
+#dsk .sup{padding:6px 12px;border-radius:12px;background:#0b1a2ecc;border:2px solid #ffffff44;font-weight:800;font-size:.85rem}
+#dsk .sup.ready{background:linear-gradient(#ffe45c,#ffb000);color:#2a1600;animation:glow .7s infinite alternate}
+@media (max-height:520px){.screen{gap:7px;padding:8px}#menu h1{font-size:2rem}.btn{padding:8px 16px}.tag,.chips{font-size:.75rem}.panel{padding:10px 14px}.steps{gap:6px;margin:6px 0 8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.lang{margin-bottom:2px}.step{font-size:.78rem;padding:7px 9px}.step .ic{font-size:1.2rem}.panel h2{font-size:1.2rem}#msg.big{font-size:3.4rem}.stk{width:134px;height:134px;margin:-67px 0 0 -67px}.stk .kn{width:48px;height:48px;margin:-24px}#tsup{width:66px;height:66px;bottom:20px;right:calc(max(20px,env(safe-area-inset-right)) + 158px)}}
+.feel{min-width:0!important;font-size:.8rem!important;padding:7px 12px!important}.feel.off{opacity:.55}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="hc" style="pointer-events:none"></canvas>
+<div id="vig"></div>
+<div class="pill" id="top"></div><div class="pill" id="msg"></div><div class="pill" id="tut"></div><div class="pill" id="warn">⚠ GET INSIDE THE SAFE ZONE!</div>
+<div id="dsk"><div class="bar"><i id="hpb"></i></div><div class="sup" id="supd">SUPER 0%</div></div>
+<div class="stk" id="sl"><div class="kn"></div><small>MOVE</small></div><div class="stk" id="sr"><div class="kn"></div><small>AIM · EDGE = FIRE</small></div>
+<button id="tsup"><span>SUPER</span></button>
+<button id="pbtn" title="Pause (Esc)">⏸</button>
+<a id="back" href="../">← Depth Arcade</a>
+<div id="menu" class="screen">
+ <h1>BRAWL <span>ARENA</span></h1>
+ <div class="tag">Showdown · last brawler standing wins</div>
+ <div class="card row">
+  <input id="name" maxlength="12" placeholder="Your name" style="width:170px">
+  <label>Rivals <select id="nbots"><option>3</option><option>5</option><option selected>7</option><option>9</option></select></label>
+  <label>Brawler <select id="kit"><option value="blaster">🔫 Blaster: balanced</option><option value="sniper">🎯 Sniper: long range, slow</option><option value="scatter">💥 Scatter: 3 pellets, close, fast</option></select></label>
+  <label>Rules <select id="rules"><option value="classic">Classic</option><option value="blitz">⚡ Blitz: fast storm</option></select></label>
+  <label>Bots <select id="skill"><option value="0.5">Easy</option><option value="0.75" selected>Normal</option><option value="1">Hard</option></select></label>
+ </div>
+ <button class="btn" id="play">▶ PLAY — SHOWDOWN</button>
+ <button class="btn" id="onl" style="background:linear-gradient(#5df58e,#16a34a);color:#06260f;box-shadow:0 5px 0 #0d6b30,0 8px 18px #0006">🌐 PLAY ONLINE — WITH FRIENDS</button>
+ <button class="btn blue" id="practice">🎓 PRACTICE (learn in 1 min)</button>
+ <button class="btn ghost" id="howbtn" style="min-width:230px">❓ HOW TO PLAY</button>
+ <div class="row" style="gap:8px"><button class="btn ghost feel" id="fvib">📳 Vibrate: ON</button><button class="btn ghost feel" id="fshake">💥 Shake: ON</button></div>
+ <div class="chips" id="ctl"></div>
+</div>
+<div class="ov" id="online"><div class="panel" style="max-width:520px;overflow-y:auto">
+ <h2>PLAY <span>ONLINE</span></h2>
+ <div class="row" id="ojoin" style="flex-direction:column">
+  <button class="btn" id="ocreate">＋ CREATE A ROOM</button>
+  <div class="row"><input id="ocodein" maxlength="12" placeholder="ROOM CODE" style="width:150px;text-transform:uppercase"><button class="btn blue" id="ojoinb" style="min-width:0">JOIN</button></div>
+ </div>
+ <div class="row" id="oroom" style="flex-direction:column;display:none;width:100%">
+  <div class="tag">Room code — friends type it, or send them the link</div>
+  <div id="ocode" style="font:900 2.2rem system-ui;letter-spacing:.18em;color:var(--gold)"></div>
+  <button class="btn ghost" id="ocopy">🔗 Copy invite link</button>
+  <div class="chips" id="oplayers" style="margin:4px 0"></div>
+  <label>Add bots <select id="obots"><option value="0">0</option><option value="2">2</option><option value="4" selected>4</option><option value="6">6</option><option value="8">8</option></select></label>
+  <button class="btn" id="ostart">▶ START MATCH</button>
+  <button class="btn ghost" id="oleave" style="min-width:200px">Leave room</button>
+ </div>
+ <div class="tag" id="onote" style="margin:8px 0;min-height:1.2em"></div>
+ <button class="btn ghost" id="oclose" style="min-width:200px">✕ Close</button>
+</div></div>
+<div class="ov" id="how"><div class="panel">
+ <div class="lang"><button data-l="en" class="on">English</button><button data-l="hi">हिंदी</button></div>
+ <h2>HOW TO <span>PLAY</span></h2>
+ <div class="steps" id="steps"></div>
+ <button class="btn" id="howok">GOT IT!</button>
+</div></div>
+<div class="ov" id="pause"><div class="panel" style="max-width:380px">
+ <h2>PAUSED</h2>
+ <div class="row" style="flex-direction:column;margin-top:10px">
+  <button class="btn" id="resume">▶ RESUME</button>
+  <button class="btn blue" id="phow">❓ HOW TO PLAY</button>
+  <button class="btn ghost" id="quit" style="min-width:230px">⟵ QUIT TO MENU</button>
+ </div>
+</div></div>
+<div class="ov" id="end"><div class="panel" style="max-width:520px">
+ <h2 id="endt"></h2><div id="ends" class="tag"></div>
+ <div class="stats" id="endst"></div>
+ <div class="row" style="flex-direction:column">
+  <button class="btn" id="again">↻ PLAY AGAIN</button>
+  <button class="btn ghost" id="tomenu" style="min-width:230px">MENU</button>
+ </div>
+</div></div>
+<script type="module" src="game.js?v=16p1a"></script>
+<div style="position:fixed;left:6px;bottom:6px;z-index:9999;background:#d22;color:#fff;font:700 11px system-ui;padding:3px 7px;border-radius:5px;pointer-events:none;opacity:.85">PREVIEW 2</div></body></html>

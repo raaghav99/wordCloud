@@ -96,3 +96,23 @@ test('dogfight preview1: an incoming missile names the shooter and says if it is
   assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND YOU'), r.back); assert.equal(r.shown, 'block');
   assert.deepEqual(errors, []); await close();
 });
+
+// ───────────── Brawl preview 2: brawler kits (blaster / sniper / scatter) + Blitz rules (offline)
+test('brawl preview2: kits differ (ammo, range, pellets, hp, speed); the blaster keeps the old numbers; no errors', { skip: !has('brawl', 2) }, async () => {
+  const { page, errors, close } = await open('brawl', 2, { touch: true });
+  await page.selectOption('#kit', 'scatter'); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, bullets, KITS, T } = __ba; __ba.sim(150); const me = G.me, out = { kit: me.k.id, ammo: me.ammo, hp: me.hp, bots: units.filter(u => u !== me).every(u => u.k && KITS[u.k.id]) };
+    const e = units.find(u => u !== me); for (const u of units) if (u !== me) { u.x = 30; u.z = 30; u.vx = u.vz = 0; u.bot = false; } me.x = 0; me.z = 0; bullets.length = 0; me.cd = 0; __ba.shoot(me, 0); out.pellets = bullets.length; out.life = bullets[0].life * T.BULLET_V; out.dmg = bullets[0].dmg; out.ammoAfter = me.ammo;
+    out.blaster = KITS.blaster.ammo === T.AMMO && KITS.blaster.range === T.RANGE && KITS.blaster.dmg === T.DMG && KITS.blaster.hp === 1 && KITS.blaster.reload === T.RELOAD; return out; });
+  assert.equal(r.kit, 'scatter'); assert.equal(r.ammo, 4); assert.ok(Math.abs(r.hp - 110) < 0.01); assert.ok(r.bots); assert.equal(r.pellets, 3); assert.ok(Math.abs(r.life - 9) < 0.1); assert.ok(Math.abs(r.dmg - 17) < 0.01); assert.equal(r.ammoAfter, 3); assert.ok(r.blaster);
+  assert.deepEqual(errors, []); await close();
+});
+test('brawl preview2: sniper reaches farther than the blaster; kit + rules are remembered; Blitz closes the storm sooner', { skip: !has('brawl', 2) }, async () => {
+  const { page, close } = await open('brawl', 2, { touch: true });
+  await page.selectOption('#kit', 'sniper'); await page.selectOption('#rules', 'blitz'); await page.tap('#play');
+  const r = await page.evaluate(() => { const { G, units, bullets } = __ba; __ba.sim(10); const me = G.me; for (const u of units) if (u !== me) { u.x = 30; u.z = 30; } me.x = 0; me.z = 0; bullets.length = 0; me.cd = 0; __ba.shoot(me, 0);
+    const o = { kit: me.k.id, ammo: me.ammo, range: bullets[0].life * __ba.T.BULLET_V, rules: G.rules }; __ba.sim(Math.round(40 / 0.033)); o.zone40 = G.zone; return o; });
+  assert.equal(r.kit, 'sniper'); assert.equal(r.ammo, 2); assert.ok(Math.abs(r.range - 19) < 0.1); assert.equal(r.rules, 'blitz'); assert.ok(r.zone40 < 25, 'blitz zone has shrunk a lot by 40 s: ' + r.zone40);
+  await page.reload(); await page.waitForFunction(() => !!window.__ba);
+  assert.equal(await page.inputValue('#kit'), 'sniper'); assert.equal(await page.inputValue('#rules'), 'blitz'); await close();
+});
