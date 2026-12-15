@@ -85,3 +85,14 @@ test('dogfight preview1: clean look: no old HUD ladders, few flat clouds, enemie
   const old = await open('dogfight', 1); await old.page.goto(old.page.url() + '?clean=0'); await old.page.waitForFunction(() => window.__df && __df.JETS.length === 2);
   assert.equal(await old.page.evaluate(() => __df.CLEAN), false); await old.close();
 });
+
+test('dogfight preview1: an incoming missile names the shooter and says if it is behind; no errors drawing the marker on/off screen', { skip: !has('dogfight', 1) }, async () => {
+  const { page, errors, close } = await open('dogfight', 1);
+  await page.click('#bPractice'); await page.waitForTimeout(800);
+  const r = await page.evaluate(() => { const me = __df.G.planes.find(p => p.me) || __df.G.planes[0], foe = __df.G.planes.find(p => p !== me), out = {};
+    const f = new __df.THREE.Vector3(0, 0, -1).applyQuaternion(me.q);
+    __df.addMissile(foe.id, me.pos.clone().addScaledVector(f, 1500).toArray(), f.clone().negate().toArray(), 300, me.id); __df.drawHud(); out.front = document.getElementById('warn').textContent;
+    __df.missiles.splice(0); __df.addMissile(foe.id, me.pos.clone().addScaledVector(f, -1500).toArray(), f.toArray(), 300, me.id); __df.drawHud(); out.back = document.getElementById('warn').textContent; out.shown = getComputedStyle(document.getElementById('warn')).display; out.name = foe.name.toUpperCase(); return out; });
+  assert.ok(r.front.includes(r.name) && !r.front.includes('BEHIND'), r.front); assert.ok(r.back.includes('BEHIND YOU'), r.back); assert.equal(r.shown, 'block');
+  assert.deepEqual(errors, []); await close();
+});

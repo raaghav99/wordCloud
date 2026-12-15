@@ -794,7 +794,16 @@ function drawHud() {
   }
   if (lead && me.alive) { leadPoint(me.pos, me.speed, lead, _v2); const s = scr(_v2); if (s.ok) { hx.strokeStyle = '#ffe14d'; hx.lineWidth = 2; hx.beginPath(); hx.arc(s.x, s.y, 8 * S, 0, 7); hx.stroke(); hx.beginPath(); hx.arc(s.x, s.y, 1.8, 0, 7); hx.fillStyle = '#ffe14d'; hx.fill(); } }
   // incoming missile warning
-  let inc = false; for (const m of missiles) if (m.tid === me.id && me.alive && m.p.distanceToSquared(me.pos) < 2600 * 2600) { inc = true; break; }
+  let inc = false, near = null, nd = 1e18; for (const m of missiles) if (m.tid === me.id && me.alive) { const q = m.p.distanceToSquared(me.pos); if (q < 2600 * 2600) { inc = true; if (q < nd) { nd = q; near = m; } } }
+  if (near) {   // PREVIEW: say WHO fired and WHERE it is: amber triangle on the missile, or an edge arrow when it is off screen
+    const AMB = '#ffb020', d = Math.sqrt(nd), s = scr(near.p), by = G.planes.find(p => p.id === near.owner), who = by ? by.name.toUpperCase() : 'ENEMY', pul = 0.75 + 0.25 * Math.sin(G.time * 16);
+    hx.fillStyle = hx.strokeStyle = AMB; hx.lineWidth = 3; hx.textAlign = 'center'; hx.font = `800 ${Math.round(13 * S)}px Rajdhani,Arial Narrow,system-ui`;
+    _v2.copy(near.p).applyMatrix4(camera.matrixWorldInverse); const behind = _v2.z > 0;
+    if (s.ok && s.x > 20 && s.x < W - 20 && s.y > 20 && s.y < H - 20) { const r = (16 + 10 * pul) * S; hx.beginPath(); hx.moveTo(s.x, s.y - r); hx.lineTo(s.x + r, s.y + r * 0.8); hx.lineTo(s.x - r, s.y + r * 0.8); hx.closePath(); hx.stroke(); hx.fillText(`MISSILE ${Math.round(d)}m`, s.x, s.y + r * 0.8 + 16 * S); }
+    else { let dx = _v2.x, dy = _v2.y; if (behind && Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dy = -1; const a = Math.atan2(dy, dx), ex = clamp(W / 2 + Math.cos(a) * R * 1.15, 40, W - 40), ey = clamp(H / 2 - Math.sin(a) * R * 0.9, 80, H - 40);
+      hx.save(); hx.translate(ex, ey); hx.rotate(-a); hx.scale(pul + 0.4, pul + 0.4); hx.beginPath(); hx.moveTo(22 * S, 0); hx.lineTo(-12 * S, -15 * S); hx.lineTo(-5 * S, 0); hx.lineTo(-12 * S, 15 * S); hx.closePath(); hx.fill(); hx.restore(); hx.fillText(`MISSILE ${Math.round(d)}m`, ex - Math.cos(a) * 34 * S, ey + Math.sin(a) * 34 * S + 4); }
+    setT('warn', `⚠ ${who} MISSILE — ${behind ? 'BEHIND YOU — ' : ''}FLARES + TURN`);
+  }
   $('warn').style.display = inc ? 'block' : 'none'; if (inc) { $('vig').style.opacity = Math.max(+$('vig').style.opacity, 0.35 + 0.3 * Math.sin(G.time * 14)); if ((G.beepT = (G.beepT || 0) - G.dt) <= 0) { G.beepT = 0.32; blip(1300, 0.09, 0.07); } }
   drawRadar(fwd);
   // DOM panels
