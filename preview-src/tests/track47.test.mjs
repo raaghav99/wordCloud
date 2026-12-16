@@ -15,7 +15,7 @@ test('steering sensitivity changes how fast the wheel turns, and is saved', asyn
   console.log(`# steer after 2 frames: soft ${soft.toFixed(3)} normal ${normal.toFixed(3)} sharp ${sharp.toFixed(3)}`);
   assert.ok(soft < normal && normal < sharp, 'soft < normal < sharp');
   await g.ev(sr => { sr.settings.steer = 'normal'; });
-  await g.page.click('#hamb'); await g.page.click('#steerbtn');
+  await g.page.click('#hamb'); await g.page.click('#morebtn'); await g.page.click('#steerbtn');
   assert.equal((await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')))).steer, 'sharp', 'normal -> sharp, saved');
   assert.match(await g.ev(() => document.getElementById('steerbtn').textContent), /sharp/);
   await g.close(); await env.close();
