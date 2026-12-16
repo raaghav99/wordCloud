@@ -316,3 +316,39 @@ test('carrom preview2 (play 2v2): you get seat 1 (bottom) with phase "place", th
   assert.equal(r.four, true); assert.equal(r.human4, true); assert.equal(r.p0, 'place'); assert.equal(r.seat0, 0); assert.ok(r.y0 < 0, 'bottom seat: ' + r.y0); assert.deepEqual(r.others, ['ai', 'ai', 'ai']);
   assert.deepEqual(r.back, { seat: 0, turn: 0, phase: 'place' }); assert.deepEqual(errors, []); await close();
 });
+
+// ---- brawl preview3, cycle round 4: gem/holder edge arrows, per-kit sounds + mute, last-10 s emphasis
+async function gemStart(page, kit = 'blaster', rules = 'gems') { await page.selectOption('#kit', kit); await page.selectOption('#rules', rules); await page.evaluate(() => document.getElementById('play').click()); await page.waitForTimeout(300); }
+test('brawl preview3 r4: Gem Rush edge arrows point to the nearest gem and the holder, stay off the HUD, only in Gem Rush; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3, { touch: true });
+  for (const [w, h] of [[390, 844], [1280, 720]]) {
+    await page.setViewportSize({ width: w, height: h }); await gemStart(page);
+    const r = await page.evaluate(() => { const { G, units, gems } = __ba; __ba.sim(60, 0.05); const me = G.me; me.x = -22; me.z = -22; me.prot = 999; __ba.sim(2, 0.05); for (const u of units) if (u !== me) { u.x = 0; u.z = 0; } gems.length = 0; __ba.addGem(24, 20); const o = units[1]; o.gems = 10; o.x = 22; o.z = -22; o.prot = 999; __ba.sim(3, 0.05); return new Promise(res => setTimeout(() => { const W = innerWidth, H = innerHeight, bl = __ba.hudBlocked(W, H); const a = G.gemArrows; res({ a, inside: a.map(q => bl.some(b => q.x > b[0] && q.x < b[0] + b[2] && q.y > b[1] && q.y < b[1] + b[3])), W, H }); }, 300)); });
+    assert.deepEqual(r.a.map(q => q.k).sort(), ['gem', 'holder'], w + ': ' + JSON.stringify(r.a)); assert.ok(r.inside.every(x => !x), w + ' arrow over HUD ' + JSON.stringify(r));
+    assert.ok(r.a.every(q => q.x >= 0 && q.x <= r.W && q.y >= 0 && q.y <= r.H), w + ' arrow off canvas ' + JSON.stringify({ a: r.a, W: r.W, H: r.H })); assert.ok(Math.hypot(r.a[0].x - r.a[1].x, r.a[0].y - r.a[1].y) >= 60, 'arrows apart');
+    await page.evaluate(() => __ba.toMenu && __ba.toMenu());
+    await page.reload(); await page.waitForFunction(() => window.__ba);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 }); await gemStart(page, 'blaster', 'classic');
+  assert.equal(await page.evaluate(() => { __ba.sim(30, 0.05); return __ba.G.gemArrows.length; }), 0, 'no arrows in classic'); assert.deepEqual(errors, []); await close();
+});
+test('brawl preview3 r4: every kit has its own shot and super sound, gem pickup and hold ticks sound, the mute button silences and is remembered; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3);
+  await gemStart(page);
+  const r = await page.evaluate(() => { const { G, A, units, gems } = __ba; const out = {}; __ba.sim(70, 0.05); const me = G.me; me.prot = 999;
+    for (const k of ['blaster', 'sniper', 'scatter']) { me.k = __ba.KITS[k]; me.ammo = 3; me.cd = 0; me.sup = 999; me.alive = true; A.n = {}; __ba.shoot(me, 0); __ba.sup(me, 0); out[k] = { ...A.n }; }
+    A.n = {}; __ba.addGem(me.x, me.z); __ba.sim(3, 0.05); out.gem = A.n.gem | 0;
+    A.n = {}; for (const u of units) if (u !== me) u.prot = 999; units[1].gems = 10; __ba.sim(60, 0.05); out.hold = A.n.hold | 0; out.ticks = A.n.tick | 0;
+    A.n = {}; document.getElementById('mbtn').click(); out.muted = A.mute; out.stored = localStorage.getItem('ba-mute'); __ba.sfx('gem', 1); out.countedMuted = A.n.gem | 0; document.getElementById('mbtn').click(); out.unmuted = !A.mute; return out; });
+  assert.ok(r.blaster.shot_blaster && r.blaster.sup_blaster && r.sniper.shot_sniper && r.sniper.sup_sniper && r.scatter.shot_scatter && r.scatter.sup_scatter, JSON.stringify(r));
+  assert.ok(r.gem >= 1 && r.hold === 1 && r.ticks >= 2, JSON.stringify(r)); assert.equal(r.muted, true); assert.equal(r.stored, '1'); assert.equal(r.unmuted, true);
+  assert.deepEqual(errors, []); await close();
+});
+test('brawl preview3 r4: last 10 s: top bar flashes and a banner shows while someone holds, the holder ring pulses, the match clock gets the same in its last 10 s; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3, { touch: true });
+  await page.setViewportSize({ width: 390, height: 844 }); await gemStart(page);
+  const r = await page.evaluate(async () => { const { G, units, GEM } = __ba; __ba.sim(70, 0.05); const me = G.me; me.prot = 999; for (const u of units) if (u !== me) u.prot = 999; const wait = () => new Promise(r => setTimeout(r, 250)); const st = () => ({ flash: document.getElementById('top').classList.contains('flash'), hot: document.getElementById('top').classList.contains('hot'), warn: document.getElementById('hwarn').style.display, txt: document.getElementById('hwarn').textContent });
+    const out = { idle: (await wait(), st()) }; units[1].gems = 10; __ba.sim(10, 0.05); await wait(); out.hold = st(); __ba.sim(150, 0.05); await wait(); out.last3 = st(); G.hold = null; units[1].gems = 0; __ba.sim(1, 0.05); G.t = GEM.TIME - 8; __ba.sim(2, 0.05); await wait(); out.clock = st(); return out; });
+  assert.equal(r.idle.flash, false); assert.equal(r.hold.flash, true); assert.equal(r.hold.warn, 'block'); assert.match(r.hold.txt, /WINS IN/); assert.equal(r.last3.hot, true, JSON.stringify(r.last3)); assert.equal(r.clock.flash, true); assert.match(r.clock.txt, /LEFT/);
+  assert.deepEqual(errors, []); await close();
+});

@@ -51,3 +51,20 @@ brawl preview3: 3/3 pass (loads, gem mechanics, end rules). Rule 'gems' is offli
 ### Next steps
 1. Arrows to gems/holder; 2. human playtest of Gem Rush pacing (is 10 gems / 10 s tense?); 3. kit sounds; 4. online only with owner approval of a room.js change.
 - Flaky (pre-existing, preview1 untouched): 'brawl preview1: getting shot' failed once in a 13-test run and passes alone and in the earlier 29-test run; a timing issue to look at in a later Brawl cycle.
+
+## Cycle round 4 (preview3 Gem Rush): arrows, kit sounds, last-10 s emphasis
+### 1. All ideas (benefit / effort / risk)
+1. Edge arrows to the nearest gem (cyan) and the gem holder / biggest carrier (gold, with gem count and distance), Gem Rush only, drawn on the HUD canvas, sliding along the edge away from the top bar, minimap, pause/sound buttons, kill feed, joysticks, super button and bottom bar / medium / medium (many HUD parts to avoid). SHIPPED.
+2. Per-kit synthesised shots (Blaster tick, Sniper crack, Scatter thump) and supers (FAN sweep, RAIL zap, NOVA boom), gem chime that rises with the gem count, hold-countdown ticks (1/s, 2/s in the last 3 s), "someone reached 10" sting / medium / low. SHIPPED.
+3. On-screen sound button (the M key was the only mute); choice remembered / small / low. SHIPPED.
+4. Last-10 s emphasis: flashing top bar, banner "NAME WINS IN Ns - KNOCK THEM OUT", pulsing red/gold ring on the holder in the minimap (also when it is you), faster in the last 3 s; the same flash + banner + ticks for the last 10 s of the match clock / medium / low. SHIPPED.
+5. Phone layout fixes found in screenshots (390x844): the top bar ran under the pause/sound buttons, the centre message ran off screen / small / low. SHIPPED (compact top bar, wrapping message, short banner).
+6. Arrows for every rival / pickups of other kinds / low (minimap and the existing rival arrows cover it). SKIPPED.
+7. Positional (stereo) sound / medium / medium, little gain with a top-down camera. SKIPPED.
+8. Online (room.js) / large / high. STILL SKIPPED, needs owner approval.
+### 2. Shipped
+Items 1-5 in brawl/previews/preview3 (game.js, index.html). Classic, Blitz and every other file untouched.
+### 3. Fine-tuned
+Screenshots at 390x844 and 1280x720: first run showed the two arrows stacked on each other and their labels overlapping, so arrows keep 72 px apart; the phone top bar overlapped the buttons, so it is now left-aligned and compact with the HOLD text moved to the banner.
+### 4. Tests
+Four new "brawl preview3" tests appended (arrows, sounds + mute, last-10 s emphasis, classic has none).

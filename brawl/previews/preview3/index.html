@@ -75,6 +75,13 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 #tsup span{font-size:.7rem;display:flex;align-items:center;justify-content:center;position:absolute;inset:7px;border-radius:50%;background:#1d3b73;color:#fff}
 #tsup.ready span{background:linear-gradient(#ffe45c,#ffb000);color:#2a1600}
 #pbtn{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#0b1a2ecc;color:#fff;font-size:1.1rem;display:none;cursor:pointer;pointer-events:auto}
+#mbtn{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 52px);top:max(10px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#0b1a2ecc;color:#fff;font-size:1.1rem;display:none;cursor:pointer;padding:0}
+#hwarn{left:50%;top:max(54px,calc(env(safe-area-inset-top) + 44px));transform:translateX(-50%);display:none;pointer-events:none;background:#b91c1ce6;border-color:#fff9;font-size:.85rem;padding:4px 12px;white-space:nowrap;animation:pulse .5s infinite alternate;z-index:4}
+#hwarn.hot{animation-duration:.22s;background:#e11d1cf2}
+#top.flash{animation:topflash .5s infinite alternate;border-color:#ff6b6b}#top.flash.hot{animation-duration:.22s}
+@media (max-width:560px){#top{left:8px;transform:none;font-size:.74rem;padding:5px 9px;max-width:calc(100vw - 120px)}#top .hh{display:none}#msg{white-space:normal;max-width:92vw;font-size:1.6rem;line-height:1.15}#msg.big{font-size:4.2rem}#hwarn{left:8px;transform:none;transform-origin:left center;animation-name:pulseL;font-size:.78rem}.lg{display:none}}
+@keyframes pulseL{to{transform:scale(1.06)}}
+@keyframes topflash{from{background:#0b1a2ecc}to{background:#c81e1ef0}}
 #dsk{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:none;gap:12px;align-items:center;pointer-events:none}
 #dsk .bar{width:min(260px,30vw);height:16px;border-radius:9px;background:#0009;border:2px solid #fff6;overflow:hidden}
 #dsk .bar i{display:block;height:100%;background:linear-gradient(#5df58e,#16a34a);width:100%}
@@ -89,7 +96,7 @@ input,select{font:inherit;color:inherit;border-radius:12px;border:2px solid #fff
 <div id="dsk"><div class="bar"><i id="hpb"></i></div><div class="sup" id="supd">SUPER 0%</div></div>
 <div class="stk" id="sl"><div class="kn"></div><small>MOVE</small></div><div class="stk" id="sr"><div class="kn"></div><small>AIM · EDGE = FIRE</small></div>
 <button id="tsup"><span id="tsupl">SUPER</span></button>
-<button id="pbtn" title="Pause (Esc)">⏸</button>
+<button id="pbtn" title="Pause (Esc)">⏸</button><button id="mbtn" title="Sound on/off (M)">🔊</button><div class="pill" id="hwarn"></div>
 <a id="back" href="../">← Depth Arcade</a>
 <div id="menu" class="screen">
  <h1>BRAWL <span>ARENA</span></h1>

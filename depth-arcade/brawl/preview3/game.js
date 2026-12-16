@@ -130,10 +130,26 @@ const puffTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 
 const PUFF_MAX = 140, puffFree = [];
 for (let i = 0; i < PUFF_MAX; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); puffFree.push(s); }
 function puff(x, y, z, color, n = 6, speed = 4, size = 0.5) { n = Math.min(n, puffFree.length); for (let i = 0; i < n; i++) { const s = puffFree.pop(); s.material.color.set(color); s.material.opacity = 1; s.position.set(x, y, z); s.scale.setScalar(size); s.visible = true; puffs.push({ s, vx: rnd(-1, 1) * speed, vy: rnd(0.5, 1.6) * speed, vz: rnd(-1, 1) * speed, life: rnd(0.3, 0.6), max: 0.6 }); } }
-const A = { ctx: null, noise: null, mute: false };
+const A = { ctx: null, noise: null, mute: localStorage.getItem('ba-mute') === '1', n: {} };   // PREVIEW 3 r4: A.n counts every named sound (also while muted: tests + debugging); the mute choice is remembered
 function audioInit() { if (A.ctx) { A.ctx.resume(); return; } try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; A.noise = b; } catch { /* */ } }
 let blipN = 0, blipT = 0;
 function blip(f, dur, vol, type = 'bp', sw = 0, at = null) { if (!A.ctx || A.mute) return; if (at && G.me && Math.hypot(at.x - G.me.x, at.z - G.me.z) > 20) return; const now = performance.now(); if (now - blipT > 1000) { blipT = now; blipN = 0; } if (++blipN > 30) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.setValueAtTime(f, c.currentTime); if (sw) fl.frequency.exponentialRampToValueAtTime(Math.max(40, f * sw), c.currentTime + dur); g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
+
+// PREVIEW 3 r4: short synthesised voices per kit (no files). tone = one oscillator with a pitch glide; sfx(name) = a named sound, counted in A.n.
+function tone(f0, f1, dur, vol, type = 'sine', delay = 0) { if (!A.ctx || A.mute) return; const c = A.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02); }
+const SFX = {
+  shot_blaster: () => { blip(1700, 0.07, 0.09, 'bp'); tone(900, 420, 0.07, 0.05, 'square'); },
+  shot_sniper: () => { blip(2600, 0.16, 0.1, 'lp', 0.15); tone(260, 70, 0.2, 0.12, 'sawtooth'); },
+  shot_scatter: () => { blip(1100, 0.15, 0.16, 'lp', 0.25); tone(150, 55, 0.14, 0.12, 'triangle'); },
+  sup_blaster: () => { tone(300, 1100, 0.32, 0.07, 'sawtooth'); tone(450, 1500, 0.32, 0.05, 'square', 0.04); blip(1800, 0.25, 0.08); },
+  sup_sniper: () => { tone(2800, 160, 0.45, 0.09, 'square'); tone(90, 40, 0.5, 0.14, 'sine'); blip(3000, 0.3, 0.08, 'bp', 0.1); },
+  sup_scatter: () => { blip(350, 0.55, 0.22, 'lp', 0.15); tone(140, 35, 0.55, 0.2, 'sine'); tone(520, 180, 0.3, 0.06, 'triangle'); },
+  gem: n => { tone(880 + (n || 0) * 70, 1320 + (n || 0) * 90, 0.12, 0.08, 'sine'); tone(1760 + (n || 0) * 90, 2000 + (n || 0) * 90, 0.1, 0.04, 'triangle', 0.07); },
+  tick: n => tone(n ? 1250 : 820, n ? 1250 : 820, 0.06, n ? 0.1 : 0.06, 'square'),   // hold countdown; n = 1 for the last 3 s
+  hold: () => { tone(500, 500, 0.12, 0.1, 'square'); tone(750, 750, 0.18, 0.1, 'square', 0.14); },   // someone reached 10 gems
+};
+function sfx(name, a) { A.n[name] = (A.n[name] || 0) + 1; if (!A.ctx || A.mute) return; try { if (++blipN > 40) return; SFX[name](a); } catch { /* */ } }
+function setMute(m) { A.mute = m; localStorage.setItem('ba-mute', m ? '1' : '0'); const b = $('mbtn'); if (b) b.textContent = m ? '🔇' : '🔊'; }
 
 // ───────────────────────── game state
 const DEBUG = new URLSearchParams(location.search).has('debug');   // ?debug=1: FPS + GPU counters at the bottom
@@ -154,7 +170,7 @@ function fire(u, ang, spread = 0, n = 1, dmgMulX = 1, range = T.RANGE, mode = ''
   const angs = []; for (let i = 0; i < n; i++) angs.push(mode === 'ring' ? ang + i / n * 6.2832 : ang + (n > 1 ? (i - (n - 1) / 2) * 0.16 : rnd(-spread, spread)));
   spawnBullets(u, u.x, u.z, angs, dmgMulX, range, mode === 'sup');
   if (G.mp) net({ t: 'f', id: u.uid, x: u.x, z: u.z, a: angs });   // online: the others see the same bullets
-  u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.fired = (u.fired || 0) + 1; u.reveal = T.REVEAL; blip(1500, 0.07, u === G.me ? 0.09 : 0.04, 'bp', 0, u);
+  u.face = ang; u.flash = Math.max(u.flash, 0); u.lastShot = G.t; u.fired = (u.fired || 0) + 1; u.reveal = T.REVEAL; if (u === G.me || !G.me || Math.hypot(u.x - G.me.x, u.z - G.me.z) < 20) { if (u === G.me) sfx('shot_' + u.k.id); else blip(1500, 0.07, 0.04, 'bp', 0, u); }
 }
 // one shot: needs ammo AND the short cooldown between shots (holding the button no longer empties all 3 at once)
 // right stick pushed into its outer FIRE ring: keeps shooting while it stays there, but only the shots you have (6), then the normal reload
@@ -163,7 +179,7 @@ function spawnBullets(u, x0, z0, angs, dmgMulX = 1, range = T.RANGE, isSup = fal
 }
 function autoShoot(u, ang) { return shoot(u, ang); }
 function shoot(u, ang) { if (u.ammo < 1 || u.cd > 0 || !u.alive) return false; const k = u.k; u.ammo -= 1; u.cd = k.cd; fire(u, ang, k.pellets > 1 ? 0 : 0.03, k.pellets, k.dmg / T.DMG, k.range); return true; }
-function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; const S = u.k.sup; fire(u, ang, 0, S.n, S.dmgX, S.range, S.ring ? 'ring' : 'sup'); puff(u.x, 1.2, u.z, 0xffd23f, S.ring ? 20 : 8, S.ring ? 9 : 5, 0.5); blip(500, 0.3, 0.12, 'lp', 0.3); if (u === G.me) G.shake = 0.25; return true; }
+function sup(u, ang) { if (u.sup < T.SUPER_NEED || !u.alive) return false; u.sup = 0; const S = u.k.sup; fire(u, ang, 0, S.n, S.dmgX, S.range, S.ring ? 'ring' : 'sup'); puff(u.x, 1.2, u.z, 0xffd23f, S.ring ? 20 : 8, S.ring ? 9 : 5, 0.5); if (u === G.me || !G.me || Math.hypot(u.x - G.me.x, u.z - G.me.z) < 20) sfx('sup_' + u.k.id); if (u === G.me) G.shake = 0.25; return true; }
 function hurt(v, dmg, by) {
   if (!v.alive || G.over || v.prot > 0) return; v.hp -= dmg; v.lastHurt = G.t;
   if (!by) v.sAcc = (v.sAcc || 0) + dmg; const fx = by || G.t - (v.fxT || -9) > 0.4, shown = by ? dmg : v.sAcc || dmg; if (fx && !by) v.sAcc = 0;   // storm damage comes every frame: show its smoke / number / sound at most every 0.4 s
@@ -214,10 +230,11 @@ function gemsTick(dt) {
   for (const u of units) {
     if (!u.alive) { if (u.respawnT > 0 && (u.respawnT -= dt) <= 0) gemRespawn(u); continue; }
     u.prot = Math.max(0, u.prot - dt);
-    for (let i = gems.length - 1; i >= 0; i--) if (Math.hypot(gems[i].x - u.x, gems[i].z - u.z) < 1.3) { scene.remove(gems[i].mesh); gems.splice(i, 1); u.gems++; u.gemsTot++; if (u === G.me) { blip(1500 + u.gems * 60, 0.12, 0.1); buzz(12); } }
+    for (let i = gems.length - 1; i >= 0; i--) if (Math.hypot(gems[i].x - u.x, gems[i].z - u.z) < 1.3) { scene.remove(gems[i].mesh); gems.splice(i, 1); u.gems++; u.gemsTot++; if (u === G.me) { sfx('gem', u.gems); buzz(12); } else if (G.me && Math.hypot(u.x - G.me.x, u.z - G.me.z) < 14) sfx('gem', 0); }
   }
   const lead = units.filter(u => u.gems >= GEM.NEED).sort((a, b) => b.gems - a.gems)[0] || null;
-  if (lead && G.hold && G.hold.u === lead) G.hold.t += dt; else { G.hold = lead ? { u: lead, t: 0 } : null; if (lead) say(lead === G.me ? `You have ${GEM.NEED} gems! Survive ${GEM.HOLD}s!` : `${lead.name} has ${GEM.NEED} gems: knock them out!`, 2.2); }
+  if (lead && G.hold && G.hold.u === lead) { G.hold.t += dt; const left = Math.ceil(GEM.HOLD - G.hold.t - 1e-6), n = G.hold.t > GEM.HOLD - 3 ? 2 : 1, k = Math.floor(G.hold.t * n); if (k !== G.hold.k) { G.hold.k = k; sfx('tick', n === 2 ? 1 : 0); } G.hold.left = left; }   // r4: one tick a second, two a second in the last 3 s
+  else { G.hold = lead ? { u: lead, t: 0, k: 0 } : null; if (lead) sfx('hold'); if (lead) say(lead === G.me ? `You have ${GEM.NEED} gems! Survive ${GEM.HOLD}s!` : `${lead.name} has ${GEM.NEED} gems: knock them out!`, 2.2); }
   if (G.hold && G.hold.t >= GEM.HOLD) return gemEnd(G.hold.u);
   if (G.t >= GEM.TIME) gemEnd(units.slice().sort((a, b) => b.gems - a.gems || b.kills - a.kills)[0]);
 }
@@ -265,7 +282,7 @@ function setInput(kind) { if (G.input === kind) return; G.input = kind; showTouc
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return; setInput('mouse'); G.keys.add(e.code);
   if ((e.code === 'Space' || e.code === 'KeyE') && G.mode === 'play') { if (G.me) doSuper(G.me.face); e.preventDefault(); }
-  if (e.code === 'KeyM') A.mute = !A.mute;
+  if (e.code === 'KeyM') setMute(!A.mute);
   if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') setPause(!$('pause').classList.contains('on'));
 });
 addEventListener('keyup', e => G.keys.delete(e.code));
@@ -277,7 +294,7 @@ const stick = { l: { el: $('sl'), id: null, ox: 0, oy: 0, x: 0, y: 0 }, r: { el:
 const SR = () => innerHeight < 520 ? 67 : 78;   // stick radius (bigger, owner)
 function stickHome() { const pad = innerHeight < 520 ? 92 : 112; stick.l.hx = pad + 10; stick.l.hy = innerHeight - pad; stick.r.hx = innerWidth - pad - 10; stick.r.hy = innerHeight - pad; for (const s of [stick.l, stick.r]) if (s.id === null) placeStick(s, s.hx, s.hy, 0, 0, true); }
 function placeStick(s, x, y, kx, ky, idle) { s.el.style.left = x + 'px'; s.el.style.top = y + 'px'; s.el.firstChild.style.transform = `translate(${kx}px,${ky}px)`; s.el.classList.toggle('idle', !!idle); }
-function showTouchUi() { const on = G.input === 'touch' && G.mode === 'play'; for (const s of [stick.l, stick.r]) s.el.style.display = on ? 'block' : 'none'; $('tsup').style.display = on ? 'block' : 'none'; $('dsk').style.display = !on && G.mode === 'play' ? 'flex' : 'none'; $('pbtn').style.display = G.mode === 'play' ? 'block' : 'none'; if (on) stickHome(); }
+function showTouchUi() { const on = G.input === 'touch' && G.mode === 'play'; for (const s of [stick.l, stick.r]) s.el.style.display = on ? 'block' : 'none'; $('tsup').style.display = on ? 'block' : 'none'; $('dsk').style.display = !on && G.mode === 'play' ? 'flex' : 'none'; $('pbtn').style.display = G.mode === 'play' ? 'block' : 'none'; $('mbtn').style.display = G.mode === 'play' ? 'block' : 'none'; if (on) stickHome(); }
 function stickMove(s, e) { const R = SR(), dx = e.clientX - s.ox, dy = e.clientY - s.oy, d = Math.hypot(dx, dy), m = Math.min(1, d / R); s.x = d ? dx / d * m : 0; s.y = d ? dy / d * m : 0; placeStick(s, s.ox, s.oy, s.x * R * 0.64, s.y * R * 0.64); /* at full push the knob edge reaches the outer red FIRE circle */ }
 function releaseSticks() { for (const s of [stick.l, stick.r]) { s.id = null; s.x = s.y = 0; s.aiming = false; } G.aimPreview = null; if (G.input === 'touch') stickHome(); }
 canvas.addEventListener('pointerdown', e => {
@@ -337,7 +354,7 @@ for (const b of document.querySelectorAll('.lang button')) b.onclick = () => { l
 $('howok').onclick = () => { $('how').classList.remove('on'); localStorage.setItem('ba-how', '1'); const f = afterHow; afterHow = null; if (f) f(); };
 $('howbtn').onclick = () => showHow();
 function setPause(p) { if (G.mode !== 'play') p = false; G.paused = p && !G.mp;   /* online the match cannot stop: the menu just opens over it */ $('pause').classList.toggle('on', p); if (p) { G.keys.clear(); G.mouse.down = false; releaseSticks(); } }
-$('pbtn').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
+$('mbtn').onclick = () => { audioInit(); setMute(!A.mute); }; setMute(A.mute); $('pbtn').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
 $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('pause').classList.add('on')); };
 $('quit').onclick = () => { setPause(false); if (G.mp) { leaveRoom(); lobbyUi(); } toMenu(); };
 function toMenu() { G.tut = null; tutMark.visible = false; $('tut').style.display = 'none'; G.match++; G.mode = 'menu'; for (const id of ['end', 'pause']) $(id).classList.remove('on'); $('menu').style.display = 'flex'; $('top').style.display = 'none'; $('msg').style.display = 'none'; $('warn').style.display = 'none'; $('back').style.display = ''; showTouchUi(); menuChips(); }
@@ -593,7 +610,7 @@ function minimap(W) {
   for (const o of obs) if (o.k === 'bush') { hx.fillStyle = '#1f6f2a'; hx.beginPath(); hx.arc(c[0] + o.x * k, c[1] + o.z * k, o.r * k, 0, 7); hx.fill(); }
   for (const cb of cubes) { hx.fillStyle = '#7dffa8'; hx.fillRect(c[0] + cb.x * k - 1.5, c[1] + cb.z * k - 1.5, 3, 3); }
   for (const g of gems) { hx.fillStyle = '#38d9ff'; hx.save(); hx.translate(c[0] + g.x * k, c[1] + g.z * k); hx.rotate(0.785); hx.fillRect(-2.5, -2.5, 5, 5); hx.restore(); }   // PREVIEW 3: gems on the minimap
-  if (G.hold && G.hold.u.alive && G.hold.u !== G.me) { hx.strokeStyle = '#ffd23f'; hx.lineWidth = 2; hx.beginPath(); hx.arc(c[0] + G.hold.u.x * k, c[1] + G.hold.u.z * k, 6, 0, 7); hx.stroke(); }   // the gem holder is always marked
+  if (G.hold && G.hold.u.alive) { const last = G.hold.t > GEM.HOLD - 3, ph = performance.now() / (last ? 70 : 160), pulse = 0.5 + 0.5 * Math.sin(ph); hx.strokeStyle = pulse > 0.5 ? '#ff3b3b' : '#ffd23f'; hx.lineWidth = 2 + pulse * 1.5; hx.beginPath(); hx.arc(c[0] + G.hold.u.x * k, c[1] + G.hold.u.z * k, 6 + pulse * (last ? 5 : 3), 0, 7); hx.stroke(); }   // the gem holder is always marked
   for (const u of units) if (u.alive && (u === G.me || (G.me && visibleTo(G.me, u)))) { hx.fillStyle = u === G.me ? '#fff' : '#ef4444'; hx.beginPath(); hx.arc(c[0] + u.x * k, c[1] + u.z * k, u === G.me ? 4 : 3, 0, 7); hx.fill(); }
   hx.restore();
 }
@@ -616,13 +633,44 @@ function hudEdges(W, H) {   // PREVIEW 1: (a) red arc toward whoever hit you, (b
     hx.beginPath(); hx.moveTo(12, 0); hx.lineTo(-8, -9); hx.lineTo(-4, 0); hx.lineTo(-8, 9); hx.closePath(); hx.fill(); hx.stroke(); hx.restore(); }
   hx.globalAlpha = 1;
 }
+
+// PREVIEW 3 r4: Gem Rush edge arrows. Cyan arrow = nearest gem, gold arrow = the gem holder (or the biggest carrier). Only when that target is off screen.
+// The arrow slides along the screen edge away from anything already on the HUD (top bar, minimap, pause/sound buttons, kill feed, joysticks, super button, bottom bar).
+function hudBlocked(W, H) {
+  const nar = W < 560, R = [nar ? [8, 0, W - 120, 50] : [W / 2 - 220, 0, 440, 50], [W - 140, 0, 140, 60], ...(G.hwOn ? [nar ? [8, 50, 250, 36] : [W / 2 - 200, 50, 400, 36]] : []), [W - Math.min(130, Math.max(92, W * 0.11)) - 28, 56, 200, Math.min(130, Math.max(92, W * 0.11)) + 20], [0, 56 + (G.hwOn ? 34 : 0), 150, 22 + 19 * 4]];
+  if (G.input === 'touch') { const pad = H < 520 ? 92 : 112, r = 100; R.push([pad + 10 - r, H - pad - r, r * 2, r * 2], [W - pad - 10 - r, H - pad - r, r * 2, r * 2], [W - pad - 10 - r - 190, H - 140, 120, 130]); }
+  else R.push([W / 2 - 230, H - 56, 460, 56]);
+  return R;
+}
+function edgePoint(cx, cy, a, W, H, pad, top) { const ca = Math.cos(a), sa = Math.sin(a); const k = Math.min(Math.abs((ca > 0 ? W - pad - cx : pad - cx) / (ca || 1e-6)), Math.abs((sa > 0 ? H - pad - cy : top - cy) / (sa || 1e-6))); return [Math.min(W - pad, Math.max(pad, cx + ca * k)), Math.min(H - pad, Math.max(top, cy + sa * k))]; }   // clamp: if the player itself is near/over the screen edge the ray maths can leave the canvas
+function gemArrows(W, H) {
+  const m = G.me; G.gemArrows = []; if (G.rules !== 'gems' || G.mp || G.tut || !m || !m.alive || G.over) return;
+  let near = null, nd = 1e9; for (const g of gems) { const d = Math.hypot(g.x - m.x, g.z - m.z); if (d < nd) { nd = d; near = g; } }
+  let hold = G.hold ? G.hold.u : null; if (!hold) { for (const u of units) if (u !== m && u.alive && u.gems >= 4 && (!hold || u.gems > hold.gems)) hold = u; }
+  const T2 = [];
+  if (near) T2.push({ k: 'gem', x: near.x, z: near.z, d: nd, c: '#38d9ff', txt: '' });
+  if (hold && hold !== m && hold.alive) T2.push({ k: 'holder', x: hold.x, z: hold.z, d: Math.hypot(hold.x - m.x, hold.z - m.z), c: '#ffd23f', txt: '👑' + hold.gems });
+  const [cx, cy] = proj(m.x, 1, m.z), blocked = hudBlocked(W, H), pad = 24, top = 58;
+  for (const t of T2) {
+    const [x, y] = proj(t.x, 1, t.z); if (x > pad && x < W - pad && y > top && y < H - pad) continue;   // on screen: no arrow
+    const a0 = Math.atan2(y - cy, x - cx); let best = null;
+    for (const off of [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1, 1.4, -1.4]) { const [ex, ey] = edgePoint(cx, cy, a0 + off, W, H, pad, top); if (!blocked.some(r => ex > r[0] - 12 && ex < r[0] + r[2] + 12 && ey > r[1] - 12 && ey < r[1] + r[3] + 12) && !G.gemArrows.some(q => Math.hypot(q.x - ex, q.y - ey) < 72)) { best = [ex, ey, a0 + off]; break; } }
+    if (!best) { const [ex, ey] = edgePoint(cx, cy, a0, W, H, pad, top); best = [ex, ey, a0]; }
+    const pulse = t.k === 'holder' && G.hold ? 1 + 0.18 * Math.sin(performance.now() / (G.hold.t > GEM.HOLD - 3 ? 60 : 130)) : 1;
+    hx.save(); hx.translate(best[0], best[1]); hx.rotate(a0); hx.scale(pulse, pulse); hx.fillStyle = t.c; hx.strokeStyle = '#000c'; hx.lineWidth = 3;
+    hx.beginPath(); hx.moveTo(15, 0); hx.lineTo(-9, -11); hx.lineTo(-4, 0); hx.lineTo(-9, 11); hx.closePath(); hx.stroke(); hx.fill(); hx.restore();
+    hx.textAlign = 'center'; hx.font = '800 12px system-ui'; const lx = clamp(best[0] - Math.cos(a0) * 26, 30, W - 30), ly = clamp(best[1] - Math.sin(a0) * 22 + 4, top + 8, H - 8);
+    outlined((t.txt ? t.txt + ' ' : '') + Math.round(t.d) + 'm', lx, ly, t.c);
+    G.gemArrows.push({ k: t.k, x: best[0], y: best[1], d: t.d });
+  }
+}
 function drawHud() {
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight; if (hc.width !== Math.round(W * dpr) || hc.height !== Math.round(H * dpr)) { hc.width = Math.round(W * dpr); hc.height = Math.round(H * dpr); }
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H); if (G.mode === 'menu') return;
   hx.textAlign = 'center'; hx.font = '800 13px system-ui';
   // safe zone edge
   hx.strokeStyle = 'rgba(255,60,60,.95)'; hx.lineWidth = 3; hx.setLineDash([14, 8]); hx.beginPath(); { let pen = false; for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.283; _v.set(Math.sin(a) * G.zone, 0.05, Math.cos(a) * G.zone).applyMatrix4(cam.matrixWorldInverse); const [x, y] = proj(Math.sin(a) * G.zone, 0.05, Math.cos(a) * G.zone), ok = -_v.z > 2 && Math.abs(x) < W * 3 && Math.abs(y) < H * 3; if (ok) { pen ? hx.lineTo(x, y) : hx.moveTo(x, y); } pen = ok; } } hx.stroke();   // THE HANG: a point of the storm circle right at the camera's plane projected millions of px away (player near z -8.6 = Shelly's spawn), and the dashed line then drew ~10^5-10^9 dashes a frame. Points behind / too close to the camera or far off screen are skipped now. hx.setLineDash([]);
-  if (G.me && G.me.alive && G.mode === 'play') hudEdges(W, H);
+  if (G.me && G.me.alive && G.mode === 'play') { hudEdges(W, H); gemArrows(W, H); }
   if (G.me && G.me.alive && G.mode === 'play') { // aim line: always for the mouse, while dragging on touch
     const m = G.me; if (G.aimPreview) aimLine(m, G.aimPreview.a, G.aimPreview.sup, G.aimPreview.fire); else if (G.input === 'mouse') aimLine(m, m.face, false);
   }
@@ -635,10 +683,16 @@ function drawHud() {
   hx.font = '900 18px system-ui'; for (const p of pops) { const [x, y] = proj(p.x, p.y, p.z); hx.globalAlpha = clamp(p.t / 0.4, 0, 1); outlined(p.txt, x, y, p.c); } hx.globalAlpha = 1;
   minimap(W); if (G.tut) tutHud();
   if (DEBUG) { const i = renderer.info; hx.textAlign = 'left'; hx.font = '700 12px monospace'; outlined(`${Math.round(1 / perf.ema)} fps  ${(perf.ema * 1000).toFixed(0)}ms  pr ${pr}  calls ${i.render.calls}  geo ${i.memory.geometries}  prog ${i.programs.length}  bullets ${bullets.length}  puffs ${puffs.length}`, 10, H - 10, '#7CFC00'); }
-  hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
+  hx.textAlign = 'left'; hx.font = '700 13px system-ui'; G.killFeed.forEach((k, i) => { if (k.t <= 0) return; hx.globalAlpha = clamp(k.t, 0, 1); outlined(k.txt, 14, 66 + (G.hwOn ? 34 : 0) + i * 19, k.me ? '#ffd23f' : '#fff'); }); hx.globalAlpha = 1;
   const alive = units.filter(u => u.alive).length, left = Math.max(0, ZT().t1 - G.t), me = G.me;
   setHtml('top', `🧍 <b>${alive}</b> left &nbsp; ⬢ <b>${me ? me.cubes : 0}</b> &nbsp; ☠ <b>${me ? me.kills : 0}</b> &nbsp; ${G.t < ZT().t0 ? '🌀 storm in <b>' + Math.ceil(ZT().t0 - G.t) + 's</b>' : left > 0 ? '🌀 storm closing' : '🌀 final circle'}${G.mp && G.mp.rtt ? ` &nbsp; 📶 <b style="color:${G.mp.rtt > 250 ? '#ff6b6b' : G.mp.rtt > 120 ? '#ffd23f' : '#5df58e'}">${G.mp.rtt}</b>ms` : ''}`);
-  if (G.rules === 'gems' && me && !G.mp && !G.tut) { const lead = units.slice().sort((a, b) => b.gems - a.gems)[0], tl = Math.max(0, Math.ceil(GEM.TIME - G.t)); setHtml('top', `💎 <b>${me.gems}</b>/${GEM.NEED} &nbsp; ☠ <b>${me.kills}</b> &nbsp; 👑 ${lead.name} <b>${lead.gems}</b> &nbsp; ⏱ <b>${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}</b>${G.hold ? ` &nbsp; <b style="color:#ff6b6b">HOLD ${G.hold.u === me ? 'IT' : G.hold.u.name} ${Math.ceil(GEM.HOLD - G.hold.t)}s</b>` : ''}`); }
+  if (G.rules === 'gems' && me && !G.mp && !G.tut) { const lead = units.slice().sort((a, b) => b.gems - a.gems)[0], tl = Math.max(0, Math.ceil(GEM.TIME - G.t)); setHtml('top', `💎 <b>${me.gems}</b>/${GEM.NEED} &nbsp; ☠ <b>${me.kills}</b> &nbsp; 👑 ${lead.name} <b>${lead.gems}</b> &nbsp; ⏱ <b>${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}</b>${G.hold ? ` &nbsp; <b style="color:#ff6b6b"><span class="hh">HOLD ${G.hold.u === me ? 'IT' : G.hold.u.name} ${Math.ceil(GEM.HOLD - G.hold.t)}s</span></b>` : ''}`); }
+  if (G.rules === 'gems' && me && !G.mp && !G.tut) { const H_ = G.hold, tl = GEM.TIME - G.t, hot = H_ ? H_.t > GEM.HOLD - 3 : tl <= 3, on = !!H_ || (tl <= 10 && tl > 0 && !G.over);   // r4: top bar flashes while someone is holding, or in the last 10 s of the match
+    setCls('top', 'flash', on && G.mode === 'play'); setCls('top', 'hot', hot);
+    const w = H_ ? (H_.u === me ? `⚠ HOLD ON · ${Math.max(1, Math.ceil(GEM.HOLD - H_.t))}s<span class="lg"> TO WIN</span>` : `⚠ ${H_.u.name} WINS IN ${Math.max(1, Math.ceil(GEM.HOLD - H_.t))}s<span class="lg"> · KNOCK THEM OUT</span>`) : (tl <= 10 && tl > 0 ? `⏱ ${Math.ceil(tl)}s LEFT<span class="lg"> · MOST GEMS WINS</span>` : '');
+    G.hwOn = !!w && G.mode === 'play'; setStyle('hwarn', 'display', G.hwOn ? 'block' : 'none'); setHtml('hwarn', w); setCls('hwarn', 'hot', hot);
+    if (!H_ && tl <= 10 && tl > 0 && G.mode === 'play') { const k = Math.ceil(tl); if (G.lastTk !== k) { G.lastTk = k; sfx('tick', tl <= 3 ? 1 : 0); } } }
+  else { setCls('top', 'flash', false); setStyle('hwarn', 'display', 'none'); }
   if (me) { const r = clamp(me.hp / maxHp(me), 0, 1); setStyle('hpb', 'width', (r * 100).toFixed(1) + '%'); const sp = Math.round(me.sup / T.SUPER_NEED * 100); const sn = me.k.sup.name; setText('supd', sp >= 100 ? `⭐ ${sn} READY · Space` : `${sn} ${sp}%`); setText('tsupl', sp >= 100 ? sn : 'SUPER'); setCls('supd', 'ready', sp >= 100); setStyle('tsup', '--p', sp + '%'); setCls('tsup', 'ready', sp >= 100);
     const outside = me.alive && G.mode === 'play' && Math.hypot(me.x, me.z) > G.zone; setStyle('warn', 'display', outside ? 'block' : 'none'); setStyle('vig', 'opacity', String(me.alive && G.mode === 'play' ? Math.max(outside ? 0.9 : 0, r < 0.3 ? 0.7 : 0, G.shake > 0.2 ? 0.5 : 0) : 0)); }
   if (G.tut) $('top').style.display = 'none';
@@ -679,4 +733,4 @@ let glLost = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); glLost = true; say('Graphics restarting…', 3); report('WebGL context lost'); });
 canvas.addEventListener('webglcontextrestored', () => { glLost = false; say('Graphics back', 1.5); });
 requestAnimationFrame(frame);
-window.__ba = { gems, GEM, addGem, gemDie, gemsTick, doSuper, sup, KITS, RULES, FEEL, hitDirs, hudEdges, report, hurt, connect, leaveRoom, net, crates, get mp() { return G.mp; }, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
+window.__ba = { A, sfx, gemArrows, hudBlocked, setMute, toMenu, gems, GEM, addGem, gemDie, gemsTick, doSuper, sup, KITS, RULES, FEEL, hitDirs, hudEdges, report, hurt, connect, leaveRoom, net, crates, get mp() { return G.mp; }, G, T, cam, renderer, puffs, pops, scene, screenDir, startTutorial, tutNext, perf, getPr: () => pr, units, obs, bullets, cubes, startGame, endGame, setPause, autoAim, shoot, THREE, sim: (n, dt = 0.033) => { for (let i = 0; i < n; i++) update(dt); } };
