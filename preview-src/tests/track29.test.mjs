@@ -29,3 +29,19 @@ test('results show your time against the saved best', async () => {
   assert.match(r[0], /First finish/); assert.match(r[1], /−2\.00 s/); assert.match(r[2], /\+3\.50 s/);
   await g.close(); await env.close();
 });
+
+// code review (loop 2): T must do nothing before the start line / while paused / after the finish, and not twice within 2 s
+test('back on track: only while racing, and not twice within 2 seconds', async () => {
+  const env = await startEnv();
+  const g = await openGame(env, { track: 1, size: { width: 640, height: 340 } });
+  assert.equal(await g.ev(sr => sr.backOnTrack()), false, 'not during the countdown');
+  await g.race();
+  assert.equal(await g.ev(sr => sr.backOnTrack()), false, 'not before the start line');
+  await g.ev(sr => { sr.player.started = true; });
+  assert.equal(await g.ev(sr => sr.backOnTrack()), true);
+  assert.equal(await g.ev(sr => sr.backOnTrack()), false, 'cooldown');
+  await g.ev(sr => { sr.state.mode = 'finished'; });
+  await g.sim(0.1);
+  assert.equal(await g.ev(sr => sr.backOnTrack()), false, 'not after the finish');
+  await g.close(); await env.close();
+});
