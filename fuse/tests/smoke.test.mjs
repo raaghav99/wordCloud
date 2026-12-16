@@ -62,3 +62,9 @@ test('the player who booms is squashed flat and scorched; everyone else keeps no
   assert.ok(r.loser < 0.7, 'loser squashed: ' + r.loser); for (const v of r.others) assert.ok(Math.abs(v - 1) < 1e-6, 'others normal: ' + v);
   assert.deepEqual(errs, []); await page.close();
 });
+test('record line: wins and games are counted on this device', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+  const r = await page.evaluate(() => { localStorage.removeItem('fuse:rec'); const f = window.__fuse; return [f.recordLine(false), f.recordLine(true)]; });
+  assert.match(r[0], /0 wins in 1 game/); assert.match(r[1], /1 win in 2 games/); assert.deepEqual(errs, []); await page.close();
+});

@@ -152,3 +152,6 @@ Carrom preview2: remembers the last chosen mode and AI level after a reload (8/8
 
 ## 2026-12-16 19:50 IST: pair 2 (Crumble + Bumper Rally), light mode, 2nd round
 Crumble preview1: last player count and bot level are remembered (5/5 shove tests, crumble.test checked). Bumper Rally preview1: last track, bot level and racer count are remembered (smoke tests ok). Next tick: pair 3 (Hexgrab + Fuse Fiasco).
+
+## 2026-12-16 20:45 IST: pair 3 (Hexgrab + Fuse Fiasco), light mode, 2nd round
+Hexgrab preview1 and Fuse Fiasco preview1: the results screen now ends with "Your record: N wins in M games" saved on the device. New record tests pass in both, scoped existing tests pass. Next tick: pair 4 (Mimic + Dodge Fight).

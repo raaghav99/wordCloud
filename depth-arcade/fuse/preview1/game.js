@@ -167,11 +167,14 @@ function hud(target) {
   const co = $('coach'); const want = started && S.round <= 2 && S.phase !== 'over' ? (you ? 'Tap THROW when the arrow points at someone' : inc ? 'The bomb is flying at YOU: tap BLOCK now!' : S.phase === 'intro' || S.phase === 'play' ? 'Tap to throw the bomb at others. Tap when it flies at YOU to block.' : '') : ''; if (co.textContent !== want) { co.textContent = want; co.style.display = want ? 'block' : 'none'; }
   document.body.dataset.phase = S.phase; 
 }
+function recordLine(won) {   // wins / games on this device
+  try { const k = 'fuse:rec'; const r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `<div class="rec"><span>Your record</span><span>${r.w} win${r.w === 1 ? '' : 's'} in ${r.g} game${r.g === 1 ? '' : 's'}</span></div>`; } catch (e) { return ''; }
+}
 function showEnd() {
   const order = [...S.strikes.keys()].sort((a, b) => S.strikes[a] - S.strikes[b]);
   $('et').textContent = S.winners.includes(HUMAN) ? (S.winners.length > 1 ? 'You tied for the win!' : 'YOU WIN!') : `${NAMES[S.winners[0]]} wins`;
-  $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('');
+  $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('') + recordLine(S.winners.includes(HUMAN));
   $('end').classList.add('on');
 }
-window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
+window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
 resize(); requestAnimationFrame(frame);

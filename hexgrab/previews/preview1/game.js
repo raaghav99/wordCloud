@@ -218,11 +218,14 @@ function hud() {
   $('top').innerHTML = [...Array(G.n).keys()].map(p => `<div class="chip${p === me ? ' me' : ''}"><i style="background:${COLORS[p]}">${SYM[p]}</i>${p === me ? 'YOU ' : ''}${G.score[p]}<small>${G.count[p]}▢</small></div>`).join('');
   $('round').textContent = `ROUND ${Math.min(G.round + 1, G.maxRounds)} / ${G.maxRounds}`;
 }
+function recordLine(won) {   // wins / games on this device
+  try { const k = 'hexgrab:rec'; const r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `<div class="rec"><span>Your record</span><span>${r.w} win${r.w === 1 ? '' : 's'} in ${r.g} game${r.g === 1 ? '' : 's'}</span></div>`; } catch (e) { return ''; }
+}
 function showEnd() {
   phase = 'over'; $('go').style.display = 'none'; clearRings(); setHint('');
   const rk = R.ranking(G), won = G.winners.includes(me);
   $('etitle').textContent = won ? (G.winners.length > 1 ? 'Tied for the win!' : 'You win!') : `${NAMES[G.winners[0]]} wins`;
-  $('rank').innerHTML = rk.map((p, i) => `<div class="${G.winners.includes(p) ? 'w' : ''}"><i style="background:${COLORS[p]}">${SYM[p]}</i>${i + 1}. ${p === me ? 'You' : NAMES[p]}<span>${G.score[p]} pts · ${G.count[p]} tiles</span></div>`).join('');
+  $('rank').innerHTML = rk.map((p, i) => `<div class="${G.winners.includes(p) ? 'w' : ''}"><i style="background:${COLORS[p]}">${SYM[p]}</i>${i + 1}. ${p === me ? 'You' : NAMES[p]}<span>${G.score[p]} pts · ${G.count[p]} tiles</span></div>`).join('') + recordLine(won);
   $('end').classList.add('on'); (won ? SFX.fanfare : SFX.lose)();
 }
 
@@ -269,5 +272,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  tileScreen, previewSteal, get weak() { return weak; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  recordLine, tileScreen, previewSteal, get weak() { return weak; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };
