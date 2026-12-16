@@ -13,11 +13,11 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/.." && pwd)"; TMP="$(mktemp -d)"
 cd "$REPO"
 tar --exclude=./node_modules --exclude=./.git --exclude='./preview*' --exclude=./server/static.gen.js -cf - . | tar -xf - -C "$TMP"
-PREVIEW="${PREVIEW:-preview47}"; cp -r "$REPO/$PREVIEW/." "$TMP/"
+PREVIEW="${PREVIEW:-preview49}"; cp -r "$REPO/$PREVIEW/." "$TMP/"
 sed -i 's#"three": "../vendor/three.module.js"#"three": "./vendor/three.module.js"#' "$TMP/index.html"     # the preview shares three.js with the root; here root == preview
 rm -rf "$TMP/tests"; cp -r "$HERE/tests" "$TMP/tests"
 ln -s "$REPO/node_modules" "$TMP/node_modules"
-declare -A SC=( [sanity]="smoke ui race" [mp]="mp-client mp-server multiplayer deploy" [drive]="track29 track30 track31 track32 track33 perf34 track35 track36 track37 track38 track39 track41 track42 track43 track44 track45 track46 track47 perf40 physics drive collision drift20 feel14 ai track"
+declare -A SC=( [sanity]="smoke ui race" [mp]="mp-client mp-server multiplayer deploy" [drive]="track29 track30 track31 track32 track33 perf34 track35 track36 track37 track38 track39 track41 track42 track43 track44 track45 track46 track47 track49 perf40 physics drive collision drift20 feel14 ai track"
   [look]="features perf13 lod15 vortex21 crown24 cam17 lite19 assets audio" [menu]="menu fixes podium16 kbd28" )
 ARGS=(); ALL=0; for a in "$@"; do if [ "$a" = all ]; then ALL=1; elif [ -n "${SC[$a]+x}" ]; then for f in ${SC[$a]}; do ARGS+=("tests/$f.test.mjs"); done; else ARGS+=("$a"); fi; done
 [ "$ALL" = 1 ] && ARGS=()

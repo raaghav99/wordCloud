@@ -35,7 +35,7 @@ Picked for this loop (best value, small): 1, 2, 4, 3.
 Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cue for braking, per-channel volume), Trackmania Turbo / Hotshot Racing (medals, replay hooks), arcade-vs-sim assist articles; plus our own code reading.
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
-| 21 | HUD size option (Small / Normal / Large) for the left panel, speedometer and map | EA F1 HUD scaling | open |
+| 21 | HUD size option (Small / Normal / Large) for the left panel, speedometer and map | EA F1 HUD scaling | built in preview 49 |
 | 22 | "Reduce motion" setting: no FOV kick, no camera sway/swing, for motion-sensitive players | EA F1 motion options | built in preview 42 |
 | 23 | Separate Music / Effects volume (3 steps each: off, low, normal) in Settings | EA F1 audio sliders | open |
 | 24 | Corner warning beep: a soft tick when you approach a hard corner much too fast (assist, optional) | F1 25 braking audio cue | open |
