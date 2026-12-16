@@ -27,3 +27,14 @@ test('the ☰ panel is shorter than a 740x250 phone screen and scrolls inside', 
   assert.equal(r.sy, 'auto'); assert.ok(r.ch < r.h && r.sh >= r.ch, `scrolls inside (client ${r.ch}, scroll ${r.sh}, screen ${r.h}): every button is reachable`);
   await g.close(); await env.close();
 });
+
+// code review (loop 11): every key named on the How-to-play card must really exist in the game (it said Z / X for the gears; they are Q / E)
+test('how-to-play names only real keys', async () => {
+  const env = await startEnv();
+  const g = await openGame(env, { track: 1, size: { width: 640, height: 340 } });
+  const t = await g.ev(() => document.getElementById('helpbox').textContent);
+  assert.match(t, /Q \/ E gears/); assert.doesNotMatch(t, /Z \/ X/);
+  const src = await (await fetch(`${env.base}/game.js`)).text();
+  for (const k of ['KeyQ', 'KeyE', 'KeyC', 'KeyT', 'KeyP', 'KeyR', 'KeyG', 'KeyM', 'Space', 'ShiftLeft', 'KeyW', 'KeyA', 'KeyS', 'KeyD']) assert.ok(src.includes(k), k + ' is handled');
+  await g.close(); await env.close();
+});
