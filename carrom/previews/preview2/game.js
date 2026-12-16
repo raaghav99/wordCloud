@@ -149,7 +149,7 @@ function later(fn, ms) { const g = G.gen; const tick = () => { if (g !== G.gen) 
 function newGame() {
   G.gen++; for (const m of meshes.values()) scene.remove(m); meshes.clear(); nextId = 1;
   G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); G.striker.inPlay = true;
-  G.human4 = $('mode').value === '2v2h'; G.four = $('mode').value === '2v2' || G.human4; G.seat = 0; G.seatTurns = 0; G.camB = 0; names[0] = G.human4 ? 'Your team' : G.four ? 'White team' : 'You'; names[1] = G.four ? 'Black team' : 'Computer'; G.turn = 0; G.phase = G.four ? 'ai' : 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
+  G.pts = $('mode').value === '2v2p'; G.human4 = $('mode').value === '2v2h' || G.pts; G.four = $('mode').value === '2v2' || G.human4; G.seat = 0; G.seatTurns = 0; G.camB = 0; names[0] = G.human4 ? 'Your team' : G.four ? 'White team' : 'You'; names[1] = G.four ? 'Black team' : 'Computer'; G.turn = 0; G.phase = G.four ? 'ai' : 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
   G.stats = [{ shots: 0, fouls: 0 }, { shots: 0, fouls: 0 }]; G.t0 = performance.now(); localStorage.setItem('cr-assist', G.assist);
   syncMeshes(); G.mode = 'play'; $('menu').style.display = 'none'; $('back').style.display = 'none'; for (const id of ['pc0', 'pc1']) $(id).style.display = 'block'; $('pbtn').style.display = 'block'; layoutCam(); startTurn();
 }
@@ -166,7 +166,25 @@ function startTurn() {
 }
 function say(t, s = 2) { G.msg = t; G.msgT = s; G.msgK = (G.msgK || 0) + 1; }
 function shoot(vx, vy) { const s = G.striker; s.vx = vx; s.vy = vy; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.stats && G.stats[G.turn].shots++; blip(260, 0.08, 0.14, 'lp'); }
+// POINTS mode (2v2p): any coin scores for whoever pockets it (white 10, black 5, queen 25, striker -10), no queen-cover rule, no coins come back.
+// A shot that pockets at least one coin (and not the striker) lets the same seat play again. Ends when the board is clear (or the dry-shot limit): most points wins.
+const PTS = { w: 10, b: 5, q: 25, s: -10 };
+function movingDonePts() {
+  const t = G.turn, log = G.shotLog; let gain = 0, coins = 0, foul = false; const msgs = [];
+  for (const p of log.pocketed) { gain += PTS[p.kind] || 0; if (p.kind === 's') foul = true; else coins++; }
+  G.score[t] += gain; if (foul) G.stats[t].fouls++;
+  if (gain) msgs.push((gain > 0 ? '+' : '') + gain + ' points' + (log.pocketed.some(p => p.kind === 'q') ? ' (queen!)' : '') + (foul ? ' · foul: striker pocketed' : ''));
+  const left = G.ps.filter(p => p.kind !== 's' && p.inPlay).length;
+  if (left === 0) { G.over = true; endGame(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : 2); return; }
+  G.dry = coins ? 0 : (G.dry || 0) + 1;
+  if (G.dry >= DRY_LIMIT) { G.over = true; endGame(G.score[0] > G.score[1] ? 0 : G.score[1] > G.score[0] ? 1 : 2, true); return; }
+  const again = coins > 0 && !foul;
+  if (msgs.length) say(msgs.join(' · '), 2.0);
+  if (!again) { G.seat = (G.seat + 1) % 4; G.seatTurns++; G.turn = G.seat % 2; } else if (!msgs.length) say(`Seat ${G.seat + 1} plays again`, 1.2);
+  later(startTurn, msgs.length ? 900 : 600);
+}
 function movingDone() {
+  if (G.pts) return movingDonePts();
   const t = G.turn, log = G.shotLog, k = kinds[t], opp = 1 - t, ok = kinds[opp]; let foul = false, again = false; const msgs = [];
   const returnCoin = kind => { const c = G.ps.find(p => p.kind === kind && !p.inPlay); if (!c) return false; placeFree(c, 0, 0); c.inPlay = true; c.sink = 0; c.vx = c.vy = 0; return true; };
   const queenBack = () => { const q = G.ps.find(p => p.kind === 'q'); placeFree(q, 0, 0); q.inPlay = true; q.sink = 0; q.vx = q.vy = 0; G.queenPending[t] = false; };
@@ -197,6 +215,7 @@ function placeFree(p, x, y) { const free = (px, py) => G.ps.every(o => o === p |
 function endGame(w, stalemate) {
   G.phase = 'over'; G.gen++; const st = G.stats, min = Math.max(1, Math.round((performance.now() - G.t0) / 60000));
   $('endt').innerHTML = G.four && w < 2 ? `${names[w]} <span>wins</span>` : w === 2 ? '🤝 <span>DRAW</span>' : w === 0 ? '🎉 <span>YOU WIN!</span>' : 'Computer <span>wins</span>';
+  if (G.pts) { $('endt').innerHTML = w === 2 ? '🤝 <span>DRAW</span>' : `${names[w]} <span>wins</span>`; $('ends').textContent = stalemate ? 'Nobody scored for a long time: most points wins.' : 'Board cleared: most points wins. Points: white 10, black 5, queen 25, striker -10.'; $('endst').innerHTML = [[G.score[0], 'your team pts'], [G.score[1], 'black team pts'], [st[0].shots + st[1].shots, 'shots'], [st[0].fouls + st[1].fouls, 'fouls'], [min + 'm', 'time']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join(''); if (w === 0 && !stalemate) localStorage.setItem('cr-wins', +(localStorage.getItem('cr-wins') || 0) + 1); $('end').classList.add('on'); G.msgT = 0; return; }
   $('ends').textContent = stalemate ? 'Nobody scored for ' + DRY_LIMIT + ' shots in a row, so the game ended: most coins wins.' : w === 0 ? 'All your coins and the queen are done.' : 'Tip: cut thin angles into the corner pockets, and keep the queen for when a coin is ready to cover it.';
   $('endst').innerHTML = [[G.score[0] + '/9', 'your coins'], [G.score[1] + '/9', 'computer'], [G.queenCovered[0] ? 'You' : G.queenCovered[1] ? 'CPU' : '—', 'queen'], [st[0].shots, 'your shots'], [st[0].fouls, 'fouls'], [min + 'm', 'time']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
   if (w === 0 && !stalemate) localStorage.setItem('cr-wins', +(localStorage.getItem('cr-wins') || 0) + 1);
@@ -207,7 +226,7 @@ function toMenu() { G.gen++; G.mode = 'menu'; G.phase = 'idle'; G.paused = false
 // ───────────────────────── AI: simulate candidate shots and play the best
 function aiPlan() {
   const sk = G.skill, gen = G.gen, T = G.turn, mk = kinds[T], ok = kinds[1 - T], al = seatA(), base = clonePieces(G.ps).map(p => { const q = rot(p.x, p.y, al), v = rot(p.vx, p.vy, al); p.x = q.x; p.y = q.y; p.vx = v.x; p.vy = v.y; return p; }), sIdx = base.findIndex(p => p.kind === 's'), mine = base.filter(p => p.kind === mk && p.inPlay), cands = [];
-  const targets = [...mine]; if (!G.queenCovered[0] && !G.queenCovered[1] && !G.queenPending[T]) targets.push(...base.filter(p => p.kind === 'q' && p.inPlay));
+  const targets = G.pts ? base.filter(p => p.kind !== 's' && p.inPlay) : [...mine]; if (!G.pts && !G.queenCovered[0] && !G.queenCovered[1] && !G.queenPending[T]) targets.push(...base.filter(p => p.kind === 'q' && p.inPlay));
   for (const c of targets) for (const [px, py] of POCKETS) {
     const dx = px - c.x, dy = py - c.y, d = Math.hypot(dx, dy) || 1, gx = c.x - dx / d * (c.r + P.STRIKER_R), gy = c.y - dy / d * (c.r + P.STRIKER_R);
     for (let sx = -26; sx <= 26; sx += 4.3) { const a = Math.atan2(gy - P.BASE_Y, gx - sx); if (gy < P.BASE_Y - 3 && Math.abs(Math.cos(a)) < 0.9) cands.push({ sx, a, c, pw: rnd(0.55, 1) }); }
@@ -221,7 +240,7 @@ function aiPlan() {
       const cd = cands[i], ps = clonePieces(base), s = ps[sIdx]; s.x = cd.sx; s.y = P.BASE_Y; if (ps.some(p => p !== s && p.inPlay && Math.hypot(p.x - s.x, p.y - s.y) < p.r + s.r)) continue;
       const aim = cd.a + rnd(-1, 1) * (1 - sk) * 0.05, v = 60 + cd.pw * 80; s.vx = Math.cos(aim) * v; s.vy = Math.sin(aim) * v;
       const out = []; for (let k = 0; k < 14; k++) { out.push(...stepSim(ps, 240)); if (!anyMoving(ps)) break; }
-      let score = 0, ownP = 0; for (const p of out) { if (p.kind === 's') score -= 40; else if (p.kind === mk) { score += 10; ownP++; } else if (p.kind === ok) score -= 7; else if (p.kind === 'q') score += G.queenPending[T] ? -2 : (G.dry >= DRY_NUDGE ? 16 : 6); }
+      let score = 0, ownP = 0; if (G.pts) { for (const p of out) score += p.kind === 's' ? -30 : (PTS[p.kind] || 0) * 1.2; } else for (const p of out) { if (p.kind === 's') score -= 40; else if (p.kind === mk) { score += 10; ownP++; } else if (p.kind === ok) score -= 7; else if (p.kind === 'q') score += G.queenPending[T] ? -2 : (G.dry >= DRY_NUDGE ? 16 : 6); }
       if (G.queenPending[T] && ownP === 0) score -= 8; score += rnd(0, 1.5) * (1 - sk) * 6; res.push({ score, sx: cd.sx, aim, v });
     }
     if (i < take) { setTimeout(work, 0); return; }
@@ -396,10 +415,10 @@ function drawAim(now) {
 let hudKey = '';
 function hud(pw) {
   if (G.mode !== 'play') return;
-  const card = i => { const left = coinsLeft(i), got = 9 - left, col = i ? '#1d1d22' : '#f1e7d2'; let dots = ''; for (let j = 0; j < 9; j++) dots += `<s style="background:${j < got ? col : 'transparent'}"></s>`;
+  const card = i => { if (G.pts) { const col = i ? '#1d1d22' : '#f1e7d2'; return `<div class="nm"><i style="background:${col}"></i>${names[i]} · <b>${G.score[i]} pts</b>${G.turn === i && !G.over ? ` · seat ${G.seat + 1}${G.seat === 0 ? ' (YOU)' : G.seat === 2 ? ' (partner)' : ''}` : ''}</div><div class="sub">any coin scores: ⚪10 ⚫5 👑25</div>`; } const left = coinsLeft(i), got = 9 - left, col = i ? '#1d1d22' : '#f1e7d2'; let dots = ''; for (let j = 0; j < 9; j++) dots += `<s style="background:${j < got ? col : 'transparent'}"></s>`;
     const q = G.queenCovered[i] ? '<b>👑 queen covered</b>' : G.queenPending[i] ? '<b>👑 cover the queen!</b>' : (G.queenCovered[1 - i] ? 'queen: taken' : 'queen: on board');
     return `<div class="nm"><i style="background:${col}"></i>${names[i]} · ${got}/9${G.turn === i && !G.over ? (G.four ? ` · seat ${G.seat + 1}${G.human4 && G.seat === 0 ? ' (YOU)' : G.human4 && G.seat === 2 ? ' (partner)' : ''}` : i ? ' 🤔' : ' 🎯') : ''}</div><div class="tray">${dots}</div><div class="sub">${q}</div>`; };
-  const key = [G.turn, G.seat, G.over, G.score, G.queenCovered, G.queenPending].join('|');
+  const key = [G.turn, G.seat, G.over, G.score, G.queenCovered, G.queenPending, G.pts].join('|');
   if (key !== hudKey) { hudKey = key; $('pc0').innerHTML = card(0); $('pc1').innerHTML = card(1); }
   $('pc0').classList.toggle('turn', G.turn === 0 && !G.over); $('pc1').classList.toggle('turn', G.turn === 1 && !G.over);
   const m = $('msg'); if (G.phase !== 'over' && G.msgT > 0) { if (m.dataset.k !== String(G.msgK)) { m.dataset.k = G.msgK; m.textContent = G.msg; m.style.display = 'none'; void m.offsetWidth; } m.style.display = 'block'; } else m.style.display = 'none';

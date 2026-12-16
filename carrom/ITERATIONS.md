@@ -95,3 +95,8 @@ Real play-through in headless Chromium at 740x360 and 1280x720: you shoot, seats
 carrom preview2: 5/5 pass (new: human seat is seat 1 at the bottom with phase "place", other three seats AI, turn returns to you).
 ### Next steps
 1. Human playtest of Play 2v2 (partner cover rule: does a partner's coin count for your team? currently yes). 2. Points mode. 3. Undo last shot.
+
+## Cycle 2026-12-16 round 3: POINTS mode (full cycle)
+Ideas: (1) 2v2 POINTS mode (white 10, black 5, queen 25, striker -10; any coin scores for whoever pockets it, no queen-cover rule, no coins come back, same seat plays again after a coin, ends when the board is clear or after the dry-shot limit, most points wins), SHIPPED as Mode "Play 2v2 POINTS" in preview2; (2) AI updated to value all coins by points (queen 25), SHIPPED; (3) 4-way free-for-all with 4 score cards, DEFERRED (needs a 4-card HUD; this is the format that scales to 5-8 seats, decide after trying 2v2 points); (4) undo/replay of last shot in preview1, DEFERRED; (5) shot clock / auto-shoot for long waits, DEFERRED (needed before 5+ seats); (6) 5-8 players, still NOT built.
+Played: human seat shot into the AI seats for ~100 s in headless Chromium: scores update (30 vs 0 seen), turn order and HUD card with "(YOU)/(partner)" fine, no page errors. A full game takes longer than 100 s of headless play, so completion is tested by forcing the board clear.
+Tests: 6/6 carrom preview2 (new: points scoring table, play-again, foul, black seat scoring, board clear ends, classic unchanged).

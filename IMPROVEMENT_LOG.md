@@ -131,3 +131,6 @@ Edge arrows to the nearest gem and the holder, per-kit sounds, mute button, last
 
 ## 2026-12-16 13:15 IST: Dodge Fight preview2 (option A), finished from the interrupted agent's files
 One clear loop (red ring, auto-gun, 3 hearts, kills/best, coach line). Phone + laptop screenshots checked, 3 tests added. Added to previews.html and the catalogue. Full previews suite: 38/40 in one loaded run; the 2 failures ('brawl preview2: bots with supers...' and the new dodge respawn test) passed alone; the dodge test now polls instead of a fixed 6 s wait. Pointer: you try A, then tell me whether to build B (flat 2.5D) / C (top-down). Rotation continues: Carrom, Bumper Rally, Hexgrab, Fuse, Mimic.
+
+## 2026-12-16 13:40 IST: Carrom 2v2 POINTS mode
+Points mode in preview2 (design from the 5-8 player analysis), AI updated, tests 6/6, played 100 s headless. Pointer: Bumper Rally (track hazards), then Hexgrab, Fuse, Mimic, Crumble, Brawl.

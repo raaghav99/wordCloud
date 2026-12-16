@@ -371,3 +371,22 @@ test('dogfight preview2: a kill by me counts (+1 on the kills counter, best save
   assert.equal(r.kn, '1'); assert.equal(r.best, '1'); assert.equal(r.dead.alive, false); assert.match(r.dead.msg, /SHOT DOWN/); assert.equal(r.alive, true, 'respawned');
   assert.deepEqual(errors, []); await close();
 });
+
+// ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
+test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');
+  const r = await page.evaluate(async () => { const { G } = __cr; const out = { pts: G.pts, four: G.four, human4: G.human4, card: document.getElementById('pc0').textContent };
+    const pocket = (...kinds) => { G.shotLog = { pocketed: kinds.map(kind => ({ kind })) }; G.phase = 'moving'; __cr.movingDone(); };
+    G.gen++; G.seat = 0; G.turn = 0; pocket('w', 'b'); out.afterCoins = { score: G.score.slice(), seat: G.seat };   // +15 for team 0, seat 0 plays again
+    G.gen++; pocket('q'); out.afterQueen = G.score.slice();
+    G.gen++; pocket('s'); out.afterFoul = { score: G.score.slice(), seat: G.seat };        // -10, turn passes to seat 1
+    G.gen++; G.seat = 1; G.turn = 1; pocket('b'); out.black = G.score.slice();
+    G.gen++; for (const p of G.ps) if (p.kind !== 's') p.inPlay = false; G.seat = 0; G.turn = 0; pocket(); out.over = { over: G.over, phase: G.phase, end: document.getElementById('end').classList.contains('on') };
+    return out; });
+  assert.equal(r.pts, true); assert.equal(r.four, true); assert.equal(r.human4, true); assert.match(r.card, /pts/);
+  assert.deepEqual(r.afterCoins, { score: [15, 0], seat: 0 }); assert.deepEqual(r.afterQueen, [40, 0]); assert.deepEqual(r.afterFoul, { score: [30, 0], seat: 1 }); assert.deepEqual(r.black, [30, 5]);
+  assert.equal(r.over.over, true); assert.equal(r.over.end, true);
+  // classic modes unchanged
+  const c = await open('carrom', 2); await c.page.selectOption('#mode', '2v2h'); await c.page.click('#play');
+  assert.equal(await c.page.evaluate(() => __cr.G.pts), false); assert.deepEqual(errors, []); assert.deepEqual(c.errors, []); await c.close(); await close();
+});
