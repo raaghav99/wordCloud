@@ -79,6 +79,12 @@ test('two players on the real server (anti-cheat ON): create + join, QR, start, 
     assert.ok(aSeen[2] && Math.hypot(aSeen[0] - a[0], aSeen[1] - a[1]) < 15, `Ben sees Ana where she is: ${aSeen} vs ${a}`);
     assert.ok(bSeen[2] && Math.hypot(bSeen[0] - b[0], bSeen[1] - b[1]) < 15, `Ana sees Ben where he is: ${bSeen} vs ${b}`);
     assert.match(await A.ev(() => document.getElementById('info').textContent), /(1st|2nd) of 2/, 'the online ranking shows');
+    // (preview 29) back on track (T) online: same place on the road, so the anti-cheat accepts it and the other player keeps seeing the car
+    await A.ev(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' })));
+    for (let k = 0; k < 20; k++) { await A.tick(2, 50); await B.tick(2, 50); await sleep(90); }
+    const [a2, aSeen2] = [await me(A), await other(B)];
+    assert.ok(aSeen2[2] && Math.hypot(aSeen2[0] - a2[0], aSeen2[1] - a2[1]) < 15, `after T, Ben still sees Ana: ${aSeen2} vs ${a2}`);
+    assert.equal(await A.ev(sr => sr.mp.on), true, 'still in the room after T');
     noErrors(A, assert); noErrors(B, assert);
   } finally { for (const g of [A, B]) await g.ev(sr => sr.mp.ws && sr.mp.ws.close()).catch(() => {}); await A.close(); await B.close(); }
 });

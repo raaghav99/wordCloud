@@ -21,10 +21,10 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 11 | Lap-time history list in the ☰ panel: last 10 laps of this track | Forza / time-trial UIs | open |
 | 12 | Rain-on-roof sound layer inside the car when raining (low-pass, soft) | Project CARS review | open |
 | 13 | Distance-to-car-ahead / behind gap in seconds on the HUD (+0.8 / -1.2) | F1 games | open |
-| 14 | Haptics: a short phone buzz on every gear shift and on lap completion | mobile racers | open |
+| 14 | Haptics: a short phone buzz on every gear shift and on lap completion | mobile racers | built in preview 30 |
 | 15 | Quick "Restart race" key (R) hold-to-confirm on desktop so it is never pressed by accident | UX pattern | open |
 | 16 | Remember the last chosen track and weather, and start the menu on them | UX | open |
-| 17 | Race summary stats: top speed, total drift score, overtakes, time off-road | Forza / NFS post-race screens | open |
+| 17 | Race summary stats: top speed, total drift score, overtakes, time off-road | Forza / NFS post-race screens | built in preview 30 |
 | 18 | Smooth the minimap rotation so it follows the car heading option (north-up / heading-up toggle) | mini-map options in many racers | open |
 | 19 | Performance: skip the per-frame full sort of the standings when positions did not change (cache by progress) | code reading: standings() called often | open |
 | 20 | Performance: reuse temporary THREE.Vector3/Quaternion objects in the per-frame paths instead of allocating (less GC hitching) | code reading: several `new THREE.Vector3` in frame code | open |
