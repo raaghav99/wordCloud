@@ -1,0 +1,2 @@
+Textures in this folder are from ambientCG (https://ambientcg.com), licensed CC0 1.0 (public domain):
+Asphalt031, Grass004, Ground037, Gravel043 (1K-JPG sets: colour, normal (OpenGL) and roughness maps), re-saved as JPEG.
