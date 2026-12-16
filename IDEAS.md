@@ -13,19 +13,19 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 3 | Pause menu with Resume / Restart / Settings / Quit (Esc, or a button), instead of only the ☰ panel | EA WRC "photo/pause live" thread | built in preview 37 (Resume / Restart; settings stay in the ☰ panel) |
 | 4 | Best-lap / total-time comparison on the results: your time vs your saved best with the delta (+/- seconds) | Forza / time-trial UIs | built in preview 29 |
 | 5 | Sector split bar: the lap split in 3 parts, green/purple/yellow vs your best | F1 games | open |
-| 6 | FOV that widens gently with speed (a more pronounced speed sensation), option to switch off | game-design write-up (speed = camera) | open |
+| 6 | FOV that widens gently with speed (a more pronounced speed sensation), option to switch off | game-design write-up (speed = camera) | dropped: already in the game (camera.fov grows with speed since early previews) |
 | 7 | Light camera shake that grows with speed and on kerbs, with an on/off toggle | same write-up | open |
 | 8 | Assist levels preset: Beginner / Normal / Pro (steering help, auto-brake before corners, off) | Forza Motorsport, Project CARS 3 Beginner | open |
 | 9 | "Clean lap" indicator: a small badge if the lap had no wall hit and no off-road | GRID, F1 | built in preview 32 |
 | 10 | Race countdown tips on the grid: one short helpful tip per race (drift, slipstream, brake boards) | Mario Kart / Gran Turismo loading tips | built in preview 33 |
 | 11 | Lap-time history list in the ☰ panel: last 10 laps of this track | Forza / time-trial UIs | built in preview 32 |
-| 12 | Rain-on-roof sound layer inside the car when raining (low-pass, soft) | Project CARS review | open |
+| 12 | Rain-on-roof sound layer inside the car when raining (low-pass, soft) | Project CARS review | built in preview 39 |
 | 13 | Distance-to-car-ahead / behind gap in seconds on the HUD (+0.8 / -1.2) | F1 games | built in preview 35 |
 | 14 | Haptics: a short phone buzz on every gear shift and on lap completion | mobile racers | built in preview 30 |
-| 15 | Quick "Restart race" key (R) hold-to-confirm on desktop so it is never pressed by accident | UX pattern | open |
+| 15 | Quick "Restart race" key (R) hold-to-confirm on desktop so it is never pressed by accident | UX pattern | built in preview 38 |
 | 16 | Remember the last chosen track and weather, and start the menu on them | UX | built in preview 31 (weather was already saved) |
 | 17 | Race summary stats: top speed, total drift score, overtakes, time off-road | Forza / NFS post-race screens | built in preview 30 |
-| 18 | Smooth the minimap rotation so it follows the car heading option (north-up / heading-up toggle) | mini-map options in many racers | open |
+| 18 | Smooth the minimap rotation so it follows the car heading option (north-up / heading-up toggle) | mini-map options in many racers | dropped: the map shows the whole track, rotating it about the car clips the outline (poor value) |
 | 19 | Performance: skip the per-frame full sort of the standings when positions did not change (cache by progress) | code reading: standings() called often | built in preview 34 (3 → 1 builds/frame) |
 | 20 | Performance: reuse temporary THREE.Vector3/Quaternion objects in the per-frame paths instead of allocating (less GC hitching) | code reading: several `new THREE.Vector3` in frame code | open |
 
