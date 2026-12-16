@@ -256,8 +256,8 @@ function kill(p, by, crash) {
   p.alive = false; p.mesh.visible = false; p.hp = 0; p.respawnAt = G.time + (p === G.me ? T.RESPAWN : T.BOT_RESPAWN);
   explosion(p.pos, crash ? 1.2 : 1); sndBoom(p === G.me ? 0.6 : clamp(1 - p.pos.distanceTo(G.me ? G.me.pos : p.pos) / 2500, 0.1, 0.6));
   scoreOf(p.id).deaths++; if (by != null && by !== p.id) scoreOf(by).kills++;
-  if (p === G.me) { G.shake = 1; G.camDead.copy(p.pos); const bn = by != null && by !== p.id ? scoreOf(by).name : null; say(bn ? 'SHOT DOWN BY ' + bn.toUpperCase() : 'YOU CRASHED', T.RESPAWN); }
-  else if (G.me && by === G.me.id) { G.killFx = 1; say('+1 KILL', 1.2); const k = scoreOf(G.me.id).kills; if (k > G.best) { G.best = k; localStorage.setItem('df2-best', k); } }
+  if (p === G.me) { G.streak = 0; G.shake = 1; G.camDead.copy(p.pos); const bn = by != null && by !== p.id ? scoreOf(by).name : null; say(bn ? 'SHOT DOWN BY ' + bn.toUpperCase() : 'YOU CRASHED', T.RESPAWN); }
+  else if (G.me && by === G.me.id) { G.killFx = 1; G.streak = (G.streak | 0) + 1; say(G.streak > 1 ? '+1 KILL · STREAK x' + G.streak : '+1 KILL', 1.2); const k = scoreOf(G.me.id).kills; if (k > G.best) { G.best = k; localStorage.setItem('df2-best', k); } }
   if (G.target === p) G.target = null;
 }
 // ───────────────────────── flight model (same for player and AI)
@@ -552,4 +552,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused) setPause(true); });
 applySky('day');
-window.__df = { CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging
+window.__df = { get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging

@@ -143,3 +143,6 @@ Crumble preview1: DASH now has its own whoosh sound (plays only for your dash), 
 
 ## 2026-12-16 16:50 IST: pair 3 (Hexgrab + Fuse Fiasco), light mode
 Hexgrab preview1: the hint now says "N enemy tiles too strong" when neighbouring enemy tiles are out of reach (9/9 smoke tests). Fuse Fiasco preview1: whoever booms is squashed flat and scorched (scoped tests pass). Next tick: pair 4 (Mimic + Dodge Fight).
+
+## 2026-12-16 18:05 IST: pair 4 (Mimic + Dodge Fight), light mode
+Mimic preview1: series result screen remembers your best series total per difficulty and says First record / New best / Best (smoke OK, rules 14/14). Dodge Fight preview2: kill streak, "+1 KILL · STREAK x2" from the second kill in a row, reset on death (4/4 preview2 tests). Next tick: pair 1 (Brawl + Carrom).
