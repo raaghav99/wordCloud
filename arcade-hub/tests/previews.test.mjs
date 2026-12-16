@@ -430,6 +430,14 @@ test('dogfight preview2: accuracy shows next to BEST once you have fired 20 shot
   assert.doesNotMatch(r.a, /ACC/); assert.match(r.b, /ACC 25%/); assert.deepEqual(errors, []); await close();
 });
 
+test('dogfight preview2: taking a hit buzzes on a phone (coarse pointer) and not on a laptop; no errors', { skip: !has('dogfight', 2) }, async () => {
+  for (const touch of [true, false]) {
+    const { page, errors, close } = await open('dogfight', 2, { touch }); await page.click('#bPlay'); await page.waitForTimeout(800);
+    const n = await page.evaluate(() => { let n = 0; navigator.vibrate = () => { n++; return true; }; __df.buzz(28); return n; });
+    assert.equal(n, touch ? 1 : 0, 'touch=' + touch); assert.deepEqual(errors, []); await close();
+  }
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

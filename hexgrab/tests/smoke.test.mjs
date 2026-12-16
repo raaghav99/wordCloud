@@ -111,3 +111,10 @@ test('too-strong neighbour tiles get a dim grey ring (not the bright pick ring),
   const r = await page.evaluate(() => { const h = window.__hexgrab; return { w: h.weak, l: h.weakTiles.length, v: h.weakTiles.some(t => h.valid.includes(t)) }; });
   assert.equal(r.w, r.l); assert.equal(r.v, false, 'weak tiles are never pickable'); assert.deepEqual(page.errs, []);
 });
+test('the pick timer ticks once per second in its last three seconds (human rounds only)', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  await page.evaluate(() => { window.__ticks = 0; const h = window.__hexgrab, f = h.SFX.tick; h.SFX.tick = () => { window.__ticks++; }; h.timer = 3.4; });
+  await page.waitForTimeout(3000); const n = await page.evaluate(() => window.__ticks);
+  assert.ok(n >= 2 && n <= 3, 'ticks: ' + n); assert.deepEqual(page.errs, []);
+});

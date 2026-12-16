@@ -23,7 +23,7 @@ function tone(f, d = 0.12, type = 'sine', vol = 0.12, slide = 0, delay = 0) {
     g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + d); o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + d + 0.02);
   } catch { /* audio not available */ }
 }
-const SFX = { pick: () => tone(660, 0.07, 'triangle'), lock: () => { tone(440, 0.09, 'square', 0.07); tone(880, 0.12, 'triangle', 0.1, 0, 0.07); },
+const SFX = { tick: () => tone(1000, 0.05, 'square', 0.04), pick: () => tone(660, 0.07, 'triangle'), lock: () => { tone(440, 0.09, 'square', 0.07); tone(880, 0.12, 'triangle', 0.1, 0, 0.07); },
   win: () => { tone(523, 0.1, 'triangle'); tone(784, 0.16, 'triangle', 0.12, 0, 0.08); }, steal: () => { tone(300, 0.2, 'sawtooth', 0.09, 400); tone(900, 0.12, 'triangle', 0.1, 0, 0.12); },
   bounce: () => tone(200, 0.22, 'square', 0.08, -120), lose: () => tone(330, 0.3, 'sawtooth', 0.07, -200),
   fanfare: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.12, 0, i * 0.12)) };
@@ -235,7 +235,8 @@ function easeBack(x) { const c = 2.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + 
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
   if (G) {
-    timer -= dt;
+    const t0 = timer; timer -= dt;
+    if (phase === 'pick' && !AUTO) { const a = Math.ceil(t0), b = Math.ceil(timer); if (a !== b && b >= 1 && b <= 3) SFX.tick(); }   // last three seconds: tick
     if (phase === 'pick') {
       if (AUTO && pick < 0) { pick = R.aiPick(G, me); }
       $('bar').firstElementChild.style.transform = `scaleX(${Math.max(0, timer / T_PICK)})`;
@@ -273,5 +274,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  recordLine, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  recordLine, SFX, set timer(v) { timer = v; }, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };

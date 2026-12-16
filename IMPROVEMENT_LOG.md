@@ -161,3 +161,6 @@ Hexgrab: too-strong neighbour tiles get a dim grey ring. Fuse Fiasco: "PHEW! Clo
 
 ## 2026-12-16 22:55 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
 Brawl Gem Rush: "Back in N..." countdown while you are down (9/9). Carrom 2v2: your-turn chime plus buzz on touch (9/9). Crumble: result shows your longest survival (6/6). Bumper Rally: hard bumps buzz on phones (3/3 round-4 tests). Next tick: set B (Hexgrab, Fuse Fiasco, Mimic, Dodge Fight). Ticks so far: 9; full regression due at the next tick (10).
+
+## 2026-12-16 23:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight) + FULL REGRESSION (tick 10)
+Full previews suite: 49 tests, 48 pass; the 1 failure was the known flaky 'brawl preview2: bots with supers...' under load, it passes alone. Shipped: Hexgrab pick timer ticks in the last 3 s; Fuse bomb-coming-at-you buzz on phones; Mimic buzz when shot; Dodge Fight buzz on being hit. Scoped tests pass. Next tick: set A (Brawl, Carrom, Crumble, Bumper Rally). Next full regression at tick 20.

@@ -115,7 +115,7 @@ function tick() {
 }
 function onEvent(e) {
   if (e.t === 'scan') { toast(humanRole === 'hunter' ? 'SCAN: yellow = standing still' : 'Hunter scan! Keep moving', 1300); sfx.scan(); return; }
-  if (e.t === 'hit') { const p = S.players[e.id]; flash(e.x, e.z, 0xff4040); const v = views[e.id]; v.userData.dead = 1; sfx.hit(); if (e.id === humanId) toast('You were shot!', 2200); else toast(humanRole === 'hunter' ? 'Hider down!' : 'A hider was shot', 1100); }
+  if (e.t === 'hit') { const p = S.players[e.id]; flash(e.x, e.z, 0xff4040); const v = views[e.id]; v.userData.dead = 1; sfx.hit(); if (e.id === humanId) { toast('You were shot!', 2200); if (navigator.vibrate && matchMedia('(pointer:coarse)').matches) navigator.vibrate(120); } else toast(humanRole === 'hunter' ? 'Hider down!' : 'A hider was shot', 1100); }
   else if (e.t === 'innocent') { flash(e.x, e.z, 0xffcc33); const v = npcViews[S.npcs.findIndex(n => n.eid === e.eid)]; sfx.stun(); if (v) v.userData.dead = 1; toast(humanRole === 'hunter' ? 'Innocent! Stunned 3s' : 'Hunter hit an innocent!', 1400); }
   else if (e.t === 'whiff') { flash(e.x, e.z, 0x99aaff); sfx.whiff(); }
   else if (e.t === 'beacon') { flash(e.x, e.z, 0x66ff99); sfx.beacon(); toast(`Beacon ${e.n}/${C.beaconsToWin} charged`, 1400); }

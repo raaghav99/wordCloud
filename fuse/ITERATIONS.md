@@ -42,3 +42,5 @@ Tests: 17/17 pass (rules 10, smoke 7).
 ## Tick 2026-12-16 pair 3 round 2 (light): results show your record (wins in games) on this device (fuse:rec). Test added.
 
 ## Tick 2026-12-16 set B (light): 'PHEW! Close call' when you throw with under 1.5 s on the fuse. Test added, 5/5 scoped.
+
+## Tick 2026-12-16 set B (light): on phones the bomb coming at you buzzes. 3/3 scoped.

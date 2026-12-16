@@ -74,3 +74,9 @@ test('throwing the bomb with under 1.5 s on the fuse flags a close call; an earl
   const r = await page.evaluate(() => { const f = window.__fuse, S = f.state, a = performance.now(); S.fuse = 5; f.onEvent({ type: 'throw', from: 0, to: 1 }); const early = f.closeUntil > a + 500; S.fuse = 1; f.onEvent({ type: 'throw', from: 0, to: 1 }); return { early, late: f.closeUntil > a + 500 }; });
   assert.equal(r.early, false); assert.equal(r.late, true); assert.deepEqual(errs, []); await page.close();
 });
+test('on a phone the bomb coming at you buzzes; a throw at someone else does not', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+  const r = await page.evaluate(() => { let n = 0; navigator.vibrate = () => { n++; return true; }; const f = window.__fuse; f.onEvent({ type: 'throw', from: 1, to: 2 }); const other = n; f.onEvent({ type: 'throw', from: 1, to: 0 }); return { other, me: n }; });
+  assert.equal(r.other, 0); assert.equal(r.me, 1); assert.deepEqual(errs, []); await page.close();
+});

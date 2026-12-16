@@ -33,3 +33,5 @@ Ideas: (1) Hunter-bot difficulty Easy / Normal / Hard on the menu, saved in loca
 ## Tick 2026-12-16 pair 4 (light): series result shows your best series total per difficulty (First record / New best / Best: N). Smoke OK, rules 14/14.
 
 ## Tick 2026-12-16 set B (light): HUD timer shows round and running points (1:12 · R2/3 · 14 pts). Smoke OK.
+
+## Tick 2026-12-16 set B (light): on phones 'You were shot!' buzzes (smoke OK).

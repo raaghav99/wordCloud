@@ -107,6 +107,7 @@ function frame(now) {
 }
 let closeUntil = 0;
 function onEvent(ev) {
+  if ((ev.type === 'throw' || ev.type === 'reflect') && ev.to === HUMAN && navigator.vibrate && matchMedia('(pointer:coarse)').matches) navigator.vibrate(30);   // the bomb is coming at you
   if (ev.type === 'throw' && ev.from === HUMAN && S.fuse < 1.5 && S.fuse > 0) closeUntil = performance.now() + 1300;   // threw it away with the fuse nearly out
   if (ev.type === 'throw' || ev.type === 'reflect') SFX.throw(); else if (ev.type === 'go') SFX.go();
   if (ev.type === 'block') SFX.block(); if (ev.type === 'boom') SFX.boom(); if (ev.type === 'over') SFX.win();

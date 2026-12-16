@@ -251,6 +251,8 @@ function spawn(p, near) {
   p.speed = T.CRUISE; p.hp = T.HP; p.alive = true; p.invuln = T.INVULN; p.mesh.visible = true; p.inp = { pitch: 0, roll: 0, yaw: 0, fire: false };
   p.mesh.position.copy(p.pos); p.mesh.quaternion.copy(p.q);
 }
+const COARSE = matchMedia('(pointer:coarse)').matches;
+function buzz(ms) { if (COARSE && navigator.vibrate) navigator.vibrate(ms); }   // phones: buzz when you take a hit
 function kill(p, by, crash) {
   if (!p.alive) return;
   p.alive = false; p.mesh.visible = false; p.hp = 0; p.respawnAt = G.time + (p === G.me ? T.RESPAWN : T.BOT_RESPAWN);
@@ -462,7 +464,7 @@ function update(dt) {
       if (_v3.copy(_v).addScaledVector(_v2, t).distanceToSquared(p.pos) > T.HIT_R * T.HIT_R) continue;
       dead = true; spark(bl.p);
       p.hp -= mine ? T.DMG : T.BOT_DMG; p.lastHit = bl.owner;
-      if (p === me) { G.hitFlash = 0.3; G.shake = Math.max(G.shake, 0.35); sndHit(); G.hitFrom = { id: bl.owner, t: G.time }; const h = $('hearts'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
+      if (p === me) { buzz(28); G.hitFlash = 0.3; G.shake = Math.max(G.shake, 0.35); sndHit(); G.hitFrom = { id: bl.owner, t: G.time }; const h = $('hearts'); h.classList.remove('hurt'); void h.offsetWidth; h.classList.add('hurt'); }
       if (mine) { G.hitMark = 0.15; sndHit(); G.hits++; }
       if (p.hp <= 1e-6) kill(p, bl.owner, false);
       break;
@@ -552,4 +554,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused) setPause(true); });
 applySky('day');
-window.__df = { drawHud, get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging
+window.__df = { buzz, drawHud, get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging
