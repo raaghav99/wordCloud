@@ -45,9 +45,9 @@ Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cu
 | 28 | "FINAL LAP" banner when the last lap starts | arcade racers | built in preview 41 |
 | 29 | Number of AI rivals (1 / 2 / 3) in Settings for local races | Forza / NFS options | open |
 | 30 | km/h or mph switch for the speedometer | racing games | built in preview 42 |
-| 31 | "Minimal HUD" switch: hides the timing tower, keeps position and speed | EA F1 per-element HUD toggles | open |
+| 31 | "Minimal HUD" switch: hides the timing tower, keeps position and speed | EA F1 per-element HUD toggles | built in preview 44 |
 | 32 | "Stuck?" hint: if the car barely moves for 4 s while racing, show "Stuck? press T / tap ↺" | our own play-testing | built in preview 41 |
-| 33 | Profile stats on the start menu: races, wins, podiums, best lap per track | Forza / mobile racers | open |
+| 33 | Profile stats on the start menu: races, wins, podiums, best lap per track | Forza / mobile racers | built in preview 45 |
 | 34 | Gamepad support (Gamepad API: stick steer, triggers gas/brake, buttons drift/nos/pause) | browser racers | open |
 | 35 | Steering sensitivity setting (Soft / Normal / Sharp) for keys and tilt | sim settings | open |
 | 36 | Perf: the left panel string (incl. timing tower) is rebuilt every frame; rebuild only when the order or lap changes | code reading | built in preview 40 (small gain, measured) |
