@@ -1,0 +1,15 @@
+// Preview 50: the five comfort options sit behind one "⚙ Options" row in the ☰ panel (shorter panel on a phone).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { startEnv, openGame } from './helpers.mjs';
+
+test('options row hides/shows the five comfort buttons; the ☰ panel is shorter by default', async () => {
+  const env = await startEnv();
+  const g = await openGame(env, { track: 1, mobile: true, size: { width: 740, height: 250 } }); await g.race();
+  const vis = () => g.ev(() => ({ n: ['calmbtn', 'unitbtn', 'hudbtn', 'steerbtn', 'bigbtn'].filter(id => document.getElementById(id).offsetParent !== null).length, h: document.getElementById('tracks').scrollHeight }));
+  await g.page.click('#hamb'); const closed = await vis(); assert.equal(closed.n, 0, 'hidden by default');
+  await g.page.click('#morebtn'); const open = await vis(); assert.equal(open.n, 5); assert.ok(open.h > closed.h + 100, `taller when open: ${closed.h} -> ${open.h}`);
+  assert.match(await g.ev(() => document.getElementById('morebtn').textContent), /▴/);
+  await g.page.click('#morebtn'); assert.equal((await vis()).n, 0, 'folds again');
+  await g.close(); await env.close();
+});
