@@ -31,3 +31,5 @@ Online over mp.js (hunter authoritative step on room host), hunter "sweep" abili
 Ideas: (1) Hunter-bot difficulty Easy / Normal / Hard on the menu, saved in localStorage, DONE (note for the AI: `level` is the shoot-threshold, so Easy = 9, Normal = 4, Hard = 1; the hunter wins 6 / 33 / 51 of 60 sim rounds); (2) per-seat points table for the series, deferred; (3) hider emotes / hunter sweep, deferred; (4) mp.js host-authoritative online, needs your approval; (5) tuning from real human play, owner. Tests: rules 14/14 (new monotone difficulty test), browser smoke OK on phone and laptop (new difficulty chip check).
 
 ## Tick 2026-12-16 pair 4 (light): series result shows your best series total per difficulty (First record / New best / Best: N). Smoke OK, rules 14/14.
+
+## Tick 2026-12-16 set B (light): HUD timer shows round and running points (1:12 · R2/3 · 14 pts). Smoke OK.

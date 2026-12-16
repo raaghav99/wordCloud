@@ -213,7 +213,7 @@ function frame(now) {
   if (S) {
     if (running) { acc += dtr; while (acc >= C.dt) { acc -= C.dt; tick(); if (!running) break; } }
     updateViews(Math.min(1, acc / C.dt)); updateBeacons(S);
-    const left = Math.max(0, C.time - S.t); $('tm').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+    const left = Math.max(0, C.time - S.t); $('tm').textContent = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · R${SERIES.round + 1}/${SERIES.order.length} · ${SERIES.total} pts`;
     $('bc').textContent = `${doneCount(S)}/${C.beaconsToWin}`; $('al').innerHTML = `Hiders <b>${hiders(S).filter(p => p.alive).length}</b>`;
     const h = S.players[S.hunter]; const cd = $('cd'); if (humanRole === 'hunter') { cd.textContent = h.stun > 0 ? 'STUN ' + h.stun.toFixed(1) : h.cd > 0 ? h.cd.toFixed(1) : 'SHOOT'; cd.style.opacity = (h.cd > 0 || h.stun > 0) ? 0.5 : 1; }
     crosshair.visible = humanRole === 'hunter' && !touchLike && aim.on && running; crosshair.position.set(aim.x, 0.1, aim.z);

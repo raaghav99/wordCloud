@@ -536,7 +536,7 @@ function drawHud() {
   // DOM
   document.querySelectorAll('.heart').forEach((h, i) => h.style.setProperty('--f', clamp(me.hp - i, 0, 1).toFixed(2)));
   const kn = scoreOf(me.id).kills; if (txtCache.get('kn') !== String(kn)) { setT('kn', String(kn)); const k = $('kills'); k.classList.add('pop'); setTimeout(() => k.classList.remove('pop'), 180); }
-  setT('best', G.best ? 'BEST ' + G.best : '');
+  setT('best', (G.best ? 'BEST ' + G.best : '') + (G.shots >= 20 ? (G.best ? ' · ' : '') + 'ACC ' + Math.round(100 * G.hits / G.shots) + '%' : ''));
   const m = $('msg'); m.style.display = G.msgT > 0 ? 'block' : 'none'; if (G.msgT > 0) setT('msg', G.msg);
 }
 
@@ -552,4 +552,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused) setPause(true); });
 applySky('day');
-window.__df = { get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging
+window.__df = { drawHud, get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging

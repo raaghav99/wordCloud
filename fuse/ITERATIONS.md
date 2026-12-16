@@ -40,3 +40,5 @@ Tests: 17/17 pass (rules 10, smoke 7).
 ## Tick 2026-12-16 pair 3 (light): the player who booms is now squashed flat as well as scorched (bodyScaleY hook). Test added, others pass.
 
 ## Tick 2026-12-16 pair 3 round 2 (light): results show your record (wins in games) on this device (fuse:rec). Test added.
+
+## Tick 2026-12-16 set B (light): 'PHEW! Close call' when you throw with under 1.5 s on the fuse. Test added, 5/5 scoped.

@@ -155,3 +155,6 @@ Crumble preview1: last player count and bot level are remembered (5/5 shove test
 
 ## 2026-12-16 20:45 IST: pair 3 (Hexgrab + Fuse Fiasco), light mode, 2nd round
 Hexgrab preview1 and Fuse Fiasco preview1: the results screen now ends with "Your record: N wins in M games" saved on the device. New record tests pass in both, scoped existing tests pass. Next tick: pair 4 (Mimic + Dodge Fight).
+
+## 2026-12-16 21:50 IST: set B (Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), 4 games per tick from now, light mode
+Hexgrab: too-strong neighbour tiles get a dim grey ring. Fuse Fiasco: "PHEW! Close call" when you throw with under 1.5 s left. Mimic: HUD shows round and running points. Dodge Fight preview2: accuracy % next to BEST. All scoped tests pass. Next tick: set A (Brawl, Carrom, Crumble, Bumper Rally). Ticks since start of hourly loop: 8; full regression due at tick 10.

@@ -105,7 +105,9 @@ function frame(now) {
   if (!started || S.phase === 'over') tapQueued = false;
   draw(now / 1000, dt);
 }
+let closeUntil = 0;
 function onEvent(ev) {
+  if (ev.type === 'throw' && ev.from === HUMAN && S.fuse < 1.5 && S.fuse > 0) closeUntil = performance.now() + 1300;   // threw it away with the fuse nearly out
   if (ev.type === 'throw' || ev.type === 'reflect') SFX.throw(); else if (ev.type === 'go') SFX.go();
   if (ev.type === 'block') SFX.block(); if (ev.type === 'boom') SFX.boom(); if (ev.type === 'over') SFX.win();
   if (ev.type === 'boom') { blastT = 0; blastAt.copy(seatPos(ev.at)).setY(1.2); if (navigator.vibrate && ev.at === HUMAN) navigator.vibrate(200); }
@@ -160,6 +162,7 @@ function hud(target) {
   else if (S.phase === 'boom') msg = S.loser === HUMAN ? 'BOOM! You got it' : `BOOM! ${NAMES[S.loser]}`;
   else if (you) { msg = ''; btn = 'THROW!'; }
   else if (inc) { msg = ''; btn = 'BLOCK!'; cls = 'block'; }
+  else if (performance.now() < closeUntil) msg = 'PHEW! Close call';
   else if (S.phase === 'play' && !S.active[HUMAN]) { btn = 'Sudden death: you are safe, watch'; cls = 'idle'; }
   else if (S.phase === 'play') { btn = S.shields[HUMAN] ? 'Get ready to block' : 'Shield used'; cls = 'idle'; }
   if (msg !== lastMsg) { $('msg').innerHTML = msg; lastMsg = msg; }
@@ -176,5 +179,5 @@ function showEnd() {
   $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('') + recordLine(S.winners.includes(HUMAN));
   $('end').classList.add('on');
 }
-window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
+window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, onEvent, get closeUntil() { return closeUntil; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
 resize(); requestAnimationFrame(frame);

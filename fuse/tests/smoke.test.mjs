@@ -68,3 +68,9 @@ test('record line: wins and games are counted on this device', async () => {
   const r = await page.evaluate(() => { localStorage.removeItem('fuse:rec'); const f = window.__fuse; return [f.recordLine(false), f.recordLine(true)]; });
   assert.match(r[0], /0 wins in 1 game/); assert.match(r[1], /1 win in 2 games/); assert.deepEqual(errs, []); await page.close();
 });
+test('throwing the bomb with under 1.5 s on the fuse flags a close call; an early throw does not', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+  const r = await page.evaluate(() => { const f = window.__fuse, S = f.state, a = performance.now(); S.fuse = 5; f.onEvent({ type: 'throw', from: 0, to: 1 }); const early = f.closeUntil > a + 500; S.fuse = 1; f.onEvent({ type: 'throw', from: 0, to: 1 }); return { early, late: f.closeUntil > a + 500 }; });
+  assert.equal(r.early, false); assert.equal(r.late, true); assert.deepEqual(errs, []); await page.close();
+});

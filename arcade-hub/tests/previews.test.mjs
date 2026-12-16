@@ -411,6 +411,12 @@ test('dogfight preview2: kill streak counts consecutive kills and resets when I 
   assert.deepEqual(errors, []); await close();
 });
 
+test('dogfight preview2: accuracy shows next to BEST once you have fired 20 shots; no errors', { skip: !has('dogfight', 2) }, async () => {
+  const { page, errors, close } = await open('dogfight', 2); await page.click('#bPlay'); await page.waitForTimeout(1200);
+  const r = await page.evaluate(async () => { const { G } = __df; const a = document.getElementById('best').textContent; G.shots = 40; G.hits = 10; await new Promise(r => setTimeout(r, 600)); return { a, b: document.getElementById('best').textContent }; });
+  assert.doesNotMatch(r.a, /ACC/); assert.match(r.b, /ACC 25%/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

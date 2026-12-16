@@ -95,7 +95,7 @@ function paintTile(t, g, animate) {
 // ---------- game flow
 let G2 = null, G = null, phase = 'menu', timer = 0, pick = -1, N = 6, picks = null, events = null, markers = [], seedCounter = Number(Q.get('seed')) || (Date.now() % 100000);
 const me = 0;
-let weak = 0, valid = [];   // tiles the human may choose (claimable now)
+let weak = 0, weakTiles = [], valid = [];   // tiles the human may choose (claimable now)
 
 function claimable(g, p) { return R.validTargets(g, p).filter(t => g.owner[t] < 0 || R.validTargets(g, p).includes(t) && strengthOf(g, p, t) > R.defence(g, t)); }
 function strengthOf(g, p, t) { return R.NEIGH[t].reduce((s, u) => s + (g.owner[u] === p ? 1 : 0), 0); }
@@ -110,7 +110,7 @@ function newGame() {
 function startRound() {
   phase = 'pick'; timer = T_PICK; pick = -1; picks = null;
   valid = claimable(G, me);
-  weak = R.validTargets(G, me).filter(t => !valid.includes(t)).length;   // enemy tiles next to you that are too well guarded to take
+  weakTiles = R.validTargets(G, me).filter(t => !valid.includes(t)); weak = weakTiles.length;   // enemy tiles next to you that are too well guarded to take
   const wk = weak ? ` · ${weak} enemy tile${weak > 1 ? 's' : ''} too strong` : '';
   setHint((!valid.length ? 'Nothing to take this round' : G.round < 3 ? 'Pick a tile next to your land (glowing)' : 'Tap a glowing tile') + wk);
   $('go').style.display = 'block'; $('go').disabled = true;
@@ -247,6 +247,7 @@ function frame() {
         tl.ring.material.opacity = isP ? 1 : isV ? pulse * 0.9 : 0;
         tl.ring.material.color.set(isP ? '#ffd23f' : G.owner[t] >= 0 ? '#ff7a7a' : '#ffffff');
         tl.ring.scale.setScalar(isP ? 1.12 + 0.05 * Math.sin(now * 10) : 1);
+        if (!isV && !isP && weakTiles.includes(t)) { tl.ring.material.opacity = 0.3; tl.ring.material.color.set('#8a8a8a'); tl.ring.scale.setScalar(0.92); }   // too strong: dim grey ring
         if (!isV && !isP && G.owner[t] === me) { tl.ring.material.opacity = 0.3 + 0.25 * Math.sin(now * 4); tl.ring.material.color.set(COLORS[me]).lerp(WHITE, 0.5); }
       });
       if (valid.length === 0 && pick < 0 && timer < T_PICK - 0.9) lockIn();   // nothing to take: do not make the player wait
@@ -272,5 +273,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  recordLine, tileScreen, previewSteal, get weak() { return weak; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  recordLine, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };

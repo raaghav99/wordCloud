@@ -45,3 +45,5 @@ Ideas: steal preview (shows "N vs M guard: you take it / bounces / too weak" on 
 ## Tick 2026-12-16 pair 3 (light): hint shows how many neighbouring enemy tiles are too strong to take. Smoke test added, 9/9.
 
 ## Tick 2026-12-16 pair 3 round 2 (light): results show your record (wins in games) on this device (hexgrab:rec). Test added.
+
+## Tick 2026-12-16 set B (light): too-strong neighbour tiles get a dim grey ring (weakTiles). Test added, 4/4 scoped.

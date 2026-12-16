@@ -49,6 +49,7 @@ for (const [name, vp, touch] of [['phone', { width: 390, height: 844 }, true], [
   assert.ok(await pg.evaluate(() => window.__mimic.state.t > 0)); await pg.setViewportSize(vp);
   // difficulty chips set the hunter bot level (Easy 9 / Normal 4 / Hard 1) and it persists
   await pg.evaluate(() => document.getElementById('menuBtn').click()); await pg.click('#diff button[data-l="1"]'); assert.equal(await pg.evaluate(() => window.__mimic.level), 1); await pg.click('#diff button[data-l="4"]'); assert.equal(await pg.evaluate(() => window.__mimic.level), 4); console.log('ok difficulty chips', name); await begin(pg, 'hider'); await pg.waitForTimeout(300);
+  { const t = await pg.evaluate(async () => { await new Promise(r => setTimeout(r, 400)); return document.getElementById('tm').textContent; }); if (!/^\d+:\d\d · R\d\/3 · \d+ pts$/.test(t)) { console.log('HUD FAIL', t); fails++; } }
   // personal best series total: first record, no record, new best
   { const r = await pg.evaluate(() => { localStorage.removeItem('mimic:best:' + __mimic.level); return [__mimic.bestFor(5), __mimic.bestFor(3), __mimic.bestFor(9)]; }); if (!/First record/.test(r[0]) || !/Best: 5/.test(r[1]) || !/New best.*was 5/.test(r[2])) { console.log('BEST FAIL', r); fails++; } }
   // mute switch persists

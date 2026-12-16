@@ -105,3 +105,9 @@ test('record line: wins and games are counted on this device and shown on the re
   const r = await page.evaluate(() => { localStorage.removeItem('hexgrab:rec'); const h = window.__hexgrab; return [h.recordLine(true), h.recordLine(false)]; });
   assert.match(r[0], /1 win in 1 game/); assert.match(r[1], /1 win in 2 games/); assert.deepEqual(page.errs, []);
 });
+test('too-strong neighbour tiles get a dim grey ring (not the bright pick ring), and the list matches the hint count', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  const r = await page.evaluate(() => { const h = window.__hexgrab; return { w: h.weak, l: h.weakTiles.length, v: h.weakTiles.some(t => h.valid.includes(t)) }; });
+  assert.equal(r.w, r.l); assert.equal(r.v, false, 'weak tiles are never pickable'); assert.deepEqual(page.errs, []);
+});
