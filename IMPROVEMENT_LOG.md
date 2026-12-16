@@ -125,3 +125,6 @@ Owner asked for the new games to be visible in the game catalogue on main. Added
 
 ## 2026-12-16 12:20 IST: Crumble (finished from the interrupted agent branch claude/crumble-r4, reviewed and re-tested)
 DASH move + dash bots + shove effects: 9.1 pushes per bot match (was 0.65), 50/50 tests. Fixed DASH button covering the hint on phones. Pointer: Brawl gem arrows (claude/brawl-r4), then Dodge Fight option A (claude/dodge-r4).
+
+## 2026-12-16 12:45 IST: Brawl Gem Rush (finished from interrupted agent branch claude/brawl-r4; reviewed, 3 failing tests fixed, one real bug fixed: arrow position could leave the canvas)
+Edge arrows to the nearest gem and the holder, per-kit sounds, mute button, last-10 s emphasis. 8/8 brawl preview3 tests. Pointer: Dodge Fight option A (wt-dodge).
