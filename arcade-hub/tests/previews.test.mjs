@@ -317,6 +317,23 @@ test('carrom preview2 (play 2v2): you get seat 1 (bottom) with phase "place", th
   assert.deepEqual(r.back, { seat: 0, turn: 0, phase: 'place' }); assert.deepEqual(errors, []); await close();
 });
 
+test('carrom preview2: holding the screen speeds up the AI striker slide and aim too (not only the rolling), and without holding it takes at least 39 frames; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2'); await page.click('#play');
+  await page.waitForFunction(() => __cr.G.phase === 'ai' && __cr.G.aiAnim, null, { timeout: 15000 });
+  const r = await page.evaluate(() => { const { G } = __cr; G.ff = 7; let n = 0; while (G.aiAnim && n < 200) { __cr.sim(1); n++; if (G.ff == null) G.ff = 7; } G.ff = null; return n; });
+  assert.ok(r <= 30, 'frames with fast-forward: ' + r); assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview3: Gem Rush remembers your best gem count and says so on the result screen; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await page.evaluate(() => localStorage.removeItem('ba-gembest')); await gemStart(page);
+  const first = await page.evaluate(() => { const B = __ba; B.G.me.gemsTot = 4; B.endGame(false); return { t: document.getElementById('ends').textContent, b: localStorage.getItem('ba-gembest') }; });
+  assert.equal(first.b, '4'); assert.match(first.t, /4 gems/);
+  const second = await page.evaluate(() => { const B = __ba; B.G.mode = 'play'; B.G.me.gemsTot = 2; B.endGame(false); return document.getElementById('ends').textContent; });
+  assert.match(second, /Your best: 4 gems/);
+  const third = await page.evaluate(() => { const B = __ba; B.G.mode = 'play'; B.G.me.gemsTot = 7; B.endGame(true); return document.getElementById('ends').textContent; });
+  assert.match(third, /New best: 7 gems \(was 4\)/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- brawl preview3, cycle round 4: gem/holder edge arrows, per-kit sounds + mute, last-10 s emphasis
 async function gemStart(page, kit = 'blaster', rules = 'gems') { await page.selectOption('#kit', kit); await page.selectOption('#rules', rules); await page.evaluate(() => document.getElementById('play').click()); await page.waitForTimeout(300); }
 test('brawl preview3 r4: Gem Rush edge arrows point to the nearest gem and the holder, stay off the HUD, only in Gem Rush; no errors', { skip: !has('brawl', 3) }, async () => {

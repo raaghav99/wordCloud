@@ -388,6 +388,7 @@ function endGame(win) {
   $('endst').innerHTML = [['#' + G.rank + '/' + n, 'rank'], [me.kills, 'knock-outs'], [me.cubes, 'power cubes'], [Math.round(me.dmgDone), 'damage'], [surv + 's', 'survived']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('');
   if (G.rules === 'gems') { $('ends').textContent = win ? 'Most gems when it counted!' : 'Knock out the gem holder and grab their gems.'; $('endst').innerHTML = [['#' + G.rank + '/' + n, 'rank'], [me.gemsTot, 'gems'], [me.kills, 'knock-outs'], [Math.round(me.dmgDone), 'damage']].map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join(''); }
   const best = +(localStorage.getItem('ba-best') || 99); if (G.rank < best) localStorage.setItem('ba-best', G.rank);
+  if (G.rules === 'gems' && !G.mp) { const gb = +(localStorage.getItem('ba-gembest') || 0); if (me.gemsTot > gb) { localStorage.setItem('ba-gembest', me.gemsTot); if (gb > 0) $('ends').textContent = '⭐ New best: ' + me.gemsTot + ' gems (was ' + gb + ')'; else $('ends').textContent += ' First record: ' + me.gemsTot + ' gems.'; } else $('ends').textContent += ' Your best: ' + gb + ' gems.'; }
   if (G.mp) $('again').textContent = '🌐 BACK TO ROOM';
   $('end').classList.add('on'); G.msgT = 0;
 }

@@ -134,3 +134,6 @@ One clear loop (red ring, auto-gun, 3 hearts, kills/best, coach line). Phone + l
 
 ## 2026-12-16 13:40 IST: Carrom 2v2 POINTS mode
 Points mode in preview2 (design from the 5-8 player analysis), AI updated, tests 6/6, played 100 s headless. Pointer: Bumper Rally (track hazards), then Hexgrab, Fuse, Mimic, Crumble, Brawl.
+
+## 2026-12-16 14:45 IST: pair 1 (Brawl + Carrom), light mode
+Carrom preview2: holding the screen now also speeds up the AI striker slide and aim (3x), 7/7 tests. Brawl preview3 Gem Rush: personal best gem count saved (ba-gembest) and shown on the result screen ("New best" / "Your best"), tests pass. Next tick: pair 2 (Crumble + Bumper Rally).

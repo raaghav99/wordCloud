@@ -377,7 +377,8 @@ function update(dt) {
     const out = stepSim(G.ps, steps); for (const p of out) { G.shotLog.pocketed.push(p); blip(500, 0.25, 0.12, 'lp'); if (p.kind !== 's') blip(1200, 0.15, 0.06); pocketFx(p); }
     if (!anyMoving(G.ps)) { G.phase = 'settle'; later(movingDone, 350); }
   } else acc = 0;
-  if (G.phase === 'ai' && G.aiAnim) { // computer: slide the striker, show its aim for a moment, shoot
+  if (G.phase === 'ai' && G.aiAnim) { // computer: slide the striker, show its aim for a moment, shoot (holding the screen speeds this up too)
+    if (G.ff != null) dt *= 3;
     const a = G.aiAnim, s = G.striker, f = rot(s.x, s.y, a.al), d = a.x - f.x, w = rot(f.x + Math.sign(d) * Math.min(Math.abs(d), dt * 45), P.BASE_Y, -a.al); s.x = w.x; s.y = w.y;
     if (Math.abs(d) < 0.01) { a.show += dt; if (a.show > 0.65) { G.aiAnim = null; const v = rot(Math.cos(a.aim) * a.v, Math.sin(a.aim) * a.v, -a.al); shoot(v.x, v.y); } }
   }
