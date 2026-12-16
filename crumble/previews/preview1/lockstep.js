@@ -4,7 +4,7 @@
 //   {t:'inp', tick, id, h}                            each human, every tick (heading 0..5, or null = keep)
 //   {t:'hash', tick, h}                               every HASH_EVERY ticks, to detect desync
 import { createGame, step, hash, mulberry32 } from './sim.js';
-import { botHeading } from './ai.js';
+import { botAction } from './ai.js';
 export const HASH_EVERY = 10, BOT_MISTAKE = 0.07;
 
 export function createLockstep({ players, humans = [0], seed = 1, delay = 1 }) {
@@ -31,7 +31,7 @@ export function createLockstep({ players, humans = [0], seed = 1, delay = 1 }) {
     advance(force = false) {
       if (state.over || (!force && !api.canAdvance())) return null;
       const m = log.get(state.tick) || new Map();
-      const inputs = state.players.map(p => !p.alive ? null : H.has(p.id) ? (m.has(p.id) ? m.get(p.id) : null) : botHeading(state, p.id, rnd, BOT_MISTAKE));
+      const inputs = state.players.map(p => !p.alive ? null : H.has(p.id) ? (m.has(p.id) ? m.get(p.id) : null) : botAction(state, p.id, rnd, BOT_MISTAKE));
       step(state, inputs); log.delete(state.tick - 1);
       let out = null;
       if (state.tick % HASH_EVERY === 0 || state.over) {

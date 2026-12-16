@@ -3,6 +3,7 @@
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]; // E NE NW W SW SE (axial q,r)
 export const CRACK = 36;        // a stepped-on tile vanishes this many ticks later
 export const SHRINK_START = 55, SHRINK_EVERY = 6, SHRINK_FAST_AFTER = 24, SHRINK_FAST_EVERY = 4, SHRINK_WARN = 3, MAX_TICKS = 260;
+export const DASH_CD = 8;       // ticks between dashes (input 6..11 = dash along heading input-6: a second tile, pushing whoever stands there)
 export const key = (q, r) => q + ',' + r;
 export const dist = (q, r) => Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
 
@@ -18,7 +19,7 @@ export function createGame({ players = 8, radius = 6 } = {}) {
     const [pq, pr] = ring[Math.floor(i * ring.length / players)];
     // face the centre: pick the direction that reduces distance most
     let best = 0, bd = 1e9; DIRS.forEach((d, k) => { const dd = dist(pq + d[0], pr + d[1]); if (dd < bd) { bd = dd; best = k; } });
-    ps.push({ id: i, q: pq, r: pr, dir: best, alive: true, place: 0, out: -1, pushed: 0 });
+    ps.push({ id: i, q: pq, r: pr, dir: best, alive: true, place: 0, out: -1, pushed: 0, cd: 0 });
     tiles.get(key(pq, pr)).life = CRACK;
   }
   return { tick: 0, radius, tiles, players: ps, over: false, winner: -1, events: [] };
@@ -34,7 +35,13 @@ export function step(s, inputs = []) {
   if (s.over) return s;
   s.events = [];
   const P = s.players, alive = P.filter(p => p.alive);
-  for (const p of alive) { const d = inputs[p.id]; if (Number.isInteger(d) && d >= 0 && d < 6) p.dir = d; }
+  const dashing = [];
+  for (const p of alive) {
+    if (p.cd > 0) p.cd--;
+    let d = inputs[p.id];
+    if (Number.isInteger(d) && d >= 6 && d < 12) { d -= 6; if (p.cd === 0) dashing.push(p.id); }
+    if (Number.isInteger(d) && d >= 0 && d < 6) p.dir = d;
+  }
   const from = new Map(alive.map(p => [p.id, [p.q, p.r]]));
   const tgt = new Map(alive.map(p => [p.id, [p.q + DIRS[p.dir][0], p.r + DIRS[p.dir][1]]]));
   const moving = new Map(alive.map(p => [p.id, true]));
@@ -74,6 +81,19 @@ export function step(s, inputs = []) {
     if (pushedTo.has(p.id)) { const t = pushedTo.get(p.id); p.q = t[0]; p.r = t[1]; p.pushed = 1; s.events.push({ t: 'push', id: p.id, by: pusher.get(p.id) }); }
     else p.pushed = 0;
   }
+  // dash: after the normal move, a dasher steps one more tile along its heading; a rival there is shoved one tile further (into the void = out)
+  for (const id of dashing) {
+    const p = P[id]; if (!p.alive) continue;
+    const q = p.q + DIRS[p.dir][0], r = p.r + DIRS[p.dir][1]; p.cd = DASH_CD;
+    if (!has(s, q, r)) continue;
+    const occ = alive.find(o => o.id !== id && o.q === q && o.r === r);
+    if (occ) {
+      const bq = q + DIRS[p.dir][0], br = r + DIRS[p.dir][1];
+      if (alive.some(o => o.id !== occ.id && o.id !== id && o.q === bq && o.r === br)) continue;
+      occ.q = bq; occ.r = br; occ.pushed = 1; s.events.push({ t: 'push', id: occ.id, by: id });
+    }
+    p.q = q; p.r = r;
+  }
   s.tick++;
   // light the tiles that were stepped on
   for (const p of alive) { const t = s.tiles.get(key(p.q, p.r)); if (t && t.life < 0) t.life = CRACK; }
@@ -104,7 +124,7 @@ export function hash(s) {
   let h = 2166136261 >>> 0;
   const mix = n => { h ^= (n | 0) & 0xff; h = Math.imul(h, 16777619) >>> 0; h ^= ((n | 0) >> 8) & 0xff; h = Math.imul(h, 16777619) >>> 0; };
   mix(s.tick);
-  for (const p of s.players) { mix(p.q); mix(p.r); mix(p.dir); mix(p.alive ? 1 : 0); }
+  for (const p of s.players) { mix(p.q); mix(p.r); mix(p.dir); mix(p.alive ? 1 : 0); mix(p.cd); }
   const ks = [...s.tiles.values()].sort((a, b) => a.q - b.q || a.r - b.r);
   for (const t of ks) { mix(t.q); mix(t.r); mix(t.life); }
   return h >>> 0;
