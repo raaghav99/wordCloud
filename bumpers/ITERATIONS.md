@@ -36,3 +36,5 @@ See bottom of file (appended per round).
 ## Tick 2026-12-16 set A (light): R twice (within 2 s) restarts the race. 4/4 round-4 tests.
 
 ## Tick 2026-12-16 set A (light): P pauses and resumes the race. 5/5 round-4 tests.
+
+## Tick 2026-12-16 set A (light): result shows your race record (br:rec). 6/6 round-4 tests.

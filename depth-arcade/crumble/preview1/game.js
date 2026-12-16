@@ -141,6 +141,9 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.style.display 
 function bestLasted(n) {   // longest survival on this device
   try { const k = 'crumble:bestlast'; const b = +localStorage.getItem(k) || 0; if (n > b) { localStorage.setItem(k, String(n)); return b ? ` · new best! (was ${b})` : ''; } return ` · best ${b}`; } catch (e) { return ''; }
 }
+function recordText(won) {   // wins in games on this device
+  try { const k = 'crumble:rec'; const r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Matches: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; }
+}
 function feed(html, big) { const d = document.createElement('div'); d.innerHTML = html; if (big) d.style.border = '2px solid #ffd23f'; const f = $('feed'); f.appendChild(d); while (f.children.length > 4) f.firstChild.remove(); setTimeout(() => d.remove(), 4000); }
 function updateHud() {
   const alive = sim.players.filter(p => p.alive).length; const t = sim.tick;
@@ -154,7 +157,7 @@ function showResult() {
   const rows = [...sim.players].sort((a, b) => a.place - b.place || a.id - b.id);
   $('rtab').innerHTML = rows.map(p => `<tr><td>${p.place}</td><td><i style="background:#${COLORS[p.id].toString(16).padStart(6, '0')}"></i>${NAMES[p.id]}</td></tr>`).join('');
   const me = sim.players[0]; $('rt').textContent = me.place === 1 ? (sim.winner === 0 ? 'YOU WIN!' : 'DRAW AT THE TOP') : `YOU: ${me.place}${['th', 'st', 'nd', 'rd'][me.place % 10 < 4 && (me.place < 11 || me.place > 13) ? me.place % 10 : 0]} PLACE`;
-  $('rstat').textContent = `You lasted ${me.alive ? sim.tick : me.out} of ${sim.tick} moves · ${shoves} shove${shoves === 1 ? '' : 's'}` + bestLasted(me.alive ? sim.tick : me.out); $('res').style.display = 'flex'; ['top', 'hint'].forEach(id => $(id).style.display = 'none'); $('roster').style.display = 'none'; $('msg').style.display = 'none';
+  $('rstat').textContent = `You lasted ${me.alive ? sim.tick : me.out} of ${sim.tick} moves · ${shoves} shove${shoves === 1 ? '' : 's'}` + bestLasted(me.alive ? sim.tick : me.out) + ' · ' + recordText(sim.winner === 0); $('res').style.display = 'flex'; ['top', 'hint'].forEach(id => $(id).style.display = 'none'); $('roster').style.display = 'none'; $('msg').style.display = 'none';
 }
 function saveCfg() { try { localStorage.setItem('crumble:cfg', JSON.stringify({ n: nPlayers, m: mistake })); } catch (e) { } }
 try { const c = JSON.parse(localStorage.getItem('crumble:cfg') || 'null'); if (c) { const nb = [...document.querySelectorAll('#np button')].find(x => +x.dataset.n === c.n), mb = [...document.querySelectorAll('#df button')].find(x => +x.dataset.m === c.m); if (nb) { nPlayers = c.n; document.querySelectorAll('#np button').forEach(x => x.classList.toggle('sel', x === nb)); } if (mb) { mistake = c.m; document.querySelectorAll('#df button').forEach(x => x.classList.toggle('sel', x === mb)); } } } catch (e) { }   // remember the last player count and bot level
@@ -212,6 +215,6 @@ function draw(now) {
 }
 requestAnimationFrame(frame);
 
-window.__crumble = { get paused() { return paused; }, bestLasted, youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, dash: () => { dashReq = true; }, fx: ev => shoveFx(ev), toastText: () => $('toast').style.display === 'block' ? $('toast').textContent : '', puffCount: () => puffs.length, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
+window.__crumble = { recordText, get paused() { return paused; }, bestLasted, youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, dash: () => { dashReq = true; }, fx: ev => shoveFx(ev), toastText: () => $('toast').style.display === 'block' ? $('toast').textContent : '', puffCount: () => puffs.length, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
 addEventListener('error', e => window.__crumble.errors.push(String(e.message)));
 if (Q.get('autostart')) startMatch(+Q.get('n') || 8);

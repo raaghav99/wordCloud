@@ -472,6 +472,18 @@ test('brawl preview3: Gem Rush warns when a rival reaches 7 gems; no errors', { 
   assert.match(r, /has 7 gems!/); assert.deepEqual(errors, []); await close();
 });
 
+test('carrom preview2: R twice within 2 s restarts the game; one press only asks; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.click('#play'); await page.waitForTimeout(500);
+  await page.evaluate(() => { __cr.G.score[0] = 5; }); await page.keyboard.press('r'); await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => __cr.G.score[0]), 5, 'one press keeps the game'); await page.keyboard.press('r'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => __cr.G.score[0]), 0, 'second press restarts'); assert.deepEqual(errors, []); await close();
+});
+test('brawl preview3: Gem Rush results end with your Gem Rush record (wins in games); no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await page.evaluate(() => { localStorage.removeItem('ba-gemrec'); }); await gemStart(page);
+  const t = await page.evaluate(() => { const B = __ba; B.G.me.gemsTot = 3; B.endGame(true); return document.getElementById('ends').textContent; });
+  assert.match(t, /Gem Rush: 1 win in 1/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

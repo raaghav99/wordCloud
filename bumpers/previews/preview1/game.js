@@ -206,7 +206,7 @@ function startRace() {
   bestT = 0; try { bestT = parseFloat(localStorage.getItem('br:best:' + cfg.track)) || 0; } catch (e) { } const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
   $('posof').textContent = '/' + st.karts.length; $('lap').textContent = `LAP 1/${st.laps}`;
   const board = $('board'); board.innerHTML = ''; for (let i = 0; i < st.karts.length; i++) board.appendChild(document.createElement('div'));
-  snapPrev(); placeCamera(1); window.__st = st; window.__game = { get paused() { return paused; }, onEvents, get st() { return st; }, cfg, get state() { return state; } };
+  snapPrev(); placeCamera(1); window.__st = st; window.__game = { recordText, get paused() { return paused; }, onEvents, get st() { return st; }, cfg, get state() { return state; } };
 }
 function snapPrev() { for (const v of vis) { v.px = v.k.x; v.pz = v.k.z; v.pa = v.k.a; } }
 
@@ -275,7 +275,11 @@ function showResults() {
   const arr = st.karts.slice().sort((a, b) => a.place - b.place);
   for (const k of arr) { const d = document.createElement('div'); if (k.id === PLAYER_ID) d.className = 'me'; d.innerHTML = `<b>${k.place}</b><i style="background:${k.color}"></i>${k.id === PLAYER_ID ? 'You' : k.name}<em>${k.finished ? fmtT(k.finishT) : 'DNF'}</em>`; el.appendChild(d); }
   if (me.finished) { const bk = 'br:best:' + cfg.track; let prev = NaN; try { prev = parseFloat(localStorage.getItem(bk)); } catch (e) { } const nb = !(prev <= me.finishT); if (nb) try { localStorage.setItem(bk, String(me.finishT)); } catch (e) { } const bb = document.createElement('span'); bb.textContent = nb ? `NEW BEST on ${TRACKS[cfg.track].name}: ${fmtT(me.finishT)}` : `Best on ${TRACKS[cfg.track].name}: ${fmtT(prev)}`; $('rbest').replaceChildren(bb); } else $('rbest').replaceChildren();
+  { const rr = document.createElement('span'); rr.textContent = ' · ' + recordText(me.place === 1); $('rbest').append(rr); }
   $('rtitle').innerHTML = me.place === 1 ? '🏆 You <span>win!</span>' : `You finished <span>${ord(me.place)}</span>`; $('res').style.display = 'flex'; $('msg').style.display = 'none'; ptrs.clear(); ptrUpdate();
+}
+function recordText(won) {   // wins in games on this device
+  try { const k = 'br:rec'; const r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Races: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; }
 }
 function frame(now) {
   requestAnimationFrame(frame);

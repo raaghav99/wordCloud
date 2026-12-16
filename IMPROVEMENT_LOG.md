@@ -176,3 +176,6 @@ Brawl Gem Rush: warning when a rival reaches 7 gems. Carrom: sound button in the
 
 ## 2026-12-17 03:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Hexgrab, Fuse Fiasco, Mimic: P pauses and resumes (none had a pause before; tests added). Dodge Fight preview2: the death message says "STREAK OF N ENDED" after a streak of 2+. Caught and fixed my own slip before shipping (a trailing comment had swallowed Hexgrab's R-restart handler; the R test failed and I fixed it). Next tick: set A. Next full regression at tick 20.
+
+## 2026-12-17 04:55 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Brawl Gem Rush: results end with "Gem Rush: N wins in M". Carrom: R twice restarts. Crumble and Bumper Rally: results show your wins in matches/races. Scoped tests pass. Easy small wins are running out; next ticks should pick from the bigger queue (Bumper Rally hazards/ghost, Carrom undo, Crumble shrinking ring, Fuse bomb types, Mimic points table) or wait for the owner's playtest feedback. Next tick: set B.

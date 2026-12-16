@@ -290,7 +290,9 @@ canvas.addEventListener('wheel', e => { if (myTurn() && G.ctrl === 'easy') { set
 // fine aim: Q/E or the two buttons nudge the aim by 0.4 degrees (Shift = 0.1)
 function nudgeAim(dir, fine) { if (!myTurn()) return; G.aim += dir * (fine ? 0.0017 : 0.007); }
 for (const [id, dir] of [['anl', 1], ['anr', -1]]) { let timer = null; const stop = () => { clearInterval(timer); timer = null; }; $(id).addEventListener('pointerdown', e => { e.preventDefault(); nudgeAim(dir); stop(); const t0 = setTimeout(() => { timer = setInterval(() => nudgeAim(dir), 40); }, 350); $(id).onpointerup = $(id).onpointerleave = $(id).onpointercancel = () => { clearTimeout(t0); stop(); }; }); }
+let rAt = 0;
 addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'r' && !e.repeat && G.mode === 'play' && G.phase !== 'over') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; newGame(); } else { rAt = t; say('Press R again to restart', 1.6); } return; }   // R twice restarts
   G.touch = false;
   if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play' && G.phase !== 'over') { setPause(!G.paused); return; }
   if (!myTurn()) return; const dx = (e.code === 'ArrowLeft' || e.code === 'KeyA') ? -1 : (e.code === 'ArrowRight' || e.code === 'KeyD') ? 1 : 0;

@@ -93,3 +93,11 @@ test('round 4: P pauses the race (race time stands still) and P resumes it', asy
   assert.equal(b, a, 'frozen'); await page.keyboard.press('p'); await page.waitForTimeout(700); assert.ok(await page.evaluate(() => __st.t) > b, 'running again');
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: the race record counts wins and races on this device', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '');
+  const r = await page.evaluate(() => { localStorage.removeItem('br:rec'); return [__game.recordText ? 1 : 0]; }).catch(() => [0]);
+  await page.goto(page.url().split('?')[0] + '?start=1&seed=5'); await page.waitForFunction(() => window.__game && __game.recordText, null, { timeout: 15000 });
+  const t = await page.evaluate(() => { localStorage.removeItem('br:rec'); return [__game.recordText(true), __game.recordText(false)]; });
+  assert.equal(t[0], 'Races: 1 win in 1'); assert.equal(t[1], 'Races: 1 win in 2'); assert.deepEqual(errs, []); await ctx.close();
+});
