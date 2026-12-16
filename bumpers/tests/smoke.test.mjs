@@ -53,3 +53,12 @@ test('round 3: Hairpin Hills selectable, bot difficulty chip changes skills, bes
   assert.equal(await page.locator('#rlist div').count(), 8);
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: the LAP pill shows the running race time and your saved best for the track', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?start=1&seed=5');
+  await page.evaluate(() => { for (const t of [0, 1, 2]) localStorage.setItem('br:best:' + t, '42.5'); });
+  await page.reload(); await page.waitForFunction(() => window.__st && __st.phase === 'race' && __st.t > 1, null, { timeout: 20000 });
+  await page.waitForTimeout(300); const t = await page.textContent('#lap');
+  assert.match(t, /LAP 1\/\d · \d:\d\d\.\d\d · best 0:42\.50/, t);
+  assert.deepEqual(errs, []); await ctx.close();
+});

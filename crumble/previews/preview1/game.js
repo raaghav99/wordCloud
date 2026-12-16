@@ -119,6 +119,7 @@ function doTick() {
   }
   let crum = false, shove = false, fell = false;
   for (const ev of sim.events) { if (ev.t === 'tile') crum = true; else if (ev.t === 'push') shove = true; else if (ev.t === 'fall') fell = true; }
+  if (inputs[0] >= 6 && sim.players[0].cd > 0) sfx.dash();   // my dash: whoosh
   if (sim.players[0].alive) sfx.step(); if (crum) sfx.crumble(); if (shove) sfx.shove(); if (fell) sfx.fall();
   tPrev = tNext; tNext += TICK;
   updateHud();

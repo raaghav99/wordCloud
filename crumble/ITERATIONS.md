@@ -25,3 +25,5 @@
 - Before: 0.65 pushes per match, 43% of matches had one (earlier note: 1 in 12 at mistake 0.2).
 - After: 9.1 pushes per match, 100% of matches had one (40 seeds in the test: 9.25 / 100%).
 ### 3. Tests: crumble/tests/shove.test.mjs (sim stat threshold: avg >= 1 and >= 70%; dash rules; browser puff + toast + dash). Lockstep layer now uses `botAction`; human inputs may be 0..11.
+
+## Tick 2026-12-16 pair 2 (light): dash whoosh sound (sfx.dash), plays on your own dash. Tests 4/4 (shove.test).

@@ -163,7 +163,7 @@ $('mute').onclick = e => { e.stopPropagation(); audioInit(); setMuted(!snd.muted
 setMuted(snd.muted);
 
 // ───────────────────────── game state + input
-let lastRank = 0, st = null, vis = [], state = 'menu', acc = 0, last = 0, steerSm = 0, prevSnap = null, camA = 0, shake = 0, resultsShown = false, wrongT = 0, toastT = 0, msgT = 0, myFinishShown = false;
+let bestT = 0, lastRank = 0, st = null, vis = [], state = 'menu', acc = 0, last = 0, steerSm = 0, prevSnap = null, camA = 0, shake = 0, resultsShown = false, wrongT = 0, toastT = 0, msgT = 0, myFinishShown = false;
 const keys = {}, touch = { l: false, r: false, boost: false };
 addEventListener('keydown', e => {
   if (e.repeat && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) { e.preventDefault(); return; }
@@ -201,7 +201,7 @@ function startRace() {
   buildWorld(cfg.track);
   st = createRace({ seed: cfg.seed, track: cfg.track, racers: mkRacers() });
   vis = st.karts.map(k => makeKart(k, k.id === PLAYER_ID));
-  const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
+  bestT = 0; try { bestT = parseFloat(localStorage.getItem('br:best:' + cfg.track)) || 0; } catch (e) { } const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
   $('posof').textContent = '/' + st.karts.length; $('lap').textContent = `LAP 1/${st.laps}`;
   const board = $('board'); board.innerHTML = ''; for (let i = 0; i < st.karts.length; i++) board.appendChild(document.createElement('div'));
   snapPrev(); placeCamera(1); window.__st = st; window.__game = { get st() { return st; }, cfg, get state() { return state; } };
@@ -249,7 +249,7 @@ function drawMini() {
 let hudT = 0;
 function updateHud(dt) {
   const me = st.karts[0], T = getTrack(st.track);
-  if (lastRank && me.rank < lastRank && st.phase === 'race' && !me.finished) { const o = st.karts.find(k => k.rank === me.rank + 1); say(`Passed ${o ? o.name : ''}!`, 900); } lastRank = me.rank; $('posn').textContent = me.rank; $('lap').textContent = `LAP ${me.finished ? st.laps : me.lap}/${st.laps}`;
+  if (lastRank && me.rank < lastRank && st.phase === 'race' && !me.finished) { const o = st.karts.find(k => k.rank === me.rank + 1); say(`Passed ${o ? o.name : ''}!`, 900); } lastRank = me.rank; $('posn').textContent = me.rank; $('lap').textContent = `LAP ${me.finished ? st.laps : me.lap}/${st.laps}` + (st.phase === 'race' && st.t > 0 ? ' · ' + fmtT(me.finished ? me.finishT : st.t) : '') + (bestT > 0 ? ' · best ' + fmtT(bestT) : '');
   const os = chg.querySelectorAll('.o'); os.forEach((o, i) => o.classList.toggle('on', i < me.charges)); chg.classList.toggle('ready', me.charges > 0 && me.boostT <= 0);
   chg.style.display = TOUCH ? 'flex' : 'none';
   if (!TOUCH) { $('chgt').textContent = ''; }

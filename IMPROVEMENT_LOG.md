@@ -137,3 +137,6 @@ Points mode in preview2 (design from the 5-8 player analysis), AI updated, tests
 
 ## 2026-12-16 14:45 IST: pair 1 (Brawl + Carrom), light mode
 Carrom preview2: holding the screen now also speeds up the AI striker slide and aim (3x), 7/7 tests. Brawl preview3 Gem Rush: personal best gem count saved (ba-gembest) and shown on the result screen ("New best" / "Your best"), tests pass. Next tick: pair 2 (Crumble + Bumper Rally).
+
+## 2026-12-16 15:40 IST: pair 2 (Crumble + Bumper Rally), light mode
+Crumble preview1: DASH now has its own whoosh sound (plays only for your dash), tests 4/4 in shove.test. Bumper Rally preview1: the LAP pill shows the running race time and your saved best for the track ("LAP 2/3 · 0:41.20 · best 1:12.50"), 2 smoke tests ok. Next tick: pair 3 (Hexgrab + Fuse Fiasco).

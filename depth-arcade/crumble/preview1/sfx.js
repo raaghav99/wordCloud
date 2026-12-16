@@ -19,6 +19,7 @@ export const sfx = {
   step: () => tone(260, 200, 0.06, 'triangle', 0.07),
   crumble: () => noise(0.18, 0.06, 900),
   shove: () => { tone(140, 50, 0.18, 'square', 0.16); noise(0.1, 0.1, 300); },
+  dash: () => { tone(300, 900, 0.14, 'sawtooth', 0.07); noise(0.12, 0.07, 1800); },
   fall: () => tone(520, 90, 0.5, 'sine', 0.14),
   beep: hi => tone(hi ? 880 : 520, hi ? 880 : 520, 0.14, 'square', 0.08),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.14, i * 0.12)),

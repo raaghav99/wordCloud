@@ -66,3 +66,8 @@ test('browser: shoving shows a puff ring and a SHOVE! toast, dash button works, 
   assert.ok(await page.evaluate(() => window.__crumble.sim.players[0].cd > 0 || !window.__crumble.sim.players[0].alive), 'dash was used');
     assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('sfx: a dash sound exists and is safe to call before audio is unlocked', async () => {
+  const { sfx } = await import(path.join(P1, 'sfx.js'));
+  assert.equal(typeof sfx.dash, 'function'); assert.doesNotThrow(() => sfx.dash());
+});
