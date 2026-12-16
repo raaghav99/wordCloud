@@ -30,3 +30,30 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 20 | Performance: reuse temporary THREE.Vector3/Quaternion objects in the per-frame paths instead of allocating (less GC hitching) | code reading: several `new THREE.Vector3` in frame code | open |
 
 Picked for this loop (best value, small): 1, 2, 4, 3.
+
+## 2026-12-16 17:50 UTC, loop 2 (backlog had dropped to 4 open; checked against ideas 1-20 and all built previews)
+Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cue for braking, per-channel volume), Trackmania Turbo / Hotshot Racing (medals, replay hooks), arcade-vs-sim assist articles; plus our own code reading.
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 21 | HUD size option (Small / Normal / Large) for the left panel, speedometer and map | EA F1 HUD scaling | open |
+| 22 | "Reduce motion" setting: no FOV kick, no camera sway/swing, for motion-sensitive players | EA F1 motion options | open |
+| 23 | Separate Music / Effects volume (3 steps each: off, low, normal) in Settings | EA F1 audio sliders | open |
+| 24 | Corner warning beep: a soft tick when you approach a hard corner much too fast (assist, optional) | F1 25 braking audio cue | open |
+| 25 | Medal times per track (bronze / silver / gold from the AI pace); shown on the results | Trackmania Turbo | open |
+| 26 | "How to play" card (controls for phone and keyboard), reachable from ☰ any time | EA onboarding / replayable tutorial | open |
+| 27 | Live lap delta on the HUD: the lap timer turns green/red against your best lap | F1 games | open |
+| 28 | "FINAL LAP" banner when the last lap starts | arcade racers | built in preview 41 |
+| 29 | Number of AI rivals (1 / 2 / 3) in Settings for local races | Forza / NFS options | open |
+| 30 | km/h or mph switch for the speedometer | racing games | open |
+| 31 | "Minimal HUD" switch: hides the timing tower, keeps position and speed | EA F1 per-element HUD toggles | open |
+| 32 | "Stuck?" hint: if the car barely moves for 4 s while racing, show "Stuck? press T / tap ↺" | our own play-testing | built in preview 41 |
+| 33 | Profile stats on the start menu: races, wins, podiums, best lap per track | Forza / mobile racers | open |
+| 34 | Gamepad support (Gamepad API: stick steer, triggers gas/brake, buttons drift/nos/pause) | browser racers | open |
+| 35 | Steering sensitivity setting (Soft / Normal / Sharp) for keys and tilt | sim settings | open |
+| 36 | Perf: the left panel string (incl. timing tower) is rebuilt every frame; rebuild only when the order or lap changes | code reading | built in preview 40 (small gain, measured) |
+| 37 | Perf: draw the minimap dots at 30 Hz instead of every frame (the outline is already cached) | code reading | built in preview 40 (small gain, measured) |
+| 38 | Perf: skip the per-frame DOM write of the speed text unless the rounded value changed | code reading | dropped: already guarded (the speed text is only written when it changes) |
+| 39 | Distinct dot shapes / initials on the minimap for colour-blind players | EA colour-blind options | open |
+| 40 | Best-sector colours on the minimap trail? dropped before listing: needs idea 5 first | - | dropped: depends on idea 5 |
+
+Plan: build 36, 37, 38 (performance, measured), then 28, 32, 30, 26, 21, 22.
