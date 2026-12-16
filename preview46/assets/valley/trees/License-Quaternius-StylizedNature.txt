@@ -1,0 +1,1 @@
+Quaternius "Stylized Nature MegaKit" (Standard, CC0 1.0): CommonTree_3 and CommonTree_5 simplified (fewer triangles, 128/256 px textures, no normal maps) as nt_a.glb / nt_c.glb. https://quaternius.com/packs/stylizednaturemegakit.html
