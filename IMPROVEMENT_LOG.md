@@ -146,3 +146,6 @@ Hexgrab preview1: the hint now says "N enemy tiles too strong" when neighbouring
 
 ## 2026-12-16 18:05 IST: pair 4 (Mimic + Dodge Fight), light mode
 Mimic preview1: series result screen remembers your best series total per difficulty and says First record / New best / Best (smoke OK, rules 14/14). Dodge Fight preview2: kill streak, "+1 KILL · STREAK x2" from the second kill in a row, reset on death (4/4 preview2 tests). Next tick: pair 1 (Brawl + Carrom).
+
+## 2026-12-16 18:50 IST: pair 1 (Brawl + Carrom), light mode, 2nd round
+Carrom preview2: remembers the last chosen mode and AI level after a reload (8/8). Brawl preview3 Gem Rush: you get a nudge at 7 gems ("3 gems to go") and at 9 ("One more gem! Hold 10 s to win"), 8/8 tests. Next tick: pair 2 (Crumble + Bumper Rally).

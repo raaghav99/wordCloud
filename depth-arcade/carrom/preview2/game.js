@@ -149,7 +149,7 @@ function later(fn, ms) { const g = G.gen; const tick = () => { if (g !== G.gen) 
 function newGame() {
   G.gen++; for (const m of meshes.values()) scene.remove(m); meshes.clear(); nextId = 1;
   G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); G.striker.inPlay = true;
-  G.pts = $('mode').value === '2v2p'; G.human4 = $('mode').value === '2v2h' || G.pts; G.four = $('mode').value === '2v2' || G.human4; G.seat = 0; G.seatTurns = 0; G.camB = 0; names[0] = G.human4 ? 'Your team' : G.four ? 'White team' : 'You'; names[1] = G.four ? 'Black team' : 'Computer'; G.turn = 0; G.phase = G.four ? 'ai' : 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
+  G.pts = $('mode').value === '2v2p'; G.human4 = $('mode').value === '2v2h' || G.pts; G.four = $('mode').value === '2v2' || G.human4; G.seat = 0; G.seatTurns = 0; G.camB = 0; names[0] = G.human4 ? 'Your team' : G.four ? 'White team' : 'You'; names[1] = G.four ? 'Black team' : 'Computer'; G.turn = 0; G.phase = G.four ? 'ai' : 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; localStorage.setItem('cr-mode', $('mode').value); localStorage.setItem('cr-skill', $('skill').value); G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
   G.stats = [{ shots: 0, fouls: 0 }, { shots: 0, fouls: 0 }]; G.t0 = performance.now(); localStorage.setItem('cr-assist', G.assist);
   syncMeshes(); G.mode = 'play'; $('menu').style.display = 'none'; $('back').style.display = 'none'; for (const id of ['pc0', 'pc1']) $(id).style.display = 'block'; $('pbtn').style.display = 'block'; layoutCam(); startTurn();
 }
@@ -338,6 +338,7 @@ $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
 $('again').onclick = () => { $('end').classList.remove('on'); newGame(); };
 $('play').onclick = () => { audioInit(); if (!localStorage.getItem('cr-how')) showHow(newGame); else newGame(); };
+{ const m = localStorage.getItem('cr-mode'), sk = localStorage.getItem('cr-skill'); if (m && [...$('mode').options].some(o => o.value === m)) $('mode').value = m; if (sk && [...$('skill').options].some(o => o.value === sk)) $('skill').value = sk; }   // remember the last mode and AI level
 $('assist').value = localStorage.getItem('cr-assist') || '2'; $('ctrl').value = localStorage.getItem('cr-ctrl') || 'easy'; G.ctrl = $('ctrl').value;
 function menuChips() { const w = localStorage.getItem('cr-wins'); $('chips').innerHTML = '<span><b>Touch</b> the board to aim</span><span><b>Power</b> bar + <b>SHOOT</b></span><span><b>Slider</b> moves the striker</span><span><b>Esc</b> pause</span>' + (w ? `<span>🏆 wins: <b>${w}</b></span>` : ''); }
 menuChips();

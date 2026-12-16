@@ -103,3 +103,5 @@ Tests: 6/6 carrom preview2 (new: points scoring table, play-again, foul, black s
 
 ## Tick 2026-12-16 pair 1 (light): hold-to-speed-up also for the AI's slide + aim
 Holding the screen already sped up rolling; now it also speeds up the AI striker sliding and showing its aim (x3), so 2v2 waits are shorter. Test added (AI shoots within 30 frames when held). 7/7 carrom preview2.
+
+## Tick 2026-12-16 pair 1 round 2 (light): last chosen mode and AI level are remembered (cr-mode, cr-skill). 8/8 carrom preview2.

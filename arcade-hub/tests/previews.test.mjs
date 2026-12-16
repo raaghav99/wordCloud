@@ -334,6 +334,19 @@ test('brawl preview3: Gem Rush remembers your best gem count and says so on the 
   assert.match(third, /New best: 7 gems \(was 4\)/); assert.deepEqual(errors, []); await close();
 });
 
+test('carrom preview2: the last chosen mode and AI level are remembered after a reload; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); const sk = await page.$$eval('#skill option', o => o[o.length - 1].value); await page.selectOption('#skill', sk); await page.click('#play');
+  await page.reload(); await page.waitForTimeout(800);
+  assert.equal(await page.inputValue('#mode'), '2v2p'); assert.equal(await page.inputValue('#skill'), sk); assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview3: Gem Rush nudges you at 7 gems and 9 gems ("N gems to go" / "One more gem"); no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await gemStart(page);
+  const r = await page.evaluate(() => { const B = __ba, me = B.G.me, out = []; B.G.t = 5; B.G.over = false;
+    for (const n of [7, 9]) { me.gems = n - 1; B.addGem(me.x, me.z); B.sim(2); out.push(B.G.msg); } return out; });
+  assert.match(r[0], /3 gems to go/); assert.match(r[1], /One more gem/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- brawl preview3, cycle round 4: gem/holder edge arrows, per-kit sounds + mute, last-10 s emphasis
 async function gemStart(page, kit = 'blaster', rules = 'gems') { await page.selectOption('#kit', kit); await page.selectOption('#rules', rules); await page.evaluate(() => document.getElementById('play').click()); await page.waitForTimeout(300); }
 test('brawl preview3 r4: Gem Rush edge arrows point to the nearest gem and the holder, stay off the HUD, only in Gem Rush; no errors', { skip: !has('brawl', 3) }, async () => {
