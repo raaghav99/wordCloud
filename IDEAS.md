@@ -10,7 +10,7 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 |---|---|---|---|
 | 1 | "Wrong way" warning: if the car faces backwards on the track for >1.5 s, a clear arrow + banner turns you round | every arcade racer; EA WRC QoL thread | built in preview 29 |
 | 2 | Auto-reset button/key: put the car back on the track facing forward (after a spin or when stuck) | Forza / GRID "rewind"-style recovery | built in preview 29 |
-| 3 | Pause menu with Resume / Restart / Settings / Quit (Esc, or a button), instead of only the ☰ panel | EA WRC "photo/pause live" thread | open |
+| 3 | Pause menu with Resume / Restart / Settings / Quit (Esc, or a button), instead of only the ☰ panel | EA WRC "photo/pause live" thread | built in preview 37 (Resume / Restart; settings stay in the ☰ panel) |
 | 4 | Best-lap / total-time comparison on the results: your time vs your saved best with the delta (+/- seconds) | Forza / time-trial UIs | built in preview 29 |
 | 5 | Sector split bar: the lap split in 3 parts, green/purple/yellow vs your best | F1 games | open |
 | 6 | FOV that widens gently with speed (a more pronounced speed sensation), option to switch off | game-design write-up (speed = camera) | open |
