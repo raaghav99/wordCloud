@@ -128,3 +128,6 @@ DASH move + dash bots + shove effects: 9.1 pushes per bot match (was 0.65), 50/5
 
 ## 2026-12-16 12:45 IST: Brawl Gem Rush (finished from interrupted agent branch claude/brawl-r4; reviewed, 3 failing tests fixed, one real bug fixed: arrow position could leave the canvas)
 Edge arrows to the nearest gem and the holder, per-kit sounds, mute button, last-10 s emphasis. 8/8 brawl preview3 tests. Pointer: Dodge Fight option A (wt-dodge).
+
+## 2026-12-16 13:15 IST: Dodge Fight preview2 (option A), finished from the interrupted agent's files
+One clear loop (red ring, auto-gun, 3 hearts, kills/best, coach line). Phone + laptop screenshots checked, 3 tests added. Added to previews.html and the catalogue. Full previews suite: 38/40 in one loaded run; the 2 failures ('brawl preview2: bots with supers...' and the new dodge respawn test) passed alone; the dodge test now polls instead of a fixed 6 s wait. Pointer: you try A, then tell me whether to build B (flat 2.5D) / C (top-down). Rotation continues: Carrom, Bumper Rally, Hexgrab, Fuse, Mimic.

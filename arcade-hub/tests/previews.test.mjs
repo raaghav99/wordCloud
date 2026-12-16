@@ -352,3 +352,22 @@ test('brawl preview3 r4: last 10 s: top bar flashes and a banner shows while som
   assert.equal(r.idle.flash, false); assert.equal(r.hold.flash, true); assert.equal(r.hold.warn, 'block'); assert.match(r.hold.txt, /WINS IN/); assert.equal(r.last3.hot, true, JSON.stringify(r.last3)); assert.equal(r.clock.flash, true); assert.match(r.clock.txt, /LEFT/);
   assert.deepEqual(errors, []); await close();
 });
+
+// ───────────── Dodge Fight preview 2 (option A: one clear loop, 3 hearts, kills, red ring)
+test('dogfight preview2: PLAY shows 3 hearts, kills 0 and the enemy ring; HUD sits inside the screen at phone and laptop size; no errors', { skip: !has('dogfight', 2) }, async () => {
+  for (const touch of [true, false]) {
+    const { page, errors, close } = await open('dogfight', 2, { touch }); await page.click('#bPlay'); await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => { const vis = id => { const e = document.getElementById(id), b = e.getBoundingClientRect(); return { w: b.width, in: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight }; };
+      return { hearts: document.querySelectorAll('#hearts .heart').length, kn: document.getElementById('kn').textContent, h: vis('hearts'), k: vis('kills'), p: vis('bpause') }; });
+    assert.equal(r.hearts, 3); assert.equal(r.kn, '0'); assert.ok(r.h.in && r.k.in && r.p.in, JSON.stringify(r)); assert.deepEqual(errors, []); await close();
+  }
+});
+test('dogfight preview2: a kill by me counts (+1 on the kills counter, best saved), my own death shows the SHOT DOWN message and I respawn; no errors', { skip: !has('dogfight', 2) }, async () => {
+  const { page, errors, close } = await open('dogfight', 2); await page.click('#bPlay'); await page.waitForTimeout(1200);
+  const r = await page.evaluate(async () => { const { kill, G } = __df; const me = G.me, en = G.planes.find(j => j !== me && j.alive);
+    kill(en, me.id, false); await new Promise(r => setTimeout(r, 400)); const kn = document.getElementById('kn').textContent, best = localStorage.getItem('df2-best');
+    const en2 = G.planes.find(j => j !== me); kill(me, en2.id, false); await new Promise(r => setTimeout(r, 300)); const dead = { alive: me.alive, msg: document.getElementById('msg').textContent };
+    for (let i = 0; i < 80 && !me.alive; i++) await new Promise(r => setTimeout(r, 250)); return { kn, best, dead, alive: me.alive }; });   // polls up to 20 s: under load the software GL frame rate is low and the respawn timer runs on game time
+  assert.equal(r.kn, '1'); assert.equal(r.best, '1'); assert.equal(r.dead.alive, false); assert.match(r.dead.msg, /SHOT DOWN/); assert.equal(r.alive, true, 'respawned');
+  assert.deepEqual(errors, []); await close();
+});

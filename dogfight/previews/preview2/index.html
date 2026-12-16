@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Dodge Fight · Depth Arcade</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/math/SimplexNoise.js": "./vendor/math/SimplexNoise.js", "three/addons/loaders/GLTFLoader.js": "./vendor/loaders/GLTFLoader.js" } }</script>
+<style>
+:root{color-scheme:dark;--c:#fff;--red:#ff3b30;--pan:#102a4acc;--s:1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#7aa6cf;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;font-weight:800;color:var(--c);touch-action:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;text-shadow:0 2px 0 #0a1c3a99,0 0 6px #0a1c3a66}
+#hc{position:absolute;inset:0;width:100%;height:100%}
+#pad{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+.pill{background:var(--pan);border:3px solid #fff;border-radius:16px;box-shadow:0 3px 0 #0a1c3a88}
+/* top-left: three hearts */
+#hearts{position:absolute;left:max(12px,env(safe-area-inset-left));top:10px;display:flex;gap:6px;padding:6px 10px}
+.heart{width:calc(40px*var(--s));height:calc(36px*var(--s));background:linear-gradient(90deg,#ff3d5e calc(var(--f,1)*100%),#ffffff40 0);
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21S1 13.5 1 7a5.5 5.5 0 0 1 11-1.5A5.5 5.5 0 0 1 23 7c0 6.500-11 14-11 14z'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21S1 13.5 1 7a5.5 5.5 0 0 1 11-1.5A5.5 5.5 0 0 1 23 7c0 6.500-11 14-11 14z'/%3E%3C/svg%3E") center/contain no-repeat}
+#hearts.hurt{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* top-centre: kills */
+#tc{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center}
+#kills{padding:2px 22px 4px;line-height:1.05;transition:transform .15s}
+#kills.pop{transform:scale(1.25)}
+#kills small{display:block;font-size:calc(13px*var(--s));letter-spacing:.14em;opacity:.9}
+#kills b{font-size:calc(46px*var(--s));font-weight:900}
+#best{font-size:calc(13px*var(--s));margin-top:3px;opacity:.9}
+/* top-right: pause */
+#bpause{position:absolute;right:max(12px,env(safe-area-inset-right));top:10px;width:calc(54px*var(--s));height:calc(54px*var(--s));display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer}
+#bpause svg{width:50%;height:50%;stroke:#fff;stroke-width:3.4;stroke-linecap:round;fill:none}
+/* stick: shows where to drag; it jumps to wherever the thumb lands */
+#stick{position:absolute;width:calc(150px*var(--s));height:calc(150px*var(--s));border-radius:50%;pointer-events:none;border:4px solid #ffffffb0;background:#ffffff22;opacity:.55;transition:opacity .15s}
+#stick.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:44%;height:44%;transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 3px 0 #0a1c3a88}
+#stick .lab{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:6px;font-size:calc(14px*var(--s));white-space:nowrap}
+#coach{position:absolute;left:50%;top:calc(96px*var(--s) + 12px);transform:translateX(-50%);font-size:calc(22px*var(--s));color:#fff;background:#d62b20;border:3px solid #fff;padding:.2em .9em;border-radius:99px;display:none;white-space:nowrap;box-shadow:0 3px 0 #0a1c3a88;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+#msg{position:absolute;left:50%;top:40%;transform:translateX(-50%);font-size:calc(34px*var(--s));font-weight:900;text-align:center;display:none;white-space:nowrap}
+#vig{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 50%,#ff1a1a99);transition:opacity .15s}
+/* overlays */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px;background:#0a1c3acc;z-index:20;overflow:auto}
+.card{max-width:520px;width:100%;padding:20px;border-radius:22px;background:#17407a;border:4px solid #fff;text-align:center;max-height:100%;overflow:auto;box-shadow:0 6px 0 #0a1c3a88}
+.card h2{margin:0 0 10px;letter-spacing:.06em;font-size:1.7rem}
+.btn{font:inherit;font-weight:900;letter-spacing:.05em;color:#fff;background:#e8352b;border:3px solid #fff;border-radius:16px;padding:12px 28px;cursor:pointer;margin:5px;pointer-events:auto;font-size:1.25rem;box-shadow:0 4px 0 #7d1810;transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #7d1810}.btn.ghost{background:#ffffff22;box-shadow:0 4px 0 #0a1c3a88;font-size:1rem}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:14px;z-index:10;background:linear-gradient(#0a1c3a99,#0a1c3a33 60%,#0a1c3a99);text-align:center}
+#menu h1{margin:0;font-size:clamp(2.4rem,9vw,4.6rem);letter-spacing:.06em;line-height:1;font-weight:900;text-shadow:0 4px 0 #0a1c3a}
+#menu h1 span{color:#ff5a4d}
+#how3{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:620px}
+#how3 div{background:var(--pan);border:3px solid #fff;border-radius:14px;padding:8px 12px;font-size:1rem;flex:1 1 150px}
+#how3 i{display:block;font-style:normal;font-size:1.5rem}
+#ctl{font-size:.9rem;opacity:.9}
+#back{position:fixed;right:max(12px,env(safe-area-inset-right));top:12px;z-index:11;padding:6px 12px;font-size:.9rem;color:#fff;text-decoration:none;background:var(--pan);border:3px solid #fff;border-radius:12px}
+@media (max-height:500px){:root{--s:.8}#menu{gap:8px}#menu h1{font-size:2.2rem}#how3 div{padding:4px 8px;font-size:.85rem}#how3 i{font-size:1.1rem}.btn{padding:8px 20px}#ctl{display:none}}
+@media (max-aspect-ratio:1/1){:root{--s:.9}}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="hud"><canvas id="hc"></canvas><div id="vig"></div><div id="pad"></div>
+ <div id="hearts" class="pill"><i class="heart"></i><i class="heart"></i><i class="heart"></i></div>
+ <div id="tc"><div id="kills" class="pill"><small>KILLS</small><b id="kn">0</b></div><div id="best"></div></div>
+ <div id="bpause" class="pill"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></div>
+ <div id="stick"><div id="knob"></div><div class="lab" id="stlab">DRAG TO STEER</div></div>
+ <div id="coach"></div><div id="msg"></div>
+</div>
+<div id="menu">
+ <h1>DODGE<span>FIGHT</span></h1>
+ <div id="how3"><div><i>1</i>Fly at the <b style="color:#ff6a5e">red ring</b></div><div><i>2</i>Your gun aims and fires by itself</div><div><i>3</i>You have 3 hearts. Get kills.</div></div>
+ <div><button class="btn" id="bPlay">PLAY</button></div>
+ <div id="ctl"></div>
+</div>
+<a href="/" id="back">← Depth Arcade</a>
+<div class="ov" id="pause"><div class="card"><h2>PAUSED</h2><button class="btn" id="resume">RESUME</button><button class="btn ghost" id="quit">QUIT</button></div></div>
+<script type="module" src="game.js?v=2p1"></script>
+</body></html>
