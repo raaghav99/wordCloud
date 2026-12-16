@@ -119,3 +119,6 @@ Fixed the 3 known bugs, sound, YOU marker, coach, sudden death on ties, layout t
 
 ## 05:10 IST (continuous window): Mimic
 Hunter-bot difficulty. Pointer: Brawl (new loop round; Crumble shove fix, Brawl gem arrows owed).
+
+## 2026-12-16 ~05:25 IST: catalogue on main (owner request)
+Owner asked for the new games to be visible in the game catalogue on main. Added cards for Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, Brawl Gem Rush, Carrom 2v2 and an All previews link to the Pages catalogue (depth-arcade/index.html), via arcade-hub/pages-cards.html + a small step in arcade-hub/build-pages.sh (Pages only; arcade-hub/hub.html and the Cloudflare worker untouched, live games byte-identical after rebuild). All 11 linked pages load with no console errors.

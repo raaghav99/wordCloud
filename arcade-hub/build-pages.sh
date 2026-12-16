@@ -14,5 +14,8 @@ mkdir -p "$OUT/carrom/vendor"
 cp "$ROOT/carrom/public/index.html" "$ROOT/carrom/public/game.js" "$OUT/carrom/"; cp "$ROOT/vendor/three.module.js" "$ROOT/vendor/three.core.js" "$OUT/carrom/vendor/"
 sed -e 's#href="/carrom"#href="carrom/"#' -e 's#href="/brawl"#href="brawl/"#' -e 's#href="/sculta"#href="https://raaghav99.github.io/wordCloud/"#' -e 's#href="/dogfight"#href="dogfight/"#' "$ROOT/arcade-hub/hub.html" > "$OUT/index.html"
 sed -i 's#</main>#</main><p style="text-align:center;opacity:.55;font-size:.8rem;margin:28px 0">Depth Arcade is a separate project from Sculta Racer (<a style="color:inherit" href="../">Sculta Racer</a>): own folder, own games, nothing shared.</p>#' "$OUT/index.html"
+# Catalogue cards for the preview games (Pages only: the Cloudflare hub does not serve these folders)
+CARDS="$(tr -d '\n' < "$ROOT/arcade-hub/pages-cards.html" | sed -e 's/[&#\\]/\\&/g')"
+sed -i "s#<div class=\"card soon\">#$CARDS<div class=\"card soon\">#" "$OUT/index.html"
 touch "$OUT/.nojekyll"
 echo "built $OUT"
