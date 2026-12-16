@@ -17,7 +17,7 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 7 | Light camera shake that grows with speed and on kerbs, with an on/off toggle | same write-up | open |
 | 8 | Assist levels preset: Beginner / Normal / Pro (steering help, auto-brake before corners, off) | Forza Motorsport, Project CARS 3 Beginner | open |
 | 9 | "Clean lap" indicator: a small badge if the lap had no wall hit and no off-road | GRID, F1 | built in preview 32 |
-| 10 | Race countdown tips on the grid: one short helpful tip per race (drift, slipstream, brake boards) | Mario Kart / Gran Turismo loading tips | open |
+| 10 | Race countdown tips on the grid: one short helpful tip per race (drift, slipstream, brake boards) | Mario Kart / Gran Turismo loading tips | built in preview 33 |
 | 11 | Lap-time history list in the ☰ panel: last 10 laps of this track | Forza / time-trial UIs | built in preview 32 |
 | 12 | Rain-on-roof sound layer inside the car when raining (low-pass, soft) | Project CARS review | open |
 | 13 | Distance-to-car-ahead / behind gap in seconds on the HUD (+0.8 / -1.2) | F1 games | open |
