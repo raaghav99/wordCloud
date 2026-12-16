@@ -107,3 +107,5 @@ Holding the screen already sped up rolling; now it also speeds up the AI striker
 ## Tick 2026-12-16 pair 1 round 2 (light): last chosen mode and AI level are remembered (cr-mode, cr-skill). 8/8 carrom preview2.
 
 ## Tick 2026-12-16 set A (light): your turn coming back now cues (chime + buzz on touch) in Play 2v2 too. 9/9 carrom preview2.
+
+## Tick 2026-12-16 set A (light): pause menu RESTART GAME. Test added, 10/10 carrom.

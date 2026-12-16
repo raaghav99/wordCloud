@@ -438,6 +438,20 @@ test('dogfight preview2: taking a hit buzzes on a phone (coarse pointer) and not
   }
 });
 
+test('carrom preview2: the pause menu has RESTART GAME that starts a fresh board; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.click('#play'); await page.waitForTimeout(500);
+  await page.evaluate(() => { __cr.G.score[0] = 5; __cr.G.stats[0].shots = 3; __cr.setPause(true); });
+  await page.click('#prestart'); await page.waitForTimeout(300);
+  const r = await page.evaluate(() => ({ score: __cr.G.score.slice(), shots: __cr.G.stats[0].shots, paused: __cr.G.paused, mode: __cr.G.mode }));
+  assert.deepEqual(r, { score: [0, 0], shots: 0, paused: false, mode: 'play' }); assert.deepEqual(errors, []); await close();
+});
+test('brawl preview3: the Gem Rush coach line shows for the first 3 matches only; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await page.evaluate(() => localStorage.removeItem('ba-gemcoach'));
+  const msgs = [];
+  for (let i = 0; i < 4; i++) { await gemStart(page); msgs.push(await page.evaluate(() => { const m = __ba.G.msg; __ba.G.msg = ''; __ba.toMenu(); return m; })); }
+  assert.match(msgs[0], /Grab gems/); assert.match(msgs[2], /Grab gems/); assert.doesNotMatch(msgs[3], /Grab gems/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

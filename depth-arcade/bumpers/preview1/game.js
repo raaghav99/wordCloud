@@ -168,6 +168,7 @@ const keys = {}, touch = { l: false, r: false, boost: false };
 addEventListener('keydown', e => {
   if (e.repeat && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) { e.preventDefault(); return; }
   keys[e.key.toLowerCase()] = true; if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
+  if (e.key.toLowerCase() === 'r' && !e.repeat && state === 'race') { const t = performance.now(); if (t - (window.__rAt || 0) < 2000) { window.__rAt = 0; startRace(); } else { window.__rAt = t; say('Press R again to restart', 1500); } }
   if (e.key.toLowerCase() === 'm') { audioInit(); setMuted(!snd.muted); }
   if ((e.key === 'Enter') && state === 'menu') startRace();
   if (e.key === 'Enter' && $('res').style.display === 'flex') $('again').click();

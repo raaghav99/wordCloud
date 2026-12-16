@@ -87,3 +87,13 @@ test('browser: the result remembers your longest survival (first run silent, low
   await page.goto(base + '/'); const r = await page.evaluate(() => { localStorage.removeItem('crumble:bestlast'); const c = window.__crumble; return [c.bestLasted(10), c.bestLasted(4), c.bestLasted(15)]; });
   assert.equal(r[0], ''); assert.equal(r[1], ' · best 10'); assert.equal(r[2], ' · new best! (was 10)'); assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('browser: one R press only asks, a second R within 2 s restarts the match', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(base + '/?tick=200&autostart=1&n=8'); await page.waitForFunction(() => window.__crumble.mode === 'play', null, { timeout: 10000 });
+  const id0 = await page.evaluate(() => window.__crumble.matchId()); await page.keyboard.press('r'); await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.__crumble.matchId()), id0, 'one press does not restart'); assert.match(await page.evaluate(() => window.__crumble.toastText()), /again/);
+  await page.keyboard.press('r'); await page.waitForTimeout(300); assert.ok(await page.evaluate(() => window.__crumble.matchId()) > id0, 'second press restarts');
+  assert.deepEqual(errs, []); await ctx.close();
+});

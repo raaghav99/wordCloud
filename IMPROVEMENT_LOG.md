@@ -164,3 +164,6 @@ Brawl Gem Rush: "Back in N..." countdown while you are down (9/9). Carrom 2v2: y
 
 ## 2026-12-16 23:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight) + FULL REGRESSION (tick 10)
 Full previews suite: 49 tests, 48 pass; the 1 failure was the known flaky 'brawl preview2: bots with supers...' under load, it passes alone. Shipped: Hexgrab pick timer ticks in the last 3 s; Fuse bomb-coming-at-you buzz on phones; Mimic buzz when shot; Dodge Fight buzz on being hit. Scoped tests pass. Next tick: set A (Brawl, Carrom, Crumble, Bumper Rally). Next full regression at tick 20.
+
+## 2026-12-17 00:50 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Brawl Gem Rush: coach line for the first 3 matches. Carrom: pause menu has RESTART GAME. Crumble and Bumper Rally: press R twice within 2 s to restart (one press only asks). Scoped tests pass. Next tick: set B. Next full regression at tick 20.

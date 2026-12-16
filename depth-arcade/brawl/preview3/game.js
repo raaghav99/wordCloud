@@ -378,6 +378,7 @@ function startGame(on) {   // on = an online match from the room ({ roster, seed
   if (G.rules === 'gems') for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.8; addGem(Math.sin(a) * 6, Math.cos(a) * 6); }
   G.match++; G.t = on ? 2.2 - on.in / 1000 : 0; G.zone = T.ZONE0; G.over = false; G.paused = false; G.killFeed = []; hitDirs.length = 0; G.mode = 'play'; G.aimPreview = null; camLook.set(G.me.x, 0, G.me.z);
   $('menu').style.display = 'none'; $('top').style.display = 'block'; $('back').style.display = 'none'; audioInit(); showTouchUi();
+  if (G.rules === 'gems' && !on) { const n = +localStorage.getItem('ba-gemcoach') || 0; if (n < 3) { localStorage.setItem('ba-gemcoach', n + 1); say('Grab gems · hold 10 to win · knock out the holder to take theirs', 4); } }   // coach line for the first 3 Gem Rush matches
 }
 function endGame(win) {
   if (G.mode !== 'play') return;

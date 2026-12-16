@@ -31,3 +31,5 @@
 ## Tick 2026-12-16 pair 2 round 2 (light): remembers the last player count and bot level (crumble:cfg). Test added, shove.test 5/5.
 
 ## Tick 2026-12-16 set A (light): result shows your longest survival ('best N' / 'new best'). 6/6 shove tests.
+
+## Tick 2026-12-16 set A (light): R twice (within 2 s) restarts the match. 7/7 shove tests.

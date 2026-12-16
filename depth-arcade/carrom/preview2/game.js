@@ -335,6 +335,7 @@ $('howbtn').onclick = () => showHow();
 function setPause(p) { G.paused = p; G.drag = null; $('pause').classList.toggle('on', p); }
 $('pbtn').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
 $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('pause').classList.add('on')); };
+$('prestart').onclick = () => { setPause(false); newGame(); };
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
 $('again').onclick = () => { $('end').classList.remove('on'); newGame(); };
 $('play').onclick = () => { audioInit(); if (!localStorage.getItem('cr-how')) showHow(newGame); else newGame(); };

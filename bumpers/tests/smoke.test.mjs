@@ -77,3 +77,11 @@ test('round 4: a hard bump buzzes on a phone (coarse pointer), a soft one does n
   const r = await page.evaluate(() => { let n = 0; navigator.vibrate = () => { n++; return true; }; const me = 0; __game.onEvents([{ e: 'bump', x: 0, z: 0, s: 2, a: 0, b: 1 }]); const soft = n; __game.onEvents([{ e: 'bump', x: 0, z: 0, s: 9, a: 0, b: 1 }]); return { soft, hard: n }; });
   assert.equal(r.soft, 0); assert.equal(r.hard, 1); assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: one R press asks, a second R within 2 s restarts the race', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?start=1&seed=5');
+  await page.waitForFunction(() => window.__st && __st.phase === 'race' && __st.t > 1, null, { timeout: 20000 });
+  await page.keyboard.press('r'); await page.waitForTimeout(200); const t1 = await page.evaluate(() => __st.t); assert.ok(t1 > 1, 'still racing after one R: ' + t1);
+  await page.keyboard.press('r'); await page.waitForTimeout(400); const t2 = await page.evaluate(() => __st.t); assert.ok(t2 < t1, 'restarted: ' + t1 + ' -> ' + t2);
+  assert.deepEqual(errs, []); await ctx.close();
+});
