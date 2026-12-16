@@ -149,3 +149,6 @@ Mimic preview1: series result screen remembers your best series total per diffic
 
 ## 2026-12-16 18:50 IST: pair 1 (Brawl + Carrom), light mode, 2nd round
 Carrom preview2: remembers the last chosen mode and AI level after a reload (8/8). Brawl preview3 Gem Rush: you get a nudge at 7 gems ("3 gems to go") and at 9 ("One more gem! Hold 10 s to win"), 8/8 tests. Next tick: pair 2 (Crumble + Bumper Rally).
+
+## 2026-12-16 19:50 IST: pair 2 (Crumble + Bumper Rally), light mode, 2nd round
+Crumble preview1: last player count and bot level are remembered (5/5 shove tests, crumble.test checked). Bumper Rally preview1: last track, bot level and racer count are remembered (smoke tests ok). Next tick: pair 3 (Hexgrab + Fuse Fiasco).

@@ -71,3 +71,12 @@ test('sfx: a dash sound exists and is safe to call before audio is unlocked', as
   const { sfx } = await import(path.join(P1, 'sfx.js'));
   assert.equal(typeof sfx.dash, 'function'); assert.doesNotThrow(() => sfx.dash());
 });
+
+test('browser: the last player count and bot level are remembered after a reload', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(base + '/'); await page.click('#np button[data-n="6"]'); await page.click('#df button[data-m="0.01"]');
+  await page.reload(); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => document.querySelector('#np button.sel').dataset.n), '6'); assert.equal(await page.evaluate(() => document.querySelector('#df button.sel').dataset.m), '0.01');
+  assert.deepEqual(errs, []); await ctx.close();
+});

@@ -28,3 +28,5 @@ See bottom of file (appended per round).
 - Round 3 (sequential loop, full cycle 2026-12-16). Ideas: (1) third track "Hairpin Hills" with a tight S-bend, SHIPPED; (2) bot difficulty Easy/Normal/Hard (skill -0.2/0/+0.12), SHIPPED; (3) personal best time per track in localStorage, shown on the results screen, SHIPPED; (4) hazard on track (oil/ramps), deferred (needs a deterministic rule + lockstep care); (5) mp.js lockstep lobby, needs your approval (worker change); (6) ghost of best run, deferred; (7) real-phone steering playtest, owner. Tests: 18/18 (12 rules incl. the geometry check on the new track, 6 smoke incl. a new one for track + difficulty + best time).
 
 ## Tick 2026-12-16 pair 2 (light): LAP pill shows the running race time and your saved best for the track. Smoke test added, 2/2.
+
+## Tick 2026-12-16 pair 2 round 2 (light): remembers the last track, bot level and racer count (br:cfg; skipped when the URL sets seed/start/track/n/bots). Test added.

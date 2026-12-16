@@ -147,10 +147,12 @@ function showResult() {
   const me = sim.players[0]; $('rt').textContent = me.place === 1 ? (sim.winner === 0 ? 'YOU WIN!' : 'DRAW AT THE TOP') : `YOU: ${me.place}${['th', 'st', 'nd', 'rd'][me.place % 10 < 4 && (me.place < 11 || me.place > 13) ? me.place % 10 : 0]} PLACE`;
   $('rstat').textContent = `You lasted ${me.alive ? sim.tick : me.out} of ${sim.tick} moves · ${shoves} shove${shoves === 1 ? '' : 's'}`; $('res').style.display = 'flex'; ['top', 'hint'].forEach(id => $(id).style.display = 'none'); $('roster').style.display = 'none'; $('msg').style.display = 'none';
 }
-document.querySelectorAll('#np button').forEach(b => b.onclick = () => { nPlayers = +b.dataset.n; document.querySelectorAll('#np button').forEach(x => x.classList.toggle('sel', x === b)); });
+function saveCfg() { try { localStorage.setItem('crumble:cfg', JSON.stringify({ n: nPlayers, m: mistake })); } catch (e) { } }
+try { const c = JSON.parse(localStorage.getItem('crumble:cfg') || 'null'); if (c) { const nb = [...document.querySelectorAll('#np button')].find(x => +x.dataset.n === c.n), mb = [...document.querySelectorAll('#df button')].find(x => +x.dataset.m === c.m); if (nb) { nPlayers = c.n; document.querySelectorAll('#np button').forEach(x => x.classList.toggle('sel', x === nb)); } if (mb) { mistake = c.m; document.querySelectorAll('#df button').forEach(x => x.classList.toggle('sel', x === mb)); } } } catch (e) { }   // remember the last player count and bot level
+document.querySelectorAll('#np button').forEach(b => b.onclick = () => { nPlayers = +b.dataset.n; saveCfg(); document.querySelectorAll('#np button').forEach(x => x.classList.toggle('sel', x === b)); });
 const mb = $('mute'); const paintMute = () => { mb.textContent = isMuted() ? '\u{1F507}' : '\u{1F50A}'; mb.setAttribute('aria-label', isMuted() ? 'Sound off' : 'Sound on'); };
 mb.onclick = e => { e.stopPropagation(); unlock(); setMuted(!isMuted()); paintMute(); }; paintMute();
-document.querySelectorAll('#df button').forEach(b => b.onclick = () => { mistake = +b.dataset.m; document.querySelectorAll('#df button').forEach(x => x.classList.toggle('sel', x === b)); });
+document.querySelectorAll('#df button').forEach(b => b.onclick = () => { mistake = +b.dataset.m; saveCfg(); document.querySelectorAll('#df button').forEach(x => x.classList.toggle('sel', x === b)); });
 $('play').onclick = () => startMatch(nPlayers);
 $('again').onclick = () => startMatch(nPlayers);
 $('tomenu').onclick = () => { $('res').style.display = 'none'; $('menu').style.display = 'flex'; mode = 'menu'; };

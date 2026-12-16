@@ -62,3 +62,11 @@ test('round 4: the LAP pill shows the running race time and your saved best for 
   assert.match(t, /LAP 1\/\d · \d:\d\d\.\d\d · best 0:42\.50/, t);
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: the last track, bot level and racer count are remembered after a reload', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '');
+  await page.click('.chip[data-t="1"]'); await page.click('.chip[data-d="0.12"]'); await page.click('.chip[data-n="6"]');
+  await page.reload(); await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ t: document.querySelector('.chip[data-t].on')?.dataset.t, d: document.querySelector('.chip[data-d].on')?.dataset.d, n: document.querySelector('.chip[data-n].on')?.dataset.n }));
+  assert.deepEqual(r, { t: '1', d: '0.12', n: '6' }); assert.deepEqual(errs, []); await ctx.close();
+});

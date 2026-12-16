@@ -27,3 +27,5 @@
 ### 3. Tests: crumble/tests/shove.test.mjs (sim stat threshold: avg >= 1 and >= 70%; dash rules; browser puff + toast + dash). Lockstep layer now uses `botAction`; human inputs may be 0..11.
 
 ## Tick 2026-12-16 pair 2 (light): dash whoosh sound (sfx.dash), plays on your own dash. Tests 4/4 (shove.test).
+
+## Tick 2026-12-16 pair 2 round 2 (light): remembers the last player count and bot level (crumble:cfg). Test added, shove.test 5/5.

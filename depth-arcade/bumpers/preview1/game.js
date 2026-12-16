@@ -315,9 +315,11 @@ function frame(now) {
 }
 
 // ───────────────────────── menu wiring
-for (const b of document.querySelectorAll('.chip[data-d]')) b.onclick = () => { cfg.diff = +b.dataset.d; document.querySelectorAll('.chip[data-d]').forEach(x => x.classList.toggle('on', x === b)); };
-for (const b of document.querySelectorAll('.chip[data-n]')) b.onclick = () => { cfg.n = +b.dataset.n; document.querySelectorAll('.chip[data-n]').forEach(x => x.classList.toggle('on', x === b)); };
-for (const b of document.querySelectorAll('.chip[data-t]')) b.onclick = () => { cfg.track = +b.dataset.t; document.querySelectorAll('.chip[data-t]').forEach(x => x.classList.toggle('on', x === b)); };
+function saveCfg() { try { localStorage.setItem('br:cfg', JSON.stringify({ t: cfg.track, d: cfg.diff, n: cfg.n })); } catch (e) { } }
+try { const c = JSON.parse(localStorage.getItem('br:cfg') || 'null'); if (c && !/[?&](seed|start|track|n|bots)=/.test(location.search)) { if ([0, 1, 2].includes(c.t)) cfg.track = c.t; if ([-0.2, 0, 0.12].includes(c.d)) cfg.diff = c.d; if (Number.isInteger(c.n) && c.n >= 2 && c.n <= 8) cfg.n = c.n; document.querySelectorAll('.chip[data-d]').forEach(x => x.classList.toggle('on', +x.dataset.d === cfg.diff)); } } catch (e) { }   // remember the last track, bot level and field size
+for (const b of document.querySelectorAll('.chip[data-d]')) b.onclick = () => { cfg.diff = +b.dataset.d; saveCfg(); document.querySelectorAll('.chip[data-d]').forEach(x => x.classList.toggle('on', x === b)); };
+for (const b of document.querySelectorAll('.chip[data-n]')) b.onclick = () => { cfg.n = +b.dataset.n; saveCfg(); document.querySelectorAll('.chip[data-n]').forEach(x => x.classList.toggle('on', x === b)); };
+for (const b of document.querySelectorAll('.chip[data-t]')) b.onclick = () => { cfg.track = +b.dataset.t; saveCfg(); document.querySelectorAll('.chip[data-t]').forEach(x => x.classList.toggle('on', x === b)); };
 document.querySelectorAll('.chip[data-n]').forEach(x => x.classList.toggle('on', +x.dataset.n === cfg.n)); document.querySelectorAll('.chip[data-t]').forEach(x => x.classList.toggle('on', +x.dataset.t === cfg.track));
 $('play').onclick = () => { cfg.seed = (Date.now() & 0xffff); startRace(); };
 $('again').onclick = () => { cfg.seed = (cfg.seed * 7 + 3) & 0xffff; startRace(); };
