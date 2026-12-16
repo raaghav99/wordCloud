@@ -80,3 +80,10 @@ test('browser: the last player count and bot level are remembered after a reload
   assert.equal(await page.evaluate(() => document.querySelector('#np button.sel').dataset.n), '6'); assert.equal(await page.evaluate(() => document.querySelector('#df button.sel').dataset.m), '0.01');
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('browser: the result remembers your longest survival (first run silent, lower says best N, higher says new best)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(base + '/'); const r = await page.evaluate(() => { localStorage.removeItem('crumble:bestlast'); const c = window.__crumble; return [c.bestLasted(10), c.bestLasted(4), c.bestLasted(15)]; });
+  assert.equal(r[0], ''); assert.equal(r[1], ' · best 10'); assert.equal(r[2], ' · new best! (was 10)'); assert.deepEqual(errs, []); await ctx.close();
+});

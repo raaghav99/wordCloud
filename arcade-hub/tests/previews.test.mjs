@@ -347,6 +347,19 @@ test('brawl preview3: Gem Rush nudges you at 7 gems and 9 gems ("N gems to go" /
   assert.match(r[0], /3 gems to go/); assert.match(r[1], /One more gem/); assert.deepEqual(errors, []); await close();
 });
 
+test('brawl preview3: Gem Rush shows a "Back in N" countdown while you are down, then you respawn; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await gemStart(page);
+  const r = await page.evaluate(() => { const B = __ba, me = B.G.me; B.G.t = 5; B.G.over = false; me.hp = 1; B.gemDie(me); B.sim(3); const m = B.G.msg; B.sim(150); return { m, alive: me.alive }; });
+  assert.match(r.m, /Back in \d/); assert.equal(r.alive, true); assert.deepEqual(errors, []); await close();
+});
+
+test('carrom preview2 (play 2v2): your turn coming back gives the chime/buzz cue like 1v1 (buzz on touch); not before the first shot; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.addInitScript(() => { window.__buzz = 0; navigator.vibrate = () => { window.__buzz++; return true; }; });
+  await page.reload(); await page.selectOption('#mode', '2v2h'); await page.click('#play');
+  const r = await page.evaluate(() => { const { G } = __cr; G.touch = true; window.__buzz = 0; G.seat = 0; G.stats[0].shots = G.stats[1].shots = 0; __cr.startTurn(); const first = window.__buzz; G.stats[1].shots = 1; G.seat = 0; __cr.startTurn(); return { first, later: window.__buzz }; });
+  assert.equal(r.first, 0); assert.ok(r.later >= 1, 'buzz after a shot: ' + r.later); assert.deepEqual(errors, []); await close();
+});
+
 // ---- brawl preview3, cycle round 4: gem/holder edge arrows, per-kit sounds + mute, last-10 s emphasis
 async function gemStart(page, kit = 'blaster', rules = 'gems') { await page.selectOption('#kit', kit); await page.selectOption('#rules', rules); await page.evaluate(() => document.getElementById('play').click()); await page.waitForTimeout(300); }
 test('brawl preview3 r4: Gem Rush edge arrows point to the nearest gem and the holder, stay off the HUD, only in Gem Rush; no errors', { skip: !has('brawl', 3) }, async () => {

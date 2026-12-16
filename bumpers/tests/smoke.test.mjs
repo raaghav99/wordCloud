@@ -70,3 +70,10 @@ test('round 4: the last track, bot level and racer count are remembered after a 
   const r = await page.evaluate(() => ({ t: document.querySelector('.chip[data-t].on')?.dataset.t, d: document.querySelector('.chip[data-d].on')?.dataset.d, n: document.querySelector('.chip[data-n].on')?.dataset.n }));
   assert.deepEqual(r, { t: '1', d: '0.12', n: '6' }); assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: a hard bump buzzes on a phone (coarse pointer), a soft one does not', async () => {
+  const { ctx, page } = await open({ width: 390, height: 844 }, true, '?start=1&seed=5');
+  await page.waitForFunction(() => window.__game && __game.st && __game.st.phase, null, { timeout: 15000 });
+  const r = await page.evaluate(() => { let n = 0; navigator.vibrate = () => { n++; return true; }; const me = 0; __game.onEvents([{ e: 'bump', x: 0, z: 0, s: 2, a: 0, b: 1 }]); const soft = n; __game.onEvents([{ e: 'bump', x: 0, z: 0, s: 9, a: 0, b: 1 }]); return { soft, hard: n }; });
+  assert.equal(r.soft, 0); assert.equal(r.hard, 1); assert.deepEqual(errs, []); await ctx.close();
+});

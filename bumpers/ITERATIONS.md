@@ -30,3 +30,5 @@ See bottom of file (appended per round).
 ## Tick 2026-12-16 pair 2 (light): LAP pill shows the running race time and your saved best for the track. Smoke test added, 2/2.
 
 ## Tick 2026-12-16 pair 2 round 2 (light): remembers the last track, bot level and racer count (br:cfg; skipped when the URL sets seed/start/track/n/bots). Test added.
+
+## Tick 2026-12-16 set A (light): hard hits buzz on phones (coarse pointer). 3/3 round-4 tests.

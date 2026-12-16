@@ -158,3 +158,6 @@ Hexgrab preview1 and Fuse Fiasco preview1: the results screen now ends with "You
 
 ## 2026-12-16 21:50 IST: set B (Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), 4 games per tick from now, light mode
 Hexgrab: too-strong neighbour tiles get a dim grey ring. Fuse Fiasco: "PHEW! Close call" when you throw with under 1.5 s left. Mimic: HUD shows round and running points. Dodge Fight preview2: accuracy % next to BEST. All scoped tests pass. Next tick: set A (Brawl, Carrom, Crumble, Bumper Rally). Ticks since start of hourly loop: 8; full regression due at tick 10.
+
+## 2026-12-16 22:55 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Brawl Gem Rush: "Back in N..." countdown while you are down (9/9). Carrom 2v2: your-turn chime plus buzz on touch (9/9). Crumble: result shows your longest survival (6/6). Bumper Rally: hard bumps buzz on phones (3/3 round-4 tests). Next tick: set B (Hexgrab, Fuse Fiasco, Mimic, Dodge Fight). Ticks so far: 9; full regression due at the next tick (10).

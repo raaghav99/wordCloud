@@ -161,7 +161,7 @@ function startTurn() {
   const home = fx => { if (G.four) { const w = rot(fx, P.BASE_Y, -seatA()); s.x = w.x; s.y = w.y; } else { s.y = (G.turn === 0 ? -1 : 1) * P.BASE_Y; s.x = fx; } }; home(0);
   // never start overlapping a coin on the baseline: nudge sideways
   for (let tries = 0; tries < 60 && !strikerFree(); tries++) home((tries % 2 ? 1 : -1) * Math.ceil(tries / 2) * 1.5);
-  G.phase = (G.four ? G.human4 && G.seat === 0 : G.turn === 0) ? 'place' : 'ai'; if (!G.four && G.turn === 0 && G.mode === 'play' && G.stats && G.stats[0].shots > 0) { blip(880, 0.12, 0.07); setTimeout(() => blip(1320, 0.14, 0.07), 110); }
+  G.phase = (G.four ? G.human4 && G.seat === 0 : G.turn === 0) ? 'place' : 'ai'; if (G.phase === 'place' && G.mode === 'play' && G.stats && G.stats[0].shots + G.stats[1].shots > 0) { if (G.touch && navigator.vibrate) navigator.vibrate(18); blip(880, 0.12, 0.07); setTimeout(() => blip(1320, 0.14, 0.07), 110); }
   if (G.four && !(G.human4 && G.seat === 0)) { say(`Seat ${G.seat + 1} (${SEAT_N[G.seat]}, ${G.turn ? 'black' : 'white'}) plays`, 1.4); later(aiPlan, 450); } else if (!G.four && G.turn === 1) { say('Computer is thinking…', 1.4); later(aiPlan, 450); } else say(G.queenPending[0] ? '👑 Cover the queen: pocket one of your coins!' : 'Your turn', 1.4);
 }
 function say(t, s = 2) { G.msg = t; G.msgT = s; G.msgK = (G.msgK || 0) + 1; }

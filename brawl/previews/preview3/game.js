@@ -228,7 +228,7 @@ function gemsTick(dt) {
   if (G.rules !== 'gems' || G.mp || G.tut || G.over || G.t < 2.2) return;
   if ((G.gemSpawnT -= dt) <= 0) { G.gemSpawnT = GEM.SPAWN; if (gems.length < GEM.CAP) { const p = freeSpot(); addGem(p.x, p.z); } }
   for (const u of units) {
-    if (!u.alive) { if (u.respawnT > 0 && (u.respawnT -= dt) <= 0) gemRespawn(u); continue; }
+    if (!u.alive) { if (u.respawnT > 0 && (u.respawnT -= dt) <= 0) gemRespawn(u); else if (u === G.me && u.respawnT > 0) say('Back in ' + Math.ceil(u.respawnT) + '…', 0.25); continue; }
     u.prot = Math.max(0, u.prot - dt);
     for (let i = gems.length - 1; i >= 0; i--) if (Math.hypot(gems[i].x - u.x, gems[i].z - u.z) < 1.3) { scene.remove(gems[i].mesh); gems.splice(i, 1); u.gems++; u.gemsTot++; if (u === G.me) { sfx('gem', u.gems); buzz(12); if (u.gems === GEM.NEED - 3 || u.gems === GEM.NEED - 1) say(u.gems === GEM.NEED - 1 ? 'One more gem! Hold ' + GEM.HOLD + ' s to win' : (GEM.NEED - u.gems) + ' gems to go', 1.6); } else if (G.me && Math.hypot(u.x - G.me.x, u.z - G.me.z) < 14) sfx('gem', 0); }
   }

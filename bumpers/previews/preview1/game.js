@@ -204,18 +204,19 @@ function startRace() {
   bestT = 0; try { bestT = parseFloat(localStorage.getItem('br:best:' + cfg.track)) || 0; } catch (e) { } const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
   $('posof').textContent = '/' + st.karts.length; $('lap').textContent = `LAP 1/${st.laps}`;
   const board = $('board'); board.innerHTML = ''; for (let i = 0; i < st.karts.length; i++) board.appendChild(document.createElement('div'));
-  snapPrev(); placeCamera(1); window.__st = st; window.__game = { get st() { return st; }, cfg, get state() { return state; } };
+  snapPrev(); placeCamera(1); window.__st = st; window.__game = { onEvents, get st() { return st; }, cfg, get state() { return state; } };
 }
 function snapPrev() { for (const v of vis) { v.px = v.k.x; v.pz = v.k.z; v.pa = v.k.a; } }
 
 // ───────────────────────── events -> sound / effects
 function say(txt, ms = 900) { const t = $('toast'); t.textContent = txt; t.style.display = 'block'; toastT = ms; }
+const COARSE = matchMedia('(pointer:coarse)').matches;   // phones: buzz on a hard hit
 function onEvents(evs) {
   for (const e of evs) {
     const me = e.id === PLAYER_ID, near = e.a === PLAYER_ID || e.b === PLAYER_ID;
     if (e.e === 'tick') { tone(440, 0.18, 'square', 0.18); const m = $('msg'); m.className = 'pill big'; m.textContent = e.n; m.style.display = 'block'; }
     else if (e.e === 'go') { tone(880, 0.5, 'square', 0.22); const m = $('msg'); m.textContent = 'GO!'; msgT = 800; }
-    else if (e.e === 'bump') { burst(e.x, e.z, 5 + Math.min(10, e.s | 0)); if (near) { thud(clamp(e.s / 12, 0.2, 0.7)); shake = Math.min(1, e.s / 12); } else if (e.s > 6) thud(0.12, 400); }
+    else if (e.e === 'bump') { burst(e.x, e.z, 5 + Math.min(10, e.s | 0)); if (near) { thud(clamp(e.s / 12, 0.2, 0.7)); shake = Math.min(1, e.s / 12); if (e.s > 4 && COARSE && navigator.vibrate) navigator.vibrate(Math.round(clamp(10 + e.s * 2, 12, 45))); } else if (e.s > 6) thud(0.12, 400); }
     else if (e.e === 'wall' && me) { thud(0.4, 350); shake = 0.6; }
     else if (e.e === 'orb' && me) { tone(660, 0.1, 'sine', 0.25); tone(990, 0.16, 'sine', 0.25, 0, 0.07); }
     else if ((e.e === 'boost' || e.e === 'pad') && me) { tone(200, 0.5, 'sawtooth', 0.15, 500); say('BOOST!', 700); }
