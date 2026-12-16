@@ -122,3 +122,6 @@ Hunter-bot difficulty. Pointer: Brawl (new loop round; Crumble shove fix, Brawl 
 
 ## 2026-12-16 ~05:25 IST: catalogue on main (owner request)
 Owner asked for the new games to be visible in the game catalogue on main. Added cards for Crumble, Bumper Rally, Hexgrab, Fuse Fiasco, Mimic, Brawl Gem Rush, Carrom 2v2 and an All previews link to the Pages catalogue (depth-arcade/index.html), via arcade-hub/pages-cards.html + a small step in arcade-hub/build-pages.sh (Pages only; arcade-hub/hub.html and the Cloudflare worker untouched, live games byte-identical after rebuild). All 11 linked pages load with no console errors.
+
+## 2026-12-16 12:20 IST: Crumble (finished from the interrupted agent branch claude/crumble-r4, reviewed and re-tested)
+DASH move + dash bots + shove effects: 9.1 pushes per bot match (was 0.65), 50/50 tests. Fixed DASH button covering the hint on phones. Pointer: Brawl gem arrows (claude/brawl-r4), then Dodge Fight option A (claude/dodge-r4).
