@@ -459,6 +459,19 @@ test('dogfight preview2: the pause menu has a sound button that toggles and reme
   await page.evaluate(() => __df.toggleMute()); assert.equal(await page.evaluate(() => __df.muted), false); assert.deepEqual(errors, []); await close();
 });
 
+test('carrom preview2: the pause menu has a sound button that toggles and remembers mute; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.evaluate(() => localStorage.removeItem('cr-mute')); await page.reload(); await page.click('#play'); await page.waitForTimeout(400);
+  await page.evaluate(() => __cr.setPause(true)); assert.match(await page.textContent('#pmute'), /ON/); await page.click('#pmute');
+  assert.equal(await page.evaluate(() => __cr.muted), true); assert.match(await page.textContent('#pmute'), /OFF/); assert.equal(await page.evaluate(() => localStorage.getItem('cr-mute')), '1');
+  await page.reload(); assert.equal(await page.evaluate(() => __cr.muted), true, 'remembered'); assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview3: Gem Rush warns when a rival reaches 7 gems; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await gemStart(page);
+  const r = await page.evaluate(() => { const B = __ba, rival = B.units.find(u => u !== B.G.me && u.alive); B.G.t = 5; B.G.over = false; B.G.msg = ''; rival.gems = 6; B.addGem(rival.x, rival.z); B.sim(2); return B.G.msg; });
+  assert.match(r, /has 7 gems!/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

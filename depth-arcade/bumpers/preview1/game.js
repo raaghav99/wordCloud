@@ -163,11 +163,12 @@ $('mute').onclick = e => { e.stopPropagation(); audioInit(); setMuted(!snd.muted
 setMuted(snd.muted);
 
 // ───────────────────────── game state + input
-let bestT = 0, lastRank = 0, st = null, vis = [], state = 'menu', acc = 0, last = 0, steerSm = 0, prevSnap = null, camA = 0, shake = 0, resultsShown = false, wrongT = 0, toastT = 0, msgT = 0, myFinishShown = false;
+let paused = false, bestT = 0, lastRank = 0, st = null, vis = [], state = 'menu', acc = 0, last = 0, steerSm = 0, prevSnap = null, camA = 0, shake = 0, resultsShown = false, wrongT = 0, toastT = 0, msgT = 0, myFinishShown = false;
 const keys = {}, touch = { l: false, r: false, boost: false };
 addEventListener('keydown', e => {
   if (e.repeat && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) { e.preventDefault(); return; }
   keys[e.key.toLowerCase()] = true; if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
+  if (e.key.toLowerCase() === 'p' && !e.repeat && state === 'race') { paused = !paused; if (paused) say('PAUSED · press P', 1e9); else $('toast').style.display = 'none'; }
   if (e.key.toLowerCase() === 'r' && !e.repeat && state === 'race') { const t = performance.now(); if (window.__rAt && t - window.__rAt < 2000) { window.__rAt = 0; startRace(); } else { window.__rAt = t; say('Press R again to restart', 1500); } }
   if (e.key.toLowerCase() === 'm') { audioInit(); setMuted(!snd.muted); }
   if ((e.key === 'Enter') && state === 'menu') startRace();
@@ -205,7 +206,7 @@ function startRace() {
   bestT = 0; try { bestT = parseFloat(localStorage.getItem('br:best:' + cfg.track)) || 0; } catch (e) { } const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
   $('posof').textContent = '/' + st.karts.length; $('lap').textContent = `LAP 1/${st.laps}`;
   const board = $('board'); board.innerHTML = ''; for (let i = 0; i < st.karts.length; i++) board.appendChild(document.createElement('div'));
-  snapPrev(); placeCamera(1); window.__st = st; window.__game = { onEvents, get st() { return st; }, cfg, get state() { return state; } };
+  snapPrev(); placeCamera(1); window.__st = st; window.__game = { get paused() { return paused; }, onEvents, get st() { return st; }, cfg, get state() { return state; } };
 }
 function snapPrev() { for (const v of vis) { v.px = v.k.x; v.pz = v.k.z; v.pa = v.k.a; } }
 
@@ -279,7 +280,7 @@ function showResults() {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
-  if (st && state === 'race') {
+  if (st && state === 'race' && !paused) {
     acc += dt;
     const nSteps = cfg.speed;
     for (let guard = 0; acc >= DT && guard < 6 * nSteps; guard++) {

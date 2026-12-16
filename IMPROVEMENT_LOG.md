@@ -170,3 +170,6 @@ Brawl Gem Rush: coach line for the first 3 matches. Carrom: pause menu has RESTA
 
 ## 2026-12-17 01:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Hexgrab and Fuse Fiasco: R twice restarts (Fuse had no restart at all). Mimic: Enter/N continues from the result card. Dodge Fight preview2: sound button in the pause menu, mute remembered (was M key only). Also fixed a bug in my previous R-twice for Crumble and Bumper Rally (first press just after page load counted as the second). Scoped tests pass. Next tick: set A. Next full regression at tick 20.
+
+## 2026-12-17 02:55 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Brawl Gem Rush: warning when a rival reaches 7 gems. Carrom: sound button in the pause menu (mute remembered; Carrom had no mute before). Crumble and Bumper Rally: P pauses/resumes (neither had a pause). Scoped tests pass. Next tick: set B. Next full regression at tick 20.

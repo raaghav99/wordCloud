@@ -34,3 +34,5 @@ See bottom of file (appended per round).
 ## Tick 2026-12-16 set A (light): hard hits buzz on phones (coarse pointer). 3/3 round-4 tests.
 
 ## Tick 2026-12-16 set A (light): R twice (within 2 s) restarts the race. 4/4 round-4 tests.
+
+## Tick 2026-12-16 set A (light): P pauses and resumes the race. 5/5 round-4 tests.

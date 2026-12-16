@@ -302,7 +302,7 @@ addEventListener('blur', () => { G.drag = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && G.phase !== 'over') setPause(true); });
 const A = { ctx: null, noise: null };
 function audioInit() { if (A.ctx) { A.ctx.resume(); return; } try { A.ctx = new (window.AudioContext || window.webkitAudioContext)(); const b = A.ctx.createBuffer(1, A.ctx.sampleRate, A.ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; A.noise = b; } catch { /* */ } }
-function blip(f, dur, vol, type = 'bp') { if (!A.ctx) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.value = f; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
+function blip(f, dur, vol, type = 'bp') { if (!A.ctx || A.muted) return; const c = A.ctx, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = A.noise; fl.type = type === 'bp' ? 'bandpass' : 'lowpass'; fl.frequency.value = f; g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(fl); fl.connect(g); g.connect(c.destination); s.start(); s.stop(c.currentTime + dur); }
 let lastClack = 0; blipHook = (k) => { const n = performance.now(); if (n - lastClack > 40 && k > 0.05) { lastClack = n; blip(2200 + Math.random() * 600, 0.04, 0.05 + k * 0.12); } };
 
 // ───────────────────────── screens: how to play, pause
@@ -335,6 +335,8 @@ $('howbtn').onclick = () => showHow();
 function setPause(p) { G.paused = p; G.drag = null; $('pause').classList.toggle('on', p); }
 $('pbtn').onclick = () => setPause(true); $('resume').onclick = () => setPause(false);
 $('phow').onclick = () => { $('pause').classList.remove('on'); showHow(() => $('pause').classList.add('on')); };
+A.muted = localStorage.getItem('cr-mute') === '1'; const paintMute = () => { $('pmute').textContent = A.muted ? '🔇 SOUND OFF' : '🔊 SOUND ON'; }; paintMute();
+$('pmute').onclick = () => { A.muted = !A.muted; localStorage.setItem('cr-mute', A.muted ? '1' : '0'); paintMute(); };
 $('prestart').onclick = () => { setPause(false); newGame(); };
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
 $('again').onclick = () => { $('end').classList.remove('on'); newGame(); };
@@ -438,4 +440,4 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 // show a tidy board behind the menu
 G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); syncMeshes(); for (const p of G.ps) { const m = meshes.get(p.id); m.position.set(p.x, 0, -p.y); }
 requestAnimationFrame(frame);
-window.__cr = { DRY_NUDGE, DRY_LIMIT, nudgeAim, pocketFx, G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };
+window.__cr = { get muted() { return A.muted; }, DRY_NUDGE, DRY_LIMIT, nudgeAim, pocketFx, G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };

@@ -97,3 +97,12 @@ test('browser: one R press only asks, a second R within 2 s restarts the match',
   await page.keyboard.press('r'); await page.waitForTimeout(300); assert.ok(await page.evaluate(() => window.__crumble.matchId()) > id0, 'second press restarts');
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('browser: P pauses the match (the tick counter stands still) and P resumes it', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(base + '/?tick=150&autostart=1&n=8'); await page.waitForFunction(() => window.__crumble.mode === 'play' && window.__crumble.sim.tick > 1, null, { timeout: 10000 });
+  await page.keyboard.press('p'); await page.waitForTimeout(100); const t1 = await page.evaluate(() => window.__crumble.sim.tick); await page.waitForTimeout(900);
+  const t2 = await page.evaluate(() => window.__crumble.sim.tick); assert.equal(t2, t1, 'frozen while paused'); assert.equal(await page.evaluate(() => window.__crumble.paused), true);
+  await page.keyboard.press('p'); await page.waitForTimeout(900); assert.ok(await page.evaluate(() => window.__crumble.sim.tick) > t2, 'running again'); assert.deepEqual(errs, []); await ctx.close();
+});

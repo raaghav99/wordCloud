@@ -230,7 +230,7 @@ function gemsTick(dt) {
   for (const u of units) {
     if (!u.alive) { if (u.respawnT > 0 && (u.respawnT -= dt) <= 0) gemRespawn(u); else if (u === G.me && u.respawnT > 0) say('Back in ' + Math.ceil(u.respawnT) + '…', 0.25); continue; }
     u.prot = Math.max(0, u.prot - dt);
-    for (let i = gems.length - 1; i >= 0; i--) if (Math.hypot(gems[i].x - u.x, gems[i].z - u.z) < 1.3) { scene.remove(gems[i].mesh); gems.splice(i, 1); u.gems++; u.gemsTot++; if (u === G.me) { sfx('gem', u.gems); buzz(12); if (u.gems === GEM.NEED - 3 || u.gems === GEM.NEED - 1) say(u.gems === GEM.NEED - 1 ? 'One more gem! Hold ' + GEM.HOLD + ' s to win' : (GEM.NEED - u.gems) + ' gems to go', 1.6); } else if (G.me && Math.hypot(u.x - G.me.x, u.z - G.me.z) < 14) sfx('gem', 0); }
+    for (let i = gems.length - 1; i >= 0; i--) if (Math.hypot(gems[i].x - u.x, gems[i].z - u.z) < 1.3) { scene.remove(gems[i].mesh); gems.splice(i, 1); u.gems++; u.gemsTot++; if (u === G.me) { sfx('gem', u.gems); buzz(12); if (u.gems === GEM.NEED - 3 || u.gems === GEM.NEED - 1) say(u.gems === GEM.NEED - 1 ? 'One more gem! Hold ' + GEM.HOLD + ' s to win' : (GEM.NEED - u.gems) + ' gems to go', 1.6); } else { if (G.me && Math.hypot(u.x - G.me.x, u.z - G.me.z) < 14) sfx('gem', 0); if (u.gems === GEM.NEED - 3 && G.me && G.me.alive) say(u.name + ' has ' + u.gems + ' gems!', 1.6); } }
   }
   const lead = units.filter(u => u.gems >= GEM.NEED).sort((a, b) => b.gems - a.gems)[0] || null;
   if (lead && G.hold && G.hold.u === lead) { G.hold.t += dt; const left = Math.ceil(GEM.HOLD - G.hold.t - 1e-6), n = G.hold.t > GEM.HOLD - 3 ? 2 : 1, k = Math.floor(G.hold.t * n); if (k !== G.hold.k) { G.hold.k = k; sfx('tick', n === 2 ? 1 : 0); } G.hold.left = left; }   // r4: one tick a second, two a second in the last 3 s

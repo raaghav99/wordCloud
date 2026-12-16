@@ -34,3 +34,5 @@
 
 ## Tick 2026-12-16 set A (light): R twice (within 2 s) restarts the match. 7/7 shove tests.
 - Fix (same tick): R-twice restart in Crumble and Bumper Rally treated a first press within 2 s of page load as the second press; now requires a real first press (rAt != 0).
+
+## Tick 2026-12-16 set A (light): P pauses and resumes the match. 8/8 shove tests.

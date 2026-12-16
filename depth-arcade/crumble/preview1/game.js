@@ -104,7 +104,7 @@ function restartKey(e) {   // R twice within 2 s restarts the match (a single pr
   if (rAt && t - rAt < 2000) { rAt = 0; startMatch(nPlayers); } else { rAt = t; toast('Press R again to restart'); } return true;
 }
 addEventListener('keydown', e => {
-  if (restartKey(e)) return;
+  if (restartKey(e) || pauseKey(e)) return;
   if (mode !== 'play' && mode !== 'count') return; const me = sim.players[0]; if (!me.alive) return;
   const k = e.key.toLowerCase(); if (k === ' ' || k === 'shift') { dashReq = true; e.preventDefault(); return; }
   const cur = pending ?? me.dir;
@@ -167,9 +167,15 @@ $('again').onclick = () => startMatch(nPlayers);
 $('tomenu').onclick = () => { $('res').style.display = 'none'; $('menu').style.display = 'flex'; mode = 'menu'; };
 
 const tmp = new THREE.Color();
+let paused = false, lastNow = 0;
+function pauseKey(e) {   // P pauses / resumes during a match
+  if (e.key.toLowerCase() !== 'p' || e.repeat || (mode !== 'play' && mode !== 'count')) return false; paused = !paused;
+  const m = $('msg'); if (paused) { m.textContent = 'PAUSED · P to resume'; m.style.display = 'block'; } else if (mode === 'play') m.style.display = 'none'; return true;
+}
 function frame(now) {
   requestAnimationFrame(frame);
-  if (sim && (mode === 'count' || mode === 'play')) {
+  const fdt = lastNow ? now - lastNow : 0; lastNow = now; if (paused) { tNext += fdt; tPrev += fdt; if (mode !== 'play' && mode !== 'count') paused = false; }
+  if (sim && !paused && (mode === 'count' || mode === 'play')) {
     if (mode === 'count') {
       const left = tNext - now;
       if (!Q.get('fast')) { const n = Math.max(1, Math.ceil((left - 200) / 700)); const txt = left > 2300 - 0 ? 'READY' : String(Math.min(3, n)); if (txt !== $('msg').textContent && n <= 3) sfx.beep(false); $('msg').textContent = txt; $('msg').style.display = 'block'; }
@@ -206,6 +212,6 @@ function draw(now) {
 }
 requestAnimationFrame(frame);
 
-window.__crumble = { bestLasted, youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, dash: () => { dashReq = true; }, fx: ev => shoveFx(ev), toastText: () => $('toast').style.display === 'block' ? $('toast').textContent : '', puffCount: () => puffs.length, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
+window.__crumble = { get paused() { return paused; }, bestLasted, youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, dash: () => { dashReq = true; }, fx: ev => shoveFx(ev), toastText: () => $('toast').style.display === 'block' ? $('toast').textContent : '', puffCount: () => puffs.length, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
 addEventListener('error', e => window.__crumble.errors.push(String(e.message)));
 if (Q.get('autostart')) startMatch(+Q.get('n') || 8);

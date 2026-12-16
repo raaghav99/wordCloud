@@ -85,3 +85,11 @@ test('round 4: one R press asks, a second R within 2 s restarts the race', async
   await page.keyboard.press('r'); await page.waitForTimeout(400); const t2 = await page.evaluate(() => __st.t); assert.ok(t2 < t1, 'restarted: ' + t1 + ' -> ' + t2);
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: P pauses the race (race time stands still) and P resumes it', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?start=1&seed=5');
+  await page.waitForFunction(() => window.__st && __st.phase === 'race' && __st.t > 1, null, { timeout: 20000 });
+  await page.keyboard.press('p'); await page.waitForTimeout(150); const a = await page.evaluate(() => __st.t); await page.waitForTimeout(700); const b = await page.evaluate(() => __st.t);
+  assert.equal(b, a, 'frozen'); await page.keyboard.press('p'); await page.waitForTimeout(700); assert.ok(await page.evaluate(() => __st.t) > b, 'running again');
+  assert.deepEqual(errs, []); await ctx.close();
+});
