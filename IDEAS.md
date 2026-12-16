@@ -41,7 +41,7 @@ Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cu
 | 24 | Corner warning beep: a soft tick when you approach a hard corner much too fast (assist, optional) | F1 25 braking audio cue | open |
 | 25 | Medal times per track (bronze / silver / gold from the AI pace); shown on the results | Trackmania Turbo | open |
 | 26 | "How to play" card (controls for phone and keyboard), reachable from ☰ any time | EA onboarding / replayable tutorial | built in preview 43 |
-| 27 | Live lap delta on the HUD: the lap timer turns green/red against your best lap | F1 games | open |
+| 27 | Live lap delta on the HUD: the lap timer turns green/red against your best lap | F1 games | built in preview 46 |
 | 28 | "FINAL LAP" banner when the last lap starts | arcade racers | built in preview 41 |
 | 29 | Number of AI rivals (1 / 2 / 3) in Settings for local races | Forza / NFS options | open |
 | 30 | km/h or mph switch for the speedometer | racing games | built in preview 42 |
@@ -49,7 +49,7 @@ Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cu
 | 32 | "Stuck?" hint: if the car barely moves for 4 s while racing, show "Stuck? press T / tap ↺" | our own play-testing | built in preview 41 |
 | 33 | Profile stats on the start menu: races, wins, podiums, best lap per track | Forza / mobile racers | built in preview 45 |
 | 34 | Gamepad support (Gamepad API: stick steer, triggers gas/brake, buttons drift/nos/pause) | browser racers | open |
-| 35 | Steering sensitivity setting (Soft / Normal / Sharp) for keys and tilt | sim settings | open |
+| 35 | Steering sensitivity setting (Soft / Normal / Sharp) for keys and tilt | sim settings | built in preview 47 |
 | 36 | Perf: the left panel string (incl. timing tower) is rebuilt every frame; rebuild only when the order or lap changes | code reading | built in preview 40 (small gain, measured) |
 | 37 | Perf: draw the minimap dots at 30 Hz instead of every frame (the outline is already cached) | code reading | built in preview 40 (small gain, measured) |
 | 38 | Perf: skip the per-frame DOM write of the speed text unless the rounded value changed | code reading | dropped: already guarded (the speed text is only written when it changes) |
