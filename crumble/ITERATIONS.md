@@ -12,3 +12,16 @@
 ### 2. Shipped: 1-3 in preview1. 
 ### 3. Tests: 47/47 crumble tests pass (new: difficulty + stats UI, push events always name a valid pusher).
 ### Next: make shoves happen more (bot aggression, or a "dash" tap), then puff effects.
+
+## Cycle round 4: make shoves regular
+### 1. Ideas (benefit / effort / risk)
+1. DASH input (heading+6, 8-tick cooldown, 2 tiles, shoves a rival on the second tile one tile further; the pusher pays nothing) in sim.js / small-medium / low (additive input range, state gains `cd`, hashed). SHIPPED.
+2. Bots dash at a rival 2 tiles ahead, preferring ones with void behind them and never landing on a tile about to vanish (`botAction` in ai.js, same RNG use as before) / small / low. SHIPPED.
+3. Bots hunt rivals on cracked tiles with an edge behind them / medium / medium (changes heading scoring for everything). NOT NEEDED, dash bots alone clear the target.
+4. Human dash: DASH button, Space/Shift, or tap your own piece / small / low. SHIPPED.
+5. Shove effect: expanding ring, short camera shake, "SHOVE!" / "SHOVED!" toast when you are involved; kill feed unchanged / small / low. SHIPPED.
+6. Sound variants for dash / small / low. DEFERRED.
+### 2. Measured (8 bots, Normal mistake 0.07, headless sim.js, 60 seeds)
+- Before: 0.65 pushes per match, 43% of matches had one (earlier note: 1 in 12 at mistake 0.2).
+- After: 9.1 pushes per match, 100% of matches had one (40 seeds in the test: 9.25 / 100%).
+### 3. Tests: crumble/tests/shove.test.mjs (sim stat threshold: avg >= 1 and >= 70%; dash rules; browser puff + toast + dash). Lockstep layer now uses `botAction`; human inputs may be 0..11.

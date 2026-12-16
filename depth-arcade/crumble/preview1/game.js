@@ -1,7 +1,7 @@
 // Crumble renderer + UI. All rules live in sim.js (deterministic); this file only draws and collects input.
 import * as THREE from 'three';
 import { createGame, step, key, DIRS, CRACK, SHRINK_START, SHRINK_EVERY } from './sim.js';
-import { botHeading } from './ai.js';
+import { botAction } from './ai.js';
 import { mulberry32 } from './sim.js';
 import { sfx, unlock, isMuted, setMuted } from './sfx.js';
 
@@ -46,7 +46,7 @@ const hexGeo = new THREE.CylinderGeometry(0.97, 0.97, 0.6, 6);
 const tileCol = [new THREE.Color(0x3fb6a8), new THREE.Color(0x35a094)], sandCol = new THREE.Color(0xd9c27a), warnCol = new THREE.Color(0xffa13a), deadCol = new THREE.Color(0xe53935);
 const world = new THREE.Group(); scene.add(world);
 
-let mistake = 0.07, shoves = 0, lastPush = {}, matchId = 0, mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
+let dashReq = false, shake = 0, puffs = [], mistake = 0.07, shoves = 0, lastPush = {}, matchId = 0, mode = 'menu', nPlayers = 8, tNext = 0, tPrev = 0, countdown = 0, pending = null, ended = false, seed = 1;
 
 function build() {
   world.clear(); tileMeshes = new Map(); falling = []; pMeshes = [];
@@ -75,7 +75,7 @@ function headRot(d) { const vx = S3 * (DIRS[d][0] + DIRS[d][1] / 2), vz = 1.5 * 
 function startMatch(n) {
   matchId++;
   nPlayers = n; seed = (Math.random() * 1e9) | 0; rnd = mulberry32(seed);
-  sim = createGame({ players: n }); shoves = 0; lastPush = {}; $('feed').innerHTML = ''; build(); ended = false; pending = null;
+  sim = createGame({ players: n }); shoves = 0; dashReq = false; shake = 0; puffs = []; lastPush = {}; $('feed').innerHTML = ''; build(); ended = false; pending = null;
   mode = 'count'; countdown = 3; tNext = performance.now() + (Q.get('fast') ? 100 : 2300); tPrev = performance.now();
   $('menu').style.display = 'none'; $('res').style.display = 'none';
   for (const id of ['top', 'hint']) $(id).style.display = 'block'; $('roster').style.display = 'flex';
@@ -93,24 +93,27 @@ $('c').addEventListener('pointerdown', e => {
   if (mode !== 'play' && mode !== 'count') return; const me = sim.players[0]; if (!me.alive) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam);
   if (!ray.ray.intersectPlane(plane, hit)) return;
+  if (Math.hypot(hit.x - wx(me.q, me.r), hit.z - wz(me.r)) < 0.8) { dashReq = true; return; }   // tap your own piece = dash
   pending = headingToward(wx(me.q, me.r), wz(me.r), hit.x, hit.z);
 });
+$('dash').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (mode === 'play') dashReq = true; });
 const KEYS = { d: 0, e: 1, q: 2, a: 3, z: 4, c: 5 };
 addEventListener('keydown', e => {
   if (mode !== 'play' && mode !== 'count') return; const me = sim.players[0]; if (!me.alive) return;
-  const k = e.key.toLowerCase(); const cur = pending ?? me.dir;
+  const k = e.key.toLowerCase(); if (k === ' ' || k === 'shift') { dashReq = true; e.preventDefault(); return; }
+  const cur = pending ?? me.dir;
   if (k in KEYS) pending = KEYS[k]; else if (k === 'arrowleft') pending = (cur + 1) % 6; else if (k === 'arrowright') pending = (cur + 5) % 6; else return;
   e.preventDefault();
 });
 
 function doTick() {
-  const inputs = sim.players.map(p => !p.alive ? null : (p.id === 0 && !AUTO) ? pending : botHeading(sim, p.id, rnd, mistake));
-  pending = null; const before = sim.players.map(p => [p.q, p.r]);
+  const inputs = sim.players.map(p => !p.alive ? null : (p.id === 0 && !AUTO) ? (dashReq && p.cd === 0 ? 6 + (pending ?? p.dir) : pending) : botAction(sim, p.id, rnd, mistake));
+  pending = null; dashReq = false; const before = sim.players.map(p => [p.q, p.r]);
   step(sim, inputs);
   sim.players.forEach((p, i) => { const g = pMeshes[i].userData; g.px = wx(before[i][0], before[i][1]); g.pz = wz(before[i][1]); g.x = wx(p.q, p.r); g.z = wz(p.r); });
   for (const ev of sim.events) if (ev.t === 'tile') { const m = tileMeshes.get(key(ev.q, ev.r)); if (m) { tileMeshes.delete(key(ev.q, ev.r)); falling.push({ m, v: 0 }); } }
   for (const ev of sim.events) {
-    if (ev.t === 'push') { lastPush[ev.id] = { by: ev.by, tick: sim.tick }; if (ev.by === 0) shoves++; }
+    if (ev.t === 'push') { lastPush[ev.id] = { by: ev.by, tick: sim.tick }; if (ev.by === 0) shoves++; shoveFx(ev); }
     else if (ev.t === 'fall') { const lp = lastPush[ev.id], by = lp && sim.tick - lp.tick <= 3 ? lp.by : -1;
       feed(by >= 0 ? `<b>${NAMES[by]}</b> shoved ${NAMES[ev.id]} off` : `${NAMES[ev.id]} fell`, ev.id === 0 || by === 0); }
   }
@@ -121,6 +124,13 @@ function doTick() {
   updateHud();
   if (sim.over && !ended) { ended = true; const mid = matchId; setTimeout(() => { if (mid === matchId) showResult(); }, Q.get('fast') ? 50 : 1400); mode = 'over-wait'; }
 }
+function shoveFx(ev) {
+  const g = pMeshes[ev.id], x = wx(sim.players[ev.id].q, sim.players[ev.id].r), z = wz(sim.players[ev.id].r);
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.62, 24), new THREE.MeshBasicMaterial({ color: ev.by === 0 || ev.id === 0 ? 0xffd23f : 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthTest: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.5, z); m.renderOrder = 6; world.add(m); puffs.push({ m, t: 0 });
+  if (ev.by === 0 || ev.id === 0) { shake = 0.45; toast(ev.by === 0 ? 'SHOVE!' : 'SHOVED!'); }
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = 'tp .9s forwards'; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = 'none', 900); }
 function feed(html, big) { const d = document.createElement('div'); d.innerHTML = html; if (big) d.style.border = '2px solid #ffd23f'; const f = $('feed'); f.appendChild(d); while (f.children.length > 4) f.firstChild.remove(); setTimeout(() => d.remove(), 4000); }
 function updateHud() {
   const alive = sim.players.filter(p => p.alive).length; const t = sim.tick;
@@ -156,6 +166,9 @@ function frame(now) {
       let g = 0; while (now >= tNext && !sim.over && g++ < 8) doTick(); }
   }
   if (sim) { draw(now); placeCam(false); }
+  for (let i = puffs.length - 1; i >= 0; i--) { const f = puffs[i]; f.t += 0.06; f.m.scale.setScalar(1 + f.t * 3); f.m.material.opacity = Math.max(0, 0.95 - f.t); if (f.t >= 0.95) { world.remove(f.m); puffs.splice(i, 1); } }
+  if (shake > 0.01) { cam.position.x += (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake * 0.6; shake *= 0.88; } else shake = 0;
+  const me0 = sim && sim.players[0]; if (me0) { const b = $('dash'); b.style.display = mode === 'play' && me0.alive ? 'block' : 'none'; const rdy = me0.cd === 0; b.textContent = rdy ? 'DASH' : 'DASH ' + me0.cd; b.classList.toggle('cool', !rdy); }
   renderer.render(scene, cam);
 }
 function draw(now) {
@@ -181,6 +194,6 @@ function draw(now) {
 }
 requestAnimationFrame(frame);
 
-window.__crumble = { youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
+window.__crumble = { youMarker: () => !!pMeshes[0]?.getObjectByName('youArrow'), nextVisible: () => nextMesh.visible, matchId: () => matchId, shoves: () => shoves, dash: () => { dashReq = true; }, fx: ev => shoveFx(ev), toastText: () => $('toast').style.display === 'block' ? $('toast').textContent : '', puffCount: () => puffs.length, mistake: () => mistake, projectMe() { const v = pMeshes[0].position.clone().project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, fogFar: scene.fog.far, camDist: cam.position.length() }; }, get sim() { return sim; }, get mode() { return mode; }, start: n => startMatch(n || 8), muted: isMuted, setHeading: d => { pending = d; }, errors: [] };
 addEventListener('error', e => window.__crumble.errors.push(String(e.message)));
 if (Q.get('autostart')) startMatch(+Q.get('n') || 8);

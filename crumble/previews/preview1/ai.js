@@ -43,3 +43,25 @@ function room(s, q, r) {
   }
   return Math.min(n, 60);
 }
+
+// Full bot decision: a heading 0..5, or 6+heading to DASH (see sim.js DASH_CD) when that would shove a rival.
+// Reads only the state and uses no extra randomness beyond botHeading, so it stays deterministic and lockstep-safe.
+export function botAction(s, id, rnd, mistake = 0.08) {
+  const h = botHeading(s, id, rnd, mistake);
+  const p = s.players[id]; if (!p.alive || p.cd > 0) return h;
+  let bestD = -1, bestV = 0;
+  for (let d = 0; d < 6; d++) {
+    // the dash lands where we stand after the normal step along d, plus one more tile: rival on that second tile
+    const q1 = p.q + DIRS[d][0], r1 = p.r + DIRS[d][1], q2 = q1 + DIRS[d][0], r2 = r1 + DIRS[d][1];
+    const t1 = s.tiles.get(key(q1, r1)), t2 = s.tiles.get(key(q2, r2));
+    if (!t1 || !t2) continue;
+    if (t2.life >= 0 && t2.life <= 3) continue;                 // would land on a tile about to vanish
+    const v = s.players.find(o => o.alive && o.id !== id && o.q === q2 && o.r === r2);
+    if (!v) continue;
+    const beyond = s.tiles.get(key(q2 + DIRS[d][0], r2 + DIRS[d][1]));
+    const val = beyond ? 1 : 4;                                 // shoving off the edge beats a plain shove
+    if (val > bestV) { bestV = val; bestD = d; }
+  }
+  if (bestD >= 0 && rnd() > mistake) return 6 + bestD;
+  return h;
+}
