@@ -95,7 +95,7 @@ function paintTile(t, g, animate) {
 // ---------- game flow
 let G2 = null, G = null, phase = 'menu', timer = 0, pick = -1, N = 6, picks = null, events = null, markers = [], seedCounter = Number(Q.get('seed')) || (Date.now() % 100000);
 const me = 0;
-let valid = [];   // tiles the human may choose (claimable now)
+let weak = 0, valid = [];   // tiles the human may choose (claimable now)
 
 function claimable(g, p) { return R.validTargets(g, p).filter(t => g.owner[t] < 0 || R.validTargets(g, p).includes(t) && strengthOf(g, p, t) > R.defence(g, t)); }
 function strengthOf(g, p, t) { return R.NEIGH[t].reduce((s, u) => s + (g.owner[u] === p ? 1 : 0), 0); }
@@ -110,7 +110,9 @@ function newGame() {
 function startRound() {
   phase = 'pick'; timer = T_PICK; pick = -1; picks = null;
   valid = claimable(G, me);
-  setHint(!valid.length ? 'Nothing to take this round' : G.round < 3 ? 'Pick a tile next to your land (glowing)' : 'Tap a glowing tile');
+  weak = R.validTargets(G, me).filter(t => !valid.includes(t)).length;   // enemy tiles next to you that are too well guarded to take
+  const wk = weak ? ` · ${weak} enemy tile${weak > 1 ? 's' : ''} too strong` : '';
+  setHint((!valid.length ? 'Nothing to take this round' : G.round < 3 ? 'Pick a tile next to your land (glowing)' : 'Tap a glowing tile') + wk);
   $('go').style.display = 'block'; $('go').disabled = true;
   hud();
 }
@@ -267,5 +269,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  tileScreen, previewSteal, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  tileScreen, previewSteal, get weak() { return weak; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };

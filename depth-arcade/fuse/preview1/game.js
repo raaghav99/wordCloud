@@ -141,7 +141,7 @@ function draw(t, dt) {
     p.shield.visible = S.phase === 'play' && S.shields[i];
     p.shield.material.color.setHex((p.flash || 0) > 0 ? 0xffffff : 0x7fe0ff); p.flash = Math.max(0, (p.flash || 0) - dt);
     p.mat.emissive.setRGB(hot ? 0.5 * pulse : 0, 0, 0);
-    if (S.phase === 'boom' && i === S.loser) { p.body.rotation.z = Math.sin(t * 30) * 0.2; p.mat.color.setHex(0x2b2b2b); } else { p.body.rotation.z = 0; p.mat.color.setHex(COLORS[i]); }
+    if (S.phase === 'boom' && i === S.loser) { p.body.rotation.z = Math.sin(t * 30) * 0.2; p.mat.color.setHex(0x2b2b2b); const sq = Math.min(1, blastT * 6); p.body.scale.set(1 + 0.3 * sq, 1 - 0.45 * sq, 1 + 0.3 * sq); } else { p.body.rotation.z = 0; p.body.scale.set(1, 1, 1); p.mat.color.setHex(COLORS[i]); }   // boomed: scorched and squashed flat
   });
   blastT += dt;
   blast.visible = blastT < 0.8; if (blast.visible) { blast.position.copy(blastAt); blast.scale.setScalar(0.5 + blastT * 7); blast.material.opacity = 0.9 * (1 - blastT / 0.8); }
@@ -173,5 +173,5 @@ function showEnd() {
   $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('');
   $('end').classList.add('on');
 }
-window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
+window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
 resize(); requestAnimationFrame(frame);

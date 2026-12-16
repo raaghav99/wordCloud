@@ -54,3 +54,11 @@ test('regression: a tap is not lost on a frame without a sim step (tap still con
   await page.evaluate(() => window.__fuse.tap()); await page.waitForFunction(t => window.__fuse.state.throws > t, throws0, { timeout: 1500 });
   await page.close();
 });
+test('the player who booms is squashed flat and scorched; everyone else keeps normal size', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?bot&seed=3'); await page.waitForFunction(() => window.__fuse.state.phase === 'boom', null, { timeout: 120000 });
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => { const f = window.__fuse, L = f.state.loser; return { loser: f.bodyScaleY(L), others: [...Array(f.N).keys()].filter(i => i !== L).map(i => f.bodyScaleY(i)) }; });
+  assert.ok(r.loser < 0.7, 'loser squashed: ' + r.loser); for (const v of r.others) assert.ok(Math.abs(v - 1) < 1e-6, 'others normal: ' + v);
+  assert.deepEqual(errs, []); await page.close();
+});

@@ -140,3 +140,6 @@ Carrom preview2: holding the screen now also speeds up the AI striker slide and 
 
 ## 2026-12-16 15:40 IST: pair 2 (Crumble + Bumper Rally), light mode
 Crumble preview1: DASH now has its own whoosh sound (plays only for your dash), tests 4/4 in shove.test. Bumper Rally preview1: the LAP pill shows the running race time and your saved best for the track ("LAP 2/3 · 0:41.20 · best 1:12.50"), 2 smoke tests ok. Next tick: pair 3 (Hexgrab + Fuse Fiasco).
+
+## 2026-12-16 16:50 IST: pair 3 (Hexgrab + Fuse Fiasco), light mode
+Hexgrab preview1: the hint now says "N enemy tiles too strong" when neighbouring enemy tiles are out of reach (9/9 smoke tests). Fuse Fiasco preview1: whoever booms is squashed flat and scorched (scoped tests pass). Next tick: pair 4 (Mimic + Dodge Fight).

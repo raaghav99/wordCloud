@@ -41,3 +41,5 @@ Tests: 17/17 pass (rules 7, smoke 10; 4 new). Label wording is now asserted agai
 
 ## Round 4 (continuous window, 2026-12-16)
 Ideas: steal preview (shows "N vs M guard: you take it / bounces / too weak" on the selected enemy tile before lock in), DONE and tested. Note: `claimable()` only offers enemy tiles you can already beat, so the preview mostly confirms; showing the too-weak tiles as greyed targets is a possible next step. Deferred: Blotto troop-split mode, end-screen stats, mp.js (approval).
+
+## Tick 2026-12-16 pair 3 (light): hint shows how many neighbouring enemy tiles are too strong to take. Smoke test added, 9/9.

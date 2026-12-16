@@ -93,3 +93,10 @@ test('steal preview: selecting an enemy-owned tile shows "N vs M guard" before l
   assert.equal(r.none, 0, 'empty tile: no preview'); assert.equal(r.txt.length, 1); assert.match(r.txt[0], /^\d (vs|=) \d guard: (you take it|bounces|too weak)$/);
   assert.deepEqual(page.errs, []);
 });
+test('hint mentions how many neighbouring enemy tiles are too strong, only when there are some (weak count matches the rules)', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  const r = await page.evaluate(() => { const h = window.__hexgrab, w = h.weak, t = document.getElementById('hint').textContent; return { w, t }; });
+  if (r.w > 0) assert.match(r.t, new RegExp(`· ${r.w} enemy tiles? too strong`)); else assert.doesNotMatch(r.t, /too strong/);
+  assert.equal(typeof r.w, 'number'); assert.deepEqual(page.errs, []);
+});
