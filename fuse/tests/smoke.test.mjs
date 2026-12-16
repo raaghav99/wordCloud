@@ -88,3 +88,10 @@ test('R pressed twice within 2 s restarts the game; one press only asks', async 
   await page.keyboard.press('r'); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => window.__fuse.state.__m), undefined); assert.deepEqual(errs, []); await page.close();
 });
+test('P freezes the game (fuse stops burning) and P resumes it', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started); await page.waitForFunction(() => window.__fuse.state.phase === 'play', null, { timeout: 8000 });
+  await page.keyboard.press('p'); await page.waitForTimeout(150); const a = await page.evaluate(() => window.__fuse.state.fuse); await page.waitForTimeout(700); const b = await page.evaluate(() => window.__fuse.state.fuse);
+  assert.equal(b, a, 'frozen'); assert.match(await page.textContent('#msg'), /PAUSED/); await page.keyboard.press('p'); await page.waitForTimeout(500);
+  assert.ok(await page.evaluate(() => window.__fuse.state.fuse) < b, 'running again'); assert.deepEqual(errs, []); await page.close();
+});

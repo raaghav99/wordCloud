@@ -261,7 +261,7 @@ function kill(p, by, crash) {
   p.alive = false; p.mesh.visible = false; p.hp = 0; p.respawnAt = G.time + (p === G.me ? T.RESPAWN : T.BOT_RESPAWN);
   explosion(p.pos, crash ? 1.2 : 1); sndBoom(p === G.me ? 0.6 : clamp(1 - p.pos.distanceTo(G.me ? G.me.pos : p.pos) / 2500, 0.1, 0.6));
   scoreOf(p.id).deaths++; if (by != null && by !== p.id) scoreOf(by).kills++;
-  if (p === G.me) { G.streak = 0; G.shake = 1; G.camDead.copy(p.pos); const bn = by != null && by !== p.id ? scoreOf(by).name : null; say(bn ? 'SHOT DOWN BY ' + bn.toUpperCase() : 'YOU CRASHED', T.RESPAWN); }
+  if (p === G.me) { const ended = G.streak | 0; G.streak = 0; G.shake = 1; G.camDead.copy(p.pos); const bn = by != null && by !== p.id ? scoreOf(by).name : null; say((bn ? 'SHOT DOWN BY ' + bn.toUpperCase() : 'YOU CRASHED') + (ended >= 2 ? ' · STREAK OF ' + ended + ' ENDED' : ''), T.RESPAWN); }
   else if (G.me && by === G.me.id) { G.killFx = 1; G.streak = (G.streak | 0) + 1; say(G.streak > 1 ? '+1 KILL · STREAK x' + G.streak : '+1 KILL', 1.2); const k = scoreOf(G.me.id).kills; if (k > G.best) { G.best = k; localStorage.setItem('df2-best', k); } }
   if (G.target === p) G.target = null;
 }

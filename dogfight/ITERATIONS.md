@@ -6,3 +6,5 @@
 ## Tick 2026-12-16 set B (light): on phones taking a hit buzzes (buzz helper; 6/6 preview2).
 
 ## Tick 2026-12-16 set B (light): sound button in the pause menu, mute remembered (df2-mute); 7/7 preview2.
+
+## Tick 2026-12-16 set B (light): death message says when a kill streak of 2+ ended. 7/7 preview2.

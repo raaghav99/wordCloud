@@ -101,13 +101,14 @@ function claimable(g, p) { return R.validTargets(g, p).filter(t => g.owner[t] < 
 function strengthOf(g, p, t) { return R.NEIGH[t].reduce((s, u) => s + (g.owner[u] === p ? 1 : 0), 0); }
 
 function newGame() {
-  G = R.createGame(seedCounter++, N); clearMarkers(); clearLabels(); clearRings(); G2 = null;
+  paused = false; G = R.createGame(seedCounter++, N); clearMarkers(); clearLabels(); clearRings(); G2 = null;
   tiles.forEach((t, i) => { t.owner = -2; paintTile(i, G, false); t.pop = 1; });
   startRound(); SFX.pick();
   ['hint', 'bar', 'round'].forEach(i => { $(i).style.display = ''; });
   $('menu').classList.remove('on'); $('end').classList.remove('on'); hud();
 }
 function startRound() {
+  paused = false;
   phase = 'pick'; timer = T_PICK; pick = -1; picks = null;
   valid = claimable(G, me);
   weakTiles = R.validTargets(G, me).filter(t => !valid.includes(t)); weak = weakTiles.length;   // enemy tiles next to you that are too well guarded to take
@@ -117,7 +118,7 @@ function startRound() {
   hud();
 }
 function lockIn() {
-  if (phase !== 'pick') return;
+  if (phase !== 'pick') return; paused = false;
   SFX.lock(); picks = R.aiPicks(G, me); picks[me] = pick;
   const r = R.step(G, picks); events = r.events; G2 = r.state;
   phase = 'reveal'; timer = T_REVEAL; $('go').style.display = 'none'; clearRings();
@@ -202,8 +203,9 @@ renderer.domElement.addEventListener('pointerdown', ev => {
   pick = t; SFX.pick(); previewSteal(t); $('go').disabled = false; setHint('Tap LOCK IN, tap it again, or wait');
 });
 $('go').onclick = () => { if (pick >= 0) lockIn(); };
-let rAt = 0;
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.repeat && G && phase !== 'over') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; newGame(); } else { rAt = t; setHint('Press R again to restart'); } return; }   // R twice restarts
+let rAt = 0, paused = false;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat && G && phase === 'pick') { paused = !paused; setHint(paused ? 'Paused · press P to resume' : 'Tap a glowing tile'); return; }
+  if (e.key.toLowerCase() === 'r' && !e.repeat && G && phase !== 'over') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; newGame(); } else { rAt = t; setHint('Press R again to restart'); } return; }   // R twice restarts
   if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { N = +b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('sel', x === b)); });
 $('play').onclick = newGame; $('again').onclick = newGame;
@@ -237,7 +239,7 @@ function easeBack(x) { const c = 2.2; return 1 + (c + 1) * Math.pow(x - 1, 3) + 
 function frame() {
   const dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
   if (G) {
-    const t0 = timer; timer -= dt;
+    const t0 = timer; if (!paused) timer -= dt;
     if (phase === 'pick' && !AUTO) { const a = Math.ceil(t0), b = Math.ceil(timer); if (a !== b && b >= 1 && b <= 3) SFX.tick(); }   // last three seconds: tick
     if (phase === 'pick') {
       if (AUTO && pick < 0) { pick = R.aiPick(G, me); }
@@ -276,5 +278,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  recordLine, SFX, set timer(v) { timer = v; }, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  recordLine, get paused() { return paused; }, SFX, get timer() { return timer; }, set timer(v) { timer = v; }, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };

@@ -80,8 +80,9 @@ const chips = [];
 for (let i = 0; i < N; i++) { const d = document.createElement('div'); d.className = 'chip' + (i === HUMAN ? ' me' : ''); d.innerHTML = `<i style="background:#${COLORS[i].toString(16).padStart(6, '0')}"></i><span>${NAMES[i]}</span><em></em>`; $('chips').appendChild(d); chips.push(d); }
 function tap() { tapQueued = true; tapAt = performance.now(); }
 addEventListener('pointerdown', e => { if (e.target.closest('.ov,a')) return; tap(); });
-let rAt = 0;
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.repeat && started) { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; reset(); begin(); } else rAt = t; return; }   // R twice restarts
+let rAt = 0, paused = false;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat && started && S.phase !== 'over') { paused = !paused; return; }   // P pauses
+  if (e.key.toLowerCase() === 'r' && !e.repeat && started) { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; reset(); begin(); } else rAt = t; return; }   // R twice restarts
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (started && !e.repeat) tap(); } });
 function begin() { $('start').classList.remove('on'); $('end').classList.remove('on'); started = true; }
 $('play').onclick = begin;
@@ -93,7 +94,7 @@ function holderOffset(i) { return pos(seatAngle(i, N), 0.72); }
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-  if (started && S.phase !== 'over') {
+  if (started && S.phase !== 'over' && !paused) {
     acc += dt;
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
@@ -169,6 +170,7 @@ function hud(target) {
   else if (S.phase === 'play' && !S.active[HUMAN]) { btn = 'Sudden death: you are safe, watch'; cls = 'idle'; }
   else if (S.phase === 'play') { btn = S.shields[HUMAN] ? 'Get ready to block' : 'Shield used'; cls = 'idle'; }
   if (rAt && performance.now() - rAt < 2000) msg = 'Press R again to restart';
+  if (paused) msg = 'PAUSED<small>P to resume</small>';
   if (msg !== lastMsg) { $('msg').innerHTML = msg; lastMsg = msg; }
   const b = $('btn'); b.style.display = btn && started ? 'block' : 'none'; b.textContent = btn; b.className = cls;
   const co = $('coach'); const want = started && S.round <= 2 && S.phase !== 'over' ? (you ? 'Tap THROW when the arrow points at someone' : inc ? 'The bomb is flying at YOU: tap BLOCK now!' : S.phase === 'intro' || S.phase === 'play' ? 'Tap to throw the bomb at others. Tap when it flies at YOU to block.' : '') : ''; if (co.textContent !== want) { co.textContent = want; co.style.display = want ? 'block' : 'none'; }
@@ -183,5 +185,5 @@ function showEnd() {
   $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('') + recordLine(S.winners.includes(HUMAN));
   $('end').classList.add('on');
 }
-window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, onEvent, get closeUntil() { return closeUntil; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
+window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, get paused() { return paused; }, onEvent, get closeUntil() { return closeUntil; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
 resize(); requestAnimationFrame(frame);

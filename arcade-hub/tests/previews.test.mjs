@@ -419,8 +419,8 @@ test('dogfight preview2: kill streak counts consecutive kills and resets when I 
   const { page, errors, close } = await open('dogfight', 2); await page.click('#bPlay'); await page.waitForTimeout(1200);
   const r = await page.evaluate(() => { const { kill, G } = __df; const me = G.me, out = []; const foes = G.planes.filter(j => j !== me);
     kill(foes[0], me.id, false); out.push(__df.streak, G.msg); kill(foes[1], me.id, false); out.push(__df.streak, G.msg);
-    kill(me, foes[0].id, false); out.push(__df.streak); return out; });
-  assert.equal(r[0], 1); assert.doesNotMatch(r[1], /STREAK/); assert.equal(r[2], 2); assert.match(r[3], /STREAK x2/); assert.equal(r[4], 0);
+    kill(me, foes[0].id, false); out.push(__df.streak, G.msg); return out; });
+  assert.equal(r[0], 1); assert.doesNotMatch(r[1], /STREAK/); assert.equal(r[2], 2); assert.match(r[3], /STREAK x2/); assert.equal(r[4], 0); assert.match(r[5], /STREAK OF 2 ENDED/);
   assert.deepEqual(errors, []); await close();
 });
 

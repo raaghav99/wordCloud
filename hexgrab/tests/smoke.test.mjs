@@ -126,3 +126,10 @@ test('R pressed twice within 2 s restarts the match; one press only asks', async
   await page.keyboard.press('r'); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => window.__hexgrab.state.__m), undefined, 'second press starts a new match'); assert.deepEqual(page.errs, []);
 });
+test('P freezes the pick timer and P resumes it', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  await page.keyboard.press('p'); await page.waitForTimeout(100); const a = await page.evaluate(() => window.__hexgrab.timer); await page.waitForTimeout(800);
+  const b = await page.evaluate(() => window.__hexgrab.timer); assert.equal(b, a, 'frozen'); assert.equal(await page.evaluate(() => window.__hexgrab.paused), true);
+  await page.keyboard.press('p'); await page.waitForTimeout(600); assert.ok(await page.evaluate(() => window.__hexgrab.timer) < b, 'running again'); assert.deepEqual(page.errs, []);
+});

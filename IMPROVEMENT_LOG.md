@@ -173,3 +173,6 @@ Hexgrab and Fuse Fiasco: R twice restarts (Fuse had no restart at all). Mimic: E
 
 ## 2026-12-17 02:55 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
 Brawl Gem Rush: warning when a rival reaches 7 gems. Carrom: sound button in the pause menu (mute remembered; Carrom had no mute before). Crumble and Bumper Rally: P pauses/resumes (neither had a pause). Scoped tests pass. Next tick: set B. Next full regression at tick 20.
+
+## 2026-12-17 03:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
+Hexgrab, Fuse Fiasco, Mimic: P pauses and resumes (none had a pause before; tests added). Dodge Fight preview2: the death message says "STREAK OF N ENDED" after a streak of 2+. Caught and fixed my own slip before shipping (a trailing comment had swallowed Hexgrab's R-restart handler; the R test failed and I fixed it). Next tick: set A. Next full regression at tick 20.
