@@ -49,3 +49,5 @@ Ideas: steal preview (shows "N vs M guard: you take it / bounces / too weak" on 
 ## Tick 2026-12-16 set B (light): too-strong neighbour tiles get a dim grey ring (weakTiles). Test added, 4/4 scoped.
 
 ## Tick 2026-12-16 set B (light): last three seconds of the pick timer tick (human rounds only). 4/4 scoped.
+
+## Tick 2026-12-16 set B (light): R twice restarts the match (and fixed R-twice for a page younger than 2 s). 12 smoke tests ok.

@@ -202,7 +202,9 @@ renderer.domElement.addEventListener('pointerdown', ev => {
   pick = t; SFX.pick(); previewSteal(t); $('go').disabled = false; setHint('Tap LOCK IN, tap it again, or wait');
 });
 $('go').onclick = () => { if (pick >= 0) lockIn(); };
-addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
+let rAt = 0;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && !e.repeat && G && phase !== 'over') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; newGame(); } else { rAt = t; setHint('Press R again to restart'); } return; }   // R twice restarts
+  if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { N = +b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('sel', x === b)); });
 $('play').onclick = newGame; $('again').onclick = newGame;
 if (Q.get('n')) N = Number(Q.get('n'));

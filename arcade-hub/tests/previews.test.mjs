@@ -452,6 +452,13 @@ test('brawl preview3: the Gem Rush coach line shows for the first 3 matches only
   assert.match(msgs[0], /Grab gems/); assert.match(msgs[2], /Grab gems/); assert.doesNotMatch(msgs[3], /Grab gems/); assert.deepEqual(errors, []); await close();
 });
 
+test('dogfight preview2: the pause menu has a sound button that toggles and remembers mute (also M key); no errors', { skip: !has('dogfight', 2) }, async () => {
+  const { page, errors, close } = await open('dogfight', 2); await page.evaluate(() => localStorage.removeItem('df2-mute')); await page.click('#bPlay'); await page.waitForTimeout(600);
+  await page.evaluate(() => __df.setPause(true)); assert.match(await page.textContent('#pmute'), /ON/); await page.click('#pmute');
+  assert.equal(await page.evaluate(() => __df.muted), true); assert.match(await page.textContent('#pmute'), /OFF/); assert.equal(await page.evaluate(() => localStorage.getItem('df2-mute')), '1');
+  await page.evaluate(() => __df.toggleMute()); assert.equal(await page.evaluate(() => __df.muted), false); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

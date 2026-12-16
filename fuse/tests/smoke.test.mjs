@@ -80,3 +80,11 @@ test('on a phone the bomb coming at you buzzes; a throw at someone else does not
   const r = await page.evaluate(() => { let n = 0; navigator.vibrate = () => { n++; return true; }; const f = window.__fuse; f.onEvent({ type: 'throw', from: 1, to: 2 }); const other = n; f.onEvent({ type: 'throw', from: 1, to: 0 }); return { other, me: n }; });
   assert.equal(r.other, 0); assert.equal(r.me, 1); assert.deepEqual(errs, []); await page.close();
 });
+test('R pressed twice within 2 s restarts the game; one press only asks', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+  await page.evaluate(() => { window.__fuse.state.__m = 1; }); await page.keyboard.press('r'); await page.waitForTimeout(250);
+  assert.equal(await page.evaluate(() => window.__fuse.state.__m), 1); assert.match(await page.textContent('#msg'), /again/);
+  await page.keyboard.press('r'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.__fuse.state.__m), undefined); assert.deepEqual(errs, []); await page.close();
+});

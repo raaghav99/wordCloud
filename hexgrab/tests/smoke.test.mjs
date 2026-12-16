@@ -118,3 +118,11 @@ test('the pick timer ticks once per second in its last three seconds (human roun
   await page.waitForTimeout(3000); const n = await page.evaluate(() => window.__ticks);
   assert.ok(n >= 2 && n <= 3, 'ticks: ' + n); assert.deepEqual(page.errs, []);
 });
+test('R pressed twice within 2 s restarts the match; one press only asks', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  await page.evaluate(() => { window.__hexgrab.state.__m = 1; }); await page.keyboard.press('r'); await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.__hexgrab.state.__m), 1, 'one press keeps the match'); assert.match(await page.textContent('#hint'), /again/);
+  await page.keyboard.press('r'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.__hexgrab.state.__m), undefined, 'second press starts a new match'); assert.deepEqual(page.errs, []);
+});

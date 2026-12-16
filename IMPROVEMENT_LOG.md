@@ -167,3 +167,6 @@ Full previews suite: 49 tests, 48 pass; the 1 failure was the known flaky 'brawl
 
 ## 2026-12-17 00:50 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
 Brawl Gem Rush: coach line for the first 3 matches. Carrom: pause menu has RESTART GAME. Crumble and Bumper Rally: press R twice within 2 s to restart (one press only asks). Scoped tests pass. Next tick: set B. Next full regression at tick 20.
+
+## 2026-12-17 01:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
+Hexgrab and Fuse Fiasco: R twice restarts (Fuse had no restart at all). Mimic: Enter/N continues from the result card. Dodge Fight preview2: sound button in the pause menu, mute remembered (was M key only). Also fixed a bug in my previous R-twice for Crumble and Bumper Rally (first press just after page load counted as the second). Scoped tests pass. Next tick: set A. Next full regression at tick 20.

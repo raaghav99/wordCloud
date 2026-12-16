@@ -168,7 +168,7 @@ $('mute').textContent = sfx.muted ? '🔇' : '🔊';
 let wantScan = false, chargeT = 0;
 
 // --- input: keyboard, joystick, tap/click to shoot ---
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); wantScan = true; } if (e.code === 'KeyM') $('mute').click(); }); addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); wantScan = true; } if (e.code === 'KeyM') $('mute').click(); if ((e.code === 'Enter' || e.code === 'KeyN') && !e.repeat && $('over').style.display === 'flex') $('again').click(); });   // Enter or N: next round / new series addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = $('stick'), knob = $('knob'); let stickId = null;
 const touchLike = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 function groundPoint(cx, cy) { const r = canvas.getBoundingClientRect(); const v = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); const rc = new THREE.Raycaster(); rc.setFromCamera(v, cam); const t = -rc.ray.origin.y / rc.ray.direction.y; return t > 0 ? { x: rc.ray.origin.x + rc.ray.direction.x * t, z: rc.ray.origin.z + rc.ray.direction.z * t } : null; }

@@ -206,7 +206,10 @@ const _m4 = new THREE.Matrix4(), _o = new THREE.Object3D(), _v = new THREE.Vecto
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1), FWD = new THREE.Vector3(0, 0, -1);
 function addBullet(owner, p, v) { if (bullets.length >= BMAX) bullets.shift(); bullets.push({ owner, p: new THREE.Vector3(...p), v: new THREE.Vector3(...v), life: T.BULLET_LIFE }); }
 // ───────────────────────── audio (tiny WebAudio synth)
-const A = { ctx: null, eng: null, g: null, noise: null, muted: false };
+const A = { ctx: null, eng: null, g: null, noise: null, muted: localStorage.getItem('df2-mute') === '1' };
+function paintMute() { const b = document.getElementById('pmute'); if (b) b.textContent = A.muted ? '🔇 SOUND OFF' : '🔊 SOUND ON'; }
+function toggleMute() { A.muted = !A.muted; try { localStorage.setItem('df2-mute', A.muted ? '1' : '0'); } catch (e) { } if (A.g) A.g.gain.value = A.muted ? 0 : 0.7; paintMute(); }
+document.getElementById('pmute').addEventListener('click', toggleMute); paintMute();
 function audioInit() {
   if (A.ctx) { A.ctx.resume(); return; }
   try {
@@ -396,7 +399,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.repeat) return; keys.add(e.code); audioInit();
   if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') setPause(!G.paused);
-  if (e.code === 'KeyM') { A.muted = !A.muted; if (A.g) A.g.gain.value = A.muted ? 0 : 0.7; }
+  if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 function readInput(p) {
@@ -554,4 +557,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused) setPause(true); });
 applySky('day');
-window.__df = { buzz, drawHud, get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging
+window.__df = { toggleMute, get muted() { return A.muted; }, buzz, drawHud, get streak() { return G.streak | 0; }, CLEAN, G, T, startGame, setPause, toMenu, drawHud, camera, THREE, scene, JETS, jetsReady, bullets, kill, spawn, sim: n => { for (let i = 0; i < n; i++) update(1 / 60); } };   // for tests / debugging

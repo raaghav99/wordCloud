@@ -35,3 +35,5 @@ Ideas: (1) Hunter-bot difficulty Easy / Normal / Hard on the menu, saved in loca
 ## Tick 2026-12-16 set B (light): HUD timer shows round and running points (1:12 · R2/3 · 14 pts). Smoke OK.
 
 ## Tick 2026-12-16 set B (light): on phones 'You were shot!' buzzes (smoke OK).
+
+## Tick 2026-12-16 set B (light): Enter or N on the result card goes to the next round. Smoke OK.

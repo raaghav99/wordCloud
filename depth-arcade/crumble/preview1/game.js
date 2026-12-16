@@ -101,7 +101,7 @@ const KEYS = { d: 0, e: 1, q: 2, a: 3, z: 4, c: 5 };
 let rAt = 0;
 function restartKey(e) {   // R twice within 2 s restarts the match (a single press only asks)
   if (e.key.toLowerCase() !== 'r' || e.repeat || (mode !== 'play' && mode !== 'count')) return false; const t = performance.now();
-  if (t - rAt < 2000) { rAt = 0; startMatch(nPlayers); } else { rAt = t; toast('Press R again to restart'); } return true;
+  if (rAt && t - rAt < 2000) { rAt = 0; startMatch(nPlayers); } else { rAt = t; toast('Press R again to restart'); } return true;
 }
 addEventListener('keydown', e => {
   if (restartKey(e)) return;
