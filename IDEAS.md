@@ -36,15 +36,15 @@ Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cu
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
 | 21 | HUD size option (Small / Normal / Large) for the left panel, speedometer and map | EA F1 HUD scaling | open |
-| 22 | "Reduce motion" setting: no FOV kick, no camera sway/swing, for motion-sensitive players | EA F1 motion options | open |
+| 22 | "Reduce motion" setting: no FOV kick, no camera sway/swing, for motion-sensitive players | EA F1 motion options | built in preview 42 |
 | 23 | Separate Music / Effects volume (3 steps each: off, low, normal) in Settings | EA F1 audio sliders | open |
 | 24 | Corner warning beep: a soft tick when you approach a hard corner much too fast (assist, optional) | F1 25 braking audio cue | open |
 | 25 | Medal times per track (bronze / silver / gold from the AI pace); shown on the results | Trackmania Turbo | open |
-| 26 | "How to play" card (controls for phone and keyboard), reachable from ☰ any time | EA onboarding / replayable tutorial | open |
+| 26 | "How to play" card (controls for phone and keyboard), reachable from ☰ any time | EA onboarding / replayable tutorial | built in preview 43 |
 | 27 | Live lap delta on the HUD: the lap timer turns green/red against your best lap | F1 games | open |
 | 28 | "FINAL LAP" banner when the last lap starts | arcade racers | built in preview 41 |
 | 29 | Number of AI rivals (1 / 2 / 3) in Settings for local races | Forza / NFS options | open |
-| 30 | km/h or mph switch for the speedometer | racing games | open |
+| 30 | km/h or mph switch for the speedometer | racing games | built in preview 42 |
 | 31 | "Minimal HUD" switch: hides the timing tower, keeps position and speed | EA F1 per-element HUD toggles | open |
 | 32 | "Stuck?" hint: if the car barely moves for 4 s while racing, show "Stuck? press T / tap ↺" | our own play-testing | built in preview 41 |
 | 33 | Profile stats on the start menu: races, wins, podiums, best lap per track | Forza / mobile racers | open |
