@@ -26,7 +26,7 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 16 | Remember the last chosen track and weather, and start the menu on them | UX | built in preview 31 (weather was already saved) |
 | 17 | Race summary stats: top speed, total drift score, overtakes, time off-road | Forza / NFS post-race screens | built in preview 30 |
 | 18 | Smooth the minimap rotation so it follows the car heading option (north-up / heading-up toggle) | mini-map options in many racers | open |
-| 19 | Performance: skip the per-frame full sort of the standings when positions did not change (cache by progress) | code reading: standings() called often | open |
+| 19 | Performance: skip the per-frame full sort of the standings when positions did not change (cache by progress) | code reading: standings() called often | built in preview 34 (3 → 1 builds/frame) |
 | 20 | Performance: reuse temporary THREE.Vector3/Quaternion objects in the per-frame paths instead of allocating (less GC hitching) | code reading: several `new THREE.Vector3` in frame code | open |
 
 Picked for this loop (best value, small): 1, 2, 4, 3.
