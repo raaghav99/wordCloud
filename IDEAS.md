@@ -20,7 +20,7 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 10 | Race countdown tips on the grid: one short helpful tip per race (drift, slipstream, brake boards) | Mario Kart / Gran Turismo loading tips | built in preview 33 |
 | 11 | Lap-time history list in the ☰ panel: last 10 laps of this track | Forza / time-trial UIs | built in preview 32 |
 | 12 | Rain-on-roof sound layer inside the car when raining (low-pass, soft) | Project CARS review | open |
-| 13 | Distance-to-car-ahead / behind gap in seconds on the HUD (+0.8 / -1.2) | F1 games | open |
+| 13 | Distance-to-car-ahead / behind gap in seconds on the HUD (+0.8 / -1.2) | F1 games | built in preview 35 |
 | 14 | Haptics: a short phone buzz on every gear shift and on lap completion | mobile racers | built in preview 30 |
 | 15 | Quick "Restart race" key (R) hold-to-confirm on desktop so it is never pressed by accident | UX pattern | open |
 | 16 | Remember the last chosen track and weather, and start the menu on them | UX | built in preview 31 (weather was already saved) |
