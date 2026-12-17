@@ -123,7 +123,7 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 89 | FPS counter toggle exposed in the ⚙ options (the diag overlay already exists) | dev/player tools | open |
 | 90 | Results: number of wall hits ("Hits: 3") | racing stats | open |
 | 91 | "Perfect race" badge: zero hits and zero off-road time | arcade racers | open |
-| 92 | Haptic tick on each countdown number | mobile haptics | open |
+| 92 | Haptic tick on each countdown number | mobile haptics | built (preview 77) |
 | 93 | Results: gap to the winner when you are not first | F1 results | open |
 | 94 | Respect "prefers-reduced-motion": first run starts with Calm cam on | web accessibility | built (preview 74) |
 | 95 | Pause menu: "🏠 Menu" button to leave to the start menu | pause menus | built (preview 75) |
