@@ -280,7 +280,8 @@ const playing = () => G.mode === 'play' && !G.paused && G.me && G.me.alive && G.
 function doSuper(ang) { if (playing()) sup(G.me, ang ?? autoAim(G.me, G.me.k.sup.range + 1)); }
 function setInput(kind) { if (G.input === kind) return; G.input = kind; showTouchUi(); menuChips(); }
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return; setInput('mouse'); G.keys.add(e.code);
+  if (e.target.tagName === 'INPUT') return;
+  if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && $('end').classList.contains('on')) { e.preventDefault(); $('again').click(); return; }   // Enter/Space on results = play again setInput('mouse'); G.keys.add(e.code);
   if ((e.code === 'Space' || e.code === 'KeyE') && G.mode === 'play') { if (G.me) doSuper(G.me.face); e.preventDefault(); }
   if (e.code === 'KeyM') setMute(!A.mute);
   if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') setPause(!$('pause').classList.contains('on'));

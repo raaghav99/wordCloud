@@ -188,3 +188,6 @@ Bumper Rally: ghost of your best run (from the queue). Carrom: one UNDO per game
 
 ## 2026-12-17 07:50 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Hexgrab and Fuse Fiasco: Enter/Space on the results screen starts the next match (tests added, pass). Mimic and Dodge Fight: no new change this tick (easy ideas used up; bigger items like per-seat points table wait for owner feedback).
+
+## 2026-12-17 08:50 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Brawl, Carrom and Crumble: Enter/Space on the results screen starts the next match (tests added, pass). Bumper Rally already had Enter, no change this tick.

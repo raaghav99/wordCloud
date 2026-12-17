@@ -104,6 +104,7 @@ function restartKey(e) {   // R twice within 2 s restarts the match (a single pr
   if (rAt && t - rAt < 2000) { rAt = 0; startMatch(nPlayers); } else { rAt = t; toast('Press R again to restart'); } return true;
 }
 addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && $('res').style.display === 'flex') { e.preventDefault(); $('again').click(); return; }   // Enter/Space on results = again
   if (restartKey(e) || pauseKey(e)) return;
   if (mode !== 'play' && mode !== 'count') return; const me = sim.players[0]; if (!me.alive) return;
   const k = e.key.toLowerCase(); if (k === ' ' || k === 'shift') { dashReq = true; e.preventDefault(); return; }

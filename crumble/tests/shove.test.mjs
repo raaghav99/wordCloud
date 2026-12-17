@@ -122,3 +122,10 @@ test('browser: the result names who shoved you off (only when a push was in your
     const none = c.shovedBy(fake); lp[0] = { by: 3, tick: 9 }; const yes = c.shovedBy(fake); lp[0] = { by: 3, tick: 2 }; const old = c.shovedBy(fake); lp[0] = { by: -1, tick: 9 }; const fall = c.shovedBy(fake); return { none, yes, old, fall }; });
   assert.equal(r.none, ''); assert.match(r.yes, /shoved off by \w+/); assert.equal(r.old, ''); assert.equal(r.fall, ''); assert.deepEqual(errs, []); await ctx.close();
 });
+test('browser: Enter on the result screen starts another match', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message));
+  await page.goto(base + '/?tick=200&autostart=1&n=8'); await page.waitForFunction(() => window.__crumble.mode === 'play', null, { timeout: 10000 });
+  await page.evaluate(() => { document.getElementById('res').style.display = 'flex'; }); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => document.getElementById('res').style.display), 'none'); assert.deepEqual(errs, []); await ctx.close();
+});

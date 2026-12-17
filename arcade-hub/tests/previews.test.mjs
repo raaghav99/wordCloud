@@ -525,3 +525,15 @@ test('carrom preview2 (2v2 points): coins score for whoever pockets them, strike
   const c = await open('carrom', 2); await c.page.selectOption('#mode', '2v2h'); await c.page.click('#play');
   assert.equal(await c.page.evaluate(() => __cr.G.pts), false); assert.deepEqual(errors, []); assert.deepEqual(c.errors, []); await c.close(); await close();
 });
+
+test('carrom preview2: Enter on the results screen plays again; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.click('#play'); await page.waitForTimeout(500);
+  await page.evaluate(() => { __cr.G.score[0] = 5; document.getElementById('end').classList.add('on'); }); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.getElementById('end').classList.contains('on')), false); assert.equal(await page.evaluate(() => __cr.G.score[0]), 0, 'fresh game'); assert.deepEqual(errors, []); await close();
+});
+test('brawl preview3: Enter on the results screen plays again; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await gemStart(page);
+  await page.evaluate(() => { __ba.endGame(false); }); await page.waitForFunction(() => document.getElementById('end').classList.contains('on'), null, { timeout: 5000 });
+  await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => document.getElementById('end').classList.contains('on')), false); assert.deepEqual(errors, []); await close();
+});
