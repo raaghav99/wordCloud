@@ -107,3 +107,28 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | built (preview 67) |
 | 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | built (preview 69) |
 | 80 | Remember the last used track tab in the garage/options | UX | open |
+
+## Loop 5 (2026-12-17 10:45 UTC) — 20 new ideas
+Sources: game-feel / racing-feedback articles (Game Developer "game feel" and feedback pieces, racing-handling blogs: short audio stingers, restrained camera effects, UI pulses), plus code reading. Nothing here repeats ideas 1–80.
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 81 | Short musical stinger (a small chord) on GO and on the finish | game-feel audio stingers | open |
+| 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | open |
+| 83 | F key toggles fullscreen on desktop | browser racers | open |
+| 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | open |
+| 85 | Start menu shows your best time next to the selected track | racing menus | open |
+| 86 | Pause menu shows your saved best lap | Mario Kart pause | open |
+| 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | open |
+| 88 | Perf audit: per-frame allocations in updateWorld, measured before/after | code reading | open |
+| 89 | FPS counter toggle exposed in the ⚙ options (the diag overlay already exists) | dev/player tools | open |
+| 90 | Results: number of wall hits ("Hits: 3") | racing stats | open |
+| 91 | "Perfect race" badge: zero hits and zero off-road time | arcade racers | open |
+| 92 | Haptic tick on each countdown number | mobile haptics | open |
+| 93 | Results: gap to the winner when you are not first | F1 results | open |
+| 94 | Respect "prefers-reduced-motion": first run starts with Calm cam on | web accessibility | built (preview 74) |
+| 95 | Pause menu: "🏠 Menu" button to leave to the start menu | pause menus | open |
+| 96 | The lap counter pulses for a moment when a new lap starts | UI feedback pulses | open |
+| 97 | Pause card hint also names the hold-R restart | UX | open |
+| 98 | Scroll the ☰ panel back to the top each time it opens | UX polish | open |
+| 99 | Escape closes the ☰ panel and How-to-play card | keyboard UX | built (preview 74) |
+| 100 | Perf: stop the 1-second wake-lock timer when the API is missing | code reading | built (preview 74) |
