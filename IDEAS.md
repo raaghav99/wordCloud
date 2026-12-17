@@ -167,13 +167,13 @@ Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitr
 | 123 | Start menu: "Last race: 2nd · 2:20.0 · Green Valley" | UX | open |
 | 124 | Double haptic when the final lap starts | haptics | built (preview 94) |
 | 125 | H or ? opens the controls card on desktop | keyboard UX | open |
-| 126 | Results: closest rival line ("YELLOW finished 1.2 s behind") | race stats | open |
+| 126 | Results: closest rival line ("YELLOW finished 1.2 s behind") | race stats | dropped: rivals mostly have no finish time yet when you cross the line (results show \"racing…\"), so the line would rarely show; the gap to the winner already exists |
 | 127 | Perf: compute standingsHud once per frame and share it (measured) | code reading | open |
 | 128 | Perf: skip drawGauge when the needle and nitro state did not change (measured) | code reading | open |
-| 129 | Pause card lists the laps done so far | UX | open |
+| 129 | Pause card lists the laps done so far | UX | built (preview 96) |
 | 130 | Tab title "⏸ Paused" while the pause card is open | UX | built (preview 94) |
 | 131 | Option: haptics on/off in ☰ (if not there yet) | accessibility | dropped: the start menu already has a haptics On/Off switch (mhapt) |
-| 132 | Pause card hint also names the M mute key | UX | open |
+| 132 | Pause card hint also names the M mute key | UX | built (preview 96) |
 | 133 | Countdown number pulses (off in Calm mode) | feedback | open |
 | 134 | Lap banner shows the change against the previous lap | racing UI | open |
 | 135 | Start menu: Enter hint pulses after 20 s idle | UX | open |
