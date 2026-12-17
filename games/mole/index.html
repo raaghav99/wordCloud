@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Mole Mash · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#2a3b1e;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Mole <span>Mash</span></h1><p>Moles pop up fast! Whack them before they hide. Golden moles are worth 3, bombs cost you 5. 45 seconds, highest score wins. 2 players race on identical boards.</p><p class="rec">Tap holes · P1: Q W E / A S D / Z X C · P2: U I O / J K L / M , .</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "mole", MODES = [{"id": "solo", "label": "SOLO"}, {"id": "2p", "label": "2 PLAYERS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const KEYS = [['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC'], ['KeyU', 'KeyI', 'KeyO', 'KeyJ', 'KeyK', 'KeyL', 'KeyM', 'Comma', 'Period']];
+const S = { gr: [], sc: [0, 0], t: 45, sp: 0.6, mode: 'solo', over: false, fx: [], T: 0 };
+function startGame(m) { S.mode = m; const n = m === '2p' ? 2 : 1; S.gr = Array.from({ length: n }, () => Array.from({ length: 9 }, () => ({ t: 0, kind: 'm', hit: false, dur: 1 }))); S.sc = [0, 0]; S.t = 45; S.sp = 0.5; S.over = false; S.fx = []; S.T = 0; }
+function layout(g) { const n = S.gr.length, cs = n === 2 ? 118 : 130, ox = n === 2 ? (g === 0 ? 60 : W - 60 - cs * 3) : W / 2 - cs * 1.5, oy = 120; return { cs, ox, oy }; }
+function whack(g, i) { if (S.over) return; const c = S.gr[g][i]; if (c.t <= 0 || c.hit) return; c.hit = true; const pts = c.kind === 'g' ? 3 : c.kind === 'b' ? -5 : 1; S.sc[g] = Math.max(0, S.sc[g] + pts); const L = layout(g); S.fx.push({ x: L.ox + (i % 3 + 0.5) * L.cs, y: L.oy + ((i / 3 | 0) + 0.5) * L.cs, t: 0, txt: (pts > 0 ? '+' : '') + pts, c: pts > 0 ? '#ffd23f' : '#ff4d4d' }); beep(pts > 0 ? 600 + pts * 100 : 120, 0.1, pts > 0 ? 'triangle' : 'sawtooth', 0.15); }
+window.__game_def = {
+  start: startGame, get S() { return S; }, whack,
+  update(dt) { S.T += dt; S.fx.forEach(f => f.t += dt); S.fx = S.fx.filter(f => f.t < 0.7); if (S.over) return; S.t -= dt; for (const gr of S.gr) for (const c of gr) if (c.t > 0) c.t -= dt;
+    S.sp -= dt; if (S.sp <= 0) { const el = 45 - S.t; S.sp = Math.max(0.22, 0.6 - el * 0.008); const free = []; S.gr[0].forEach((c, i) => { if (c.t <= 0) free.push(i); }); if (free.length) { const i = free[Math.floor(G.rnd() * free.length)], r = G.rnd(), kind = r < 0.7 ? 'm' : r < 0.85 ? 'g' : 'b', dur = Math.max(0.55, 1.3 - el * 0.015); for (const gr of S.gr) { const c = gr[i]; c.t = dur; c.dur = dur; c.kind = kind; c.hit = false; } } }
+    if (S.t <= 0) { S.over = true; S.t = 0; setTimeout(() => { if (S.mode === '2p') { const w = S.sc[0] === S.sc[1] ? -1 : S.sc[0] > S.sc[1] ? 0 : 1; G.end(w < 0 ? 'Draw!' : 'Player ' + (w + 1) + ' wins!', `<p>${S.sc[0]} – ${S.sc[1]}</p><p class="rec">${G.rec(w >= 0)}</p>`); } else { const b = G.best('solo', S.sc[0]); G.end('Time!', `<p>Score <b>${S.sc[0]}</b></p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`); } }, 500); } },
+  onKey(c) { for (let g = 0; g < S.gr.length; g++) { const i = KEYS[g].indexOf(c); if (i >= 0) whack(g, i); } },
+  onPointer(t, x, y) { if (t !== 'down') return; for (let g = 0; g < S.gr.length; g++) { const L = layout(g), cx = Math.floor((x - L.ox) / L.cs), cy = Math.floor((y - L.oy) / L.cs); if (cx >= 0 && cx < 3 && cy >= 0 && cy < 3) whack(g, cy * 3 + cx); } },
+  draw(g) { g.fillStyle = '#2a3b1e'; g.fillRect(0, 0, W, H); if (!S.gr.length) return; S.gr.forEach((gr, p) => { const L = layout(p); gr.forEach((c, i) => { const x = L.ox + (i % 3) * L.cs, y = L.oy + ((i / 3) | 0) * L.cs, cx = x + L.cs / 2, cy = y + L.cs / 2 + 10; g.fillStyle = '#1a2512'; g.beginPath(); g.ellipse(cx, cy + 18, L.cs * 0.38, L.cs * 0.2, 0, 0, 7); g.fill();
+      if (c.t > 0) { const up = c.hit ? 0.3 : Math.min(1, Math.min(c.t, c.dur - c.t + 0.05) / 0.12); g.save(); g.beginPath(); g.rect(x, y, L.cs, L.cs / 2 + 40); g.clip(); const my = cy + 18 - up * L.cs * 0.5; g.fillStyle = c.kind === 'g' ? '#ffd23f' : c.kind === 'b' ? '#222' : '#8a5a2b'; g.beginPath(); g.ellipse(cx, my + 20, L.cs * 0.3, L.cs * 0.34, 0, 0, 7); g.fill(); if (c.kind === 'b') { g.fillStyle = '#ff4d4d'; g.font = '900 30px system-ui'; g.textAlign = 'center'; g.fillText('💣', cx, my + 28); } else { g.fillStyle = '#fff'; g.beginPath(); g.arc(cx - 10, my + 12, 6, 0, 7); g.arc(cx + 10, my + 12, 6, 0, 7); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(cx - 10, my + 13, 3, 0, 7); g.arc(cx + 10, my + 13, 3, 0, 7); g.fill(); } g.restore(); }
+      g.fillStyle = '#ffffff55'; g.font = '800 14px system-ui'; g.textAlign = 'center'; g.fillText(KEYS[S.gr.length === 2 ? p : 0][i].replace('Key', '').replace('Comma', ',').replace('Period', '.'), x + 14, y + 18); });
+      g.fillStyle = '#fff'; g.font = '900 34px system-ui'; g.textAlign = 'center'; g.fillText((S.mode === '2p' ? 'P' + (p + 1) + ': ' : 'Score: ') + S.sc[p], L.ox + L.cs * 1.5, 80); });
+    for (const f of S.fx) { g.globalAlpha = 1 - f.t / 0.7; g.fillStyle = f.c; g.font = '900 36px system-ui'; g.textAlign = 'center'; g.fillText(f.txt, f.x, f.y - f.t * 60); g.globalAlpha = 1; }
+    g.fillStyle = '#fff'; g.font = '900 28px system-ui'; g.textAlign = 'center'; g.fillText(Math.ceil(S.t) + ' s', W / 2, 40); },
+  menu() { },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

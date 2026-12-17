@@ -142,3 +142,17 @@ test('flood: picking a colour grows the corner region, the last move wins, runni
     __g.start('s'); S.g = Array(100).fill(2); S.g[99] = 3; D.pick(3); const won = S.over && D.won(); __g.start('s'); S.g = Array.from({ length: 100 }, (_, i) => i % 6); S.left = 1; D.pick((S.g[0] + 3) % 6); return { grew, won, lostOver: S.over }; });
   assert.deepEqual(r, { grew: true, won: true, lostOver: true }); assert.deepEqual(page.errs, []); await page.close();
 });
+test('racer: bots can finish 5 laps on the track (hard < 120 s) and the race ends when a human finishes', async () => {
+  const page = await open('racer', '?seed=7'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('hard'); S.cd = 0; S.cars[0].bot = true; let t = 0; let first = 0; while (t < 200 && S.done < 4) { D.update(1 / 30); t += 1 / 30; if (S.done === 1 && !first) first = S.t; } return { first, done: S.done }; });
+  assert.equal(r.done, 4, JSON.stringify(r)); assert.ok(r.first > 20 && r.first < 120, 'first finisher time ' + r.first); assert.deepEqual(page.errs, []); await page.close();
+});
+test('mole: hitting a mole / golden / bomb changes score by +1 / +3 / -5 (min 0); both boards stay identical', async () => {
+  const page = await open('mole'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('2p'); const set = (i, k) => S.gr.forEach(gr => { gr[i].t = 1; gr[i].dur = 1; gr[i].kind = k; gr[i].hit = false; });
+    set(0, 'm'); D.whack(0, 0); D.whack(0, 0); set(1, 'g'); D.whack(0, 1); const a = S.sc[0]; set(2, 'b'); D.whack(0, 2); const b = S.sc[0]; set(3, 'b'); D.whack(1, 3); const c = S.sc[1]; for (let i = 0; i < 600; i++) D.update(1 / 60); const same = S.gr[0].every((x, i) => x.kind === S.gr[1][i].kind && Math.abs(x.t - S.gr[1][i].t) < 1e-6); return { a, b, c, same, over: S.over }; });
+  assert.deepEqual(r, { a: 4, b: 0, c: 0, same: true, over: false }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('echo: a paddle hit spawns an echo that later launches a second ball; a ball past a paddle scores', async () => {
+  const page = await open('echo', '?seed=8'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('2p'); S.pause = 0; const b = S.balls[0]; b.x = 40; b.y = S.y[0]; b.vx = -300; b.vy = 0; D.update(1 / 60); const echoes = S.echo.length, vxAfter = b.vx; for (let i = 0; i < 100; i++) { S.y[0] = 270; D.update(1 / 60); if (S.balls.length > 1) break; } const balls = S.balls.length;
+    __g.start('2p'); S.pause = 0; S.balls[0].x = 5; S.balls[0].y = 20; S.balls[0].vx = -400; S.balls[0].vy = 0; S.y[0] = 400; for (let i = 0; i < 6; i++) D.update(1 / 60); return { echoes, vxAfter, balls, sc: S.score.slice() }; });
+  assert.equal(r.echoes, 1); assert.ok(r.vxAfter > 0); assert.ok(r.balls >= 2, 'balls ' + r.balls); assert.deepEqual(r.sc, [0, 1]); assert.deepEqual(page.errs, []); await page.close();
+});

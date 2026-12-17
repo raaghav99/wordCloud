@@ -15,3 +15,6 @@ Slide Puzzle (slide), Mine Sweep (mines), Asteroid Duel (astro). Logic 23/23. Id
 
 ## 2026-12-18 01:41 IST — New games batch 6
 Tile Merge (merge), Marble Roll (marble), Color Flood (flood). Logic 26/26; marble levels BFS-verified solvable. Ideas left: Echo Pong, Ink Maze, Magnet Push, Minesweeper Race, party games, racing. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 02:41 IST — New games batch 7
+Micro Racers (racer, 5 laps, bots verified to finish), Mole Mash (mole), Echo Pong (echo). Logic 29/29. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Connect-style strategy (Reversi, Checkers), Hangman/word games, Frogger-style crossing, Breakout. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
