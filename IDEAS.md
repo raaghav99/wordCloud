@@ -14,7 +14,7 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 4 | Best-lap / total-time comparison on the results: your time vs your saved best with the delta (+/- seconds) | Forza / time-trial UIs | built in preview 29 |
 | 5 | Sector split bar: the lap split in 3 parts, green/purple/yellow vs your best | F1 games | open |
 | 6 | FOV that widens gently with speed (a more pronounced speed sensation), option to switch off | game-design write-up (speed = camera) | dropped: already in the game (camera.fov grows with speed since early previews) |
-| 7 | Light camera shake that grows with speed and on kerbs, with an on/off toggle | same write-up | open |
+| 7 | Light camera shake that grows with speed and on kerbs, with an on/off toggle | same write-up | built (preview 55: shake already existed; Calm cam now disables it) |
 | 8 | Assist levels preset: Beginner / Normal / Pro (steering help, auto-brake before corners, off) | Forza Motorsport, Project CARS 3 Beginner | open |
 | 9 | "Clean lap" indicator: a small badge if the lap had no wall hit and no off-road | GRID, F1 | built in preview 32 |
 | 10 | Race countdown tips on the grid: one short helpful tip per race (drift, slipstream, brake boards) | Mario Kart / Gran Turismo loading tips | built in preview 33 |
