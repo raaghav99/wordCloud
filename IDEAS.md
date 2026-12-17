@@ -27,7 +27,7 @@ Research: GamesRadar "Most modern racing games suck", Goodwood "best racing game
 | 17 | Race summary stats: top speed, total drift score, overtakes, time off-road | Forza / NFS post-race screens | built in preview 30 |
 | 18 | Smooth the minimap rotation so it follows the car heading option (north-up / heading-up toggle) | mini-map options in many racers | dropped: the map shows the whole track, rotating it about the car clips the outline (poor value) |
 | 19 | Performance: skip the per-frame full sort of the standings when positions did not change (cache by progress) | code reading: standings() called often | built in preview 34 (3 → 1 builds/frame) |
-| 20 | Performance: reuse temporary THREE.Vector3/Quaternion objects in the per-frame paths instead of allocating (less GC hitching) | code reading: several `new THREE.Vector3` in frame code | open |
+| 20 | Performance: reuse temporary THREE.Vector3/Quaternion objects in the per-frame paths instead of allocating (less GC hitching) | code reading: several `new THREE.Vector3` in frame code | dropped: audited preview 93, the per-frame paths already reuse module-level vectors (_camWant, _vt, _vc, _L, _R...); the remaining `new Vector3` calls run on damage events only |
 
 Picked for this loop (best value, small): 1, 2, 4, 3.
 
@@ -102,7 +102,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 73 | Tooltip/long-press labels on ☰ panel buttons (title attribute) | accessibility | built (preview 73) |
 | 74 | Countdown can be skipped faster: hold gas to launch bonus is NOT allowed (power-up-like): dropped before listing | - | dropped |
 | 75 | Rewind-lite: results show where you lost the most time (offT already) — dropped, duplicate of idea 9/11 | - | dropped |
-| 76 | Keyboard: Tab order in the ☰ panel follows the visual order (check) | accessibility | open |
+| 76 | Keyboard: Tab order in the ☰ panel follows the visual order (check) | accessibility | checked, no change needed (test track94, test-only) |
 | 77 | Gamepad: show "🎮 connected" toast once | gamepad polish | built (preview 67) |
 | 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | built (preview 67) |
 | 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | built (preview 69) |
