@@ -115,7 +115,7 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 81 | Short musical stinger (a small chord) on GO and on the finish | game-feel audio stingers | built (preview 83) |
 | 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | built (preview 80) |
 | 83 | F key toggles fullscreen on desktop | browser racers | open |
-| 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | open |
+| 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | built (preview 85) |
 | 85 | Start menu shows your best time next to the selected track | racing menus | built (preview 82) |
 | 86 | Pause menu shows your saved best lap | Mario Kart pause | built (preview 75) |
 | 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | open |
