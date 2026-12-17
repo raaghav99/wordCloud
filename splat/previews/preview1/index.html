@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Splat Turf · Depth Arcade (preview1)</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#141a2b;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:max(8px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#clock{font-weight:900;font-size:1.5rem;padding:2px 16px;border-radius:14px;background:#0b1224cc;border:2px solid #ffffff3a;min-width:90px;text-align:center}
+#clock.low{color:#ff6b6b;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.12)}}
+#bar{display:flex;width:min(92vw,560px);height:22px;border-radius:11px;overflow:hidden;border:2px solid #ffffff3a;background:#0b1224cc}
+#bar div{height:100%;transition:width .2s;display:flex;align-items:center;justify-content:center;font:800 .68rem system-ui;color:#0008;min-width:0;overflow:hidden}
+#inks{position:fixed;left:0;right:0;bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}
+.ink{width:min(34vw,200px);height:14px;border-radius:8px;border:2px solid #ffffff55;background:#0b1224cc;overflow:hidden}.ink i{display:block;height:100%;width:100%}
+.ink.low{animation:pulse .4s infinite alternate}
+#msg{position:fixed;left:50%;top:30%;transform:translateX(-50%);text-align:center;font-weight:900;font-size:clamp(1.8rem,7vw,3.4rem);text-shadow:0 4px 0 #0008,0 0 18px #000a;pointer-events:none;white-space:pre}
+#fire{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;border:3px solid #fff8;background:radial-gradient(#ff7a5c,#c81e1e);color:#fff;font:900 1rem system-ui;display:none;box-shadow:0 6px 0 #7a0e0e,0 8px 20px #0008}
+#fire:active{transform:translateY(3px)}
+body.touch #fire{display:block}
+#stick{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:3px solid #fff6;background:#ffffff14;display:none;pointer-events:none}#stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#fffb}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#020812c8;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2.1rem;letter-spacing:.04em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.1rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.8rem;padding:6px 12px;background:#ffffff22;color:#fff;box-shadow:none}.go.sm.sel{background:linear-gradient(#ffc94a,#f08a00);color:#2a1600}
+.rank{display:flex;flex-direction:column;gap:4px;margin:8px 0}.rank div{display:flex;justify-content:space-between;align-items:center;background:#ffffff14;border-radius:10px;padding:5px 10px;font-weight:800}.rank .w{background:#ffd23f33;border:1px solid var(--gold)}.rank i{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:8px}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="clock">60</div><div id="bar"></div></div>
+<div id="msg"></div><div id="inks"></div>
+<div id="stick"><i></i></div><button id="fire" type="button">SPLAT</button>
+<button id="mute" aria-label="Sound on" type="button">🔊</button>
+<div class="ov on" id="start"><div class="panel">
+<h1>SPLAT <span>TURF</span></h1>
+<p>Paint the arena in <b>your colour</b> before the clock runs out.</p>
+<p><b>Walk</b> to paint tiles. <b>SPLAT</b> throws a paint blob: it splashes an area and <b>stuns</b> rivals it hits.</p>
+<p>Shots cost ink. <b>Stand still on your own paint</b> to recharge fast.</p>
+<p class="rec" id="keys">Move: WASD / arrows · Splat: Space · P pause · R twice restart</p>
+<div id="lv" style="margin:6px 0"><button class="go sm" data-l="0.25">Easy</button><button class="go sm sel" data-l="0.6">Normal</button><button class="go sm" data-l="1">Hard</button></div>
+<button class="go" id="p1">1 PLAYER</button><button class="go" id="p2">2 PLAYERS (one keyboard)</button>
+<p class="rec" id="best"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Results</h1><div class="rank" id="rank"></div><div class="rec" id="recl"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script type="module" src="game.js"></script>
+</body></html>

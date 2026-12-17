@@ -215,3 +215,6 @@ Quiet tick: no new change; waiting for owner feedback before the bigger items (F
 
 ## 2026-12-17 16:40 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
 Quiet tick: no new change; waiting for owner feedback on the oil slicks and which preview is best.
+
+## 2026-12-17 22:00 IST (NEW GAME: Splat Turf)
+Owner order: no more updates to existing games, only new games. Built Splat Turf (splat/): paint-the-arena, 1 player vs bots or 2 players on one keyboard. Sim rules tests 6/6, browser smoke 4/4, screenshots checked (laptop, phone, results). Card on the Pages catalogue.

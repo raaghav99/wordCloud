@@ -1,0 +1,3 @@
+Splat Turf / Depth Arcade credits
+- three.js (MIT), vendored from /vendor (LICENSE-three).
+- All 3D pieces (painters, paint blobs, pillars, floor texture) are procedural three.js primitives written for this game; no external assets.
