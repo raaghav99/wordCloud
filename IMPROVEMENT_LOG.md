@@ -191,3 +191,6 @@ Hexgrab and Fuse Fiasco: Enter/Space on the results screen starts the next match
 
 ## 2026-12-17 08:50 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
 Brawl, Carrom and Crumble: Enter/Space on the results screen starts the next match (tests added, pass). Bumper Rally already had Enter, no change this tick.
+
+## 2026-12-17 09:40 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
+Mimic: R twice restarts the current round (smoke check passes). Hexgrab, Fuse Fiasco and Dodge Fight: no change this tick (easy ideas used up; Dodge Fight is last priority).

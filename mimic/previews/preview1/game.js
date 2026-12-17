@@ -67,7 +67,7 @@ const crosshair = ring(0xff5544); crosshair.scale.setScalar(1.3); crosshair.visi
 let LEVEL = +(localStorage.getItem('mimic:level') || 4);
 document.querySelectorAll('#diff button').forEach(b => { const paint = () => document.querySelectorAll('#diff button').forEach(x => x.style.opacity = +x.dataset.l === LEVEL ? 1 : 0.6); b.onclick = () => { LEVEL = +b.dataset.l; localStorage.setItem('mimic:level', LEVEL); paint(); }; paint(); });
 const SERIES = { order: [], round: 0, total: 0, log: [] };
-let gen = 0, revealing = false, paused = false;
+let gen = 0, revealing = false, paused = false, rAt = 0;
 function newSeries(role) { SERIES.order = [role, role === 'hunter' ? 'hider' : 'hunter', role]; SERIES.round = 0; SERIES.total = 0; SERIES.log = []; nextRound(); }
 function nextRound() { startRound(SERIES.order[SERIES.round]); }
 const COACH = { hunter: 'Hiders must STAND STILL on a beacon to charge it. Watch the rings, SCAN to flag still figures, then shoot.', hider: 'Walk onto a beacon and STAND STILL to charge it. Keep strolling like the crowd when the Hunter is near.' };
@@ -169,7 +169,7 @@ $('mute').textContent = sfx.muted ? '🔇' : '🔊';
 let wantScan = false, chargeT = 0;
 
 // --- input: keyboard, joystick, tap/click to shoot ---
-addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); wantScan = true; } if (e.code === 'KeyM') $('mute').click(); if (e.code === 'KeyP' && !e.repeat && running) { paused = !paused; if (paused) toast('PAUSED · P to resume', 3600000); else $('toast').style.display = 'none'; } if ((e.code === 'Enter' || e.code === 'KeyN') && !e.repeat && $('over').style.display === 'flex') $('again').click(); });   // Enter or N: next round / new series addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); wantScan = true; } if (e.code === 'KeyM') $('mute').click(); if (e.code === 'KeyR' && !e.repeat && running) { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; nextRound(); } else { rAt = t; toast('Press R again to restart this round', 2000); } } if (e.code === 'KeyP' && !e.repeat && running) { paused = !paused; if (paused) toast('PAUSED · P to resume', 3600000); else $('toast').style.display = 'none'; } if ((e.code === 'Enter' || e.code === 'KeyN') && !e.repeat && $('over').style.display === 'flex') $('again').click(); });   // Enter or N: next round / new series addEventListener('keyup', e => { keys[e.code] = false; });
 const stick = $('stick'), knob = $('knob'); let stickId = null;
 const touchLike = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
 function groundPoint(cx, cy) { const r = canvas.getBoundingClientRect(); const v = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); const rc = new THREE.Raycaster(); rc.setFromCamera(v, cam); const t = -rc.ray.origin.y / rc.ray.direction.y; return t > 0 ? { x: rc.ray.origin.x + rc.ray.direction.x * t, z: rc.ray.origin.z + rc.ray.direction.z * t } : null; }
@@ -230,4 +230,4 @@ function frame(now) {
 }
 resize(); requestAnimationFrame(frame);
 // test hooks (used by the Playwright smoke test)
-window.__mimic = { logHtml: () => { SERIES.log.length || SERIES.log.push({ role: 'hunter', won: true, pts: 5 }); return seriesLog().join(' · '); }, get running() { return running; }, get paused() { return paused; }, bestFor: t => { SERIES.total = t; return seriesBest(); }, get level() { return LEVEL; }, get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };
+window.__mimic = { logHtml: () => { SERIES.log.length || SERIES.log.push({ role: 'hunter', won: true, pts: 5 }); return seriesLog().join(' · '); }, get running() { return running; }, get paused() { return paused; }, get rAt() { return rAt; }, bestFor: t => { SERIES.total = t; return seriesBest(); }, get level() { return LEVEL; }, get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };
