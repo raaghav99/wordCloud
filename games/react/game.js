@@ -1,0 +1,18 @@
+const S = { ph: 'wait', t: 0, goAt: 0, fakeAt: -1, score: [0, 0], round: 1, mode: 'easy', msg: '', botAt: 0, rt: [null, null], over: false, shake: 0, hist: [] };
+function startGame(m) { S.mode = m; S.score = [0, 0]; S.round = 1; S.over = false; S.hist = []; roundStart(); }
+function roundStart() { S.ph = 'wait'; S.t = 0; S.goAt = 1.6 + G.rnd() * 2.6; S.fakeAt = G.rnd() < 0.4 ? 0.6 + G.rnd() * (S.goAt - 0.9) : -1; S.msg = 'Wait for it…'; S.rt = [null, null]; S.botAt = S.mode === 'hard' ? 0.2 + G.rnd() * 0.07 : S.mode === 'easy' ? 0.36 + G.rnd() * 0.12 : 0; S.fakeShown = false; }
+function press(i) { if (S.over) return; if (S.ph === 'wait') { S.msg = (S.mode === '2p' ? 'Player ' + (i + 1) : 'You') + ' jumped the gun!'; endRound(1 - i, 'false start'); } else if (S.ph === 'go') { S.rt[i] = S.t; endRound(i, Math.round((S.t) * 1000) + ' ms'); } }
+function endRound(w, why) { if (S.ph === 'result') return; S.ph = 'result'; S.score[w]++; S.winner = w; S.why = why; S.t = 0; S.hist.push(w); beep(w === 0 || S.mode === '2p' ? 880 : 200, 0.25, 'square', 0.14); if (S.score[0] >= 3 || S.score[1] >= 3) { S.over = true; setTimeout(() => { const won = S.score[0] >= 3; G.end(S.mode === '2p' ? (won ? 'Player 1 wins!' : 'Player 2 wins!') : (won ? 'You win!' : 'Bot wins'), `<p><b>${S.score[0]} – ${S.score[1]}</b></p>` + (S.mode === '2p' ? '' : `<p class="rec">${G.rec(won)}</p>`)); }, 1200); } }
+window.__game_def = {
+  start: startGame, get S() { return S; }, press,
+  update(dt) { S.t += dt; S.shake = Math.max(0, S.shake - dt * 4); if (S.over) return; if (S.ph === 'wait') { if (S.fakeAt >= 0 && S.t >= S.fakeAt && !S.fakeShown) { S.fakeShown = true; S.fake = 0.35; beep(180, 0.15, 'sawtooth', 0.1); } if (S.fake > 0) S.fake -= dt; if (S.t >= S.goAt) { S.ph = 'go'; S.t = 0; beep(1000, 0.2, 'square', 0.18); S.shake = 1; S.msg = 'DRAW!'; } }
+    else if (S.ph === 'go') { if (S.mode !== '2p' && S.t >= S.botAt) { S.rt[1] = S.t; endRound(1, Math.round(S.t * 1000) + ' ms'); } }
+    else if (S.ph === 'result' && S.t > 1.4 && !S.over) { S.round++; roundStart(); } },
+  onKey(c) { if (c === 'KeyA' || c === 'Space') press(0); else if (S.mode === '2p' && (c === 'KeyL' || c === 'Enter')) press(1); else if (S.mode !== '2p' && (c === 'KeyL' || c === 'Enter')) press(0); },
+  onPointer(t, x) { if (t !== 'down') return; if (S.mode === '2p') press(x < W / 2 ? 0 : 1); else press(0); },
+  draw(g) { const go = S.ph === 'go', fk = S.fake > 0; g.fillStyle = go ? '#1f7a3a' : fk ? '#7a2a1f' : '#3a2616'; g.fillRect(0, 0, W, H); g.save(); if (S.shake > 0) g.translate((Math.random() - 0.5) * 12 * S.shake, (Math.random() - 0.5) * 12 * S.shake);
+    g.fillStyle = '#00000030'; g.fillRect(0, H - 120, W, 120); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '900 ' + (go ? 120 : 54) + 'px system-ui'; g.fillText(go ? 'DRAW!' : fk ? 'Fake! Hold…' : S.ph === 'result' ? (S.winner === 0 ? (S.mode === '2p' ? 'Player 1 scores' : 'You win the round') : (S.mode === '2p' ? 'Player 2 scores' : 'Bot wins the round')) : 'Wait for it…', W / 2, H / 2 + (go ? 30 : 10));
+    g.font = '700 26px system-ui'; g.fillStyle = '#ffd23f'; if (S.ph === 'result') g.fillText(S.why, W / 2, H / 2 + 60); g.fillStyle = '#fff'; g.font = '900 40px system-ui'; g.fillText(`${S.score[0]}  –  ${S.score[1]}`, W / 2, 70); g.font = '700 18px system-ui'; g.fillStyle = '#fff9'; g.fillText(`Round ${S.round} · first to 3`, W / 2, 100);
+    g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillStyle = '#ff8a8a'; g.fillText(S.mode === '2p' ? 'P1 · A / left side' : 'YOU · tap / Space', 24, H - 50); g.textAlign = 'right'; g.fillStyle = '#8ac8ff'; g.fillText(S.mode === '2p' ? 'P2 · L / right side' : 'BOT', W - 24, H - 50); g.restore(); },
+  menu() { },
+};

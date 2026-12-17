@@ -3,3 +3,6 @@ Convention: games/<name>/{meta.json,game.js}; `sh games/build.sh` assembles inde
 ## Batch 1 (2026-12-17): Four Drop (connect four vs Easy/Hard CPU or 2P), Tank Duel (bouncing shots, vs bot/hard bot/2P), Stack Tower (one tap), Beat Rush (4-lane rhythm). Smoke 9/9, logic 6/6, screenshots checked.
 
 ## Batch 2 (2026-12-17): Gravity Golf (original: planets bend shots, repulsors, 8 holes; level solvability tested), Bomber Grid (vs 3 bots / 2P + 2 bots; bot AI with escape check, chain explosions, power-ups), Air Hockey (easy/hard bot, 2P keys or two thumbs), Snake Duel (shrinking arena, bot, 2P, solo). Smoke 18/18, logic 14/14. Bugs found by tests and fixed: Bomber player slide-assist stuck on corners (bots suicided), bots walked back into flames; Hockey bot never attacked a resting puck.
+
+## 2026-12-17 22:48 IST — New games batch 3
+Pellet Panic (maze), Cannon Kings (cannon), Orbit Pong (orbit), Lane Guard (lane), Quick Draw (react). Smoke+logic 48/48. Ideas left: Gravity Runner, Memory Sparks, Asteroid Duel, Slide Puzzle, Minesweeper Race, Echo Pong, Tilt Marbles, Ink Maze, Magnet Push, Sumo Drop.

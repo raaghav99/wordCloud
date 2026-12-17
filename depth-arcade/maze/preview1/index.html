@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pellet Panic · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#05061a;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Pellet <span>Panic</span></h1><p>Eat every pellet, dodge the ghosts. Grab a <b>big pellet</b> and the ghosts turn blue: chase them for bonus points!</p><p class="rec">Arrow keys / WASD, or swipe · P pause · R twice restart</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "maze", MODES = [{"id": "classic", "label": "CLASSIC (3 ghosts)"}, {"id": "hard", "label": "HARD (4 fast ghosts)"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const MAP = ["###################", "#........#........#", "#o##.###.#.###.##o#", "#.................#", "#.##.#.#####.#.##.#", "#....#...#...#....#", "####.###.#.###.####", "####.#.......#.####", "####.#.##.##.#.####", "#....#...#...#....#", "#.##.###.#.###.##.#", "#o.#.....P.....#.o#", "##.#.#.#####.#.#.##", "#........#........#", "###################"];
+const MW = 19, MH = 15, TS = 36, OX = (W - MW * TS) / 2, DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], GCOL = ['#ff4d4d', '#ffb8de', '#4de8ff', '#ffb347'];
+const wall = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH || MAP[y][x] === '#';
+const S = { pel: null, left: 0, pl: null, gh: [], score: 0, lives: 3, level: 1, t: 0, frightT: 0, combo: 0, over: false, mode: 'classic', pause: 0, msg: '', want: 0, sw: null, fx: [] };
+function makeEnt(x, y, dir, speed) { return { x, y, nx: x, ny: y, prog: 1, dir, speed }; }
+function reset(full) { if (full) { S.pel = MAP.map(r => r.split('').map(c => c === '.' ? 1 : c === 'o' ? 2 : 0)); S.left = S.pel.flat().filter(v => v).length; }
+  let px = 9, py = 11; S.pl = makeEnt(px, py, 2, 5.4); S.want = 2; const n = S.mode === 'hard' ? 4 : 3, sp = (S.mode === 'hard' ? 4.4 : 3.8) + S.level * 0.25;
+  S.gh = []; for (let i = 0; i < n; i++) S.gh.push({ ...makeEnt(7 + i * 2 - (n === 3 ? 1 : 0) + (i === 3 ? 0 : 0), 7, 3, sp), id: i, mode: 'wait', wait: i * 2.2 + 0.5, home: [9, 7], dead: false, baseSp: sp }); S.frightT = 0; S.pause = 1.2; S.msg = 'READY!'; }
+function startGame(m) { S.mode = m; S.score = 0; S.lives = 3; S.level = 1; S.over = false; S.t = 0; S.fx = []; reset(true); }
+const free = (x, y) => !wall(x, y);
+function nextCell(e, dir) { return [e.x + DIRS[dir][0], e.y + DIRS[dir][1]]; }
+function moveEnt(e, dt, chooser) { let rem = e.speed * dt; while (rem > 0) { if (e.prog >= 1) { e.x = e.nx; e.y = e.ny; e.prog = 0; const d = chooser(e); if (d == null) { e.nx = e.x; e.ny = e.y; e.prog = 1; return; } e.dir = d; [e.nx, e.ny] = nextCell(e, d); } const step = Math.min(rem, 1 - e.prog); e.prog += step; rem -= step; if (e.prog >= 1) { } } }
+function ghostTarget(g) { const p = S.pl, px = p.prog >= 0.5 ? p.nx : p.x, py = p.prog >= 0.5 ? p.ny : p.y; if (g.dead) return g.home; if (S.frightT > 0) return [Math.floor(G.rnd() * MW), Math.floor(G.rnd() * MH)];
+  if (g.id === 0) return [px, py]; if (g.id === 1) return [px + DIRS[p.dir][0] * 4, py + DIRS[p.dir][1] * 4]; if (g.id === 2) return G.rnd() < 0.45 ? [Math.floor(G.rnd() * MW), Math.floor(G.rnd() * MH)] : [px, py]; return Math.hypot(px - g.x, py - g.y) > 6 ? [px, py] : [1, MH - 2]; }
+function ghostChoose(g) { const opts = []; for (let d = 0; d < 4; d++) { const [x, y] = nextCell(g, d); if (!free(x, y)) continue; if ((d + 2) % 4 === g.dir && !g.reverse) continue; opts.push(d); } g.reverse = false; if (!opts.length) return (g.dir + 2) % 4; const [tx, ty] = ghostTarget(g); let best = opts[0], bd = 1e9; for (const d of opts) { const [x, y] = nextCell(g, d), dd = (x - tx) ** 2 + (y - ty) ** 2 + G.rnd() * 0.5; if (dd < bd) { bd = dd; best = d; } } return best; }
+function playerChoose(p) { const w = nextCell(p, S.want); if (free(w[0], w[1])) return S.want; const c = nextCell(p, p.dir); return free(c[0], c[1]) ? p.dir : null; }
+function eatAt(x, y) { const v = S.pel[y][x]; if (!v) return; S.pel[y][x] = 0; S.left--; S.score += v === 2 ? 50 : 10; beep(v === 2 ? 300 : 520 + (S.left % 2) * 80, 0.04, 'square', 0.06); if (v === 2) { S.frightT = Math.max(3, 7 - S.level * 0.4); S.combo = 0; for (const g of S.gh) if (!g.dead) { g.reverse = true; } beep(200, 0.3, 'sawtooth', 0.1, 300); } }
+function die() { S.lives--; beep(150, 0.6, 'sawtooth', 0.16, -120); if (S.lives <= 0) { S.over = true; const b = G.best('score', S.score); setTimeout(() => G.end('Game over', `<p><b>${S.score}</b> points · level ${S.level}</p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`), 800); } else { S.pause = 1.5; S.msg = 'Ouch!'; setTimeout(() => { if (!S.over) reset(false); }, 1300); } }
+window.__game_def = {
+  start: startGame, MAP, get S() { return S; }, ghostChoose,
+  update(dt) { for (const f of S.fx) f.t += dt; S.fx = S.fx.filter(f => f.t < 0.8); S.t += dt; if (S.over) return; if (S.pause > 0) { S.pause -= dt; if (S.pause <= 0) S.msg = ''; return; }
+    const p = S.pl; moveEnt(p, dt, playerChoose); eatAt(Math.round(p.x + (p.nx - p.x) * p.prog), Math.round(p.y + (p.ny - p.y) * p.prog)); if (S.frightT > 0) S.frightT -= dt;
+    for (const g of S.gh) { if (g.mode === 'wait') { g.wait -= dt; if (g.wait <= 0) { g.mode = 'go'; } else continue; } g.speed = g.dead ? 9 : S.frightT > 0 ? g.baseSp * 0.55 : g.baseSp; moveEnt(g, dt, ghostChoose); if (g.dead && g.x === g.home[0] && g.y === g.home[1] && g.prog === 0) g.dead = false;
+      const gx = g.x + (g.nx - g.x) * g.prog, gy = g.y + (g.ny - g.y) * g.prog, px = p.x + (p.nx - p.x) * p.prog, py = p.y + (p.ny - p.y) * p.prog; if (!g.dead && Math.hypot(gx - px, gy - py) < 0.62) { if (S.frightT > 0) { g.dead = true; S.combo++; S.score += 100 * 2 ** S.combo; S.fx.push({ x: gx, y: gy, t: 0, s: 100 * 2 ** S.combo }); beep(700, 0.15, 'square', 0.12, 300); } else { die(); return; } } }
+    if (S.left <= 0) { S.level++; S.score += 500; G.toast('Level ' + S.level + '!', 1200); beep(880, 0.4, 'square', 0.14); reset(true); } },
+  onKey(c) { const m = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 }; if (c in m) { S.want = m[c]; const p = S.pl; if ((m[c] + 2) % 4 === p.dir && p.prog < 1) { [p.x, p.y, p.nx, p.ny] = [p.nx, p.ny, p.x, p.y]; p.prog = 1 - p.prog; p.dir = m[c]; } } },
+  onPointer(t, x, y) { if (t === 'down') S.sw = { x, y }; else if (t === 'move' && S.sw) { const dx = x - S.sw.x, dy = y - S.sw.y; if (Math.hypot(dx, dy) > 26) { window.__game_def.onKey(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp')); S.sw = { x, y }; } } else if (t === 'up') S.sw = null; },
+  draw(g) { g.fillStyle = '#05061a'; g.fillRect(0, 0, W, H); if (!S.pel) return; g.save(); g.translate(OX, 0);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { if (MAP[y][x] === '#') { g.fillStyle = '#1b2bd0'; g.beginPath(); g.roundRect(x * TS + 2, y * TS + 2, TS - 4, TS - 4, 8); g.fill(); g.fillStyle = '#05061a'; g.beginPath(); g.roundRect(x * TS + 7, y * TS + 7, TS - 14, TS - 14, 5); g.fill(); } else { const v = S.pel[y][x]; if (v === 1) { g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x * TS + TS / 2, y * TS + TS / 2, 3, 0, 7); g.fill(); } else if (v === 2) { g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x * TS + TS / 2, y * TS + TS / 2, 8 + Math.sin(S.t * 8) * 2, 0, 7); g.fill(); } } }
+    const pos = e => [(e.x + (e.nx - e.x) * e.prog) * TS + TS / 2, (e.y + (e.ny - e.y) * e.prog) * TS + TS / 2];
+    for (const gh of S.gh) { const [x, y] = pos(gh), fr = S.frightT > 0 && !gh.dead, blink = fr && S.frightT < 2 && Math.floor(S.t * 6) % 2; if (!gh.dead) { g.fillStyle = fr ? (blink ? '#fff' : '#2a3cff') : GCOL[gh.id]; g.beginPath(); g.arc(x, y - 2, 14, Math.PI, 0); g.lineTo(x + 14, y + 14); for (let i = 0; i < 4; i++) g.lineTo(x + 14 - (i + 0.5) * 7, y + (i % 2 ? 14 : 9)); g.lineTo(x - 14, y + 14); g.fill(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 5, y - 3, 4, 0, 7); g.arc(x + 5, y - 3, 4, 0, 7); g.fill(); g.fillStyle = fr ? '#fff' : '#12a'; const d = DIRS[gh.dir]; g.beginPath(); g.arc(x - 5 + d[0] * 2, y - 3 + d[1] * 2, 2, 0, 7); g.arc(x + 5 + d[0] * 2, y - 3 + d[1] * 2, 2, 0, 7); g.fill(); }
+    { const [x, y] = pos(S.pl), open = Math.abs(Math.sin(S.t * 14)) * 0.5 + 0.05, a = S.pl.dir * Math.PI / 2; g.fillStyle = '#ffe600'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 15, a + open * 1.2, a + 2 * Math.PI - open * 1.2); g.closePath(); g.fill(); }
+    for (const f of S.fx) { g.fillStyle = `rgba(0,255,255,${1 - f.t / 0.8})`; g.font = '800 18px system-ui'; g.textAlign = 'center'; g.fillText(f.s, f.x * TS + TS / 2, f.y * TS - f.t * 30); } g.restore();
+    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('SCORE ' + S.score, 14, 34); g.fillText('LEVEL ' + S.level, 14, 64); g.fillStyle = '#ffe600'; for (let i = 0; i < S.lives; i++) { g.beginPath(); g.arc(24 + i * 30, 100, 11, 0.4, 5.9); g.lineTo(24 + i * 30, 100); g.fill(); }
+    if (S.msg) { g.fillStyle = '#ffe600'; g.textAlign = 'center'; g.font = '900 34px system-ui'; g.fillText(S.msg, W / 2, 4 * TS + 14); } },
+  menu() { const b = G.getBest('score'); document.getElementById('bestline').textContent = b ? 'Best: ' + b : ''; },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

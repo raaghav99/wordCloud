@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Cannon Kings · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#2a3f6b;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Cannon <span>Kings</span></h1><p>Turn-based artillery. Set <b>angle and power</b>, mind the <b>wind</b>, and blast your rival. Shots carve craters in the hills!</p><p class="rec">← → angle · ↑ ↓ power · Space/Enter fire · or drag back from your cannon and release</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "cannon", MODES = [{"id": "easy", "label": "VS EASY BOT"}, {"id": "hard", "label": "VS HARD BOT"}, {"id": "2p", "label": "2 PLAYERS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const COLS_N = 480, CW = W / COLS_N, GRAV = 380, HP = 100, CR = 38;
+const S = { h: new Float32Array(COLS_N), c: [null, null], turn: 0, ang: [50, 50], pow: [60, 60], wind: 0, proj: null, phase: 'aim', mode: 'easy', msg: '', t: 0, fx: [], botT: 0, drag: null, over: false };
+function terrain(rnd) { const a = [rnd() * 6, rnd() * 6, rnd() * 6], f = [0.9 + rnd() * 0.5, 2.1 + rnd(), 4.5]; for (let i = 0; i < COLS_N; i++) { const x = i / COLS_N; let y = 360 + Math.sin(x * f[0] * 6.28 + a[0]) * 55 + Math.sin(x * f[1] * 6.28 + a[1]) * 28 + Math.sin(x * f[2] * 6.28 + a[2]) * 10; if (x < 0.14 || x > 0.86) y = y * 0.5 + 395 * 0.5; S.h[i] = Math.max(260, Math.min(480, y)); } }
+const surf = x => S.h[Math.max(0, Math.min(COLS_N - 1, Math.floor(x / CW)))];
+function startGame(m) { S.mode = m; terrain(G.rnd); S.c = [{ x: 100, y: 0, hp: HP, id: 0 }, { x: W - 100, y: 0, hp: HP, id: 1 }]; for (const c of S.c) c.y = surf(c.x); S.turn = 0; S.ang = [55, 55]; S.pow = [60, 60]; S.proj = null; S.phase = 'aim'; S.over = false; S.fx = []; newWind(); S.botT = 1.0; S.msg = ''; }
+function newWind() { S.wind = Math.round((G.rnd() - 0.5) * 16) * 2; }
+const dirOf = i => i === 0 ? 1 : -1;
+function fireShot(i) { if (S.phase !== 'aim') return; const c = S.c[i], a = S.ang[i] * Math.PI / 180, v = S.pow[i] * 7.2; S.proj = { x: c.x + dirOf(i) * Math.cos(a) * 24, y: c.y - 14 - Math.sin(a) * 24, vx: dirOf(i) * Math.cos(a) * v, vy: -Math.sin(a) * v, o: i, trail: [] }; S.phase = 'fly'; beep(160, 0.25, 'sawtooth', 0.14, -80); }
+function sim(i, ang, pow, wind = S.wind) { const c = S.c[i], a = ang * Math.PI / 180, v = pow * 7.2; let x = c.x + dirOf(i) * Math.cos(a) * 24, y = c.y - 14 - Math.sin(a) * 24, vx = dirOf(i) * Math.cos(a) * v, vy = -Math.sin(a) * v; for (let k = 0; k < 900; k++) { vx += wind * 3 / 60; vy += GRAV / 60; x += vx / 60; y += vy / 60; if (x < 0 || x > W) return { x, y, out: true }; if (y > surf(x)) return { x, y, out: false }; } return { x, y, out: true }; }
+function crater(x, y) { for (let i = 0; i < COLS_N; i++) { const dx = i * CW + CW / 2 - x; if (Math.abs(dx) < CR) { const depth = Math.sqrt(CR * CR - dx * dx); S.h[i] = Math.max(S.h[i], Math.min(520, y + depth * 0.9)); } } for (const c of S.c) c.y = surf(c.x); }
+function explode(x, y) { crater(x, y); beep(80, 0.4, 'sawtooth', 0.2, -30); S.fx.push({ x, y, t: 0 }); let hit = null; for (const c of S.c) { const d = Math.hypot(c.x - x, c.y - 10 - y); if (d < 70) { const dmg = Math.round(Math.max(8, 55 * (1 - d / 70))); c.hp = Math.max(0, c.hp - dmg); S.fx.push({ x: c.x, y: c.y - 40, t: 0, txt: '-' + dmg }); hit = c; } } S.proj = null;
+  const dead = S.c.find(c => c.hp <= 0); if (dead) { S.over = true; S.phase = 'over'; const w = 1 - dead.id, won = S.mode === '2p' || w === 0; setTimeout(() => G.end(S.mode === '2p' ? (w ? 'Player 2 wins!' : 'Player 1 wins!') : (w === 0 ? 'You win!' : 'Bot wins'), S.mode === '2p' ? '' : `<p class="rec">${G.rec(w === 0)}</p>`), 900); return; }
+  S.phase = 'wait'; S.t = 0; }
+function botAim() { const i = 1, hard = S.mode === 'hard'; let best = null, bd = 1e9; const n = hard ? 700 : 220; for (let k = 0; k < n; k++) { const ang = 20 + G.rnd() * 65, pow = 25 + G.rnd() * 70, r = sim(i, ang, pow); if (r.out) continue; const d = Math.hypot(r.x - S.c[0].x, r.y - S.c[0].y); if (d < bd) { bd = d; best = [ang, pow]; } } if (!best) best = [50, 60]; const err = hard ? 1.2 : 5; S.ang[1] = best[0] + (G.rnd() - 0.5) * err; S.pow[1] = best[1] + (G.rnd() - 0.5) * err * 1.5; }
+window.__game_def = {
+  start: startGame, get S() { return S; }, sim, fireShot, crater,
+  update(dt) { S.t += dt; for (const f of S.fx) f.t += dt; S.fx = S.fx.filter(f => f.t < 1); if (S.over) return;
+    if (S.phase === 'aim') { const i = S.turn, K = G.keys; if (!(S.mode !== '2p' && i === 1)) { const sp = 28 * dt; if (K.ArrowLeft) S.ang[i] = Math.min(85, Math.max(5, S.ang[i] + (i ? sp : -sp))); if (K.ArrowRight) S.ang[i] = Math.min(85, Math.max(5, S.ang[i] + (i ? -sp : sp))); if (K.ArrowUp) S.pow[i] = Math.min(100, S.pow[i] + 30 * dt); if (K.ArrowDown) S.pow[i] = Math.max(10, S.pow[i] - 30 * dt); } else { S.botT -= dt; if (S.botT <= 0) { botAim(); fireShot(1); } } }
+    else if (S.phase === 'fly') { const p = S.proj; for (let k = 0; k < 2; k++) { p.vx += S.wind * 3 * dt / 2; p.vy += GRAV * dt / 2; p.x += p.vx * dt / 2; p.y += p.vy * dt / 2; if (p.x < -20 || p.x > W + 20) { S.proj = null; S.phase = 'wait'; S.t = 0; S.msg = 'Out of bounds'; break; } if (p.y > surf(p.x) || S.c.some(c => c.id !== p.o && Math.hypot(c.x - p.x, c.y - 12 - p.y) < 24)) { explode(p.x, p.y); break; } } if (S.proj) { p.trail.push([p.x, p.y]); if (p.trail.length > 24) p.trail.shift(); } }
+    else if (S.phase === 'wait' && S.t > 1.1) { S.turn = 1 - S.turn; S.phase = 'aim'; S.msg = ''; if (S.turn === 0 || S.mode === '2p') newWind(); else newWind(); S.botT = 0.9 + G.rnd() * 0.5; } },
+  onKey(c) { if ((c === 'Space' || c === 'Enter') && S.phase === 'aim' && !(S.mode !== '2p' && S.turn === 1)) fireShot(S.turn); },
+  onPointer(t, x, y) { if (S.phase !== 'aim' || (S.mode !== '2p' && S.turn === 1)) return; const i = S.turn, c = S.c[i]; if (t === 'down') S.drag = { x, y }; else if (t === 'move' && S.drag) { const dx = (S.drag.x - x) * dirOf(i), dy = y - S.drag.y; S.dragNow = { x, y }; const l = Math.hypot(S.drag.x - x, S.drag.y - y); if (l > 6) { S.ang[i] = Math.min(85, Math.max(5, Math.atan2(Math.max(0.01, y - S.drag.y), Math.max(0.01, dx)) * 180 / Math.PI)); S.pow[i] = Math.min(100, Math.max(10, l / 2.2)); } } else if (t === 'up' && S.drag) { const l = S.dragNow ? Math.hypot(S.drag.x - S.dragNow.x, S.drag.y - S.dragNow.y) : 0; S.drag = null; S.dragNow = null; if (l > 20) fireShot(i); } },
+  draw(g) { if (!S.c[0]) { g.fillStyle = '#3e5d9c'; g.fillRect(0, 0, W, H); return; } const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#3e5d9c'); grd.addColorStop(1, '#a6c8e8'); g.fillStyle = grd; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff30'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse((i * 230 + S.t * 8 * (1 + i % 2)) % (W + 200) - 100, 70 + i * 22, 70, 18, 0, 0, 7); g.fill(); }
+    g.beginPath(); g.moveTo(0, H); for (let i = 0; i < COLS_N; i++) g.lineTo(i * CW, S.h[i]); g.lineTo(W, H); g.closePath(); g.fillStyle = '#6b4a2b'; g.fill(); g.beginPath(); g.moveTo(0, H); for (let i = 0; i < COLS_N; i++) g.lineTo(i * CW, S.h[i]); g.lineTo(W, H); g.closePath(); g.strokeStyle = '#4fbf5a'; g.lineWidth = 6; g.lineJoin = 'round'; g.save(); g.clip(); g.beginPath(); g.moveTo(0, S.h[0]); for (let i = 1; i < COLS_N; i++) g.lineTo(i * CW, S.h[i]); g.stroke(); g.restore();
+    for (const c of S.c) { const i = c.id, a = S.ang[i] * Math.PI / 180, d = dirOf(i); g.fillStyle = i ? '#3b82f6' : '#ef4444'; g.beginPath(); g.arc(c.x, c.y - 10, 20, Math.PI, 0); g.fill(); g.fillRect(c.x - 22, c.y - 10, 44, 10); g.save(); g.translate(c.x, c.y - 16); g.rotate(-a * d + (i ? Math.PI : 0) * 0); g.fillStyle = '#222'; if (i) { g.scale(-1, 1); g.rotate(a * 2 * 0); } g.restore(); g.strokeStyle = '#222'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(c.x, c.y - 16); g.lineTo(c.x + d * Math.cos(a) * 30, c.y - 16 - Math.sin(a) * 30); g.stroke();
+      g.fillStyle = '#0006'; g.fillRect(c.x - 30, c.y - 52, 60, 8); g.fillStyle = c.hp > 50 ? '#6bf178' : c.hp > 25 ? '#ffd23f' : '#ff4d4d'; g.fillRect(c.x - 30, c.y - 52, 60 * c.hp / HP, 8); if (S.turn === i && S.phase === 'aim') { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(c.x, c.y - 62); g.lineTo(c.x - 7, c.y - 74); g.lineTo(c.x + 7, c.y - 74); g.fill(); } }
+    if (S.proj) { for (const [x, y] of S.proj.trail) { g.fillStyle = '#fff6'; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); } g.fillStyle = '#222'; g.beginPath(); g.arc(S.proj.x, S.proj.y, 6, 0, 7); g.fill(); }
+    for (const f of S.fx) { if (f.txt) { g.fillStyle = `rgba(255,255,255,${1 - f.t})`; g.font = '900 24px system-ui'; g.textAlign = 'center'; g.fillText(f.txt, f.x, f.y - f.t * 40); } else { g.fillStyle = `rgba(255,${180 - f.t * 150},40,${1 - f.t})`; g.beginPath(); g.arc(f.x, f.y, 10 + f.t * 55, 0, 7); g.fill(); } }
+    if (S.drag && S.dragNow) { g.strokeStyle = '#fff9'; g.lineWidth = 3; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(S.drag.x, S.drag.y); g.lineTo(S.dragNow.x, S.dragNow.y); g.stroke(); g.setLineDash([]); }
+    g.fillStyle = '#0b1224cc'; g.beginPath(); g.roundRect(W / 2 - 150, 10, 300, 44, 12); g.fill(); g.fillStyle = '#fff'; g.font = '800 17px system-ui'; g.textAlign = 'center'; const i = S.turn; g.fillText(`${S.mode !== '2p' ? (i ? 'Bot' : 'You') : 'Player ' + (i + 1)} · Angle ${Math.round(S.ang[i])}° · Power ${Math.round(S.pow[i])}`, W / 2, 30); g.font = '700 14px system-ui'; g.fillStyle = '#ffd23f'; g.fillText(S.wind === 0 ? 'No wind' : (S.wind > 0 ? 'Wind →' : '← Wind') + ' ' + Math.abs(S.wind), W / 2, 47); if (S.msg) { g.fillStyle = '#fff'; g.font = '900 28px system-ui'; g.fillText(S.msg, W / 2, 100); } },
+  menu() { },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

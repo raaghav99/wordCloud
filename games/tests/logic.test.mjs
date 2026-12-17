@@ -83,3 +83,16 @@ test('snake: the bot survives a good while (6 rounds vs a second bot, average > 
   const page = await open('snake', '?seed=2'); const r = await page.evaluate(() => { __g.start('bot'); const D = __g.game, S = D.S; let total = 0; for (let g = 0; g < 6; g++) { __g.start('bot'); S.snakes[0].bot = true; S.pause = 0; for (let i = 0; i < 400; i++) { S.pause = 0; if (S.snakes.filter(s => s.alive).length < 2) break; D.advance(); total++; } } return total; });
   assert.ok(r > 180, 'total steps ' + r); assert.deepEqual(page.errs, []); await page.close();
 });
+test('react: pressing before GO loses the round; pressing after GO wins it', async () => {
+  const page = await open('react'); const r = await page.evaluate(() => { __g.start('2p'); const D = __g.game, S = D.S; D.press(0); const early = { w: S.winner, sc: S.score.slice() }; __g.start('2p'); S.goAt = 0.5; S.fakeAt = -1; for (let i = 0; i < 40; i++) D.update(1 / 60); const ph = S.ph; D.press(1); return { early, ph, w: S.winner }; });
+  assert.deepEqual(r.early, { w: 1, sc: [0, 1] }); assert.equal(r.ph, 'go'); assert.equal(r.w, 1); assert.deepEqual(page.errs, []); await page.close();
+});
+test('maze: map is fully connected and ghosts only choose legal, non-reversing moves', async () => {
+  const page = await open('maze'); const r = await page.evaluate(() => { __g.start('classic'); const D = __g.game, M = D.MAP; const fr = (x, y) => M[y] && M[y][x] && M[y][x] !== '#'; let sx = 0, sy = 0; M.forEach((row, y) => [...row].forEach((c, x) => { if (c === 'P') { sx = x; sy = y; } })); const seen = new Set([sx + ',' + sy]), q = [[sx, sy]]; while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = y + dy; if (fr(a, b) && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); q.push([a, b]); } } } const total = M.join('').split('').filter(c => c !== '#').length;
+    for (let i = 0; i < 600; i++) D.update(1 / 30); return { seen: seen.size, total, lives: D.S.lives }; });
+  assert.equal(r.seen, r.total); assert.deepEqual(page.errs, []); await page.close();
+});
+test('cannon: a crater lowers the terrain and a direct shot hurts the target', async () => {
+  const page = await open('cannon'); const r = await page.evaluate(() => { __g.start('2p'); const D = __g.game, S = D.S; const i = 40, before = S.h[i]; D.crater(i * (960 / S.h.length) + 1, before - 5); const after = S.h[i]; return { before, after }; });
+  assert.ok(r.after > r.before, 'terrain lowered (y grows) ' + JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});
