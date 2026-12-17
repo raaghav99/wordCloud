@@ -139,10 +139,10 @@ Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Lege
 |---|---|---|---|
 | 101 | Results: "Overtakes N" (places gained on the road) | F1 / Forza race stats | built (preview 88) |
 | 102 | The ✓ result button uses the phone share sheet when available | mobile UX | built (preview 88) |
-| 103 | N key on results = next track (desktop) | keyboard UX | open |
+| 103 | N key on results = next track (desktop) | keyboard UX | built (preview 89) |
 | 104 | Soft ping when the nitro bar refills to full | audio cue (F1 accessibility cues) | open |
 | 105 | Results: "Longest drift" stat | drift games | open |
-| 106 | Tab title on results: "🏁 P2 · Race done" | UX | open |
+| 106 | Tab title on results: "🏁 P2 · Race done" | UX | built (preview 89) |
 | 107 | Toast "New top speed" once per race when above the saved record | game feel | open |
 | 108 | Profile line on the menu shows your top speed record | profile | open |
 | 109 | Results: clean-lap streak ("3 clean laps") | racing stats | open |
@@ -155,5 +155,5 @@ Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Lege
 | 116 | Menu remembers the last weather chosen per track | UX | open |
 | 117 | Results: tip line when you were slowest in a sector of the lap (text only) | coaching | open |
 | 118 | Countdown beeps use a slightly higher pitch for the last second | audio | open |
-| 119 | "Resume" button gets focus when the pause card opens (keyboard) | accessibility | open |
-| 120 | Esc on the results card goes back to the menu | keyboard UX | open |
+| 119 | "Resume" button gets focus when the pause card opens (keyboard) | accessibility | built (preview 89) |
+| 120 | Esc on the results card goes back to the menu | keyboard UX | built (preview 89) |
