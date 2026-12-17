@@ -89,7 +89,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 |---|---|---|---|
 | 61 | Single-player race auto-pauses when the tab/app is hidden (no unfair loss when you switch app) | forum "real pause" requests | built (preview 63) |
 | 62 | Browser tab title shows live "P2 · Lap 2/3" during a race | browser racers | built (preview 63) |
-| 63 | Screen wake lock on phones during a race (screen does not dim) | mobile UX | open |
+| 63 | Screen wake lock on phones during a race (screen does not dim) | mobile UX | built (preview 68) |
 | 64 | "Leave page?" confirm while a single-player race is running | web UX | built (preview 66) |
 | 65 | Pause menu shows the track name and difficulty | Mario Kart pause | built (preview 64) |
 | 66 | Pause menu has a Music on/off button | per-channel audio wishes | built (preview 64) |
