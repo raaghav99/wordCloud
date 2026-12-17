@@ -141,10 +141,10 @@ Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Lege
 | 102 | The ✓ result button uses the phone share sheet when available | mobile UX | built (preview 88) |
 | 103 | N key on results = next track (desktop) | keyboard UX | built (preview 89) |
 | 104 | Soft ping when the nitro bar refills to full | audio cue (F1 accessibility cues) | built (preview 90) |
-| 105 | Results: "Longest drift" stat | drift games | open |
+| 105 | Results: "Longest drift" stat | drift games | built (preview 91) |
 | 106 | Tab title on results: "🏁 P2 · Race done" | UX | built (preview 89) |
 | 107 | Toast "New top speed" once per race when above the saved record | game feel | open |
-| 108 | Profile line on the menu shows your top speed record | profile | open |
+| 108 | Profile line on the menu shows your top speed record | profile | built (preview 91) |
 | 109 | Results: clean-lap streak ("3 clean laps") | racing stats | open |
 | 110 | Haptic tick when nitro starts | haptics | dropped: nitro start already beeps and buzzes (checked in code) |
 | 111 | Wrong-way warning also gives a soft beep | accessibility audio cue | built (preview 90) |
