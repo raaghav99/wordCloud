@@ -57,3 +57,28 @@ Sources: EA F1 24/25 accessibility guide (HUD scaling, motion blur off, audio cu
 | 40 | Best-sector colours on the minimap trail? dropped before listing: needs idea 5 first | - | dropped: depends on idea 5 |
 
 Plan: build 36, 37, 38 (performance, measured), then 28, 32, 30, 26, 21, 22.
+
+## Loop 3 (2026-12-17 01:40 UTC) — 20 new ideas
+Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibility, Mario Kart pause/retry flow), mobile-perf notes; plus code reading.
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 41 | Lap-time toast "+0.3 vs best" at each lap end next to the CLEAN LAP banner | F1 lap delta | open |
+| 42 | Pause menu shows current lap, position and elapsed time | Mario Kart pause | built (preview 56) |
+| 43 | Countdown "3-2-1" tick sounds with a higher GO tone (if not already), respect volume | arcade racers | open |
+| 44 | Remember last chosen camera per track in saved settings | Forza | open |
+| 45 | Results: show "personal best" tag on the best-lap row | Trackmania | open |
+| 46 | Haptic double-buzz on a new personal best lap | mobile racers | open |
+| 47 | Idle menu: after 60 s, pause the render loop (battery) | perf | open |
+| 48 | Perf: pause rendering when the tab is hidden (check it is already done) | perf | dropped: already done (the frame loop stops in a hidden tab) |
+| 49 | Perf: reuse temp vectors in the camera update (idea 20) | code reading | open |
+| 50 | Reset the lap-corner alert cooldown on restart | our own review | open |
+| 51 | Show best lap on the HUD left panel (small) | F1 | open |
+| 52 | "Retry from checkpoint" is not wanted: dropped before listing | - | dropped |
+| 53 | Speedometer turns amber near redline gear shift (cue) | racing sims | open |
+| 54 | Sector split bar (idea 5) | F1 | open |
+| 55 | Assist levels: traction help low/high (idea 8) | Forza assists | open |
+| 56 | Tab/key hint line on the start menu (Enter to race, ☰ for options) | UX | open |
+| 57 | Keyboard focus ring on menu buttons (accessibility) | WCAG | open |
+| 58 | Remember volume per device is already saved; add mute key (M) | audio UX | dropped: M mute key already exists |
+| 59 | Screen-reader labels (aria-label) on touch buttons | accessibility | open |
+| 60 | Low-battery hint: suggest Calm cam / Low graphics when fps < 30 for 5 s | perf UX | open |
