@@ -62,7 +62,7 @@ Plan: build 36, 37, 38 (performance, measured), then 28, 32, 30, 26, 21, 22.
 Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibility, Mario Kart pause/retry flow), mobile-perf notes; plus code reading.
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
-| 41 | Lap-time toast "+0.3 vs best" at each lap end next to the CLEAN LAP banner | F1 lap delta | open |
+| 41 | Lap-time toast "+0.3 vs best" at each lap end next to the CLEAN LAP banner | F1 lap delta | dropped: the lap banner already shows the delta vs best |
 | 42 | Pause menu shows current lap, position and elapsed time | Mario Kart pause | built (preview 56) |
 | 43 | Countdown "3-2-1" tick sounds with a higher GO tone (if not already), respect volume | arcade racers | dropped: already exists (beeps on 3-2-1 and a higher GO) |
 | 44 | Remember last chosen camera per track in saved settings | Forza | open |
@@ -77,7 +77,7 @@ Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibil
 | 53 | Speedometer turns amber near redline gear shift (cue) | racing sims | dropped: already done (the dial turns red over 6000 rpm) |
 | 54 | Sector split bar (idea 5) | F1 | open |
 | 55 | Assist levels: traction help low/high (idea 8) | Forza assists | open |
-| 56 | Tab/key hint line on the start menu (Enter to race, ☰ for options) | UX | open |
+| 56 | Tab/key hint line on the start menu (Enter to race, ☰ for options) | UX | built (preview 61) |
 | 57 | Keyboard focus ring on menu buttons (accessibility) | WCAG | built (preview 57) |
 | 58 | Remember volume per device is already saved; add mute key (M) | audio UX | dropped: M mute key already exists |
 | 59 | Screen-reader labels (aria-label) on touch buttons | accessibility | built (preview 57) |
