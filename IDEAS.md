@@ -82,3 +82,28 @@ Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibil
 | 58 | Remember volume per device is already saved; add mute key (M) | audio UX | dropped: M mute key already exists |
 | 59 | Screen-reader labels (aria-label) on touch buttons | accessibility | built (preview 57) |
 | 60 | Low-battery hint: suggest Calm cam / Low graphics when fps < 30 for 5 s | perf UX | open |
+
+## Loop 4 (2026-12-17 05:10 UTC) — 20 new ideas
+Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwood: pause, rewind, difficulty, per-channel audio), plus code reading. Mobile-browser UX points are from our own review (the search found nothing on them).
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 61 | Single-player race auto-pauses when the tab/app is hidden (no unfair loss when you switch app) | forum "real pause" requests | built (preview 63) |
+| 62 | Browser tab title shows live "P2 · Lap 2/3" during a race | browser racers | built (preview 63) |
+| 63 | Screen wake lock on phones during a race (screen does not dim) | mobile UX | open |
+| 64 | "Leave page?" confirm while a single-player race is running | web UX | open |
+| 65 | Pause menu shows the track name and difficulty | Mario Kart pause | open |
+| 66 | Pause menu has a Music on/off button | per-channel audio wishes | open |
+| 67 | Results show difficulty used (Easy/Normal/Hard) | difficulty wishes | open |
+| 68 | Results: "Copy result" button (track, time, best lap) to the clipboard | social sharing | open |
+| 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | open |
+| 70 | Phone in portrait: a gentle "rotate your phone" hint on the start menu | mobile UX | open |
+| 71 | Block pull-to-refresh / double-tap zoom on the game canvas (touch-action) check | mobile UX | open |
+| 72 | Options: "Reset all settings" button | settings UX | open |
+| 73 | Tooltip/long-press labels on ☰ panel buttons (title attribute) | accessibility | open |
+| 74 | Countdown can be skipped faster: hold gas to launch bonus is NOT allowed (power-up-like): dropped before listing | - | dropped |
+| 75 | Rewind-lite: results show where you lost the most time (offT already) — dropped, duplicate of idea 9/11 | - | dropped |
+| 76 | Keyboard: Tab order in the ☰ panel follows the visual order (check) | accessibility | open |
+| 77 | Gamepad: show "🎮 connected" toast once | gamepad polish | open |
+| 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | open |
+| 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | open |
+| 80 | Remember the last used track tab in the garage/options | UX | open |
