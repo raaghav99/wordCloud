@@ -81,7 +81,7 @@ Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibil
 | 57 | Keyboard focus ring on menu buttons (accessibility) | WCAG | built (preview 57) |
 | 58 | Remember volume per device is already saved; add mute key (M) | audio UX | dropped: M mute key already exists |
 | 59 | Screen-reader labels (aria-label) on touch buttons | accessibility | built (preview 57) |
-| 60 | Low-battery hint: suggest Calm cam / Low graphics when fps < 30 for 5 s | perf UX | open |
+| 60 | Low-battery hint: suggest Calm cam / Low graphics when fps < 30 for 5 s | perf UX | built (preview 72, rain only) |
 
 ## Loop 4 (2026-12-17 05:10 UTC) — 20 new ideas
 Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwood: pause, rewind, difficulty, per-channel audio), plus code reading. Mobile-browser UX points are from our own review (the search found nothing on them).
