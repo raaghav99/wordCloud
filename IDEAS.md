@@ -127,8 +127,8 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 93 | Results: gap to the winner when you are not first | F1 results | open |
 | 94 | Respect "prefers-reduced-motion": first run starts with Calm cam on | web accessibility | built (preview 74) |
 | 95 | Pause menu: "🏠 Menu" button to leave to the start menu | pause menus | built (preview 75) |
-| 96 | The lap counter pulses for a moment when a new lap starts | UI feedback pulses | open |
+| 96 | The lap counter pulses for a moment when a new lap starts | UI feedback pulses | built (preview 79) |
 | 97 | Pause card hint also names the hold-R restart | UX | built (preview 75) |
-| 98 | Scroll the ☰ panel back to the top each time it opens | UX polish | open |
+| 98 | Scroll the ☰ panel back to the top each time it opens | UX polish | built (preview 79) |
 | 99 | Escape closes the ☰ panel and How-to-play card | keyboard UX | built (preview 74) |
 | 100 | Perf: stop the 1-second wake-lock timer when the API is missing | code reading | built (preview 74) |
