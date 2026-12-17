@@ -197,3 +197,6 @@ Mimic: R twice restarts the current round (smoke check passes). Hexgrab, Fuse Fi
 
 ## 2026-12-17 10:50 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
 Bumper Rally: result shows the time gap to your saved best (+ slower, − faster); test passes. Brawl, Carrom, Crumble: no change this tick (easy ideas used up).
+
+## 2026-12-17 11:50 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
+Hexgrab: results show the winning or losing margin in points (tests pass). Fuse Fiasco, Mimic, Dodge Fight: no change this tick (easy ideas used up).

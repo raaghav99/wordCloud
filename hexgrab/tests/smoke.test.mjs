@@ -146,3 +146,10 @@ test('Enter on the results screen starts a new match', async () => {
   await page.keyboard.press('Enter'); await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => window.__hexgrab.state.__m), undefined, 'new match'); assert.equal(await page.evaluate(() => document.getElementById('end').classList.contains('on')), false); assert.deepEqual(page.errs, []);
 });
+
+test('results show the winning / losing margin in points', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  const r = await page.evaluate(() => { const h = window.__hexgrab, g = h.state; g.score = g.score.map((_, i) => i === 0 ? 10 : 7); const rk = g.score.map((_, i) => i).sort((a, b) => g.score[b] - g.score[a]); return [h.marginLine(rk, true), h.marginLine(rk.slice().reverse(), false)]; });
+  assert.match(r[0], /You won by.*3 pts/); assert.deepEqual(page.errs, []);
+});
