@@ -121,8 +121,8 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | open |
 | 88 | Perf audit: per-frame allocations in updateWorld, measured before/after | code reading | open |
 | 89 | FPS counter toggle exposed in the ⚙ options (the diag overlay already exists) | dev/player tools | open |
-| 90 | Results: number of wall hits ("Hits: 3") | racing stats | open |
-| 91 | "Perfect race" badge: zero hits and zero off-road time | arcade racers | open |
+| 90 | Results: number of wall hits ("Hits: 3") | racing stats | built (preview 78) |
+| 91 | "Perfect race" badge: zero hits and zero off-road time | arcade racers | built (preview 78) |
 | 92 | Haptic tick on each countdown number | mobile haptics | built (preview 77) |
 | 93 | Results: gap to the winner when you are not first | F1 results | open |
 | 94 | Respect "prefers-reduced-motion": first run starts with Calm cam on | web accessibility | built (preview 74) |
