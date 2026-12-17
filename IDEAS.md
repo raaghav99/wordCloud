@@ -96,7 +96,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 67 | Results show difficulty used (Easy/Normal/Hard) | difficulty wishes | built (preview 66) |
 | 68 | Results: "Copy result" button (track, time, best lap) to the clipboard | social sharing | open |
 | 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | built (preview 65) |
-| 70 | Phone in portrait: a gentle "rotate your phone" hint on the start menu | mobile UX | open |
+| 70 | Phone in portrait: a gentle "rotate your phone" hint on the start menu | mobile UX | dropped: already exists (#rotate overlay in portrait) |
 | 71 | Block pull-to-refresh / double-tap zoom on the game canvas (touch-action) check | mobile UX | open |
 | 72 | Options: "Reset all settings" button | settings UX | open |
 | 73 | Tooltip/long-press labels on ☰ panel buttons (title attribute) | accessibility | open |
@@ -105,5 +105,5 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 76 | Keyboard: Tab order in the ☰ panel follows the visual order (check) | accessibility | open |
 | 77 | Gamepad: show "🎮 connected" toast once | gamepad polish | built (preview 67) |
 | 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | built (preview 67) |
-| 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | open |
+| 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | built (preview 69) |
 | 80 | Remember the last used track tab in the garage/options | UX | open |
