@@ -98,7 +98,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | built (preview 65) |
 | 70 | Phone in portrait: a gentle "rotate your phone" hint on the start menu | mobile UX | dropped: already exists (#rotate overlay in portrait) |
 | 71 | Block pull-to-refresh / double-tap zoom on the game canvas (touch-action) check | mobile UX | dropped: already done (touch-action none, overscroll none, user-scalable=no) |
-| 72 | Options: "Reset all settings" button | settings UX | open |
+| 72 | Options: "Reset all settings" button | settings UX | built (preview 71) |
 | 73 | Tooltip/long-press labels on ☰ panel buttons (title attribute) | accessibility | open |
 | 74 | Countdown can be skipped faster: hold gas to launch bonus is NOT allowed (power-up-like): dropped before listing | - | dropped |
 | 75 | Rewind-lite: results show where you lost the most time (offT already) — dropped, duplicate of idea 9/11 | - | dropped |
