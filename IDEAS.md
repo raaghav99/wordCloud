@@ -94,10 +94,10 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 65 | Pause menu shows the track name and difficulty | Mario Kart pause | built (preview 64) |
 | 66 | Pause menu has a Music on/off button | per-channel audio wishes | built (preview 64) |
 | 67 | Results show difficulty used (Easy/Normal/Hard) | difficulty wishes | built (preview 66) |
-| 68 | Results: "Copy result" button (track, time, best lap) to the clipboard | social sharing | open |
+| 68 | Results: "Copy result" button (track, time, best lap) to the clipboard | social sharing | built (preview 70) |
 | 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | built (preview 65) |
 | 70 | Phone in portrait: a gentle "rotate your phone" hint on the start menu | mobile UX | dropped: already exists (#rotate overlay in portrait) |
-| 71 | Block pull-to-refresh / double-tap zoom on the game canvas (touch-action) check | mobile UX | open |
+| 71 | Block pull-to-refresh / double-tap zoom on the game canvas (touch-action) check | mobile UX | dropped: already done (touch-action none, overscroll none, user-scalable=no) |
 | 72 | Options: "Reset all settings" button | settings UX | open |
 | 73 | Tooltip/long-press labels on ☰ panel buttons (title attribute) | accessibility | open |
 | 74 | Countdown can be skipped faster: hold gas to launch bonus is NOT allowed (power-up-like): dropped before listing | - | dropped |
