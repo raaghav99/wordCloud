@@ -12,3 +12,6 @@ Memory Sparks (spark), Gravity Runner (runner), Sumo Drop (sumo). Logic 20/20. I
 
 ## 2026-12-18 00:40 IST — New games batch 5
 Slide Puzzle (slide), Mine Sweep (mines), Asteroid Duel (astro). Logic 23/23. Ideas left: Echo Pong, Tilt Marbles, Ink Maze, Magnet Push, Minesweeper Race, 2048-style, Snake-like party games. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 01:41 IST — New games batch 6
+Tile Merge (merge), Marble Roll (marble), Color Flood (flood). Logic 26/26; marble levels BFS-verified solvable. Ideas left: Echo Pong, Ink Maze, Magnet Push, Minesweeper Race, party games, racing. Todo: Lane Guard toast overlap; logic tests for orbit/lane.

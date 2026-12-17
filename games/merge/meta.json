@@ -1,0 +1,1 @@
+{"title":"Tile Merge","desc":"Slide all tiles; equal numbers merge into one. Reach 2048 and beyond! Plan ahead: the board fills fast.","keys":"Arrow keys / WASD · swipe on touch","bg":"#1c1a28","emoji":"🔢","blurb":"2048-style tile merging on 4×4 or a roomier 5×5 board.","modes":[{"id":"4","label":"4 × 4"},{"id":"5","label":"5 × 5"}]}

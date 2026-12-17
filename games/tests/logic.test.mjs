@@ -126,3 +126,19 @@ test('astro: a bullet destroys a rock and a hit ship scores for the shooter; a b
     __g.start('hard'); for (let i = 0; i < 60 * 60 && !S.over; i++) D.update(1 / 60); return out; });
   assert.equal(r.rock, true); assert.deepEqual(r.score, [1, 0]); assert.deepEqual(page.errs, []); await page.close();
 });
+test('merge: lines merge once per pair, nothing moves when blocked, game over detected', async () => {
+  const page = await open('merge'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('4'); const o = {}; o.a = D.line([2, 2, 2, 2]).join('|'); o.b = D.line([2, 0, 2, 4]).join('|'); o.c = D.line([4, 2, 0, 0]).join('|');
+    S.g = [2, 4, 2, 4, 4, 2, 4, 2, 2, 4, 2, 4, 4, 2, 4, 2]; o.can = D.can(); o.mv = D.move(0); S.g = [2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; D.move(0); o.v = S.g[0]; return o; });
+  assert.deepEqual(r, { a: '4,4,0,0|8', b: '4,4,0,0|4', c: '4,2,0,0|0', can: false, mv: false, v: 4 }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('marble: every level has a hole-free, wall-free route from start to goal; falling in a hole restarts the level', async () => {
+  const page = await open('marble'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, out = [];
+    D.LV.forEach(L => { let s, g; L.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'S') s = [x, y]; if (c === 'G') g = [x, y]; })); const seen = new Set([s + '']), q = [s]; while (q.length) { const [x, y] = q.shift(); for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { const c = (L[b] || '#')[a] || '#'; if (c === '#' || c === 'O' || seen.has([a, b] + '')) continue; seen.add([a, b] + ''); q.push([a, b]); } } out.push(seen.has(g + '')); });
+    __g.start('normal'); D.load(1); const sx = S.x, sy = S.y; let hx = 0, hy = 0; D.LV[1].forEach((r, y) => [...r].forEach((c, x) => { if (!hx && c === 'O') { hx = x; hy = y; } })); S.x = hx * 40 + 20; S.y = hy * 40 + 20; D.update(1 / 60); const fell = S.fall > 0; for (let i = 0; i < 60; i++) D.update(1 / 60); return { out, fell, back: Math.abs(S.x - sx) < 1 && Math.abs(S.y - sy) < 1 }; });
+  assert.deepEqual(r.out, Array(8).fill(true)); assert.equal(r.fell, true); assert.equal(r.back, true); assert.deepEqual(page.errs, []); await page.close();
+});
+test('flood: picking a colour grows the corner region, the last move wins, running out loses', async () => {
+  const page = await open('flood'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('s'); S.g = Array(100).fill(0); S.g[1] = 1; S.g[10] = 1; const left = S.left; D.pick(1); const grew = S.g[0] === 1 && S.g[1] === 1 && S.g[10] === 1 && S.left === left - 1;
+    __g.start('s'); S.g = Array(100).fill(2); S.g[99] = 3; D.pick(3); const won = S.over && D.won(); __g.start('s'); S.g = Array.from({ length: 100 }, (_, i) => i % 6); S.left = 1; D.pick((S.g[0] + 3) % 6); return { grew, won, lostOver: S.over }; });
+  assert.deepEqual(r, { grew: true, won: true, lostOver: true }); assert.deepEqual(page.errs, []); await page.close();
+});
