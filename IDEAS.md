@@ -112,7 +112,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 Sources: game-feel / racing-feedback articles (Game Developer "game feel" and feedback pieces, racing-handling blogs: short audio stingers, restrained camera effects, UI pulses), plus code reading. Nothing here repeats ideas 1–80.
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
-| 81 | Short musical stinger (a small chord) on GO and on the finish | game-feel audio stingers | open |
+| 81 | Short musical stinger (a small chord) on GO and on the finish | game-feel audio stingers | built (preview 83) |
 | 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | built (preview 80) |
 | 83 | F key toggles fullscreen on desktop | browser racers | open |
 | 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | open |
