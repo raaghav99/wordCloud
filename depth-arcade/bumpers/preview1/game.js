@@ -197,16 +197,35 @@ function mkRacers() {
   for (let i = 1; i < cfg.n; i++) racers.push({ id: i, name: BOT_NAMES[i - 1], color: COLORS[i], bot: true, skill: clamp(skills[(i - 1) % skills.length] + cfg.diff, 0.2, 1) });
   return racers;
 }
+// ---- ghost: your best run on this track replays as a translucent kart (recorded every 0.1 s of race time)
+let ghostRec = [], ghostData = null, ghostMesh = null, ghostNext = 0;
+const GHOST_DT = 0.1;
+function ghostLoad() {
+  if (ghostMesh) { scene.remove(ghostMesh); ghostMesh = null; } ghostData = null; ghostRec = []; ghostNext = 0;
+  try { const d = JSON.parse(localStorage.getItem('br:ghost:' + cfg.track) || 'null'); if (Array.isArray(d) && d.length > 5) ghostData = d; } catch (e) { }
+  if (ghostData) { ghostMesh = new THREE.Group(); const m = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.38, depthWrite: false }); const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 3.0), m); b.position.y = 0.7; const n = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 1.2), m); n.position.set(0, 0.6, 1.9); ghostMesh.add(b, n); ghostMesh.visible = false; scene.add(ghostMesh); }
+}
+function ghostRecord() {
+  if (!st || st.phase !== 'race') return; const me = st.karts[0];
+  while (st.t >= ghostNext) { ghostRec.push([Math.round(me.x * 10) / 10, Math.round(me.z * 10) / 10, Math.round(me.a * 100) / 100]); ghostNext += GHOST_DT; }
+}
+function ghostSave() { try { localStorage.setItem('br:ghost:' + cfg.track, JSON.stringify(ghostRec)); } catch (e) { } }
+function ghostUpdate() {
+  if (!ghostMesh || !st || st.phase !== 'race') { if (ghostMesh) ghostMesh.visible = false; return; }
+  const f = st.t / GHOST_DT, i = Math.floor(f); if (i + 1 >= ghostData.length) { ghostMesh.visible = false; return; }
+  const a = ghostData[i], b = ghostData[i + 1], u = f - i; let da = b[2] - a[2]; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  ghostMesh.position.set(a[0] + (b[0] - a[0]) * u, 0, a[1] + (b[1] - a[1]) * u); ghostMesh.rotation.y = a[2] + da * u; ghostMesh.visible = true;
+}
 function startRace() {
   audioInit(); $('menu').style.display = 'none'; $('res').style.display = 'none'; $('hud').style.display = 'block'; $('mute').style.display = 'block';
   for (const v of vis) scene.remove(v.root); vis = [];
   buildWorld(cfg.track);
   st = createRace({ seed: cfg.seed, track: cfg.track, racers: mkRacers() });
   vis = st.karts.map(k => makeKart(k, k.id === PLAYER_ID));
-  bestT = 0; try { bestT = parseFloat(localStorage.getItem('br:best:' + cfg.track)) || 0; } catch (e) { } const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
+  ghostLoad(); bestT = 0; try { bestT = parseFloat(localStorage.getItem('br:best:' + cfg.track)) || 0; } catch (e) { } const me = st.karts[0]; camA = me.a; steerSm = 0; acc = 0; state = 'race'; resultsShown = false; myFinishShown = false; lastRank = 0; wrongT = 0; ptrs.clear(); ptrUpdate();
   $('posof').textContent = '/' + st.karts.length; $('lap').textContent = `LAP 1/${st.laps}`;
   const board = $('board'); board.innerHTML = ''; for (let i = 0; i < st.karts.length; i++) board.appendChild(document.createElement('div'));
-  snapPrev(); placeCamera(1); window.__st = st; window.__game = { recordText, get paused() { return paused; }, onEvents, get st() { return st; }, cfg, get state() { return state; } };
+  snapPrev(); placeCamera(1); window.__st = st; window.__game = { ghostInfo: () => ({ has: !!ghostData, rec: ghostRec.length, vis: !!(ghostMesh && ghostMesh.visible), x: ghostMesh ? ghostMesh.position.x : null }), ghostSave: r => { ghostRec = r; ghostSave(); }, recordText, get paused() { return paused; }, onEvents, get st() { return st; }, cfg, get state() { return state; } };
 }
 function snapPrev() { for (const v of vis) { v.px = v.k.x; v.pz = v.k.z; v.pa = v.k.a; } }
 
@@ -274,7 +293,7 @@ function showResults() {
   resultsShown = true; const me = st.karts[0], el = $('rlist'); el.innerHTML = '';
   const arr = st.karts.slice().sort((a, b) => a.place - b.place);
   for (const k of arr) { const d = document.createElement('div'); if (k.id === PLAYER_ID) d.className = 'me'; d.innerHTML = `<b>${k.place}</b><i style="background:${k.color}"></i>${k.id === PLAYER_ID ? 'You' : k.name}<em>${k.finished ? fmtT(k.finishT) : 'DNF'}</em>`; el.appendChild(d); }
-  if (me.finished) { const bk = 'br:best:' + cfg.track; let prev = NaN; try { prev = parseFloat(localStorage.getItem(bk)); } catch (e) { } const nb = !(prev <= me.finishT); if (nb) try { localStorage.setItem(bk, String(me.finishT)); } catch (e) { } const bb = document.createElement('span'); bb.textContent = nb ? `NEW BEST on ${TRACKS[cfg.track].name}: ${fmtT(me.finishT)}` : `Best on ${TRACKS[cfg.track].name}: ${fmtT(prev)}`; $('rbest').replaceChildren(bb); } else $('rbest').replaceChildren();
+  if (me.finished) { const bk = 'br:best:' + cfg.track; let prev = NaN; try { prev = parseFloat(localStorage.getItem(bk)); } catch (e) { } const nb = !(prev <= me.finishT); if (nb) try { localStorage.setItem(bk, String(me.finishT)); ghostSave(); } catch (e) { } const bb = document.createElement('span'); bb.textContent = nb ? `NEW BEST on ${TRACKS[cfg.track].name}: ${fmtT(me.finishT)}` : `Best on ${TRACKS[cfg.track].name}: ${fmtT(prev)}`; $('rbest').replaceChildren(bb); } else $('rbest').replaceChildren();
   { const rr = document.createElement('span'); rr.textContent = ' · ' + recordText(me.place === 1); $('rbest').append(rr); }
   $('rtitle').innerHTML = me.place === 1 ? '🏆 You <span>win!</span>' : `You finished <span>${ord(me.place)}</span>`; $('res').style.display = 'flex'; $('msg').style.display = 'none'; ptrs.clear(); ptrUpdate();
 }
@@ -284,6 +303,7 @@ function recordText(won) {   // wins in games on this device
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
+  ghostUpdate();
   if (st && state === 'race' && !paused) {
     acc += dt;
     const nSteps = cfg.speed;
@@ -292,7 +312,7 @@ function frame(now) {
       for (let r = 0; r < nSteps; r++) {
         snapPrev();
         const inp = botInputs(st); if (!st.karts[0].bot) inp[PLAYER_ID] = humanInput(DT);
-        step(st, inp); onEvents(st.events);
+        step(st, inp); onEvents(st.events); ghostRecord();
         if (st.over) break;
       }
     }

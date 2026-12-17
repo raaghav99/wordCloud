@@ -182,3 +182,6 @@ Brawl Gem Rush: results end with "Gem Rush: N wins in M". Carrom: R twice restar
 
 ## 2026-12-17 05:55 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Hexgrab and Fuse Fiasco: bot level chips Easy/Normal/Hard (saved), with rules tests that levels keep picks legal and change skill. Mimic: win/loss mark per round in the series log. Dodge Fight preview2: hearts pulse on the last heart. Scoped tests pass. Next tick: set A. Next full regression at tick 20.
+
+## 2026-12-17 06:55 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Bumper Rally: ghost of your best run (from the queue). Carrom: one UNDO per game vs the computer (screenshots checked, button made icon-only after it covered the Computer card). Crumble: result names who shoved you off. Brawl Gem Rush: death message names the knocker-out. Scoped tests pass. Next tick: set B. Next full regression at tick 20.

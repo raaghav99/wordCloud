@@ -32,6 +32,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 select{font:inherit;color:inherit;border-radius:12px;border:2px solid #ffffff55;background:#3a2414;padding:10px 14px}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
 #back{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:5;color:#fff;font-size:.85rem;text-shadow:0 1px 3px #000}
+#undo{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 52px);z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#1a0f08d9;color:#fff;font-size:1.3rem;font-weight:800;display:none;cursor:pointer}
 #pbtn{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:6;width:44px;height:44px;border-radius:12px;border:2px solid #fff6;background:#1a0f08d9;color:#fff;font-size:1.1rem;display:none;cursor:pointer}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow-y:auto}
 .screen::before,.screen::after{content:'';flex:1 0 0}
@@ -99,6 +100,7 @@ select{font:inherit;color:inherit;border-radius:12px;border:2px solid #ffffff55;
 <div id="ez"><div class="mv"><small>◀ STRIKER ▶</small><input id="spos" type="range" min="-27" max="27" step="0.1" value="0"></div><div class="pw"><div class="an"><button id="anl" aria-label="Aim a little left">⟲</button><button id="anr" aria-label="Aim a little right">⟳</button></div><small>FINE AIM</small><div id="pbar"><i id="pfill"></i><span id="pnum"></span></div><small>POWER</small></div><button id="shoot">SHOOT</button></div>
 <div class="pill" id="ff">⏩ fast-forwarding · release to slow down</div>
 <button id="pbtn" title="Menu (Esc)">⏸</button>
+<button id="undo" title="Undo your last shot (once per game)" aria-label="Undo your last shot">↶</button>
 <a id="back" href="../">← Depth Arcade</a>
 <div id="menu" class="screen">
  <h1>CARROM <span>3D</span></h1>

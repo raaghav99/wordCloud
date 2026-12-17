@@ -213,7 +213,7 @@ function freeSpot() { for (let k = 0; k < 10; k++) { const a = Math.random() * 6
 function gemDie(v, by) {
   v.alive = false; v.mesh.visible = false; puff(v.x, 1.2, v.z, v.mesh.children[0].material.color, 26, 7, 0.9); blip(700, 0.5, 0.14, 'lp', 0.1, v);
   for (let k = 0; k < v.gems; k++) { const a = k / Math.max(1, v.gems) * 6.283; addGem(clamp(v.x + Math.sin(a) * 1.1, -T.R + 3, T.R - 3), clamp(v.z + Math.cos(a) * 1.1, -T.R + 3, T.R - 3)); }
-  if (v === G.me && v.gems > 0) say(`Dropped ${v.gems} gems! Respawning…`, 1.6); else if (v === G.me) say('Respawning…', 1.2);
+  if (v === G.me && v.gems > 0) say((by && by !== v ? 'Knocked out by ' + by.name + '. ' : '') + `Dropped ${v.gems} gems! Respawning…`, 1.6); else if (v === G.me) say('Respawning…', 1.2);
   v.gems = 0; v.cubes = 0; v.respawnT = GEM.RESPAWN; v.deathT = G.t;
   if (by && by !== v) { by.kills++; if (by === G.me) { say(`You got ${v.name}!`, 1.4); buzz([40, 50, 70]); } } if (v === G.me) buzz(250);
   G.killFeed.unshift({ txt: `${by && by !== v ? by.name : '☠'} ▸ ${v.name}`, t: 6, me: by === G.me || v === G.me }); G.killFeed.length = Math.min(4, G.killFeed.length);

@@ -101,3 +101,15 @@ test('round 4: the race record counts wins and races on this device', async () =
   const t = await page.evaluate(() => { localStorage.removeItem('br:rec'); return [__game.recordText(true), __game.recordText(false)]; });
   assert.equal(t[0], 'Races: 1 win in 1'); assert.equal(t[1], 'Races: 1 win in 2'); assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('round 4: your best run replays as a ghost kart, and a race records your path for the next ghost', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?start=1&seed=5');
+  await page.waitForFunction(() => window.__game && __game.st && __game.st.phase === 'race' && __game.st.t > 2.5, null, { timeout: 25000 });
+  const rec = await page.evaluate(() => __game.ghostInfo().rec); assert.ok(rec >= 20, 'recorded samples: ' + rec);
+  const noGhost = await page.evaluate(() => __game.ghostInfo()); assert.equal(noGhost.has, false);
+  await page.evaluate(() => { const r = []; for (let i = 0; i < 400; i++) r.push([i * 2, 0, 0]); __game.ghostSave(r); });   // fake best run: moves 20 units per second along x
+  await page.keyboard.press('r'); await page.keyboard.press('r'); await page.waitForFunction(() => __game.st.phase === 'race' && __game.st.t > 1.5, null, { timeout: 25000 });
+  const g = await page.evaluate(() => ({ info: __game.ghostInfo(), t: __game.st.t }));
+  assert.equal(g.info.has, true); assert.equal(g.info.vis, true); assert.ok(Math.abs(g.info.x - g.t * 20) < 6, 'ghost x ' + g.info.x + ' at t=' + g.t);
+  assert.deepEqual(errs, []); await ctx.close();
+});

@@ -38,3 +38,5 @@
 ## Tick 2026-12-16 set A (light): P pauses and resumes the match. 8/8 shove tests.
 
 ## Tick 2026-12-16 set A (light): result shows your match record (crumble:rec). 9/9 shove tests.
+
+## Tick 2026-12-17 set A (light): result says who shoved you off when a push was in your last 3 moves. 10/10 shove tests.

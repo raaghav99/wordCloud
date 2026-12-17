@@ -113,3 +113,5 @@ Holding the screen already sped up rolling; now it also speeds up the AI striker
 ## Tick 2026-12-16 set A (light): sound button in the pause menu, mute remembered (cr-mute). 11/11 carrom preview2.
 
 ## Tick 2026-12-16 set A (light): R twice restarts (consistent with the other games). Test added, 12/12 carrom.
+
+## Tick 2026-12-17 set A (light): UNDO (vs computer, once per game): snapshot before your shot, button under the pause button. Screenshots at 740x360 and 390x844 checked (first version overlapped the Computer card; now icon-only). 13/13 carrom.

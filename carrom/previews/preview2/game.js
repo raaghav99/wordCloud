@@ -149,7 +149,7 @@ function later(fn, ms) { const g = G.gen; const tick = () => { if (g !== G.gen) 
 function newGame() {
   G.gen++; for (const m of meshes.values()) scene.remove(m); meshes.clear(); nextId = 1;
   G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); G.striker.inPlay = true;
-  G.pts = $('mode').value === '2v2p'; G.human4 = $('mode').value === '2v2h' || G.pts; G.four = $('mode').value === '2v2' || G.human4; G.seat = 0; G.seatTurns = 0; G.camB = 0; names[0] = G.human4 ? 'Your team' : G.four ? 'White team' : 'You'; names[1] = G.four ? 'Black team' : 'Computer'; G.turn = 0; G.phase = G.four ? 'ai' : 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; localStorage.setItem('cr-mode', $('mode').value); localStorage.setItem('cr-skill', $('skill').value); G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
+  G.pts = $('mode').value === '2v2p'; G.human4 = $('mode').value === '2v2h' || G.pts; G.four = $('mode').value === '2v2' || G.human4; G.seat = 0; G.seatTurns = 0; G.camB = 0; names[0] = G.human4 ? 'Your team' : G.four ? 'White team' : 'You'; names[1] = G.four ? 'Black team' : 'Computer'; G.turn = 0; G.phase = G.four ? 'ai' : 'place'; G.over = false; G.paused = false; G.queenPending = [false, false]; G.queenCovered = [false, false]; G.skill = +$('skill').value; localStorage.setItem('cr-mode', $('mode').value); localStorage.setItem('cr-skill', $('skill').value); G.assist = +$('assist').value; G.ctrl = $('ctrl').value; localStorage.setItem('cr-ctrl', G.ctrl); G.score = [0, 0]; G.dry = 0; G.undo = null; G.undoUsed = false; G.aiAnim = null; G.drag = null; G.aiStreak = 0;
   G.stats = [{ shots: 0, fouls: 0 }, { shots: 0, fouls: 0 }]; G.t0 = performance.now(); localStorage.setItem('cr-assist', G.assist);
   syncMeshes(); G.mode = 'play'; $('menu').style.display = 'none'; $('back').style.display = 'none'; for (const id of ['pc0', 'pc1']) $(id).style.display = 'block'; $('pbtn').style.display = 'block'; layoutCam(); startTurn();
 }
@@ -165,7 +165,8 @@ function startTurn() {
   if (G.four && !(G.human4 && G.seat === 0)) { say(`Seat ${G.seat + 1} (${SEAT_N[G.seat]}, ${G.turn ? 'black' : 'white'}) plays`, 1.4); later(aiPlan, 450); } else if (!G.four && G.turn === 1) { say('Computer is thinking…', 1.4); later(aiPlan, 450); } else say(G.queenPending[0] ? '👑 Cover the queen: pocket one of your coins!' : 'Your turn', 1.4);
 }
 function say(t, s = 2) { G.msg = t; G.msgT = s; G.msgK = (G.msgK || 0) + 1; }
-function shoot(vx, vy) { const s = G.striker; s.vx = vx; s.vy = vy; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.stats && G.stats[G.turn].shots++; blip(260, 0.08, 0.14, 'lp'); }
+function shoot(vx, vy) { if (!G.four && G.turn === 0 && !G.undoUsed) G.undo = { ps: clonePieces(G.ps), score: G.score.slice(), qp: G.queenPending.slice(), qc: G.queenCovered.slice(), dry: G.dry, stats: JSON.parse(JSON.stringify(G.stats)) };   // snapshot for the one undo per game
+  const s = G.striker; s.vx = vx; s.vy = vy; G.phase = 'moving'; G.shotLog = { pocketed: [] }; G.stats && G.stats[G.turn].shots++; blip(260, 0.08, 0.14, 'lp'); }
 // POINTS mode (2v2p): any coin scores for whoever pockets it (white 10, black 5, queen 25, striker -10), no queen-cover rule, no coins come back.
 // A shot that pockets at least one coin (and not the striker) lets the same seat play again. Ends when the board is clear (or the dry-shot limit): most points wins.
 const PTS = { w: 10, b: 5, q: 25, s: -10 };
@@ -183,6 +184,13 @@ function movingDonePts() {
   if (!again) { G.seat = (G.seat + 1) % 4; G.seatTurns++; G.turn = G.seat % 2; } else if (!msgs.length) say(`Seat ${G.seat + 1} plays again`, 1.2);
   later(startTurn, msgs.length ? 900 : 600);
 }
+function undoShot() {   // vs the computer: take back your last shot, once per game
+  if (G.mode !== 'play' || G.four || !G.undo || G.undoUsed || G.phase === 'place' || G.phase === 'over') return false;
+  const u = G.undo; G.gen++; G.undoUsed = true; G.undo = null; G.aiAnim = null; G.drag = null;
+  u.ps.forEach((q, i) => Object.assign(G.ps[i], q)); G.score = u.score; G.queenPending = u.qp; G.queenCovered = u.qc; G.dry = u.dry; G.stats = u.stats; G.turn = 0;
+  say('Shot undone', 1.2); startTurn(); return true;
+}
+$('undo').onclick = undoShot;
 function movingDone() {
   if (G.pts) return movingDonePts();
   const t = G.turn, log = G.shotLog, k = kinds[t], opp = 1 - t, ok = kinds[opp]; let foul = false, again = false; const msgs = [];
@@ -431,6 +439,7 @@ function hud(pw) {
   const m = $('msg'); if (G.phase !== 'over' && G.msgT > 0) { if (m.dataset.k !== String(G.msgK)) { m.dataset.k = G.msgK; m.textContent = G.msg; m.style.display = 'none'; void m.offsetWidth; } m.style.display = 'block'; } else m.style.display = 'none';
   if (G.ff != null && G.phase !== 'moving' && G.phase !== 'ai') G.ff = null;   // my turn is back: a finger still down from fast-forwarding must not aim by accident
   $('ff').style.display = G.ff != null ? 'block' : 'none';
+  $('undo').style.display = G.mode === 'play' && !G.four && G.undo && !G.undoUsed && G.phase !== 'place' && G.phase !== 'over' && !G.paused ? 'block' : 'none';
   const h = $('hint'), easy = G.ctrl === 'easy' && myTurn() && !G.paused; $('ez').style.display = easy ? 'block' : 'none';
   if (easy) { const sp = $('spos'); if (document.activeElement !== sp || !sp.matches(':active')) sp.value = G.striker.x.toFixed(1); $('pfill').style.height = Math.round(G.pw * 100) + '%'; $('pnum').textContent = Math.round(G.pw * 100) + '%'; $('shoot').classList.toggle('bad', !strikerFree()); }
   if (easy) { h.style.display = 'block'; h.innerHTML = !strikerFree() ? '⚠ The striker is on a coin: <b>move it</b> with the slider' : G.touch === false ? '<b>Click</b> the board to aim · <b>Q/E</b> fine aim · <b>↑↓</b> or wheel = power · <b>Space</b> shoots' : '<b>Touch the board</b> where you want to hit · set <b>power</b> · press <b>SHOOT</b>'; }
@@ -442,4 +451,4 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 // show a tidy board behind the menu
 G.ps = layout(); G.striker = piece('s', 0, -P.BASE_Y); G.ps.push(G.striker); syncMeshes(); for (const p of G.ps) { const m = meshes.get(p.id); m.position.set(p.x, 0, -p.y); }
 requestAnimationFrame(frame);
-window.__cr = { get muted() { return A.muted; }, DRY_NUDGE, DRY_LIMIT, nudgeAim, pocketFx, G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };
+window.__cr = { undoShot, get muted() { return A.muted; }, DRY_NUDGE, DRY_LIMIT, nudgeAim, pocketFx, G, P, easyShoot, setPw, aiPlanForTest: () => aiPlan(), cam, layoutCam, stepSim, layout, clonePieces, anyMoving, newGame, shoot, startTurn, movingDone, coinsLeft, predict, setPause, toMenu, sim: (n) => { for (let i = 0; i < n; i++) update(1 / 60); } };

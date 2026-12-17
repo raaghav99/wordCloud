@@ -113,3 +113,12 @@ test('browser: the match record counts wins and matches on this device', async (
   await page.goto(base + '/'); const t = await page.evaluate(() => { localStorage.removeItem('crumble:rec'); const c = window.__crumble; return [c.recordText(false), c.recordText(true), c.recordText(true)]; });
   assert.equal(t[0], 'Matches: 0 wins in 1'); assert.equal(t[1], 'Matches: 1 win in 2'); assert.equal(t[2], 'Matches: 2 wins in 3'); assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('browser: the result names who shoved you off (only when a push was in your last 3 moves)', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); const page = await ctx.newPage(); const errs = [];
+  page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.goto(base + '/?tick=200&autostart=1&n=8'); await page.waitForFunction(() => window.__crumble.mode === 'play', null, { timeout: 10000 });
+  const r = await page.evaluate(() => { const c = window.__crumble, lp = c.lastPush(), fake = { alive: false, out: 10 }; for (const k of Object.keys(lp)) delete lp[k];
+    const none = c.shovedBy(fake); lp[0] = { by: 3, tick: 9 }; const yes = c.shovedBy(fake); lp[0] = { by: 3, tick: 2 }; const old = c.shovedBy(fake); lp[0] = { by: -1, tick: 9 }; const fall = c.shovedBy(fake); return { none, yes, old, fall }; });
+  assert.equal(r.none, ''); assert.match(r.yes, /shoved off by \w+/); assert.equal(r.old, ''); assert.equal(r.fall, ''); assert.deepEqual(errs, []); await ctx.close();
+});

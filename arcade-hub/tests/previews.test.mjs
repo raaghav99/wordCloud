@@ -491,6 +491,22 @@ test('dogfight preview2: the hearts pulse (class low) only when you are down to 
   assert.equal(r.full, false); assert.equal(r.low, true); assert.deepEqual(errors, []); await close();
 });
 
+test('carrom preview2: UNDO (vs computer) takes back your last shot once per game: pieces and score come back, it is your turn again, second undo refused; no errors', { skip: !has('carrom', 2) }, async () => {
+  const { page, errors, close } = await open('carrom', 2); await page.click('#play'); await page.waitForTimeout(600);
+  const r = await page.evaluate(async () => { const c = __cr, G = c.G; const before = JSON.stringify(G.ps.map(p => [p.id, Math.round(p.x * 100), Math.round(p.y * 100), p.inPlay]));
+    c.shoot(0, 28); for (let i = 0; i < 90; i++) c.sim(1); const moved = JSON.stringify(G.ps.map(p => [p.id, Math.round(p.x * 100), Math.round(p.y * 100), p.inPlay])) !== before;
+    const ok = c.undoShot(); await new Promise(r => setTimeout(r, 50)); const after = JSON.stringify(G.ps.map(p => [p.id, Math.round(p.x * 100), Math.round(p.y * 100), p.inPlay]));
+    return { moved, ok, same: after.length > 0 && JSON.parse(after).every((q, i) => JSON.parse(before)[i][3] === q[3] && JSON.parse(before)[i][0] === q[0] && (i === 0 || (JSON.parse(before)[i][1] === q[1] && JSON.parse(before)[i][2] === q[2]))), phase: G.phase, turn: G.turn, again: (() => { c.shoot(0, 10); return c.undoShot(); })() }; });
+  assert.equal(r.moved, true); assert.equal(r.ok, true); assert.equal(r.phase, 'place'); assert.equal(r.turn, 0); assert.equal(r.same, true, 'board restored'); assert.equal(r.again, false, 'one undo per game');
+  assert.deepEqual(errors, []); await close();
+});
+
+test('brawl preview3: Gem Rush names who knocked you out when you drop gems; no errors', { skip: !has('brawl', 3) }, async () => {
+  const { page, errors, close } = await open('brawl', 3); await gemStart(page);
+  const r = await page.evaluate(() => { const B = __ba, me = B.G.me, rival = B.units.find(u => u !== me && u.alive); B.G.t = 5; B.G.over = false; me.gems = 3; B.gemDie(me, rival); return { m: B.G.msg, n: rival.name }; });
+  assert.ok(r.m.includes('Knocked out by ' + r.n), r.m); assert.match(r.m, /Dropped 3 gems/); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');
