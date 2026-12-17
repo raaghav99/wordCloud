@@ -119,8 +119,8 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 85 | Start menu shows your best time next to the selected track | racing menus | built (preview 82) |
 | 86 | Pause menu shows your saved best lap | Mario Kart pause | built (preview 75) |
 | 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | open |
-| 88 | Perf audit: per-frame allocations in updateWorld, measured before/after | code reading | open |
-| 89 | FPS counter toggle exposed in the ⚙ options (the diag overlay already exists) | dev/player tools | open |
+| 88 | Perf audit: per-frame allocations in updateWorld, measured before/after | code reading | dropped: measured (preview 83 vs a variant without the per-car AI array, 3 runs x 20000 steps): about 5 µs per sim step either way, no measurable gain |
+| 89 | FPS counter toggle exposed in the ⚙ options (the diag overlay already exists) | dev/player tools | built (preview 84) |
 | 90 | Results: number of wall hits ("Hits: 3") | racing stats | built (preview 78) |
 | 91 | "Perfect race" badge: zero hits and zero off-road time | arcade racers | built (preview 78) |
 | 92 | Haptic tick on each countdown number | mobile haptics | built (preview 77) |
