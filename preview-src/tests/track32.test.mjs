@@ -10,7 +10,7 @@ test('laps are listed with a clean mark; a wall hit or going off the road makes 
     const p = sr.player; p.laps = [{ t: 61.5, clean: true }, { t: 63.2, clean: false }];
     return sr.lapList();
   });
-  assert.match(r, /Laps .* ✓ · .*$/); assert.equal((r.match(/✓/g) || []).length, 1);
+  assert.match(r, /Laps .* ✓( ⭐)? · .*$/); assert.equal((r.match(/✓/g) || []).length, 1);
   // really crossing the line: put the car just before the end of lap 1
   await g.ev(sr => { const p = sr.player; p.laps = []; p.dirty = true; p.started = true; p.prog = sr.track.pts.length - 1; });
   await g.down('ArrowUp'); await g.sim(2); await g.up('ArrowUp');

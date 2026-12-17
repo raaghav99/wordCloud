@@ -66,15 +66,15 @@ Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibil
 | 42 | Pause menu shows current lap, position and elapsed time | Mario Kart pause | built (preview 56) |
 | 43 | Countdown "3-2-1" tick sounds with a higher GO tone (if not already), respect volume | arcade racers | open |
 | 44 | Remember last chosen camera per track in saved settings | Forza | open |
-| 45 | Results: show "personal best" tag on the best-lap row | Trackmania | open |
+| 45 | Results: show "personal best" tag on the best-lap row | Trackmania | built (preview 59) |
 | 46 | Haptic double-buzz on a new personal best lap | mobile racers | built (preview 58) |
 | 47 | Idle menu: after 60 s, pause the render loop (battery) | perf | open |
 | 48 | Perf: pause rendering when the tab is hidden (check it is already done) | perf | dropped: already done (the frame loop stops in a hidden tab) |
 | 49 | Perf: reuse temp vectors in the camera update (idea 20) | code reading | open |
 | 50 | Reset the lap-corner alert cooldown on restart | our own review | built (preview 58) |
-| 51 | Show best lap on the HUD left panel (small) | F1 | open |
+| 51 | Show best lap on the HUD left panel (small) | F1 | dropped: already shown (Best on the left panel) |
 | 52 | "Retry from checkpoint" is not wanted: dropped before listing | - | dropped |
-| 53 | Speedometer turns amber near redline gear shift (cue) | racing sims | open |
+| 53 | Speedometer turns amber near redline gear shift (cue) | racing sims | dropped: already done (the dial turns red over 6000 rpm) |
 | 54 | Sector split bar (idea 5) | F1 | open |
 | 55 | Assist levels: traction help low/high (idea 8) | Forza assists | open |
 | 56 | Tab/key hint line on the start menu (Enter to race, ☰ for options) | UX | open |
