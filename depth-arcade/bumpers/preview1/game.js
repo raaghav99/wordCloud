@@ -86,6 +86,8 @@ function buildWorld(ti) {
     const i = Math.round(pd.s / T.step) % T.N, p = T.pts[i], m = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 6.6), new THREE.MeshBasicMaterial({ map: padTex }));
     m.rotation.x = -Math.PI / 2; m.rotateZ(-Math.atan2(p.tx, p.tz)); m.position.set(pd.x, 0.07, pd.z); world.add(m); padMeshes.push(m);
   }
+  // oil slicks (Zig Zag): dark puddles, lose grip
+  for (const oi of T.oils) { const m = new THREE.Mesh(new THREE.CircleGeometry(3.4, 20), new THREE.MeshBasicMaterial({ color: 0x120a1c, transparent: true, opacity: 0.85 })); m.rotation.x = -Math.PI / 2; m.position.set(oi.x, 0.08, oi.z); world.add(m); const r = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.9, 20), new THREE.MeshBasicMaterial({ color: 0x7a4dff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(oi.x, 0.09, oi.z); world.add(r); }
   // orbs
   const orbG = new THREE.SphereGeometry(0.85, 16, 12);
   for (const o of T.orbDefs) {
@@ -240,6 +242,7 @@ function onEvents(evs) {
     else if (e.e === 'bump') { burst(e.x, e.z, 5 + Math.min(10, e.s | 0)); if (near) { thud(clamp(e.s / 12, 0.2, 0.7)); shake = Math.min(1, e.s / 12); if (e.s > 4 && COARSE && navigator.vibrate) navigator.vibrate(Math.round(clamp(10 + e.s * 2, 12, 45))); } else if (e.s > 6) thud(0.12, 400); }
     else if (e.e === 'wall' && me) { thud(0.4, 350); shake = 0.6; }
     else if (e.e === 'orb' && me) { tone(660, 0.1, 'sine', 0.25); tone(990, 0.16, 'sine', 0.25, 0, 0.07); }
+    else if (e.e === 'oil' && me) { tone(120, 0.3, 'sine', 0.12, 60); say('OIL!', 600); }
     else if ((e.e === 'boost' || e.e === 'pad') && me) { tone(200, 0.5, 'sawtooth', 0.15, 500); say('BOOST!', 700); }
     else if (e.e === 'finish') { if (me) { myFinishShown = true; const m = $('msg'); m.className = 'pill'; m.textContent = e.place === 1 ? 'YOU WIN!' : `${ord(e.place)} place`; m.style.display = 'block'; msgT = 5000; [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.25, 'triangle', 0.25, 0, i * 0.12)); } }
   }

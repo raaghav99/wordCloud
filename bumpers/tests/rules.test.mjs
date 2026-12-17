@@ -91,3 +91,11 @@ test('regression: bots do not stall or wrongly turn around (nobody stuck for 5 s
   while (!st.over && st.tick < 60 * 200) { S.step(st, S.botInputs(st)); if (st.phase !== 'race') continue; st.karts.forEach((k, i) => { if (k.finished) return; stuck[i] = Math.hypot(k.vx, k.vz) < 2 ? stuck[i] + 1 : 0; worst = Math.max(worst, stuck[i]); }); }
   assert.ok(worst < 300, 'a bot sat still for ' + worst / 60 + ' s');
 });
+
+test('oil slick on Zig Zag: driving over it fires one oil event and loosens grip; other tracks have none', () => {
+  assert.equal(S.getTrack(0).oils.length, 0); assert.equal(S.getTrack(2).oils.length, 0); assert.equal(S.getTrack(1).oils.length, 3);
+  const st = mk(2, { track: 1 }); go(st); const o = S.getTrack(1).oils[0], k = st.karts[0];
+  put(st, k, o.x, o.z); S.step(st, S.botInputs(st));
+  assert.ok(k.slipT > 0.5, 'slipping'); assert.equal(st.events.filter(e => e.e === 'oil' && e.id === 0).length, 1);
+  let n = 0; while (k.slipT > 0 && n++ < 200) S.step(st, S.botInputs(st)); assert.ok(n < 200, 'grip returns');
+});

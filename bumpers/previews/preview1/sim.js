@@ -14,6 +14,7 @@ export const TRACKS = [
   { name: 'Sunny Loop', hw: 9.5, pts: [[0, -80], [60, -75], [100, -30], [95, 35], [50, 70], [-10, 55], [-40, 75], [-90, 50], [-100, -10], [-70, -60]],
     pads: [0.12, 0.55, 0.86], orbs: [[0.05, -4], [0.3, 4], [0.45, -4], [0.7, 4], [0.95, 0]] },
   { name: 'Zig Zag', hw: 9.5, pts: [[0, -70], [70, -70], [108, -25], [78, 15], [108, 58], [50, 98], [-20, 70], [-60, 90], [-105, 40], [-72, 2], [-112, -36], [-70, -78]],
+    oils: [[0.16, 2], [0.47, -2], [0.8, 1]],
     pads: [0.08, 0.4, 0.72], orbs: [[0.02, 4], [0.22, -4], [0.5, 4], [0.62, -4], [0.9, 0]] },
   { name: 'Hairpin Hills', hw: 9.5, pts: [[0, -92], [72, -88], [108, -42], [76, 0], [22, 20], [-30, 40], [-22, 86], [-72, 102], [-112, 60], [-108, 0], [-112, -50], [-62, -90]],
     pads: [0.06, 0.38, 0.7], orbs: [[0.03, 4], [0.2, -4], [0.46, 4], [0.6, -4], [0.85, 0]] },
@@ -43,6 +44,7 @@ export function buildTrack(def) {
   }
   const at = u => pts[((Math.round(u * N) % N) + N) % N];
   return { name: def.name, hw: def.hw, N, len, pts, step: len / N,
+    oils: (def.oils || []).map(([u, off]) => { const p = at(u); return { x: p.x + p.nx * off, z: p.z + p.nz * off, s: p.s }; }),
     pads: def.pads.map(u => { const p = at(u); return { x: p.x, z: p.z, s: p.s }; }),
     orbDefs: def.orbs.map(([u, off], id) => { const p = at(u); return { id, x: p.x + p.nx * off, z: p.z + p.nz * off, s: p.s }; }) };
 }
@@ -57,7 +59,7 @@ export function createRace({ seed = 1, track = 0, laps = CFG.LAPS, racers }) {
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1, back = 5 + row * 4.6 + (i % 2 ? 1.6 : 0), idx = ((Math.round(-back / T.step) % T.N) + T.N) % T.N, p = T.pts[idx];
     const x = p.x + p.nx * side * 3.4, z = p.z + p.nz * side * 3.4;
     karts.push({ id: r.id, name: r.name, color: r.color, bot: !!r.bot, skill: r.skill ?? 0.7, x, z, a: Math.atan2(p.tx, p.tz), vx: 0, vz: 0, idx, total: -back, lap: 0, rank: i + 1,
-      boostT: 0, charges: 0, offT: 0, finished: false, finishT: null, place: null, bumpCd: 0, lane: (rl() - 0.5) * 8, steer: 0 });
+      boostT: 0, charges: 0, offT: 0, finished: false, finishT: null, place: null, bumpCd: 0, slipT: 0, lane: (rl() - 0.5) * 8, steer: 0 });
   });
   return { tick: 0, phase: 'countdown', t: -CFG.COUNTDOWN, seed, rng: seed >>> 0, track, laps, karts, orbs: T.orbDefs.map(o => ({ id: o.id, t: 0 })), events: [], firstFinishT: null, over: false, order: [] };
 }
@@ -91,9 +93,10 @@ export function step(st, inputs = {}) {
     if (racing && inp.brake && !k.finished) fwd = Math.max(0, fwd - CFG.BRAKE * dt);
     else if (fwd < vmax) fwd = Math.min(vmax, fwd + acc * dt);
     else fwd = Math.max(vmax, fwd - (off ? CFG.OFF_DRAG * 14 : 10) * dt);
-    lat -= lat * Math.min(1, CFG.LAT_DAMP * dt);
+    k.slipT = Math.max(0, (k.slipT || 0) - dt);   // oil slick: loose grip for a moment
+    lat -= lat * Math.min(1, CFG.LAT_DAMP * dt * (k.slipT > 0 ? 0.25 : 1));
     const sp = Math.abs(fwd), turnK = Math.min(1, 0.25 + sp / 9) * (1 - 0.28 * Math.min(1, sp / (CFG.MAXV * 1.2)));
-    if (racing || st.phase === 'countdown') k.a -= steer * CFG.TURN * turnK * dt * (fwd >= 0 ? 1 : -1);
+    if (racing || st.phase === 'countdown') k.a -= steer * CFG.TURN * turnK * dt * (k.slipT > 0 ? 0.55 : 1) * (fwd >= 0 ? 1 : -1);
     const nfx = Math.sin(k.a), nfz = Math.cos(k.a);
     // velocity: keep the forward speed along the NEW heading, lateral slip stays (the slide makes bumps and corners feel loose)
     k.vx = nfx * fwd + nfz * lat; k.vz = nfz * fwd - nfx * lat;
@@ -115,6 +118,7 @@ export function step(st, inputs = {}) {
     if (wasBoost && k.boostT <= 0) st.events.push({ e: 'boostend', id: k.id });
     // pads (auto boost) and orbs (stored boost)
     if (racing && !k.finished) {
+      for (const oi of T.oils) if ((oi.x - k.x) ** 2 + (oi.z - k.z) ** 2 < 3.4 ** 2) { if (k.slipT <= 0) st.events.push({ e: 'oil', id: k.id }); k.slipT = 0.9; }
       for (const pd of T.pads) if ((pd.x - k.x) ** 2 + (pd.z - k.z) ** 2 < CFG.PAD_R ** 2 && k.boostT < CFG.PAD_T * 0.6) { k.boostT = CFG.PAD_T; st.events.push({ e: 'pad', id: k.id }); }
       for (const o of T.orbDefs) { const os = st.orbs[o.id]; if (os.t <= 0 && k.charges < CFG.MAX_CHARGES && (o.x - k.x) ** 2 + (o.z - k.z) ** 2 < CFG.ORB_R ** 2) { os.t = CFG.ORB_RESPAWN; k.charges++; st.events.push({ e: 'orb', id: k.id }); } }
     }

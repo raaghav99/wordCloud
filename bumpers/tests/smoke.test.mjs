@@ -121,3 +121,10 @@ test('result shows the gap to your saved best (+ slower, − faster)', async () 
   await page.waitForSelector('#res', { state: 'visible', timeout: 170000 });
   const t = await page.textContent('#rbest'); assert.match(t, /Best on Hairpin Hills: .*\(\+\d+\.\d s\)/); await ctx.close();
 });
+
+test('Zig Zag has oil slicks in the scene, a full race on it finishes without errors', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?seed=5&speed=10&bots=1&track=1');
+  await page.waitForFunction(() => window.__st && __st.track === 1, null, { timeout: 10000 }).catch(async () => { await page.click('.chip[data-t="1"]'); await page.click('#play'); await page.waitForFunction(() => window.__st && __st.track === 1, null, { timeout: 10000 }); });
+  await page.waitForSelector('#res', { state: 'visible', timeout: 170000 });
+  assert.equal(await page.evaluate(() => __st.track), 1); await ctx.close();
+});

@@ -206,3 +206,6 @@ Quiet tick: no new change. Brawl, Carrom, Crumble and Bumper Rally results/menus
 
 ## 2026-12-17 13:40 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Quiet tick: no new change. Remaining ideas (Fuse bomb types, Mimic points table, Dodge Fight polish) are bigger and wait for owner feedback on which preview is best.
+
+## 2026-12-17 14:50 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Bumper Rally: first hazard, oil slicks on Zig Zag (rules test + full-race smoke pass; not visually screenshotted). Brawl, Carrom, Crumble: no change.
