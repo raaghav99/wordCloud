@@ -133,3 +133,8 @@ test('P freezes the pick timer and P resumes it', async () => {
   const b = await page.evaluate(() => window.__hexgrab.timer); assert.equal(b, a, 'frozen'); assert.equal(await page.evaluate(() => window.__hexgrab.paused), true);
   await page.keyboard.press('p'); await page.waitForTimeout(600); assert.ok(await page.evaluate(() => window.__hexgrab.timer) < b, 'running again'); assert.deepEqual(page.errs, []);
 });
+test('bot level chips on the menu: Hard is remembered across a reload', async () => {
+  const page = await open({ width: 1280, height: 720 }, ''); await page.evaluate(() => localStorage.removeItem('hexgrab:level')); await page.reload();
+  await page.click('[data-lv="1"]'); assert.equal(await page.evaluate(() => window.__hexgrab.level), 1); await page.reload(); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => window.__hexgrab.level), 1); assert.equal(await page.evaluate(() => document.querySelector('[data-lv].sel').dataset.lv), '1'); assert.deepEqual(page.errs, []);
+});

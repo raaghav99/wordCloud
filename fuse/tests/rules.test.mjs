@@ -64,3 +64,9 @@ test('regression: each throw gets a unique flight id (AI block plan cannot go st
   while (s.phase !== 'over' && n++ < 60 * 200) { s = step(s, aiTaps(ai, s, -1, 1 / 60), 1 / 60); if (s.flight) ids.add(s.flight.id); }
   assert.ok(ids.size > 10 && s.throws === ids.size, `ids ${ids.size} throws ${s.throws}`);
 });
+
+test('bot level: Hard shifts every bot skill up, Easy down, always inside 0.3..1, Normal unchanged', () => {
+  const n = newAI(8, 7, 0).skill, e = newAI(8, 7, -0.2).skill, h = newAI(8, 7, 0.2).skill;
+  for (let i = 0; i < 8; i++) { assert.ok(e[i] <= n[i] && n[i] <= h[i]); for (const v of [e[i], n[i], h[i]]) assert.ok(v >= 0.3 && v <= 1); }
+  assert.ok(h.some((v, i) => v > n[i]) && e.some((v, i) => v < n[i])); assert.deepEqual(newAI(8, 7).skill, n);
+});

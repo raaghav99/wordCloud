@@ -39,3 +39,5 @@ Ideas: (1) Hunter-bot difficulty Easy / Normal / Hard on the menu, saved in loca
 ## Tick 2026-12-16 set B (light): Enter or N on the result card goes to the next round. Smoke OK.
 
 ## Tick 2026-12-16 set B (light): P pauses and resumes the round. Smoke check added (ok pause).
+
+## Tick 2026-12-16 set B (light): series log shows a win/loss mark per round (R1 hunter 12 ✓). Smoke OK.

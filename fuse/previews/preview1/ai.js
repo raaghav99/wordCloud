@@ -1,8 +1,8 @@
 // AI seats. Own seeded rng so the rules state stays untouched. decide() returns taps[] for this step.
 import { seatAngle, CFG } from './rules.js';
 const TAU = Math.PI * 2;
-export function newAI(n, seed = 7) {
-  return { rng: (seed * 2654435761) | 0, plan: Array(n).fill(null), skill: Array.from({ length: n }, (_, i) => 0.55 + ((i * 37) % 10) / 25) };
+export function newAI(n, seed = 7, bonus = 0) {   // bonus: bot level shift (Easy -0.2, Normal 0, Hard +0.2)
+  return { rng: (seed * 2654435761) | 0, plan: Array(n).fill(null), skill: Array.from({ length: n }, (_, i) => Math.min(1, Math.max(0.3, 0.55 + ((i * 37) % 10) / 25 + bonus))) };
 }
 function r(ai) { ai.rng = (ai.rng + 0x6D2B79F5) | 0; let t = ai.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 export function aiTaps(ai, s, humanSeat, dt) {

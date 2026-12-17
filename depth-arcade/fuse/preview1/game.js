@@ -73,7 +73,10 @@ const mb = $('mute'); const paintMute = () => { mb.textContent = muted ? '🔇' 
 mb.onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem('fuse:mute', muted ? '1' : '0'); paintMute(); }; paintMute();
 // ---- game state
 let S, AI, acc = 0, tapQueued = false, tapAt = 0, last = 0, started = false, bot = Q.has('bot');
-function reset() { S = newGame(N, SEED + (resetCount++)); AI = newAI(N, SEED); acc = 0; }
+let LEVEL = +localStorage.getItem('fuse:level') || 0;   // bot level shift
+const paintLevel = () => document.querySelectorAll('#lv button').forEach(b => { b.style.opacity = +b.dataset.b === LEVEL ? 1 : 0.55; });
+document.querySelectorAll('#lv button').forEach(b => b.onclick = () => { LEVEL = +b.dataset.b; localStorage.setItem('fuse:level', String(LEVEL)); paintLevel(); if (!started) reset(); }); paintLevel();
+function reset() { S = newGame(N, SEED + (resetCount++)); AI = newAI(N, SEED, LEVEL); acc = 0; }
 let resetCount = 0;
 reset();
 const chips = [];
@@ -185,5 +188,5 @@ function showEnd() {
   $('rank').innerHTML = order.map(i => `<div class="${S.winners.includes(i) ? 'w' : ''}"><span>${NAMES[i]}</span><span>${S.strikes[i]} strike${S.strikes[i] === 1 ? '' : 's'}</span></div>`).join('') + recordLine(S.winners.includes(HUMAN));
   $('end').classList.add('on');
 }
-window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, get paused() { return paused; }, onEvent, get closeUntil() { return closeUntil; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
+window.__fuse = { seatScreen: i => { const v = seatPos(i).clone(); v.y = 0; v.project(cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, recordLine, get level() { return LEVEL; }, get paused() { return paused; }, onEvent, get closeUntil() { return closeUntil; }, bodyScaleY: i => people[i].body.scale.y, get muted() { return muted; }, get state() { return S; }, get started() { return started; }, tap, N };
 resize(); requestAnimationFrame(frame);

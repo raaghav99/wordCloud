@@ -484,6 +484,13 @@ test('brawl preview3: Gem Rush results end with your Gem Rush record (wins in ga
   assert.match(t, /Gem Rush: 1 win in 1/); assert.deepEqual(errors, []); await close();
 });
 
+test('dogfight preview2: the hearts pulse (class low) only when you are down to your last heart; no errors', { skip: !has('dogfight', 2) }, async () => {
+  const { page, errors, close } = await open('dogfight', 2); await page.click('#bPlay'); await page.waitForTimeout(1000);
+  const r = await page.evaluate(async () => { const me = __df.G.me, h = document.getElementById('hearts'); me.hp = 3; await new Promise(r => setTimeout(r, 400)); const full = h.classList.contains('low');
+    me.hp = 1; await new Promise(r => setTimeout(r, 400)); return { full, low: h.classList.contains('low') }; });
+  assert.equal(r.full, false); assert.equal(r.low, true); assert.deepEqual(errors, []); await close();
+});
+
 // ---- carrom preview2: 2v2 POINTS mode (any coin scores; white 10, black 5, queen 25, striker -10)
 test('carrom preview2 (2v2 points): coins score for whoever pockets them, striker costs 10, same seat plays again after a coin, board-clear ends with most points; classic modes unchanged; no errors', { skip: !has('carrom', 2) }, async () => {
   const { page, errors, close } = await open('carrom', 2); await page.selectOption('#mode', '2v2p'); await page.click('#play');

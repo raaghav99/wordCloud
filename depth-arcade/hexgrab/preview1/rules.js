@@ -89,9 +89,9 @@ export function step(g0, picks) {
 function canAnyoneFlip(g) { for (let p = 0; p < g.n; p++) for (const t of validTargets(g, p)) if (strength(g, p, t) > defence(g, t)) return true; return false; }
 
 // Deterministic AI (pure function of state): each bot has a personality from its seat number.
-export function aiPick(g, p) {
+export function aiPick(g, p, level = 0) {   // level: -1 Easy (noisier), 0 Normal, 1 Hard (steadier)
   const c = validTargets(g, p); if (!c.length) return -1;
-  const greed = 0.8 + hash01(g.seed, p, 1) * 0.8, aggr = 0.5 + hash01(g.seed, p, 2) * 1.0, noise = 0.4 + hash01(g.seed, p, 3) * 0.8;
+  const greed = 0.8 + hash01(g.seed, p, 1) * 0.8, aggr = 0.5 + hash01(g.seed, p, 2) * 1.0, noise = (0.4 + hash01(g.seed, p, 3) * 0.8) * (1 - 0.8 * level);
   let bestT = -1, bestS = -1e9;
   for (const t of c) {
     const my = strength(g, p, t), def = defence(g, t);
@@ -105,5 +105,5 @@ export function aiPick(g, p) {
   }
   return bestS < -2 ? -1 : bestT;
 }
-export const aiPicks = (g, skip = -1) => Array.from({ length: g.n }, (_, p) => (p === skip ? -1 : aiPick(g, p)));
+export const aiPicks = (g, skip = -1, level = 0) => Array.from({ length: g.n }, (_, p) => (p === skip ? -1 : aiPick(g, p, level)));
 export function ranking(g) { return [...Array(g.n).keys()].sort((a, b) => g.score[b] - g.score[a] || g.count[b] - g.count[a] || a - b); }

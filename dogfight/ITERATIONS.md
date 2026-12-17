@@ -8,3 +8,5 @@
 ## Tick 2026-12-16 set B (light): sound button in the pause menu, mute remembered (df2-mute); 7/7 preview2.
 
 ## Tick 2026-12-16 set B (light): death message says when a kill streak of 2+ ended. 7/7 preview2.
+
+## Tick 2026-12-16 set B (light): hearts pulse when you are on your last heart. 8/8 preview2.

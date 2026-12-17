@@ -64,3 +64,11 @@ test('AI is not a pushover or a runaway: average winner share stays moderate (ba
   const wins = new Array(8).fill(0); for (let s = 1; s <= 40; s++) play(s, 8).g.winners.forEach(p => wins[p]++);
   assert.ok(Math.max(...wins) <= 20, 'one seat wins over half the time: ' + wins);
 });
+
+test('bot level: aiPick stays legal at every level through whole matches, and Easy/Hard change some picks', () => {
+  let diff = 0, total = 0;
+  for (let seed = 1; seed <= 8; seed++) { let g = R.createGame(seed, 6), guard = 0;
+    while (!g.over && guard++ < 60) { for (let p = 0; p < g.n; p++) { const legal = new Set([-1, ...R.validTargets(g, p)]); const a = [R.aiPick(g, p, -1), R.aiPick(g, p, 0), R.aiPick(g, p, 1)]; for (const t of a) assert.ok(legal.has(t), 'legal pick ' + t); total++; if (a[0] !== a[2]) diff++; }
+      g = R.step(g, R.aiPicks(g)).state; } }
+  assert.ok(diff > 0, 'levels change picks: ' + diff + '/' + total);
+});

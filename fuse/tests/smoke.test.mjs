@@ -95,3 +95,9 @@ test('P freezes the game (fuse stops burning) and P resumes it', async () => {
   assert.equal(b, a, 'frozen'); assert.match(await page.textContent('#msg'), /PAUSED/); await page.keyboard.press('p'); await page.waitForTimeout(500);
   assert.ok(await page.evaluate(() => window.__fuse.state.fuse) < b, 'running again'); assert.deepEqual(errs, []); await page.close();
 });
+test('bot level chips on the start screen: choice is remembered across a reload', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base); await page.evaluate(() => localStorage.removeItem('fuse:level')); await page.reload(); await page.waitForFunction(() => window.__fuse);
+  await page.click('#lv button[data-b="0.2"]'); assert.equal(await page.evaluate(() => window.__fuse.level), 0.2); await page.reload(); await page.waitForFunction(() => window.__fuse);
+  assert.equal(await page.evaluate(() => window.__fuse.level), 0.2); assert.deepEqual(errs, []); await page.close();
+});

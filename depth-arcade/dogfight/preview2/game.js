@@ -540,6 +540,7 @@ function drawHud() {
   setT('coach', coach); $('coach').style.display = coach ? 'block' : 'none';
   // DOM
   document.querySelectorAll('.heart').forEach((h, i) => h.style.setProperty('--f', clamp(me.hp - i, 0, 1).toFixed(2)));
+  $('hearts').classList.toggle('low', me.alive && me.hp > 0 && me.hp <= 1);   // last heart: pulse
   const kn = scoreOf(me.id).kills; if (txtCache.get('kn') !== String(kn)) { setT('kn', String(kn)); const k = $('kills'); k.classList.add('pop'); setTimeout(() => k.classList.remove('pop'), 180); }
   setT('best', (G.best ? 'BEST ' + G.best : '') + (G.shots >= 20 ? (G.best ? ' · ' : '') + 'ACC ' + Math.round(100 * G.hits / G.shots) + '%' : ''));
   const m = $('msg'); m.style.display = G.msgT > 0 ? 'block' : 'none'; if (G.msgT > 0) setT('msg', G.msg);

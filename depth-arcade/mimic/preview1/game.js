@@ -121,6 +121,7 @@ function onEvent(e) {
   else if (e.t === 'beacon') { flash(e.x, e.z, 0x66ff99); sfx.beacon(); toast(`Beacon ${e.n}/${C.beaconsToWin} charged`, 1400); }
 }
 function flash(x, z, color) { const m = ring(color); m.position.set(x, 0.12, z); m.scale.setScalar(0.5); scene.add(m); fx.push({ m, t: 0, life: 0.6 }); }
+function seriesLog() { return SERIES.log.map((r, i) => `R${i + 1} ${r.role} ${r.pts} ${r.won ? '✓' : '✗'}`); }
 function seriesBest() {   // personal best series total per difficulty level, saved on this device
   const k = 'mimic:best:' + LEVEL; let b = 0; try { b = +localStorage.getItem(k) || 0; if (SERIES.total > b) { localStorage.setItem(k, String(SERIES.total)); return b ? ` <b>New best!</b> (was ${b})` : ' <b>First record!</b>'; } } catch (e) { }
   return ` Best: ${b}`;
@@ -135,7 +136,7 @@ function finish() {
   $('osub').innerHTML = (win === 'hiders' ? `The Hiders charged ${doneCount(S)} beacons with ${left} left standing.` : (left ? `Time ran out with ${left} hiders still hiding: Hunter wins.` : 'Every hider was found.'))
     + `<br><b>+${pts} points</b> as ${humanRole}. ` + (last ? `Series total: <b>${SERIES.total}</b>` : `Total so far: <b>${SERIES.total}</b>`)
     + (last ? seriesBest() : '')
-    + '<br><small>' + SERIES.log.map((r, i) => `R${i + 1} ${r.role} ${r.pts}`).join(' · ') + '</small>';
+    + '<br><small>' + seriesLog().join(' · ') + '</small>';
   $('again').textContent = last ? 'New series' : `Next round: ${SERIES.order[SERIES.round + 1]}`; $('swap').style.display = last ? 'none' : 'none';
   setTimeout(() => { if (g === gen) $('over').style.display = 'flex'; }, 900);
 }
@@ -229,4 +230,4 @@ function frame(now) {
 }
 resize(); requestAnimationFrame(frame);
 // test hooks (used by the Playwright smoke test)
-window.__mimic = { get running() { return running; }, get paused() { return paused; }, bestFor: t => { SERIES.total = t; return seriesBest(); }, get level() { return LEVEL; }, get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };
+window.__mimic = { logHtml: () => { SERIES.log.length || SERIES.log.push({ role: 'hunter', won: true, pts: 5 }); return seriesLog().join(' · '); }, get running() { return running; }, get paused() { return paused; }, bestFor: t => { SERIES.total = t; return seriesBest(); }, get level() { return LEVEL; }, get pending() { return aimQueue.shoot; }, screenOf: (x, z) => { const v = new THREE.Vector3(x, 0.6, z).project(cam), r = canvas.getBoundingClientRect(); return { x: (v.x + 1) / 2 * r.width + r.left, y: (1 - v.y) / 2 * r.height + r.top }; }, get state() { return S; }, start: startRound, newSeries, series: SERIES, shoot: (x, z) => { aimQueue.shoot = { x, z }; }, setSpeed: n => { for (let i = 0; i < n; i++) if (running) tick(); } };

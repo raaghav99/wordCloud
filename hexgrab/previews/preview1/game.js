@@ -119,7 +119,7 @@ function startRound() {
 }
 function lockIn() {
   if (phase !== 'pick') return; paused = false;
-  SFX.lock(); picks = R.aiPicks(G, me); picks[me] = pick;
+  SFX.lock(); picks = R.aiPicks(G, me, LEVEL); picks[me] = pick;
   const r = R.step(G, picks); events = r.events; G2 = r.state;
   phase = 'reveal'; timer = T_REVEAL; $('go').style.display = 'none'; clearRings();
   showReveal(events); setHint(myResult(events)); revealSound(events);
@@ -207,6 +207,9 @@ let rAt = 0, paused = false;
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat && G && phase === 'pick') { paused = !paused; setHint(paused ? 'Paused · press P to resume' : 'Tap a glowing tile'); return; }
   if (e.key.toLowerCase() === 'r' && !e.repeat && G && phase !== 'over') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; newGame(); } else { rAt = t; setHint('Press R again to restart'); } return; }   // R twice restarts
   if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
+let LEVEL = +localStorage.getItem('hexgrab:level') || 0;   // bot level -1/0/1
+const paintLv = () => document.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('sel', +x.dataset.lv === LEVEL));
+document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { LEVEL = +b.dataset.lv; localStorage.setItem('hexgrab:level', String(LEVEL)); paintLv(); }); paintLv();
 document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { N = +b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.classList.toggle('sel', x === b)); });
 $('play').onclick = newGame; $('again').onclick = newGame;
 if (Q.get('n')) N = Number(Q.get('n'));
@@ -278,5 +281,5 @@ requestAnimationFrame(frame);
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
   get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
-  recordLine, get paused() { return paused; }, SFX, get timer() { return timer; }, set timer(v) { timer = v; }, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
+  recordLine, get level() { return LEVEL; }, get paused() { return paused; }, SFX, get timer() { return timer; }, set timer(v) { timer = v; }, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };
