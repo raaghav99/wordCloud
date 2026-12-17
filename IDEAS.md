@@ -149,8 +149,8 @@ Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Lege
 | 110 | Haptic tick when nitro starts | haptics | dropped: nitro start already beeps and buzzes (checked in code) |
 | 111 | Wrong-way warning also gives a soft beep | accessibility audio cue | built (preview 90) |
 | 112 | Options: laps 1 / 3 / 5 for local races | race setup | dropped: LAPS is a shared constant and online races depend on it; too risky for multiplayer |
-| 113 | Perf: cache DOM refs in updateHud (measured) | code reading | open |
-| 114 | Perf: skip timer string rebuild when the shown value did not change (measured) | code reading | open |
+| 113 | Perf: cache DOM refs in updateHud (measured) | code reading | built (preview 93) |
+| 114 | Perf: skip timer string rebuild when the shown value did not change (measured) | code reading | built (preview 93) |
 | 115 | Pause card shows the current weather | UX | built (preview 90) |
 | 116 | Menu remembers the last weather chosen per track | UX | open |
 | 117 | Results: tip line when you were slowest in a sector of the lap (text only) | coaching | open |
