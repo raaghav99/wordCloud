@@ -103,7 +103,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 74 | Countdown can be skipped faster: hold gas to launch bonus is NOT allowed (power-up-like): dropped before listing | - | dropped |
 | 75 | Rewind-lite: results show where you lost the most time (offT already) — dropped, duplicate of idea 9/11 | - | dropped |
 | 76 | Keyboard: Tab order in the ☰ panel follows the visual order (check) | accessibility | open |
-| 77 | Gamepad: show "🎮 connected" toast once | gamepad polish | open |
-| 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | open |
+| 77 | Gamepad: show "🎮 connected" toast once | gamepad polish | built (preview 67) |
+| 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | built (preview 67) |
 | 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | open |
 | 80 | Remember the last used track tab in the garage/options | UX | open |
