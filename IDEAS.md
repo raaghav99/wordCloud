@@ -95,7 +95,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 66 | Pause menu has a Music on/off button | per-channel audio wishes | built (preview 64) |
 | 67 | Results show difficulty used (Easy/Normal/Hard) | difficulty wishes | open |
 | 68 | Results: "Copy result" button (track, time, best lap) to the clipboard | social sharing | open |
-| 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | open |
+| 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | built (preview 65) |
 | 70 | Phone in portrait: a gentle "rotate your phone" hint on the start menu | mobile UX | open |
 | 71 | Block pull-to-refresh / double-tap zoom on the game canvas (touch-action) check | mobile UX | open |
 | 72 | Options: "Reset all settings" button | settings UX | open |
