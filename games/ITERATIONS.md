@@ -9,3 +9,6 @@ Pellet Panic (maze), Cannon Kings (cannon), Orbit Pong (orbit), Lane Guard (lane
 
 ## 2026-12-17 23:41 IST — New games batch 4
 Memory Sparks (spark), Gravity Runner (runner), Sumo Drop (sumo). Logic 20/20. Ideas left: Asteroid Duel, Slide Puzzle, Minesweeper Race, Echo Pong, Tilt Marbles, Ink Maze, Magnet Push. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 00:40 IST — New games batch 5
+Slide Puzzle (slide), Mine Sweep (mines), Asteroid Duel (astro). Logic 23/23. Ideas left: Echo Pong, Tilt Marbles, Ink Maze, Magnet Push, Minesweeper Race, 2048-style, Snake-like party games. Todo: Lane Guard toast overlap; logic tests for orbit/lane.

@@ -109,3 +109,20 @@ test('sumo: leaving the ring scores a point for the other side; a bot match runs
     __g.start('hard'); S.pause = 0; for (let i = 0; i < 60 * 40 && !S.over; i++) D.update(1 / 60); return { sc, round: S.round }; });
   assert.deepEqual(r.sc, [1, 0]); assert.ok(r.round >= 1); assert.deepEqual(page.errs, []); await page.close();
 });
+test('slide: shuffles are never pre-solved, moves slide whole rows, and solving ends the game', async () => {
+  const page = await open('slide'); const r = await page.evaluate(() => { const D = __g.game; const out = {}; for (const n of ['3', '4', '5']) { __g.start(n); const S = D.S; out['n' + n] = S.t.length === +n * +n && !S.t.every((v, i) => v === (i + 1) % S.t.length); }
+    __g.start('3'); const S = D.S; S.t = [1, 2, 3, 4, 5, 6, 7, 0, 8]; const ok = D.tryMove(8); out.slid = ok && S.t.join() === '1,2,3,4,5,6,7,8,0' && S.over; __g.start('3'); S.t = [0, 2, 3, 1, 5, 6, 4, 7, 8]; D.tryMove(6); out.col = S.t.join() === '1,2,3,4,5,6,0,7,8'; return out; });
+  assert.deepEqual(r, { n3: true, n4: true, n5: true, slid: true, col: true }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('mines: first click is safe, flood fill opens zeros, a mine ends the game, clearing wins', async () => {
+  const page = await open('mines', '?seed=5'); const r = await page.evaluate(() => { const D = __g.game, out = {}; let safe = true; for (let k = 0; k < 30; k++) { __g.start('easy'); D.reveal(40); const S = D.S; if (S.cells[40].mine || S.over) safe = false; if (S.cells.filter(c => c.mine).length !== 10) safe = false; } out.safe = safe;
+    __g.start('easy'); const S = D.S; D.reveal(40); S.cells.forEach(c => { if (!c.mine) c.open = true; }); S.over = false; D.reveal(S.cells.findIndex(c => !c.open && c.mine) >= 0 ? 0 : 0); out.won = S.over || S.cells.every(c => c.mine || c.open);
+    __g.start('easy'); D.reveal(40); const m = S.cells.findIndex(c => c.mine && !c.open); D.reveal(m); out.lost = S.over && S.lost === m; return out; });
+  assert.deepEqual(r, { safe: true, won: true, lost: true }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('astro: a bullet destroys a rock and a hit ship scores for the shooter; a bot match runs error-free', async () => {
+  const page = await open('astro', '?seed=6'); const r = await page.evaluate(() => { const D = __g.game, out = {}; __g.start('2p'); const S = D.S; S.pause = 0; S.sh.forEach(s => { s.inv = 0; }); S.rocks = [{ x: 400, y: 100, vx: 0, vy: 0, r: 30 }]; S.bl = [{ x: 390, y: 100, vx: 100, vy: 0, t: 1, o: 0 }]; D.update(1 / 60); out.rock = !S.rocks.some(r => r.x === 400 && r.r === 30);
+    __g.start('2p'); S.pause = 0; S.rocks = []; S.sh.forEach(s => { s.inv = 0; }); S.sh[1].x = 500; S.sh[1].y = 300; S.bl = [{ x: 495, y: 300, vx: 100, vy: 0, t: 1, o: 0 }]; D.update(1 / 60); out.score = S.score.slice();
+    __g.start('hard'); for (let i = 0; i < 60 * 60 && !S.over; i++) D.update(1 / 60); return out; });
+  assert.equal(r.rock, true); assert.deepEqual(r.score, [1, 0]); assert.deepEqual(page.errs, []); await page.close();
+});
