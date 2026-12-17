@@ -18,3 +18,6 @@ Tile Merge (merge), Marble Roll (marble), Color Flood (flood). Logic 26/26; marb
 
 ## 2026-12-18 02:41 IST — New games batch 7
 Micro Racers (racer, 5 laps, bots verified to finish), Mole Mash (mole), Echo Pong (echo). Logic 29/29. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Connect-style strategy (Reversi, Checkers), Hangman/word games, Frogger-style crossing, Breakout. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 03:40 IST — New games batch 8
+Reversi (reversi; hard bot beats easy bot in tests), Brick Breaker (brick), Road Hop (hop). Logic 32/32. Ideas left: Checkers, word game (Hangman), Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Tic-Tac-Toe variants (Ultimate). Todo: Lane Guard toast overlap; logic tests for orbit/lane.

@@ -156,3 +156,18 @@ test('echo: a paddle hit spawns an echo that later launches a second ball; a bal
     __g.start('2p'); S.pause = 0; S.balls[0].x = 5; S.balls[0].y = 20; S.balls[0].vx = -400; S.balls[0].vy = 0; S.y[0] = 400; for (let i = 0; i < 6; i++) D.update(1 / 60); return { echoes, vxAfter, balls, sc: S.score.slice() }; });
   assert.equal(r.echoes, 1); assert.ok(r.vxAfter > 0); assert.ok(r.balls >= 2, 'balls ' + r.balls); assert.deepEqual(r.sc, [0, 1]); assert.deepEqual(page.errs, []); await page.close();
 });
+test('reversi: opening has 4 legal moves, flips are correct, hard bot beats easy bot over a full game, game ends', async () => {
+  const page = await open('reversi'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('2p'); const o = {}; o.open = D.moves(S.b, 1).sort((a, b) => a - b).join(); o.fl = D.flips(S.b, 19, 1).join(); D.place(19); o.after = S.b.filter(v => v === 1).length + ':' + S.b.filter(v => v === -1).length;
+    let hardWins = 0, games = 4; for (let g = 0; g < games; g++) { const b = Array(64).fill(0); b[27] = b[36] = -1; b[28] = b[35] = 1; let p = 1, passes = 0; const hardIsBlack = g % 2 === 0; while (passes < 2) { const m = D.botMove(b, p, (p === 1) === hardIsBlack); if (m < 0) { passes++; p = -p; continue; } passes = 0; D.play(b, m, p); p = -p; } const bl = b.filter(v => v === 1).length, wh = b.filter(v => v === -1).length; if ((hardIsBlack && bl > wh) || (!hardIsBlack && wh > bl)) hardWins++; } o.hardWins = hardWins; return o; });
+  assert.equal(r.open, '19,26,37,44'); assert.equal(r.fl, '27'); assert.equal(r.after, '4:1'); assert.ok(r.hardWins >= 3, 'hard bot wins ' + r.hardWins + '/4'); assert.deepEqual(page.errs, []); await page.close();
+});
+test('brick: a ball breaks a brick and scores; missing the ball costs a life; clearing the board advances the level', async () => {
+  const page = await open('brick', '?seed=9'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('classic'); const n0 = S.br.length; D.launch(); const b = S.balls[0], br = S.br[0]; b.x = br.x + 40; b.y = br.y + 40; b.vx = 0; b.vy = -300; D.update(1 / 60); D.update(1 / 60); const broke = S.br.length === n0 - 1 && S.score === 10 && b.vy > 0;
+    S.balls[0].x = 20; S.balls[0].y = 600; S.balls[0].vy = 100; D.update(1 / 60); const lives = S.lives; S.br = [{ x: 0, y: 0, h: 0, hp: 1, dead: true }]; D.update(1 / 60); return { broke, lives, lv: S.lv }; });
+  assert.deepEqual(r, { broke: true, lives: 2, lv: 1 }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('hop: cars kill, trees block, hopping forward scores, idling gets you caught by the screen edge', async () => {
+  const page = await open('hop', '?seed=10'); const r = await page.evaluate(() => { const D = __g.game, S = D.S; __g.start('normal'); const o = {}; S.rows[1] = { k: 'g', trees: [3] }; D.hop(0, 1); S.hopT = 1; o.fwd = S.py === 1 && S.best === 1; S.rows[2] = { k: 'g', trees: [10] }; o.blocked = !D.hop(0, 1); S.hopT = 1;
+    S.rows[1] = { k: 'r', sp: 0, cars: [{ x: S.px * 48 - 10, w: 70, c: 0 }] }; D.update(1 / 60); o.killed = S.over; __g.start('normal'); for (let i = 0; i < 60 * 40 && !S.over; i++) D.update(1 / 60); o.caught = S.over; return o; });
+  assert.deepEqual(r, { fwd: true, blocked: true, killed: true, caught: true }); assert.deepEqual(page.errs, []); await page.close();
+});

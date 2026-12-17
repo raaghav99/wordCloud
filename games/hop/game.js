@@ -1,0 +1,25 @@
+const CELL = 48, COLS = 20, ROWS = 12;
+const S = { rows: [], px: 10, py: 0, fx: 10, fy: 0, hopT: 1, cam: 0, best: 0, over: false, t: 0, mode: 'normal', sw: null, dead: 0 };
+function mkRow(r) { if (r < 3) return { k: 'g', trees: [] }; const prev = S.rows[r - 1]; const road = !(prev && prev.k === 'r' && S.rows[r - 2] && S.rows[r - 2].k === 'r' && S.rows[r - 3] && S.rows[r - 3].k === 'r') && G.rnd() < 0.62 && !(prev && prev.k === 'r' && G.rnd() < 0.3);
+  if (!road) { const trees = []; for (let c = 0; c < COLS; c++) if (G.rnd() < 0.16) trees.push(c); return { k: 'g', trees }; }
+  const dir = G.rnd() < 0.5 ? 1 : -1, sp = (70 + G.rnd() * 90) * (S.mode === 'hard' ? 1.35 : 1) * dir, cars = [], gap = 260 + G.rnd() * 220; for (let x = G.rnd() * gap; x < W + 200; x += gap) cars.push({ x, w: 70 + (G.rnd() < 0.3 ? 40 : 0), c: Math.floor(G.rnd() * 5) }); return { k: 'r', sp, cars }; }
+function ensure(r) { while (S.rows.length <= r) S.rows.push(mkRow(S.rows.length)); }
+function startGame(m) { S.mode = m; S.rows = []; ensure(ROWS + 4); S.px = 10; S.py = 0; S.fx = 10; S.fy = 0; S.hopT = 1; S.cam = 0; S.best = 0; S.over = false; S.t = 0; S.sw = null; S.dead = 0; }
+function hop(dx, dy) { if (S.over || S.hopT < 0.5) return false; const nx = S.px + dx, ny = S.py + dy; if (nx < 0 || nx >= COLS || ny < Math.floor(S.cam)) return false; ensure(ny + ROWS + 2); if (S.rows[ny].k === 'g' && S.rows[ny].trees.includes(nx)) return false; S.fx = S.px; S.fy = S.py; S.px = nx; S.py = ny; S.hopT = 0; if (ny > S.best) { S.best = ny; } beep(380 + (ny % 5) * 40, 0.05, 'square', 0.08); return true; }
+function die(why) { if (S.over) return; S.over = true; S.dead = 1; beep(100, 0.5, 'sawtooth', 0.2, -40); const b = G.best(S.mode, S.best); setTimeout(() => G.end(why, `<p>Distance <b>${S.best}</b></p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`), 800); }
+window.__game_def = {
+  start: startGame, get S() { return S; }, hop, die,
+  update(dt) { S.t += dt; if (S.over) return; S.hopT = Math.min(1, S.hopT + dt * 8); ensure(Math.ceil(S.cam) + ROWS + 4);
+    S.cam = Math.max(S.cam + dt * (0.35 + Math.min(0.9, S.best * 0.012)) * (S.mode === 'hard' ? 1.3 : 1), S.py - 4); if (S.py < S.cam - 0.05) { die('Caught by the screen edge'); return; }
+    for (let r = Math.floor(S.cam); r < Math.floor(S.cam) + ROWS + 2; r++) { const R = S.rows[r]; if (!R || R.k !== 'r') continue; for (const c of R.cars) { c.x += R.sp * dt; if (R.sp > 0 && c.x > W + 60) c.x = -c.w - 60; if (R.sp < 0 && c.x < -c.w - 60) c.x = W + 60; } }
+    const R = S.rows[S.py]; if (R && R.k === 'r' && S.hopT > 0.4) { const px = S.px * CELL + CELL / 2; for (const c of R.cars) if (px + 14 > c.x && px - 14 < c.x + c.w) { die('Splat!'); break; } } },
+  onKey(c) { const m = { ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], Space: [0, 1] }[c]; if (m) hop(m[0], m[1]); },
+  onPointer(t, x, y) { if (t === 'down') S.sw = { x, y }; else if (t === 'up' && S.sw) { const dx = x - S.sw.x, dy = y - S.sw.y; S.sw = null; if (Math.hypot(dx, dy) < 24) hop(0, 1); else if (Math.abs(dx) > Math.abs(dy)) hop(dx > 0 ? 1 : -1, 0); else hop(0, dy < 0 ? 1 : -1); } },
+  draw(g) { g.fillStyle = '#4a9b4f'; g.fillRect(0, 0, W, H); if (!S.rows.length) return; const y0 = r => H - (r - S.cam + 1) * CELL + (H % CELL);
+    for (let r = Math.floor(S.cam) - 1; r < Math.floor(S.cam) + ROWS + 2; r++) { const R = S.rows[r]; if (!R) continue; const y = y0(r); if (R.k === 'g') { g.fillStyle = r % 2 ? '#4a9b4f' : '#55a85a'; g.fillRect(0, y, W, CELL); for (const t of R.trees) { g.fillStyle = '#5b3a1a'; g.fillRect(t * CELL + 20, y + 28, 8, 16); g.fillStyle = '#1f6b2a'; g.beginPath(); g.arc(t * CELL + 24, y + 22, 18, 0, 7); g.fill(); } }
+      else { g.fillStyle = '#3a3d45'; g.fillRect(0, y, W, CELL); g.fillStyle = '#ffffff22'; for (let x = 0; x < W; x += 60) g.fillRect(x, y + CELL - 3, 30, 3); const CC = ['#ff4d4d', '#4dd2ff', '#ffd23f', '#b18cff', '#fff']; for (const c of R.cars) { g.fillStyle = CC[c.c]; g.beginPath(); g.roundRect(c.x, y + 8, c.w, CELL - 16, 8); g.fill(); g.fillStyle = '#0008'; const fx = R.sp > 0 ? c.x + c.w - 22 : c.x + 6; g.fillRect(fx, y + 12, 16, CELL - 24); } } }
+    const k = Math.min(1, S.hopT), ix = S.fx + (S.px - S.fx) * k, iy = S.fy + (S.py - S.fy) * k, hy = Math.sin(k * Math.PI) * 10, x = ix * CELL + CELL / 2, y = y0(iy) + CELL / 2 - hy;
+    g.save(); g.translate(x, y); if (S.dead) g.scale(1, 0.25); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(0, 14 + hy, 14, 6, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-13, -14, 26, 26, 8); g.fill(); g.fillStyle = '#ff4d4d'; g.fillRect(-4, -20, 8, 7); g.fillStyle = '#ffa94d'; g.beginPath(); g.moveTo(8, -4); g.lineTo(18, 0); g.lineTo(8, 4); g.fill(); g.fillStyle = '#000'; g.fillRect(2, -8, 4, 4); g.restore();
+    g.fillStyle = '#fff'; g.font = '900 40px system-ui'; g.textAlign = 'left'; g.shadowColor = '#000'; g.shadowBlur = 6; g.fillText(S.best, 24, 52); g.shadowBlur = 0; },
+  menu() { const b = G.getBest('normal'); document.getElementById('bestline').textContent = b ? 'Best: ' + b : ''; },
+};
