@@ -40,3 +40,5 @@ See bottom of file (appended per round).
 ## Tick 2026-12-16 set A (light): result shows your race record (br:rec). 6/6 round-4 tests.
 
 ## Tick 2026-12-17 set A (light): GHOST: your best run on a track replays as a translucent kart (br:ghost:<track>, sampled every 0.1 s). Test added, 5 round-4 tests ok.
+
+## Tick 2026-12-17 set A (light): result shows the gap to your saved best, e.g. (+1.2 s) or (−0.8 s). Test added.

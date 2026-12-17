@@ -113,3 +113,11 @@ test('round 4: your best run replays as a ghost kart, and a race records your pa
   assert.equal(g.info.has, true); assert.equal(g.info.vis, true); assert.ok(Math.abs(g.info.x - g.t * 20) < 6, 'ghost x ' + g.info.x + ' at t=' + g.t);
   assert.deepEqual(errs, []); await ctx.close();
 });
+
+test('result shows the gap to your saved best (+ slower, − faster)', async () => {
+  const { ctx, page } = await open({ width: 1280, height: 720 }, false, '?seed=3&speed=10&bots=1');
+  await page.evaluate(() => localStorage.setItem('br:best:2', '1')); await page.reload(); await page.waitForSelector('.chip[data-t="2"]');
+  await page.click('.chip[data-t="2"]'); await page.click('#play');
+  await page.waitForSelector('#res', { state: 'visible', timeout: 170000 });
+  const t = await page.textContent('#rbest'); assert.match(t, /Best on Hairpin Hills: .*\(\+\d+\.\d s\)/); await ctx.close();
+});
