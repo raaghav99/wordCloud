@@ -212,3 +212,6 @@ Bumper Rally: first hazard, oil slicks on Zig Zag (rules test + full-race smoke 
 
 ## 2026-12-17 15:40 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Quiet tick: no new change; waiting for owner feedback before the bigger items (Fuse bomb types, Mimic points table, Dodge Fight polish).
+
+## 2026-12-17 16:40 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Quiet tick: no new change; waiting for owner feedback on the oil slicks and which preview is best.
