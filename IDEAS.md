@@ -164,9 +164,9 @@ Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitr
 |---|---|---|---|
 | 121 | Results: average speed of the race | racing stats | built (preview 94) |
 | 122 | Results: coaching line "Lap 3 was 0.8 s faster than lap 1" | CTR time-trial clarity wish | built (preview 95) |
-| 123 | Start menu: "Last race: 2nd · 2:20.0 · Green Valley" | UX | open |
+| 123 | Start menu: "Last race: 2nd · 2:20.0 · Green Valley" | UX | built (preview 98) |
 | 124 | Double haptic when the final lap starts | haptics | built (preview 94) |
-| 125 | H or ? opens the controls card on desktop | keyboard UX | open |
+| 125 | H or ? opens the controls card on desktop | keyboard UX | built (preview 98) |
 | 126 | Results: closest rival line ("YELLOW finished 1.2 s behind") | race stats | dropped: rivals mostly have no finish time yet when you cross the line (results show \"racing…\"), so the line would rarely show; the gap to the winner already exists |
 | 127 | Perf: compute standingsHud once per frame and share it (measured) | code reading | open |
 | 128 | Perf: skip drawGauge when the needle and nitro state did not change (measured) | code reading | open |
