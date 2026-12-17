@@ -55,3 +55,5 @@ Ideas: steal preview (shows "N vs M guard: you take it / bounces / too weak" on 
 ## Tick 2026-12-16 set B (light): P pauses the pick timer (and the match). Test added; also kept the R-twice handler intact after a comment slip.
 
 ## Tick 2026-12-16 set B (light): bot level chips (Easy/Normal/Hard, aiPick noise scaled, hexgrab:level). rules 11/11, smoke ok.
+
+## Tick 2026-12-17 set B (light): Enter/Space on the results screen starts a new match. Test added.

@@ -50,3 +50,5 @@ Tests: 17/17 pass (rules 10, smoke 7).
 ## Tick 2026-12-16 set B (light): P pauses and resumes the game. Test added.
 
 ## Tick 2026-12-16 set B (light): bot level chips on the start screen (skill shift -0.2/0/+0.2, fuse:level). rules 11/11, smoke ok.
+
+## Tick 2026-12-17 set B (light): Enter/Space on the results screen plays again. Test added.

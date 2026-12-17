@@ -138,3 +138,11 @@ test('bot level chips on the menu: Hard is remembered across a reload', async ()
   await page.click('[data-lv="1"]'); assert.equal(await page.evaluate(() => window.__hexgrab.level), 1); await page.reload(); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => window.__hexgrab.level), 1); assert.equal(await page.evaluate(() => document.querySelector('[data-lv].sel').dataset.lv), '1'); assert.deepEqual(page.errs, []);
 });
+
+test('Enter on the results screen starts a new match', async () => {
+  const page = await open({ width: 1280, height: 720 }, '?seed=9&n=6'); await page.click('#play');
+  await page.waitForFunction(() => window.__hexgrab?.phase === 'pick');
+  await page.evaluate(() => { window.__hexgrab.state.__m = 1; window.__hexgrab.phase = 'over'; document.getElementById('end').classList.add('on'); });
+  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.__hexgrab.state.__m), undefined, 'new match'); assert.equal(await page.evaluate(() => document.getElementById('end').classList.contains('on')), false); assert.deepEqual(page.errs, []);
+});

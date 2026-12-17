@@ -86,6 +86,7 @@ addEventListener('pointerdown', e => { if (e.target.closest('.ov,a')) return; ta
 let rAt = 0, paused = false;
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat && started && S.phase !== 'over') { paused = !paused; return; }   // P pauses
   if (e.key.toLowerCase() === 'r' && !e.repeat && started) { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; reset(); begin(); } else rAt = t; return; }   // R twice restarts
+  if ((e.code === 'Space' || e.code === 'Enter') && $('end').classList.contains('on')) { e.preventDefault(); if (!e.repeat) $('again').click(); return; }   // Enter/Space on results = play again
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (started && !e.repeat) tap(); } });
 function begin() { $('start').classList.remove('on'); $('end').classList.remove('on'); started = true; }
 $('play').onclick = begin;

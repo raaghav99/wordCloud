@@ -206,6 +206,7 @@ $('go').onclick = () => { if (pick >= 0) lockIn(); };
 let rAt = 0, paused = false;
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'p' && !e.repeat && G && phase === 'pick') { paused = !paused; setHint(paused ? 'Paused · press P to resume' : 'Tap a glowing tile'); return; }
   if (e.key.toLowerCase() === 'r' && !e.repeat && G && phase !== 'over') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; newGame(); } else { rAt = t; setHint('Press R again to restart'); } return; }   // R twice restarts
+  if ((e.key === 'Enter' || e.key === ' ') && phase === 'over' && !e.repeat) { e.preventDefault(); $('again').click(); return; }
   if ((e.key === 'Enter' || e.key === ' ') && phase === 'pick' && pick >= 0) lockIn(); });
 let LEVEL = +localStorage.getItem('hexgrab:level') || 0;   // bot level -1/0/1
 const paintLv = () => document.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('sel', +x.dataset.lv === LEVEL));
@@ -280,6 +281,6 @@ requestAnimationFrame(frame);
 
 // test / debug hooks (also handy for the later mp.js hookup)
 window.__hexgrab = {
-  get state() { return G; }, get phase() { return phase; }, get pick() { return pick; }, get valid() { return valid; },
+  get state() { return G; }, get phase() { return phase; }, set phase(v) { phase = v; }, get pick() { return pick; }, get valid() { return valid; },
   recordLine, get level() { return LEVEL; }, get paused() { return paused; }, SFX, get timer() { return timer; }, set timer(v) { timer = v; }, tileScreen, previewSteal, get weak() { return weak; }, get weakTiles() { return weakTiles; }, restart: newGame, get muted() { return muted; }, get labels() { return [...document.querySelectorAll('.lbl')].map(e => e.textContent); },
 };

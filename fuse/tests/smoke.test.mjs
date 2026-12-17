@@ -101,3 +101,11 @@ test('bot level chips on the start screen: choice is remembered across a reload'
   await page.click('#lv button[data-b="0.2"]'); assert.equal(await page.evaluate(() => window.__fuse.level), 0.2); await page.reload(); await page.waitForFunction(() => window.__fuse);
   assert.equal(await page.evaluate(() => window.__fuse.level), 0.2); assert.deepEqual(errs, []); await page.close();
 });
+
+test('Enter on the results screen plays again', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; page.on('pageerror', e => errs.push(String(e)));
+  await page.goto(base + '?auto&seed=11'); await page.waitForFunction(() => window.__fuse?.started);
+  await page.evaluate(() => { window.__fuse.state.__m = 1; document.getElementById('end').classList.add('on'); });
+  await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => window.__fuse.state.__m), undefined, 'fresh game'); assert.equal(await page.evaluate(() => document.getElementById('end').classList.contains('on')), false); assert.deepEqual(errs, []); await page.close();
+});
