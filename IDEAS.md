@@ -132,3 +132,28 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 98 | Scroll the ☰ panel back to the top each time it opens | UX polish | built (preview 79) |
 | 99 | Escape closes the ☰ panel and How-to-play card | keyboard UX | built (preview 74) |
 | 100 | Perf: stop the 1-second wake-lock timer when the API is missing | code reading | built (preview 74) |
+
+## Loop 6 (2026-12-17 17:40 UTC) — 20 new ideas
+Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Legends accessibility review, earlier loops checked for duplicates.
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 101 | Results: "Overtakes N" (places gained on the road) | F1 / Forza race stats | built (preview 88) |
+| 102 | The ✓ result button uses the phone share sheet when available | mobile UX | built (preview 88) |
+| 103 | N key on results = next track (desktop) | keyboard UX | open |
+| 104 | Soft ping when the nitro bar refills to full | audio cue (F1 accessibility cues) | open |
+| 105 | Results: "Longest drift" stat | drift games | open |
+| 106 | Tab title on results: "🏁 P2 · Race done" | UX | open |
+| 107 | Toast "New top speed" once per race when above the saved record | game feel | open |
+| 108 | Profile line on the menu shows your top speed record | profile | open |
+| 109 | Results: clean-lap streak ("3 clean laps") | racing stats | open |
+| 110 | Haptic tick when nitro starts | haptics | open |
+| 111 | Wrong-way warning also gives a soft beep | accessibility audio cue | open |
+| 112 | Options: laps 1 / 3 / 5 for local races | race setup | open |
+| 113 | Perf: cache DOM refs in updateHud (measured) | code reading | open |
+| 114 | Perf: skip timer string rebuild when the shown value did not change (measured) | code reading | open |
+| 115 | Pause card shows the current weather | UX | open |
+| 116 | Menu remembers the last weather chosen per track | UX | open |
+| 117 | Results: tip line when you were slowest in a sector of the lap (text only) | coaching | open |
+| 118 | Countdown beeps use a slightly higher pitch for the last second | audio | open |
+| 119 | "Resume" button gets focus when the pause card opens (keyboard) | accessibility | open |
+| 120 | Esc on the results card goes back to the menu | keyboard UX | open |
