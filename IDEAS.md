@@ -91,8 +91,8 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 62 | Browser tab title shows live "P2 · Lap 2/3" during a race | browser racers | built (preview 63) |
 | 63 | Screen wake lock on phones during a race (screen does not dim) | mobile UX | open |
 | 64 | "Leave page?" confirm while a single-player race is running | web UX | open |
-| 65 | Pause menu shows the track name and difficulty | Mario Kart pause | open |
-| 66 | Pause menu has a Music on/off button | per-channel audio wishes | open |
+| 65 | Pause menu shows the track name and difficulty | Mario Kart pause | built (preview 64) |
+| 66 | Pause menu has a Music on/off button | per-channel audio wishes | built (preview 64) |
 | 67 | Results show difficulty used (Easy/Normal/Hard) | difficulty wishes | open |
 | 68 | Results: "Copy result" button (track, time, best lap) to the clipboard | social sharing | open |
 | 69 | Warn once if saving is blocked (private mode / storage full): "progress will not be saved" | web UX | open |
