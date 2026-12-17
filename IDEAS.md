@@ -157,3 +157,28 @@ Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Lege
 | 118 | Countdown beeps use a slightly higher pitch for the last second | audio | built (preview 92) |
 | 119 | "Resume" button gets focus when the pause card opens (keyboard) | accessibility | built (preview 89) |
 | 120 | Esc on the results card goes back to the menu | keyboard UX | built (preview 89) |
+
+## Loop 7 (2026-12-17 21:40 UTC) — 20 new ideas (121–140)
+Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitro-Fueled fan QoL wishlist (time-trial clarity, replays/rewind), Car Throttle "features we'd like to see"; checked against ideas 1–120.
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 121 | Results: average speed of the race | racing stats | built (preview 94) |
+| 122 | Results: coaching line "Lap 3 was 0.8 s faster than lap 1" | CTR time-trial clarity wish | open |
+| 123 | Start menu: "Last race: 2nd · 2:20.0 · Green Valley" | UX | open |
+| 124 | Double haptic when the final lap starts | haptics | built (preview 94) |
+| 125 | H or ? opens the controls card on desktop | keyboard UX | open |
+| 126 | Results: closest rival line ("YELLOW finished 1.2 s behind") | race stats | open |
+| 127 | Perf: compute standingsHud once per frame and share it (measured) | code reading | open |
+| 128 | Perf: skip drawGauge when the needle and nitro state did not change (measured) | code reading | open |
+| 129 | Pause card lists the laps done so far | UX | open |
+| 130 | Tab title "⏸ Paused" while the pause card is open | UX | built (preview 94) |
+| 131 | Option: haptics on/off in ☰ (if not there yet) | accessibility | dropped: the start menu already has a haptics On/Off switch (mhapt) |
+| 132 | Pause card hint also names the M mute key | UX | open |
+| 133 | Countdown number pulses (off in Calm mode) | feedback | open |
+| 134 | Lap banner shows the change against the previous lap | racing UI | open |
+| 135 | Start menu: Enter hint pulses after 20 s idle | UX | open |
+| 136 | Gamepad B goes back to the menu on results | gamepad | open |
+| 137 | Unit default follows the language (US/UK start in mph) | localisation | open |
+| 138 | Copied result text includes overtakes and best drift | UX | open |
+| 139 | Results card remembers nothing new: skipped, duplicate of 138 | - | dropped: duplicate |
+| 140 | Options: "Show lap list on pause" is covered by 129 | - | dropped: duplicate |
