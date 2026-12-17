@@ -116,7 +116,7 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | built (preview 80) |
 | 83 | F key toggles fullscreen on desktop | browser racers | open |
 | 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | open |
-| 85 | Start menu shows your best time next to the selected track | racing menus | open |
+| 85 | Start menu shows your best time next to the selected track | racing menus | built (preview 82) |
 | 86 | Pause menu shows your saved best lap | Mario Kart pause | built (preview 75) |
 | 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | open |
 | 88 | Perf audit: per-frame allocations in updateWorld, measured before/after | code reading | open |
