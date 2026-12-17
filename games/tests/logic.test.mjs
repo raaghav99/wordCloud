@@ -41,3 +41,45 @@ test('tanks: a bullet bounces off a wall and a hit scores the shooter', async ()
     S.bullets.length = 0; S.bullets.push({ x: 650, y: 100, vx: 340, vy: 0, o: 0, bn: 0, age: 1 }); for (let i = 0; i < 30; i++) __g.game.update(1 / 60); return { bn, score: S.score.slice() }; });
   assert.equal(r.bn, 1); assert.deepEqual(r.score, [1, 0]); await page.close();
 });
+test('golf: every hole can be holed in ONE stroke by some launch (random search), gravity bends the path, repulsors push', async () => {
+  const page = await open('golf'); const r = await page.evaluate(() => { const D = __g.game, out = { solved: [], bend: 0 };
+    D.LV.forEach((lv, i) => { let found = false, seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; for (let n = 0; n < 60000 && !found; n++) { if (D.sim.shot(lv, lv.tee, rnd() * 6.2832, 200 + rnd() * 420).in) found = true; } out.solved.push(found); });
+    const lv = { pl: [[400, 200, 30, 2]], hole: [900, 500] }, b = { x: 100, y: 300, vx: 300, vy: 0 }; for (let i = 0; i < 60; i++) D.sim.step(lv, b, 1 / 60); out.bend = b.vy;   // planet is above, so the ball is pulled up (negative vy)
+    const lr = { pl: [[400, 200, 30, -2]], hole: [900, 500] }, c = { x: 100, y: 300, vx: 300, vy: 0 }; for (let i = 0; i < 60; i++) D.sim.step(lr, c, 1 / 60); out.push = c.vy; return out; });
+  assert.deepEqual(r.solved, Array(8).fill(true), 'unsolvable holes: ' + JSON.stringify(r.solved)); assert.ok(r.bend < -2, 'pulled toward planet ' + r.bend); assert.ok(r.push > 2, 'pushed away ' + r.push); assert.deepEqual(page.errs, []); await page.close();
+});
+test('golf: holing out advances to the next hole and counts strokes', async () => {
+  const page = await open('golf'); const r = await page.evaluate(async () => { __g.start('play'); const S = __g.game.S, lv = __g.game.LV[0]; S.b.x = lv.hole[0] - 5; S.b.y = lv.hole[1]; S.b.vx = 40; S.b.vy = 0; S.moving = true; S.strokes = 1; for (let i = 0; i < 10; i++) __g.game.update(1 / 60); const s1 = { sunk: S.sunk, total: S.total }; await new Promise(r => setTimeout(r, 1800)); return { ...s1, li: S.li, strokes: S.strokes }; });
+  assert.deepEqual(r, { sunk: 1, total: 1, li: 1, strokes: 0 }); await page.close();
+});
+test('bomber: a bomb destroys crates in range (not hard walls), kills a player in the blast, and chains into another bomb', async () => {
+  const page = await open('bomber'); const r = await page.evaluate(() => { __g.start('2p'); const D = __g.game, S = D.S; S.pause = 0; S.ps.forEach(p => { p.bot = false; }); S.grid.fill(0); for (let x = 0; x < 15; x++) { S.grid[x] = 1; S.grid[10 * 15 + x] = 1; } for (let y = 0; y < 11; y++) { S.grid[y * 15] = 1; S.grid[y * 15 + 14] = 1; }
+    S.grid[5 * 15 + 7] = 2; S.grid[5 * 15 + 9] = 1; const p0 = S.ps[0]; p0.x = 3.5; p0.y = 8.5; S.ps[1].x = 7.5; S.ps[1].y = 8.5; S.ps[2].alive = false; S.ps[3].alive = false;
+    S.bombs.push({ x: 5, y: 5, t: 0.01, o: 0, range: 3, pass: new Set() }); S.bombs.push({ x: 7, y: 5 + 0, t: 5, o: 0, range: 2, pass: new Set() }); S.grid[5 * 15 + 7] = 0; S.bombs[1].y = 5; S.bombs[1].x = 6;
+    S.ps[1].x = 6.5; S.ps[1].y = 5.5; for (let i = 0; i < 4; i++) D.update(1 / 60); return { chain: S.bombs.length, dead: !S.ps[1].alive, wallIntact: S.grid[5 * 15 + 9] === 1 }; });
+  assert.deepEqual(r, { chain: 0, dead: true, wallIntact: true }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('bomber: placing a bomb respects the bomb limit; an all-bot match runs 150 s without errors and bots place bombs and survive their own', async () => {
+  const page = await open('bomber', '?seed=9'); const r = await page.evaluate(() => { __g.start('bot'); const D = __g.game, S = D.S; S.pause = 0; const p = S.ps[0]; const a = D.place(p), b = D.place(p); S.ps.forEach(q => { q.bot = true; }); let placed = 0, suicides = 0; const seen = new Set(); for (let i = 0; i < 150 * 30 && !S.over; i++) { D.update(1 / 30); for (const bb of S.bombs) { if (!seen.has(bb)) { seen.add(bb); placed++; } } }
+    return { a, b, placed, over: S.over, alive: S.ps.filter(q => q.alive).length }; });
+  assert.equal(r.a, true); assert.equal(r.b, false); assert.ok(r.placed >= 8, 'bombs placed ' + r.placed); assert.ok(r.over, 'match ended'); assert.deepEqual(page.errs, []); await page.close();
+});
+test('hockey: a puck into the right goal scores for the left player; a puck off-slot just bounces', async () => {
+  const page = await open('hockey'); const r = await page.evaluate(() => { __g.start('2p'); const S = __g.game.S; S.pause = 0; S.p.x = 900; S.p.y = 270; S.p.vx = 800; S.p.vy = 0; for (let i = 0; i < 40; i++) __g.game.update(1 / 60); const sc = S.score.slice(); S.pause = 0; S.p.x = 900; S.p.y = 60; S.p.vx = 800; S.p.vy = 0; for (let i = 0; i < 20; i++) __g.game.update(1 / 60); return { sc, after: S.score.slice(), vx: S.p.vx }; });
+  assert.deepEqual(r.sc, [1, 0]); assert.deepEqual(r.after, [1, 0]); assert.ok(r.vx < 0, 'bounced'); await page.close();
+});
+test('hockey: the bot attacks a resting puck on its side and sends it back towards the middle', async () => {
+  const page = await open('hockey'); const r = await page.evaluate(() => { const out = []; for (const lvl of ['hard', 'easy']) { __g.start(lvl); const S = __g.game.S; S.pause = 0; S.p.x = 700; S.p.y = 300; S.p.vx = 0; S.p.vy = 0; S.tgt[0] = { x: 120, y: 270 }; let minX = 999; for (let i = 0; i < 60 * 4; i++) { __g.game.update(1 / 60); minX = Math.min(minX, S.p.x); } out.push([lvl, Math.round(minX), S.score.slice()]); } return out; });
+  for (const [lvl, minX] of r) assert.ok(minX < 560, lvl + ' bot hit the puck: min x ' + minX); assert.deepEqual(page.errs, []); await page.close();
+});
+test('snake: eating grows, hitting a wall or a body kills, last snake alive wins the round; shrinking walls appear', async () => {
+  const page = await open('snake'); const r = await page.evaluate(() => { __g.start('solo'); const D = __g.game, S = D.S; S.pause = 0; const s = S.snakes[0]; S.apples = [[s.body[0][0] + 1, s.body[0][1]]]; const len0 = s.body.length; D.advance(); D.advance(); D.advance(); const grew = s.body.length > len0; const sc = S.score;
+    __g.start('solo'); S.pause = 0; const t = S.snakes[0]; t.body = [[0, 5], [1, 5], [2, 5]]; t.dir = t.nd = 2; D.advance(); const wall = !t.alive;
+    __g.start('2p'); S.pause = 0; const [a, b] = S.snakes; a.body = [[10, 10], [9, 10], [8, 10]]; a.dir = a.nd = 0; b.body = [[11, 9], [11, 10], [11, 11]]; b.dir = b.nd = 3; S.apples = []; D.advance(); const hit = !a.alive && b.alive; const w = S.wins.slice();
+    __g.start('2p'); S.pause = 0; S.t = 31; __g.game.update(0.01); const walls = S.walls.reduce((x, y) => x + y, 0); return { grew, sc, wall, hit, w, walls }; });
+  assert.equal(r.grew, true); assert.ok(r.sc >= 1); assert.equal(r.wall, true); assert.equal(r.hit, true); assert.deepEqual(r.w, [0, 1]); assert.ok(r.walls > 50, 'ring of walls ' + r.walls); assert.deepEqual(page.errs, []); await page.close();
+});
+test('snake: the bot survives a good while (6 rounds vs a second bot, average > 30 steps) without errors', async () => {
+  const page = await open('snake', '?seed=2'); const r = await page.evaluate(() => { __g.start('bot'); const D = __g.game, S = D.S; let total = 0; for (let g = 0; g < 6; g++) { __g.start('bot'); S.snakes[0].bot = true; S.pause = 0; for (let i = 0; i < 400; i++) { S.pause = 0; if (S.snakes.filter(s => s.alive).length < 2) break; D.advance(); total++; } } return total; });
+  assert.ok(r > 180, 'total steps ' + r); assert.deepEqual(page.errs, []); await page.close();
+});

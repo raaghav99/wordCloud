@@ -222,3 +222,7 @@ Owner order: no more updates to existing games, only new games. Built Splat Turf
 ## 2026-12-17 23:10 IST (NEW GAMES batch 1: Four Drop, Tank Duel, Stack Tower, Beat Rush)
 Owner order: only new games until Sun 20 Dec 10:00 IST (originals welcome too). Shell + build + catalogue tooling in games/. Smoke 9/9, logic 6/6, screenshots checked.
 Ideas not yet built: Maze Chase (pac-style), Bomber Grid (bomberman), Lane Defence (tower defence), Gravity Runner (one-button), Air Hockey, Artillery Duel (turn-based), Memory Sparks (simon), Reaction Duel, Snake Duel, Asteroid Duel, Slide Puzzle, Minesweeper-Race, Ink Maze (original), Gravity Golf (original), Echo Pong (original), Tilt Marbles.
+
+## 2026-12-18 00:10 IST (NEW GAMES batch 2: Gravity Golf, Bomber Grid, Air Hockey, Snake Duel)
+Total mini-games now 8 (+ Splat Turf). Smoke 18/18, logic 14/14.
+Ideas not yet built: Maze Chase (pac-style), Lane Defence (tower defence), Gravity Runner (one-button), Artillery Duel (turn-based), Memory Sparks (simon), Reaction Duel, Asteroid Duel, Slide Puzzle, Minesweeper Race, Echo Pong (original), Tilt Marbles, Ink Maze (original), Magnet Push (original), Sumo Drop.

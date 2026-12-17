@@ -1,3 +1,5 @@
 # Mini games (games/<name>): iterations
 Convention: games/<name>/{meta.json,game.js}; `sh games/build.sh` assembles index.html from games/_shell.html and copies it to depth-arcade/<name>/preview1/. `python3 games/catalog.py` refreshes the catalogue cards. Tests: games/tests/smoke.test.mjs (every game/mode boots and plays 3 s, SHOTS=dir for screenshots) and games/tests/logic.test.mjs (rules).
 ## Batch 1 (2026-12-17): Four Drop (connect four vs Easy/Hard CPU or 2P), Tank Duel (bouncing shots, vs bot/hard bot/2P), Stack Tower (one tap), Beat Rush (4-lane rhythm). Smoke 9/9, logic 6/6, screenshots checked.
+
+## Batch 2 (2026-12-17): Gravity Golf (original: planets bend shots, repulsors, 8 holes; level solvability tested), Bomber Grid (vs 3 bots / 2P + 2 bots; bot AI with escape check, chain explosions, power-ups), Air Hockey (easy/hard bot, 2P keys or two thumbs), Snake Duel (shrinking arena, bot, 2P, solo). Smoke 18/18, logic 14/14. Bugs found by tests and fixed: Bomber player slide-assist stuck on corners (bots suicided), bots walked back into flames; Hockey bot never attacked a resting puck.
