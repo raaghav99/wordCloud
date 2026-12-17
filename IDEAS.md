@@ -78,7 +78,7 @@ Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibil
 | 54 | Sector split bar (idea 5) | F1 | open |
 | 55 | Assist levels: traction help low/high (idea 8) | Forza assists | open |
 | 56 | Tab/key hint line on the start menu (Enter to race, ☰ for options) | UX | open |
-| 57 | Keyboard focus ring on menu buttons (accessibility) | WCAG | open |
+| 57 | Keyboard focus ring on menu buttons (accessibility) | WCAG | built (preview 57) |
 | 58 | Remember volume per device is already saved; add mute key (M) | audio UX | dropped: M mute key already exists |
-| 59 | Screen-reader labels (aria-label) on touch buttons | accessibility | open |
+| 59 | Screen-reader labels (aria-label) on touch buttons | accessibility | built (preview 57) |
 | 60 | Low-battery hint: suggest Calm cam / Low graphics when fps < 30 for 5 s | perf UX | open |
