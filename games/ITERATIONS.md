@@ -1,0 +1,3 @@
+# Mini games (games/<name>): iterations
+Convention: games/<name>/{meta.json,game.js}; `sh games/build.sh` assembles index.html from games/_shell.html and copies it to depth-arcade/<name>/preview1/. `python3 games/catalog.py` refreshes the catalogue cards. Tests: games/tests/smoke.test.mjs (every game/mode boots and plays 3 s, SHOTS=dir for screenshots) and games/tests/logic.test.mjs (rules).
+## Batch 1 (2026-12-17): Four Drop (connect four vs Easy/Hard CPU or 2P), Tank Duel (bouncing shots, vs bot/hard bot/2P), Stack Tower (one tap), Beat Rush (4-lane rhythm). Smoke 9/9, logic 6/6, screenshots checked.

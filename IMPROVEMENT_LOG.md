@@ -218,3 +218,7 @@ Quiet tick: no new change; waiting for owner feedback on the oil slicks and whic
 
 ## 2026-12-17 22:00 IST (NEW GAME: Splat Turf)
 Owner order: no more updates to existing games, only new games. Built Splat Turf (splat/): paint-the-arena, 1 player vs bots or 2 players on one keyboard. Sim rules tests 6/6, browser smoke 4/4, screenshots checked (laptop, phone, results). Card on the Pages catalogue.
+
+## 2026-12-17 23:10 IST (NEW GAMES batch 1: Four Drop, Tank Duel, Stack Tower, Beat Rush)
+Owner order: only new games until Sun 20 Dec 10:00 IST (originals welcome too). Shell + build + catalogue tooling in games/. Smoke 9/9, logic 6/6, screenshots checked.
+Ideas not yet built: Maze Chase (pac-style), Bomber Grid (bomberman), Lane Defence (tower defence), Gravity Runner (one-button), Air Hockey, Artillery Duel (turn-based), Memory Sparks (simon), Reaction Duel, Snake Duel, Asteroid Duel, Slide Puzzle, Minesweeper-Race, Ink Maze (original), Gravity Golf (original), Echo Pong (original), Tilt Marbles.
