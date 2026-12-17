@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Word Guess · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#1c2330;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Word <span>Guess</span></h1><p>Guess the hidden word one letter at a time. Six wrong guesses and the hangman is complete! 2 players take turns guessing the same word: whoever makes the 6th mistake (together) loses, whoever completes the word wins.</p><p class="rec">Type letters A–Z · or tap the on-screen keyboard</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "hangman", MODES = [{"id": "easy", "label": "EASY WORDS"}, {"id": "hard", "label": "HARD WORDS"}, {"id": "2p", "label": "2 PLAYERS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const EASY = [['ANIMAL', 'TIGER ZEBRA HORSE SHEEP EAGLE WHALE PANDA KOALA OTTER LEMUR MOOSE CAMEL'], ['FOOD', 'PIZZA BREAD MANGO LEMON PASTA CANDY BACON SALAD WAFFLE BANANA ORANGE COOKIE'], ['PLACE', 'PARIS INDIA CANADA BEACH CASTLE ISLAND JUNGLE DESERT GARDEN TEMPLE VILLAGE'], ['THING', 'CHAIR TABLE CLOCK PHONE BRUSH PLANT WATCH PENCIL WINDOW BUCKET MIRROR']];
+const HARD = [['ANIMAL', 'CHIMPANZEE PORCUPINE CROCODILE HIPPOPOTAMUS BUTTERFLY ELEPHANT KANGAROO FLAMINGO RHINOCEROS'], ['FOOD', 'SPAGHETTI CHOCOLATE PINEAPPLE CAULIFLOWER STRAWBERRY MARSHMALLOW BLUEBERRY QUESADILLA'], ['SCIENCE', 'GRAVITY MOLECULE TELESCOPE ELECTRON VOLCANO ECLIPSE GLACIER PHOTOSYNTHESIS NEBULA'], ['MISC', 'LABYRINTH ADVENTURE KALEIDOSCOPE MYSTERIOUS ORCHESTRA SKYSCRAPER TREASURE JIGSAW']];
+const S = { word: '', cat: '', got: new Set(), bad: new Set(), mode: 'easy', turn: 0, over: false, shake: 0, msg: '' };
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+function startGame(m) { S.mode = m; const pool = m === 'hard' ? HARD : EASY; const [cat, list] = pool[Math.floor(G.rnd() * pool.length)], ws = list.split(' '); S.cat = cat; S.word = ws[Math.floor(G.rnd() * ws.length)]; S.got = new Set(); S.bad = new Set(); S.turn = 0; S.over = false; S.shake = 0; S.msg = ''; }
+function guess(ch) { if (S.over || !/^[A-Z]$/.test(ch) || S.got.has(ch) || S.bad.has(ch)) return false; if (S.word.includes(ch)) { S.got.add(ch); beep(660, 0.08, 'triangle', 0.12); if ([...S.word].every(c => S.got.has(c))) return finish(true); } else { S.bad.add(ch); S.shake = 0.4; beep(150, 0.15, 'sawtooth', 0.14); if (S.bad.size >= 6) return finish(false); } if (S.mode === '2p') S.turn = 1 - S.turn; return true; }
+function finish(win) { S.over = true; const two = S.mode === '2p'; setTimeout(() => { if (two) G.end(win ? 'Player ' + (S.turn + 1) + ' solved it!' : 'Hanged! Player ' + (S.turn + 1) + ' made the last mistake', `<p>The word was <b>${S.word}</b></p><p class="rec">${G.rec(win)}</p>`); else { const b = win ? G.best(S.mode, 6 - S.bad.size) : null; G.end(win ? 'You got it!' : 'Hanged!', `<p>The word was <b>${S.word}</b></p><p class="rec">${win ? (b.isNew ? 'New best (fewest mistakes)!' : '') : G.rec(false)}</p>`); } }, 900); return true; }
+const KB = () => { const out = []; ROWS.forEach((r, ri) => [...r].forEach((c, i) => out.push({ c, x: W / 2 - r.length * 28 + i * 56 + 4, y: 340 + ri * 62, w: 48, h: 52 }))); return out; };
+window.__game_def = {
+  start: startGame, get S() { return S; }, guess,
+  update(dt) { S.shake = Math.max(0, S.shake - dt); },
+  onKey(c) { const m = /^Key([A-Z])$/.exec(c); if (m) guess(m[1]); },
+  onPointer(t, x, y) { if (t !== 'down') return; for (const k of KB()) if (x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h) guess(k.c); },
+  draw(g) { g.fillStyle = '#1c2330'; g.fillRect(0, 0, W, H); if (!S.word) return; g.strokeStyle = '#d8c7a0'; g.lineWidth = 6; g.lineCap = 'round'; const gx = 150, gy = 60, n = S.bad.size; g.save(); if (S.shake > 0) g.translate((Math.random() - 0.5) * 8, 0); g.beginPath(); g.moveTo(gx - 70, gy + 230); g.lineTo(gx + 70, gy + 230); g.moveTo(gx - 40, gy + 230); g.lineTo(gx - 40, gy); g.lineTo(gx + 40, gy); g.lineTo(gx + 40, gy + 30); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 5;
+    if (n > 0) { g.beginPath(); g.arc(gx + 40, gy + 52, 22, 0, 7); g.stroke(); } if (n > 1) { g.beginPath(); g.moveTo(gx + 40, gy + 74); g.lineTo(gx + 40, gy + 140); g.stroke(); } if (n > 2) { g.beginPath(); g.moveTo(gx + 40, gy + 90); g.lineTo(gx + 10, gy + 120); g.stroke(); } if (n > 3) { g.beginPath(); g.moveTo(gx + 40, gy + 90); g.lineTo(gx + 70, gy + 120); g.stroke(); } if (n > 4) { g.beginPath(); g.moveTo(gx + 40, gy + 140); g.lineTo(gx + 15, gy + 185); g.stroke(); } if (n > 5) { g.beginPath(); g.moveTo(gx + 40, gy + 140); g.lineTo(gx + 65, gy + 185); g.stroke(); } g.restore();
+    g.fillStyle = '#ffd23f'; g.font = '800 22px system-ui'; g.textAlign = 'center'; g.fillText('Category: ' + S.cat + (S.mode === '2p' && !S.over ? '  ·  Player ' + (S.turn + 1) + "'s turn" : ''), W / 2 + 120, 56);
+    const L = S.word.length, sp = Math.min(58, 560 / L); g.font = '900 ' + Math.min(44, sp * 0.8) + 'px system-ui'; [...S.word].forEach((c, i) => { const x = W / 2 + 120 - L * sp / 2 + i * sp + sp / 2; g.fillStyle = '#fff'; if (S.got.has(c) || (S.over && !S.got.has(c))) { g.fillStyle = S.got.has(c) ? '#fff' : '#ff6b6b'; g.fillText(c, x, 190); } g.fillStyle = '#fff'; g.fillRect(x - sp * 0.4, 204, sp * 0.8, 4); });
+    g.font = '800 18px system-ui'; g.fillStyle = '#ff8a8a'; g.fillText('Mistakes: ' + n + ' / 6', W / 2 + 120, 270);
+    for (const k of KB()) { const used = S.got.has(k.c) ? 1 : S.bad.has(k.c) ? 2 : 0; g.fillStyle = used === 1 ? '#2fae6b' : used === 2 ? '#5a2a2a' : '#34415a'; g.beginPath(); g.roundRect(k.x, k.y, k.w, k.h, 8); g.fill(); g.fillStyle = used === 2 ? '#fff4' : '#fff'; g.font = '800 22px system-ui'; g.fillText(k.c, k.x + k.w / 2, k.y + 34); } },
+  menu() { },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>
