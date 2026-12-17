@@ -143,17 +143,17 @@ Sources: EA F1 24/25 accessibility pages (audio cues, rewind prompts), GRID Lege
 | 104 | Soft ping when the nitro bar refills to full | audio cue (F1 accessibility cues) | built (preview 90) |
 | 105 | Results: "Longest drift" stat | drift games | built (preview 91) |
 | 106 | Tab title on results: "🏁 P2 · Race done" | UX | built (preview 89) |
-| 107 | Toast "New top speed" once per race when above the saved record | game feel | open |
+| 107 | Toast "New top speed" once per race when above the saved record | game feel | built (preview 92) |
 | 108 | Profile line on the menu shows your top speed record | profile | built (preview 91) |
-| 109 | Results: clean-lap streak ("3 clean laps") | racing stats | open |
+| 109 | Results: clean-lap streak ("3 clean laps") | racing stats | dropped: the results lap list already marks every clean lap with a ✓ |
 | 110 | Haptic tick when nitro starts | haptics | dropped: nitro start already beeps and buzzes (checked in code) |
 | 111 | Wrong-way warning also gives a soft beep | accessibility audio cue | built (preview 90) |
-| 112 | Options: laps 1 / 3 / 5 for local races | race setup | open |
+| 112 | Options: laps 1 / 3 / 5 for local races | race setup | dropped: LAPS is a shared constant and online races depend on it; too risky for multiplayer |
 | 113 | Perf: cache DOM refs in updateHud (measured) | code reading | open |
 | 114 | Perf: skip timer string rebuild when the shown value did not change (measured) | code reading | open |
 | 115 | Pause card shows the current weather | UX | built (preview 90) |
 | 116 | Menu remembers the last weather chosen per track | UX | open |
 | 117 | Results: tip line when you were slowest in a sector of the lap (text only) | coaching | open |
-| 118 | Countdown beeps use a slightly higher pitch for the last second | audio | open |
+| 118 | Countdown beeps use a slightly higher pitch for the last second | audio | built (preview 92) |
 | 119 | "Resume" button gets focus when the pause card opens (keyboard) | accessibility | built (preview 89) |
 | 120 | Esc on the results card goes back to the menu | keyboard UX | built (preview 89) |
