@@ -200,3 +200,6 @@ Bumper Rally: result shows the time gap to your saved best (+ slower, − faster
 
 ## 2026-12-17 11:50 IST (set B: Hexgrab, Fuse Fiasco, Mimic, Dodge Fight), light mode
 Hexgrab: results show the winning or losing margin in points (tests pass). Fuse Fiasco, Mimic, Dodge Fight: no change this tick (easy ideas used up).
+
+## 2026-12-17 12:40 IST (set A: Brawl, Carrom, Crumble, Bumper Rally), light mode
+Quiet tick: no new change. Brawl, Carrom, Crumble and Bumper Rally results/menus already have best, record, restart, pause, undo/ghost and Enter-to-replay; remaining ideas (Bumper hazards, Crumble arenas, Carrom 4-way points, Brawl tuning) are bigger and wait for owner playtest feedback.
