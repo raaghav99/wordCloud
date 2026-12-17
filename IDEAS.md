@@ -113,7 +113,7 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
 | 81 | Short musical stinger (a small chord) on GO and on the finish | game-feel audio stingers | open |
-| 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | open |
+| 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | built (preview 80) |
 | 83 | F key toggles fullscreen on desktop | browser racers | open |
 | 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | open |
 | 85 | Start menu shows your best time next to the selected track | racing menus | open |
