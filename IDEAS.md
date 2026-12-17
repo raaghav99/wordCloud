@@ -163,7 +163,7 @@ Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitr
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
 | 121 | Results: average speed of the race | racing stats | built (preview 94) |
-| 122 | Results: coaching line "Lap 3 was 0.8 s faster than lap 1" | CTR time-trial clarity wish | open |
+| 122 | Results: coaching line "Lap 3 was 0.8 s faster than lap 1" | CTR time-trial clarity wish | built (preview 95) |
 | 123 | Start menu: "Last race: 2nd · 2:20.0 · Green Valley" | UX | open |
 | 124 | Double haptic when the final lap starts | haptics | built (preview 94) |
 | 125 | H or ? opens the controls card on desktop | keyboard UX | open |
@@ -178,7 +178,7 @@ Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitr
 | 134 | Lap banner shows the change against the previous lap | racing UI | open |
 | 135 | Start menu: Enter hint pulses after 20 s idle | UX | open |
 | 136 | Gamepad B goes back to the menu on results | gamepad | open |
-| 137 | Unit default follows the language (US/UK start in mph) | localisation | open |
-| 138 | Copied result text includes overtakes and best drift | UX | open |
+| 137 | Unit default follows the language (US/UK start in mph) | localisation | dropped: the Playwright default locale is en-US, so every test would start in mph (and Reset options would need a locale rule); the unit switch is one tap in ☰ |
+| 138 | Copied result text includes overtakes and best drift | UX | built (preview 95) |
 | 139 | Results card remembers nothing new: skipped, duplicate of 138 | - | dropped: duplicate |
 | 140 | Options: "Show lap list on pause" is covered by 129 | - | dropped: duplicate |
