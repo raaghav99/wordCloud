@@ -1,0 +1,32 @@
+const CX = W / 2, CY = H / 2 + 10, R0 = 220, PR = 24;
+const S = { p: [], R: R0, t: 0, score: [0, 0], round: 1, mode: 'easy', over: false, pause: 0, msg: '', fx: [], tp: null };
+function mk(x, y, c, bot) { return { x, y, vx: 0, vy: 0, c, bot, dash: 0, cd: 0, out: false, ox: 0, oy: 0 }; }
+function roundStart() { S.R = R0; S.t = 0; S.pause = 1.2; S.msg = 'Round ' + S.round; const b = S.mode !== '2p'; S.p = [mk(CX - 110, CY, '#ff8a4d', false), mk(CX + 110, CY, '#4dd2ff', b)]; S.fx = []; }
+function startGame(m) { S.mode = m; S.score = [0, 0]; S.round = 1; S.over = false; S.tp = null; roundStart(); }
+function dash(p) { if (p.cd > 0 || p.out) return; const d = Math.hypot(p.ix || 0, p.iy || 0); const dx = d ? p.ix / d : (p.fx || 0), dy = d ? p.iy / d : (p.fy || 0); if (!dx && !dy) return; p.vx += dx * 520; p.vy += dy * 520; p.cd = 1.1; p.dash = 0.25; beep(240, 0.1, 'square', 0.1); }
+function bot(p, o, dt) { const lvl = S.mode === 'hard' ? 1 : 0.55; let dx = o.x - p.x, dy = o.y - p.y; const d = Math.hypot(dx, dy) || 1, edge = Math.hypot(p.x - CX, p.y - CY);
+  if (edge > S.R - 55) { dx = CX - p.x; dy = CY - p.y; const n = Math.hypot(dx, dy) || 1; p.ix = dx / n; p.iy = dy / n; } else { p.ix = dx / d; p.iy = dy / d; if (lvl < 1) { p.ix += Math.sin(S.t * 2) * 0.5; p.iy += Math.cos(S.t * 2.3) * 0.5; } if (d < 120 && p.cd <= 0 && G.rnd() < dt * 4 * lvl) dash(p); }
+  p.fx = p.ix; p.fy = p.iy; }
+function score(w) { S.score[w]++; S.pause = 1.6; S.msg = (w === 0 ? (S.mode === '2p' ? 'Player 1 scores!' : 'You score!') : (S.mode === '2p' ? 'Player 2 scores!' : 'Bot scores!')); beep(w === 0 ? 700 : 260, 0.25, 'triangle', 0.15);
+  if (S.score[w] >= 3) { S.over = true; setTimeout(() => { if (S.mode === '2p') G.end('Player ' + (w + 1) + ' wins!', `<p>${S.score[0]} – ${S.score[1]}</p><p class="rec">${G.rec(true)}</p>`); else G.end(w === 0 ? 'You win!' : 'Bot wins', `<p>${S.score[0]} – ${S.score[1]}</p><p class="rec">${G.rec(w === 0)}</p>`); }, 900); } else S.round++; }
+window.__game_def = {
+  start: startGame, get S() { return S; }, dash, R0,
+  update(dt) { if (S.over) return; if (S.pause > 0) { S.pause -= dt; if (S.pause <= 0 && S.p.some(p => p.out)) roundStart(); for (const p of S.p) if (p.out) { p.ox += p.vx * dt; p.oy += p.vy * dt; } if (S.pause > 0 && !S.p.some(p => p.out)) return; if (S.pause <= 0) return; }
+    S.t += dt; const K = G.keys, [a, b] = S.p; if (!S.p.some(p => p.out)) { S.R = Math.max(90, R0 - Math.max(0, S.t - 4) * 12); }
+    a.ix = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0); a.iy = (K.KeyS ? 1 : 0) - (K.KeyW ? 1 : 0); if (S.tp) { a.ix = S.tp.dx; a.iy = S.tp.dy; } if (a.ix || a.iy) { a.fx = a.ix; a.fy = a.iy; }
+    if (S.mode === '2p') { b.ix = (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0); b.iy = (K.ArrowDown ? 1 : 0) - (K.ArrowUp ? 1 : 0); if (b.ix || b.iy) { b.fx = b.ix; b.fy = b.iy; } } else bot(b, a, dt);
+    if (S.pause > 0 && !S.p.some(p => p.out)) return;
+    for (const p of S.p) { if (p.out) continue; const m = Math.hypot(p.ix || 0, p.iy || 0) || 1; p.vx += (p.ix || 0) / m * (p.ix || p.iy ? 900 : 0) * dt; p.vy += (p.iy || 0) / m * (p.ix || p.iy ? 900 : 0) * dt; p.vx *= Math.pow(0.04, dt); p.vy *= Math.pow(0.04, dt); p.cd -= dt; p.dash -= dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d < PR * 2 && d > 0.01 && !a.out && !b.out) { const nx = dx / d, ny = dy / d, ov = PR * 2 - d; a.x -= nx * ov / 2; a.y -= ny * ov / 2; b.x += nx * ov / 2; b.y += ny * ov / 2; const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv < 0) { const pa = a.dash > 0 ? 1.8 : 1, pb = b.dash > 0 ? 1.8 : 1, j = -rv * 1.0; a.vx -= nx * j * pb; a.vy -= ny * j * pb; b.vx += nx * j * pa; b.vy += ny * j * pa; a.vx -= nx * 90 * pb; a.vy -= ny * 90 * pb; b.vx += nx * 90 * pa; b.vy += ny * 90 * pa; beep(160, 0.08, 'sawtooth', 0.12); S.fx.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0 }); } }
+    S.fx.forEach(f => f.t += dt); S.fx = S.fx.filter(f => f.t < 0.4);
+    S.p.forEach((p, i) => { if (!p.out && Math.hypot(p.x - CX, p.y - CY) > S.R + PR * 0.4) { p.out = true; p.vx *= 1.2; p.vy *= 1.2; if (S.p.every(q => q === p || !q.out)) score(1 - i); } }); },
+  onKey(c) { if (S.over) return; if (c === 'ShiftLeft' || c === 'ShiftRight' || c === 'KeyF') dash(S.p[0]); if (S.mode === '2p' && (c === 'Enter' || c === 'KeyL')) dash(S.p[1]); },
+  onPointer(t, x, y, id) { if (t === 'down') { S.tp = { x0: x, y0: y, dx: 0, dy: 0, t0: S.t, id }; } else if (t === 'move' && S.tp) { const dx = x - S.tp.x0, dy = y - S.tp.y0, d = Math.hypot(dx, dy); S.tp.dx = d > 8 ? dx / d : 0; S.tp.dy = d > 8 ? dy / d : 0; } else if (t === 'up' && S.tp) { const tap = Math.hypot(S.tp.dx, S.tp.dy) < 0.01; if (tap && S.p[0]) { const o = S.p[1]; const dx = o.x - S.p[0].x, dy = o.y - S.p[0].y, d = Math.hypot(dx, dy) || 1; S.p[0].ix = dx / d; S.p[0].iy = dy / d; dash(S.p[0]); } S.tp = null; } },
+  draw(g) { g.fillStyle = '#102030'; g.fillRect(0, 0, W, H); if (!S.p.length) return;
+    g.fillStyle = '#0a1420'; g.beginPath(); g.arc(CX, CY, R0 + 14, 0, 7); g.fill(); g.fillStyle = '#e8dcc0'; g.beginPath(); g.arc(CX, CY, S.R, 0, 7); g.fill(); g.strokeStyle = '#b09a6a'; g.lineWidth = 6; g.stroke(); g.strokeStyle = '#b09a6a55'; g.lineWidth = 2; g.beginPath(); g.arc(CX, CY, S.R * 0.5, 0, 7); g.stroke();
+    S.p.forEach((p, i) => { const sc = p.out ? Math.max(0.2, 1 - Math.hypot(p.x - CX, p.y - CY) / 600 + 0.3) : 1; g.save(); g.translate(p.x, p.y); g.scale(sc, sc); g.fillStyle = '#0003'; g.beginPath(); g.ellipse(2, 6, PR, PR * 0.8, 0, 0, 7); g.fill(); g.fillStyle = p.c; g.beginPath(); g.arc(0, 0, PR, 0, 7); g.fill(); if (p.dash > 0) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(-8, -6, 5, 0, 7); g.arc(8, -6, 5, 0, 7); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(-8, -6, 2, 0, 7); g.arc(8, -6, 2, 0, 7); g.fill(); g.restore(); if (!p.out && p.cd > 0) { g.fillStyle = '#0006'; g.fillRect(p.x - 18, p.y + PR + 6, 36, 4); g.fillStyle = '#fff'; g.fillRect(p.x - 18, p.y + PR + 6, 36 * (1 - p.cd / 1.1), 4); } });
+    for (const f of S.fx) { g.strokeStyle = `rgba(255,255,255,${1 - f.t / 0.4})`; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 10 + f.t * 80, 0, 7); g.stroke(); }
+    g.fillStyle = '#fff'; g.font = '900 40px system-ui'; g.textAlign = 'center'; g.fillText(`${S.score[0]}  –  ${S.score[1]}`, W / 2, 46); if (S.pause > 0) { g.font = '900 34px system-ui'; g.fillStyle = '#ffd23f'; g.fillText(S.msg, W / 2, H - 26); } },
+  menu() { },
+};

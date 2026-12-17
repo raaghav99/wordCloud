@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Memory Sparks · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#0d1020;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Memory <span>Sparks</span></h1><p>Watch the pads light up, then repeat the sequence. Each round adds one more. One slip and you're out. 2 players take turns: the one who slips first loses.</p><p class="rec">Click / tap pads · keys 1 2 3 4 (or Q W A S)</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "spark", MODES = [{"id": "classic", "label": "CLASSIC"}, {"id": "fast", "label": "FAST"}, {"id": "2p", "label": "2 PLAYERS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const COL = ['#ff4d6d', '#4dd2ff', '#ffd23f', '#6dff8a'], FR = [262, 330, 392, 523];
+const PAD = [[W / 2 - 185, H / 2 - 185], [W / 2 + 5, H / 2 - 185], [W / 2 - 185, H / 2 + 5], [W / 2 + 5, H / 2 + 5]], PS = 180;
+const S = { seq: [], ph: 'show', i: 0, t: 0, lit: -1, litT: 0, mode: 'classic', player: 0, score: 0, over: false, msg: '', wrong: 0, fail: 0 };
+function startGame(m) { S.mode = m; S.seq = []; S.score = 0; S.over = false; S.player = 0; S.fail = 0; nextRound(); }
+function nextRound() { S.seq.push(Math.floor(G.rnd() * 4)); S.ph = 'show'; S.i = 0; S.t = 0.7; S.lit = -1; S.msg = S.mode === '2p' ? 'Watch…' : 'Watch…'; }
+function flash(p, d) { S.lit = p; S.litT = d; beep(FR[p], d * 0.9, 'sine', 0.18); }
+function press(p) {
+  if (S.over || S.ph !== 'in') return; flash(p, 0.25); S.t = 0;
+  if (p !== S.seq[S.i]) { fail(); return; }
+  S.i++; if (S.i >= S.seq.length) { S.score = S.seq.length; if (S.mode === '2p') S.player = 1 - S.player; S.ph = 'show'; S.i = 0; S.t = 0.9; S.seq.push(Math.floor(G.rnd() * 4)); S.msg = 'Nice!'; }
+}
+function fail() { S.ph = 'fail'; S.over = true; beep(110, 0.5, 'sawtooth', 0.2, -40); S.fail = 1; const sc = S.seq.length - 1;
+  setTimeout(() => { if (S.mode === '2p') G.end('Player ' + (2 - S.player) + ' wins!', `<p>Player ${S.player + 1} slipped at length ${S.seq.length}</p><p class="rec">${G.rec(true)}</p>`); else { const b = G.best(S.mode, sc); G.end('Sequence broken', `<p>Longest: <b>${sc}</b></p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`); } }, 900); }
+window.__game_def = {
+  start: startGame, get S() { return S; }, press,
+  update(dt) { if (S.litT > 0) { S.litT -= dt; if (S.litT <= 0) S.lit = -1; } if (S.over) return; const sp = S.mode === 'fast' ? 0.55 : 1;
+    if (S.ph === 'show') { S.t -= dt; if (S.t <= 0) { if (S.i < S.seq.length) { flash(S.seq[S.i], 0.45 * sp); S.i++; S.t = 0.7 * sp; } else { S.ph = 'in'; S.i = 0; S.t = 0; S.msg = S.mode === '2p' ? `Player ${S.player + 1}: repeat it!` : 'Your turn!'; } } }
+    else if (S.ph === 'in') { S.t += dt; if (S.t > 8) fail(); } },
+  onKey(c) { const m = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyQ: 0, KeyW: 1, KeyA: 2, KeyS: 3 }[c]; if (m !== undefined) press(m); },
+  onPointer(t, x, y) { if (t !== 'down') return; for (let p = 0; p < 4; p++) if (x >= PAD[p][0] && x <= PAD[p][0] + PS && y >= PAD[p][1] && y <= PAD[p][1] + PS) press(p); },
+  draw(g) { g.fillStyle = '#0d1020'; g.fillRect(0, 0, W, H);
+    for (let p = 0; p < 4; p++) { const on = S.lit === p; g.fillStyle = on ? COL[p] : COL[p] + '44'; g.beginPath(); g.roundRect(PAD[p][0], PAD[p][1], PS, PS, 28); g.fill(); if (on) { g.shadowColor = COL[p]; g.shadowBlur = 40; g.fill(); g.shadowBlur = 0; } g.fillStyle = '#fff6'; g.font = '800 26px system-ui'; g.textAlign = 'center'; g.fillText(p + 1, PAD[p][0] + PS / 2, PAD[p][1] + PS / 2 + 9); }
+    g.fillStyle = '#fff'; g.font = '900 30px system-ui'; g.textAlign = 'center'; g.fillText(S.msg, W / 2, 36); g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillStyle = '#ffd23f'; g.fillText('Length ' + S.seq.length, 24, 70); },
+  menu() { const b = G.getBest('classic'); document.getElementById('bestline').textContent = b ? 'Best classic: ' + b : ''; },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

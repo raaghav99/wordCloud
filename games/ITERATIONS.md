@@ -6,3 +6,6 @@ Convention: games/<name>/{meta.json,game.js}; `sh games/build.sh` assembles inde
 
 ## 2026-12-17 22:48 IST — New games batch 3
 Pellet Panic (maze), Cannon Kings (cannon), Orbit Pong (orbit), Lane Guard (lane), Quick Draw (react). Smoke+logic 48/48. Ideas left: Gravity Runner, Memory Sparks, Asteroid Duel, Slide Puzzle, Minesweeper Race, Echo Pong, Tilt Marbles, Ink Maze, Magnet Push, Sumo Drop.
+
+## 2026-12-17 23:41 IST — New games batch 4
+Memory Sparks (spark), Gravity Runner (runner), Sumo Drop (sumo). Logic 20/20. Ideas left: Asteroid Duel, Slide Puzzle, Minesweeper Race, Echo Pong, Tilt Marbles, Ink Maze, Magnet Push. Todo: Lane Guard toast overlap; logic tests for orbit/lane.

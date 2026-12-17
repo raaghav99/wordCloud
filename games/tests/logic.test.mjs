@@ -96,3 +96,16 @@ test('cannon: a crater lowers the terrain and a direct shot hurts the target', a
   const page = await open('cannon'); const r = await page.evaluate(() => { __g.start('2p'); const D = __g.game, S = D.S; const i = 40, before = S.h[i]; D.crater(i * (960 / S.h.length) + 1, before - 5); const after = S.h[i]; return { before, after }; });
   assert.ok(r.after > r.before, 'terrain lowered (y grows) ' + JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
 });
+test('spark: correct repeat extends the sequence; a wrong pad ends the game', async () => {
+  const page = await open('spark', '?seed=3'); const r = await page.evaluate(() => { __g.start('classic'); const D = __g.game, S = D.S; for (let i = 0; i < 300 && S.ph !== 'in'; i++) D.update(1 / 30); const inPh = S.ph; D.press(S.seq[0]); const len = S.seq.length; for (let i = 0; i < 300 && S.ph !== 'in'; i++) D.update(1 / 30); D.press((S.seq[0] + 1) % 4); return { inPh, len, over: S.over }; });
+  assert.equal(r.inPh, 'in'); assert.equal(r.len, 2); assert.equal(r.over, true); assert.deepEqual(page.errs, []); await page.close();
+});
+test('runner: flipping gravity moves the runner to the ceiling; an obstacle in the way kills', async () => {
+  const page = await open('runner'); const r = await page.evaluate(() => { __g.start('normal'); const D = __g.game, S = D.S; S.obs = []; S.nx = 1e9; D.flip(); for (let i = 0; i < 60; i++) D.update(1 / 60); const top = S.y < 120; S.obs.push({ x: S.dist - 10, w: 60, h: 80, top: true, spike: false }); for (let i = 0; i < 10; i++) D.update(1 / 60); return { top, over: S.over, y: S.y, dist: S.dist, ob: S.obs.length }; });
+  assert.equal(r.top, true, JSON.stringify(r)); assert.equal(r.over, true, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});
+test('sumo: leaving the ring scores a point for the other side; a bot match runs without errors', async () => {
+  const page = await open('sumo', '?seed=4'); const r = await page.evaluate(() => { __g.start('2p'); const D = __g.game, S = D.S; S.pause = 0; S.p[1].x = 480 + D.R0 + 80; for (let i = 0; i < 5; i++) D.update(1 / 60); const sc = S.score.slice();
+    __g.start('hard'); S.pause = 0; for (let i = 0; i < 60 * 40 && !S.over; i++) D.update(1 / 60); return { sc, round: S.round }; });
+  assert.deepEqual(r.sc, [1, 0]); assert.ok(r.round >= 1); assert.deepEqual(page.errs, []); await page.close();
+});
