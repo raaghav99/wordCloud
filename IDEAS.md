@@ -65,7 +65,7 @@ Sources: racing-game UX/accessibility write-ups (EA F1 options, Forza accessibil
 | 41 | Lap-time toast "+0.3 vs best" at each lap end next to the CLEAN LAP banner | F1 lap delta | dropped: the lap banner already shows the delta vs best |
 | 42 | Pause menu shows current lap, position and elapsed time | Mario Kart pause | built (preview 56) |
 | 43 | Countdown "3-2-1" tick sounds with a higher GO tone (if not already), respect volume | arcade racers | dropped: already exists (beeps on 3-2-1 and a higher GO) |
-| 44 | Remember last chosen camera per track in saved settings | Forza | open |
+| 44 | Remember last chosen camera per track in saved settings | Forza | dropped: the camera choice is already saved in settings; per track adds little |
 | 45 | Results: show "personal best" tag on the best-lap row | Trackmania | built (preview 59) |
 | 46 | Haptic double-buzz on a new personal best lap | mobile racers | built (preview 58) |
 | 47 | Idle menu: after 60 s, pause the render loop (battery) | perf | built (preview 62) |
@@ -106,7 +106,7 @@ Sources: racing-game wishlists (Forza / F1 / Mario Kart forums, GTPlanet, Goodwo
 | 77 | Gamepad: show "🎮 connected" toast once | gamepad polish | built (preview 67) |
 | 78 | Gamepad: vibration (rumble) on crash/kerb through the Gamepad haptics API | gamepad polish | built (preview 67) |
 | 79 | Sound: soft "click" on menu buttons (respect volume/mute) | UI feel | built (preview 69) |
-| 80 | Remember the last used track tab in the garage/options | UX | open |
+| 80 | Remember the last used track tab in the garage/options | UX | dropped: unclear what it would remember; no clear user value |
 
 ## Loop 5 (2026-12-17 10:45 UTC) — 20 new ideas
 Sources: game-feel / racing-feedback articles (Game Developer "game feel" and feedback pieces, racing-handling blogs: short audio stingers, restrained camera effects, UI pulses), plus code reading. Nothing here repeats ideas 1–80.
@@ -114,11 +114,11 @@ Sources: game-feel / racing-feedback articles (Game Developer "game feel" and fe
 |---|---|---|---|
 | 81 | Short musical stinger (a small chord) on GO and on the finish | game-feel audio stingers | built (preview 83) |
 | 82 | Brief "▲ P2" / "▼ P3" toast when you gain or lose a place | UI feedback pulses | built (preview 80) |
-| 83 | F key toggles fullscreen on desktop | browser racers | open |
+| 83 | F key toggles fullscreen on desktop | browser racers | built (preview 86) |
 | 84 | First launch only: a one-time "❓ How to play" nudge | onboarding | built (preview 85) |
 | 85 | Start menu shows your best time next to the selected track | racing menus | built (preview 82) |
 | 86 | Pause menu shows your saved best lap | Mario Kart pause | built (preview 75) |
-| 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | open |
+| 87 | Lower the render resolution when the device reports battery saver / low battery (getBattery) | mobile perf | dropped: the render-scale governor deliberately never goes below the screen pixels (it looked blurry); a battery mode would fight it |
 | 88 | Perf audit: per-frame allocations in updateWorld, measured before/after | code reading | dropped: measured (preview 83 vs a variant without the per-car AI array, 3 runs x 20000 steps): about 5 µs per sim step either way, no measurable gain |
 | 89 | FPS counter toggle exposed in the ⚙ options (the diag overlay already exists) | dev/player tools | built (preview 84) |
 | 90 | Results: number of wall hits ("Hits: 3") | racing stats | built (preview 78) |
