@@ -270,3 +270,6 @@ Shell: fullscreen button on touch (also tries landscape lock) so phones can hide
 
 ## Shell design restyle (2026-12-19 01:02 IST)
 Impeccable-style pass on shared shell for all games; loop goal changed to per-game design pass (disabled until owner sets games per loop).
+
+## Sculta-style touch controls (2026-12-19 01:06 IST)
+Shell: page background = game background (no framed canvas), round 70px translucent controls like Sculta. Sculta reference notes added to ITERATIONS.md for the design pass.

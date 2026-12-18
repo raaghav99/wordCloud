@@ -89,3 +89,11 @@ merge mines mole nonogram orbit pairs pinball pipes pong4 racer react reversi ru
 slide snake sokoban spark stack sudoku sumo tanks tug ultimate wordle wordrain splat
 
 Done so far: (none)
+
+## Sculta Racer = the quality bar (owner: "perfect UI, easy to play, controllable, easy to understand")
+Read-only study of index.html on main (do not edit Sculta). Patterns to copy in every game's design pass:
+- Canvas fills the screen; HUD is light text with soft shadow over the scene, not framed panels. (Shell now drops the frame: page bg = game bg.)
+- Touch controls: round 68-74px translucent dark buttons, 2px light border, pressed = lighter fill, grouped in the bottom corners; pill buttons with short labels (DRIFT, NITRO) for actions. (Shell pad now matches.)
+- One glanceable HUD cluster top-left (big italic position number, small caps labels, tabular numbers), a single gauge bottom-right, big centered message (96px) for state changes.
+- Landscape-first, with a clear rotate prompt in portrait; compact HUD at max-height 520px.
+- Controls are obvious without reading: every game should be playable in 5 seconds; keep the menu text short, show one touch tip.
