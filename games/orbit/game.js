@@ -24,6 +24,6 @@ window.__game_def = {
     for (const p of S.ps) { const a0 = p.mid - p.arc / 2, a1 = p.mid + p.arc / 2; g.strokeStyle = p.alive ? PCOL[p.id] + '66' : '#333'; g.lineWidth = 10; g.beginPath(); g.arc(CX, CY, R + 5, a0, a1); g.stroke(); if (p.alive) { g.strokeStyle = PCOL[p.id]; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.arc(CX, CY, R + 2, p.a - PW, p.a + PW); g.stroke(); g.lineCap = 'butt'; } const lx = CX + Math.cos(p.mid) * (R - 46), ly = CY + Math.sin(p.mid) * (R - 46); g.fillStyle = PCOL[p.id]; g.font = '900 22px system-ui'; g.textAlign = 'center'; g.fillText(p.alive ? '♥'.repeat(Math.max(0, p.lives)) : '✕', lx, ly + 7); }
     for (const f of S.fx) { g.strokeStyle = f.c; g.globalAlpha = 1 - f.t / 0.6; g.lineWidth = 6; g.beginPath(); g.arc(CX, CY, R + 8 + f.t * 40, f.a - 0.4, f.a + 0.4); g.stroke(); g.globalAlpha = 1; }
     if (S.ball) { g.fillStyle = '#fff'; g.beginPath(); g.arc(S.ball.x, S.ball.y, BR, 0, 7); g.fill(); if (S.ball.hold > 0) { g.strokeStyle = '#fff8'; g.lineWidth = 2; g.beginPath(); g.arc(S.ball.x, S.ball.y, BR + 8 + S.ball.hold * 6, 0, 7); g.stroke(); } }
-    g.fillStyle = '#fff6'; g.font = '700 14px system-ui'; g.textAlign = 'left'; g.fillText(S.mode === '2p' ? 'P1 (bottom): A/D · P2 (left): J/L' : 'You are the red arc at the bottom · A/D or ← →', 14, H - 12); },
+    g.fillStyle = '#fff6'; g.font = '700 14px system-ui'; g.textAlign = 'left'; g.fillText(S.mode === '2p' ? 'P1 (bottom): A/D · P2 (left): J/L' : 'You are the red arc at the bottom · A/D or ← →', 130, H - 12); },
   menu() { },
 };

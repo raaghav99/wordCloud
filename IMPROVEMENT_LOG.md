@@ -246,3 +246,6 @@ Owner feedback: too many games, none playable enough on mobile. Shell now auto-r
 Shell: on-screen touch pad (d-pad + action buttons, data-driven by meta.json "pad", touch devices only, rotates with portrait view). Added to tanks, astro, bomber, sumo, racer, cannon, invaders (previously no visible touch controls). Next: check remaining games on phone emulation (merge/snake/hop swipe hints, hockey, orbit, echo, pong4).
 
 Fix: shell PAD/padw names clashed with simon/spark globals (broke both for ~15 min on main); renamed to __PAD/__padw, logic 59/59.
+
+## Polish tick 2 (2026-12-18 15:40 IST)
+Shell: one-time touch tip toast per game (meta "touch") on touch devices, 33 games. Orbit hint no longer under the back link. Verified snake/orbit/tanks layouts on 844x390 emulation. Next: real-feel pass on swipe games (hop, merge, sokoban), hockey, brick, pinball on touch; check tap-target sizes in puzzle grids.

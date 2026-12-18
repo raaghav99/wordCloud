@@ -7,5 +7,5 @@ for n in names:
     d = os.path.join(R, n); m = json.load(open(os.path.join(d, 'meta.json'))); js = open(os.path.join(d, 'game.js')).read()
     t = m['title']; a, b = (t.split(' ', 1) + [''])[:2]
     out = (shell.replace('%TITLE_HTML%', f'{a} <span>{b}</span>' if b else t).replace('%TITLE%', t).replace('%DESC%', m['desc']).replace('%KEYS%', m['keys'])
-           .replace('%BG%', m.get('bg', '#101830')).replace('%NAME_JSON%', json.dumps(n)).replace('%MODES_JSON%', json.dumps(m['modes'])).replace('%PAD_JSON%', json.dumps(m.get('pad'))).replace('%SCRIPT%', '<\/script><script>' if False else js))
+           .replace('%BG%', m.get('bg', '#101830')).replace('%NAME_JSON%', json.dumps(n)).replace('%MODES_JSON%', json.dumps(m['modes'])).replace('%PAD_JSON%', json.dumps(m.get('pad'))).replace('%TOUCH_JSON%', json.dumps(m.get('touch'))).replace('%SCRIPT%', '<\/script><script>' if False else js))
     open(os.path.join(d, 'index.html'), 'w').write(out); print('assembled', n)
