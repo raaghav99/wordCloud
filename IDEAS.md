@@ -222,7 +222,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 168 | Pause card: Restart needs a second tap within 3 s (no accidental restarts) | UX | open |
 | 169 | Soft chime on each lap line crossing | audio feedback | open |
 | 170 | Short haptic tap on each lap line crossing | haptics | open |
-| 171 | Results: "Hits 0" shown in green | feedback | open |
+| 171 | Results: "Hits 0" shown in green | feedback | built (preview 108) |
 | 172 | Results hint line names all keys: "Enter next · R retry · Esc menu" | UX | built (preview 106) |
 | 173 | ☰ track buttons show the saved best lap | UX | open |
 | 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | open |
