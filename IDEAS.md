@@ -241,7 +241,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 ### Experiment domains (owner, 2026-12-18): take inspiration from OTHER fields and bring it into the racing game; physics is only ONE domain
 | # | Domain | Experiment idea | Status |
 |---|---|---|---|
-| X1 | Physics | Quantum tunnelling (pass through a car/wall ~1 in 100 contacts), cosmic ray (engine cut ~1.5 s), neutron burst (car heavy for a few s) | open |
+| X1 | Physics | Quantum tunnelling (pass through a car/wall ~1 in 100 contacts), cosmic ray (engine cut ~1.5 s), neutron burst (car heavy for a few s) | BUILT as preview 123 (undecided) |
 | X2 | Physics | Relativity: the faster you go the more the world slows and stretches (time dilation, tunnel-vision) | open |
 | X3 | Physics | Schrödinger gate: a shortcut is open or closed until you reach it (50/50 observed on arrival) | open |
 | X4 | Physics | Entropy: the track slowly gets messier lap by lap (more loose grip patches) | open |
