@@ -735,7 +735,7 @@ function shadowStep(dt) {   // every physics step of the player
 }
 let $shadow = null;
 function shadowTick() {
-  if (!$shadow) { $shadow = document.createElement('button'); $shadow.id = 'shadowbtn'; $shadow.type = 'button'; $shadow.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:6;display:none;padding:6px 16px;border-radius:14px;border:2px solid #9b6bff;background:rgba(20,8,40,.88);color:#fff;font:800 16px system-ui'; $shadow.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); doShadow(); }); document.body.appendChild($shadow); }
+  if (!$shadow) { $shadow = document.createElement('button'); $shadow.id = 'shadowbtn'; $shadow.type = 'button'; $shadow.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:6;display:none;padding:6px 16px;border-radius:14px;border:2px solid #9b6bff;background:rgba(20,8,40,.88);color:#fff;font:800 16px system-ui'; if (mobile) $shadow.style.cssText += ';left:auto;right:172px;top:80px;transform:none;width:70px;height:70px;padding:0;border-radius:50%;font-size:12px;line-height:1.2;touch-action:manipulation';   /* phone: a round thumb button above NOS */ $shadow.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); doShadow(); }); document.body.appendChild($shadow); }
   const racing = !mp.on && state.mode === 'racing', cool = Math.max(0, SHADOW.cd - (state.raceTime - SHADOW.at)), ready = shadowReady(), active = racing && SHADOW.t > 0;
   const txt = active ? `👻 ${SHADOW.t.toFixed(1)} s` : ready ? `👻 SHADOW${mobile ? '' : ' (Z)'}` : racing && SHADOW.at > -50 && cool > 0 ? `👻 ${Math.ceil(cool)} s` : '';
   if ($shadow.textContent !== txt) $shadow.textContent = txt;

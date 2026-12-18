@@ -49,3 +49,23 @@ t('no rush in the countdown, online, and the count shows on the results', async 
   assert.equal(await g.ev(sr => sr.rushReady()), false, 'online: never');
   await g.close(); await env.close();
 });
+
+// PHONE: the ability button is a round thumb button above NOS (not a wide pill at the top), inside the screen, not over the other controls, and a tap works
+for (const [w, h] of [[640, 300], [740, 360], [844, 390]]) {
+  t('phone rush: round rushbtn above NOS, clear of every other control, tap works', async () => {
+    const env = await startEnv(); const g = await openGame(env, { track: 1, mobile: true, size: { width: w, height: h } }); await g.race(); await g.sim(1);
+    
+    await g.tick(2);
+    const r = await g.page.evaluate(() => {
+      const b = document.getElementById('rushbtn'), R = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+      const me = R(b), others = [...document.querySelectorAll('button[data-k], #speed, #mini, #hudleft, .hud')].filter(e => e !== b && e.offsetParent && !['nitro', 'heat'].includes(e.id)).map(e => [e.id || e.dataset.k || e.className, R(e)]);
+      const hits = others.filter(([n, o]) => me.l < o.r - 2 && me.r > o.l + 2 && me.t < o.b - 2 && me.b > o.t + 2).map(([n]) => n);
+      return { vis: getComputedStyle(b).display !== 'none', w: me.r - me.l, h: me.b - me.t, me, hits, rad: getComputedStyle(b).borderRadius };
+    });
+    assert.ok(r.vis, 'visible'); assert.ok(Math.abs(r.w - 70) < 2 && Math.abs(r.h - 70) < 2, 'round 70px ' + r.w + 'x' + r.h);
+    assert.ok(r.me.l >= 0 && r.me.r <= w && r.me.t >= 0 && r.me.b <= h, 'inside the screen ' + JSON.stringify(r.me));
+    assert.deepEqual(r.hits, [], 'not over other controls: ' + r.hits);
+    await g.page.evaluate(() => document.getElementById('rushbtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await g.tick(2); assert.ok(await g.ev(sr => sr.RUSH.t) > 0, 'rush started by the tap');
+    await g.close(); await env.close();
+  });
+}

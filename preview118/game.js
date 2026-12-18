@@ -729,7 +729,7 @@ function rushStep(dt) {   // called every physics step of the player
 }
 let $rush = null;
 function rushTick() {
-  if (!$rush) { $rush = document.createElement('button'); $rush.id = 'rushbtn'; $rush.type = 'button'; $rush.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:6;display:none;padding:6px 16px;border-radius:14px;border:2px solid #7df0ff;background:rgba(6,26,40,.85);color:#fff;font:800 16px system-ui'; $rush.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); doRush(); }); document.body.appendChild($rush); }
+  if (!$rush) { $rush = document.createElement('button'); $rush.id = 'rushbtn'; $rush.type = 'button'; $rush.style.cssText = 'position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:6;display:none;padding:6px 16px;border-radius:14px;border:2px solid #7df0ff;background:rgba(6,26,40,.85);color:#fff;font:800 16px system-ui'; if (mobile) $rush.style.cssText += ';left:auto;right:172px;top:80px;transform:none;width:70px;height:70px;padding:0;border-radius:50%;font-size:12px;line-height:1.2;touch-action:manipulation';   /* phone: a round thumb button above NOS */ $rush.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); doRush(); }); document.body.appendChild($rush); }
   const racing = !mp.on && state.mode === 'racing', cool = Math.max(0, RUSH.cd - (state.raceTime - RUSH.at));
   const ready = rushReady(), active = racing && RUSH.t > 0;
   const txt = active ? `⚡ ${RUSH.t.toFixed(1)} s` : ready ? `⚡ RUSH${mobile ? '' : ' (X)'}` : racing && RUSH.at > -50 && cool > 0 ? `⚡ ${Math.ceil(cool)} s` : '';

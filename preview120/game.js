@@ -719,14 +719,14 @@ const skillOf = sk => SKILLS.find(x => x.id === sk.id) || SKILLS[0];
 const skillText = sk => `${skillOf(sk).icon} ${skillOf(sk).name} <b style="color:${RANK_COL[sk.rank]}">[${sk.rank}]</b>`;
 let $isk = null;
 function showIsekai() {
-  if (!$isk) { $isk = document.createElement('div'); $isk.id = 'isekai'; $isk.style.cssText = 'position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:7;text-align:center;color:#fff;font:700 17px system-ui;text-shadow:0 2px 8px #000;background:linear-gradient(180deg,rgba(60,40,110,.88),rgba(14,22,42,.88));border:1px solid rgba(255,230,160,.6);border-radius:16px;padding:10px 18px;pointer-events:none;max-width:90vw'; document.body.appendChild($isk); }
+  if (!$isk) { $isk = document.createElement('div'); $isk.id = 'isekai'; $isk.style.cssText = 'position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:7;text-align:center;color:#fff;font:700 17px system-ui;text-shadow:0 2px 8px #000;background:linear-gradient(180deg,rgba(60,40,110,.88),rgba(14,22,42,.88));border:1px solid rgba(255,230,160,.6);border-radius:16px;padding:10px 18px;pointer-events:none;max-width:90vw'; document.body.appendChild($isk); $isk.addEventListener('pointerdown', e => { if ($isk.dataset.small) { e.stopPropagation(); e.preventDefault(); toggleStatus(); } });   /* phone: tap the skill pill = status window */ }
   if (!isekai.on) { $isk.style.display = 'none'; return; }
   const sk = isekai.you, k = skillOf(sk);
   $isk.innerHTML = `<div style="font:600 12px system-ui;opacity:.85">✨ Your car was reborn in another world…</div><div style="font-size:12px;opacity:.85">The goddess grants you a skill</div><div style="font-size:22px;margin:4px 0">${skillText(sk)}${sk.rank === 'S' ? ' 🌟 CHEAT!' : ''}</div><div style="font:500 12px system-ui;opacity:.9">${k.desc} · Lv ${lvlOf()}</div><div style="font:500 11px system-ui;opacity:.8;margin-top:4px">${ais.map((a, i) => AI_NAMES[i] + ': ' + skillOf(isekai.ai[i]).name + ' [' + isekai.ai[i].rank + ']').join(' · ')}</div>`;
-  $isk.style.display = 'block'; $isk.style.opacity = '1'; $isk.dataset.small = '';
+  $isk.style.display = 'block'; $isk.style.opacity = '1'; $isk.dataset.small = ''; $isk.style.pointerEvents = 'none';
 }
 function isekaiTick() {
-  if ($isk && isekai.on) { const small = state.raceTime > 4; if (small && !$isk.dataset.small) { $isk.dataset.small = '1'; const sk = isekai.you; $isk.innerHTML = `<span style="font:700 13px system-ui">✨ ${skillText(sk)} · Lv ${lvlOf()}</span>`; $isk.style.top = '62px'; $isk.style.padding = '4px 12px'; $isk.style.background = 'rgba(14,22,42,.6)'; } else if (!small && $isk.dataset.small) { showIsekai(); $isk.style.top = '34%'; $isk.style.padding = '10px 18px'; } }
+  if ($isk && isekai.on) { const small = state.raceTime > 4; if (small && !$isk.dataset.small) { $isk.dataset.small = '1'; const sk = isekai.you; $isk.innerHTML = `<span style="font:700 13px system-ui">✨ ${skillText(sk)} · Lv ${lvlOf()}</span>`; $isk.style.top = '62px'; $isk.style.pointerEvents = 'auto'; $isk.style.cursor = 'pointer'; $isk.style.padding = '4px 12px'; $isk.style.background = 'rgba(14,22,42,.6)'; } else if (!small && $isk.dataset.small) { showIsekai(); $isk.style.top = '34%'; $isk.style.padding = '10px 18px'; } }
   burstBtnTick();
 }
 // Explosion Burst (active skill)
@@ -742,7 +742,7 @@ function doBurst() {
 }
 let $burst = null;
 function burstBtnTick() {
-  if (!$burst) { $burst = document.createElement('button'); $burst.id = 'burstbtn'; $burst.type = 'button'; $burst.style.cssText = 'position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:6;display:none;padding:6px 16px;border-radius:14px;border:2px solid #ffb347;background:rgba(40,22,6,.85);color:#fff;font:800 16px system-ui'; $burst.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); doBurst(); }); document.body.appendChild($burst); }
+  if (!$burst) { $burst = document.createElement('button'); $burst.id = 'burstbtn'; $burst.type = 'button'; $burst.style.cssText = 'position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:6;display:none;padding:6px 16px;border-radius:14px;border:2px solid #ffb347;background:rgba(40,22,6,.85);color:#fff;font:800 16px system-ui'; if (mobile) $burst.style.cssText += ';left:auto;right:172px;top:80px;transform:none;width:70px;height:70px;padding:0;border-radius:50%;font-size:12px;line-height:1.2;touch-action:manipulation';   /* phone: a round thumb button above NOS */ $burst.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); doBurst(); }); document.body.appendChild($burst); }
   const has = isekai.on && hasSkill('you', 'burst') && state.mode === 'racing', cool = Math.max(0, burstCd() - (state.raceTime - isekai.burstAt));
   const near = burstReady() && ais.some(a => !a.finished && Math.hypot(a.x - player.x, a.z - player.z) < burstRadius());
   const txt = !has ? '' : near ? `💥 BURST${mobile ? '' : ' (B)'}` : cool > 0 && isekai.burstAt > -50 ? `💥 ${Math.ceil(cool)} s` : '';
