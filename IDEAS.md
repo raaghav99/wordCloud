@@ -213,7 +213,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | # | Idea (one line) | Source | Status |
 |---|---|---|---|
 | 161 | Option "Timers: on/off": hides the live time / lap lines in the race (summary and banners stay) | Forza forum: timers distract | open |
-| 162 | Results lap list shows each lap's gap to your best lap | post-race summary | open |
+| 162 | Results lap list shows each lap's gap to your best lap | post-race summary | built (preview 115) |
 | 163 | Results: consistency line ("laps within 0.8 s of each other") | post-race summary | built (preview 112) |
 | 164 | Left-hand touch layout option (swap steering and pedals) | mobile controls study | open |
 | 165 | Local race button shows the difficulty: "vs AI · Medium" | UX | built (preview 106) |
