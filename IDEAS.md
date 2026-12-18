@@ -168,16 +168,16 @@ Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitr
 | 124 | Double haptic when the final lap starts | haptics | built (preview 94) |
 | 125 | H or ? opens the controls card on desktop | keyboard UX | built (preview 98) |
 | 126 | Results: closest rival line ("YELLOW finished 1.2 s behind") | race stats | dropped: rivals mostly have no finish time yet when you cross the line (results show \"racing…\"), so the line would rarely show; the gap to the winner already exists |
-| 127 | Perf: compute standingsHud once per frame and share it (measured) | code reading | open |
-| 128 | Perf: skip drawGauge when the needle and nitro state did not change (measured) | code reading | open |
+| 127 | Perf: compute standingsHud once per frame and share it (measured) | code reading | dropped: standingsHud() is already cached once per frame (checked in code, preview 98) |
+| 128 | Perf: skip drawGauge when the needle and nitro state did not change (measured) | code reading | dropped: drawGauge already returns early when the needle key is unchanged and is rate-limited to 30 ms (checked in code) |
 | 129 | Pause card lists the laps done so far | UX | built (preview 96) |
 | 130 | Tab title "⏸ Paused" while the pause card is open | UX | built (preview 94) |
 | 131 | Option: haptics on/off in ☰ (if not there yet) | accessibility | dropped: the start menu already has a haptics On/Off switch (mhapt) |
 | 132 | Pause card hint also names the M mute key | UX | built (preview 96) |
 | 133 | Countdown number pulses (off in Calm mode) | feedback | open |
-| 134 | Lap banner shows the change against the previous lap | racing UI | open |
+| 134 | Lap banner shows the change against the previous lap | racing UI | dropped: the lap banner already shows the delta against your best lap |
 | 135 | Start menu: Enter hint pulses after 20 s idle | UX | open |
-| 136 | Gamepad B goes back to the menu on results | gamepad | open |
+| 136 | Gamepad B goes back to the menu on results | gamepad | built (preview 99; A next, X retry, B menu) |
 | 137 | Unit default follows the language (US/UK start in mph) | localisation | dropped: the Playwright default locale is en-US, so every test would start in mph (and Reset options would need a locale rule); the unit switch is one tap in ☰ |
 | 138 | Copied result text includes overtakes and best drift | UX | built (preview 95) |
 | 139 | Results card remembers nothing new: skipped, duplicate of 138 | - | dropped: duplicate |
