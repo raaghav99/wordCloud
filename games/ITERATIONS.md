@@ -39,3 +39,6 @@ Gomoku (gomoku), Hex (hex), Gem Swap (gems). Logic 47/47. Ideas left: Nonogram, 
 
 ## 2026-12-18 09:41 IST — New games batch 14
 Invader Blitz (invaders), Block Drop (blocks), Nonogram (nonogram). Logic 50/50 (gomoku test failed once in a full run, 13 later runs passed: possibly flaky). Ideas left: Sudoku, Simon duel, Frogger river, Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Pong 4-player, Snake-ladder dice party, Flow, Bubble shooter, Asteroids solo, Flappy, Doodle jump, Pac-duel. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## Batch 15 (2026-12-18 10:41 IST)
+New games: Sudoku (sudoku), Flap Dash (flap), Sky Hop (skyhop). Smoke + logic tests pass. Ideas left: Simon duel, Frogger river, Ink Maze, Magnet Push, Pinball-lite, Rhythm tap, Bubble shooter, Pac-duel.

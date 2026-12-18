@@ -274,3 +274,21 @@ test('nonogram: clues are computed per run, the puzzle is solved by filling exac
     __g.start('5'); const sol = S.sol.slice(); for (let i = 0; i < 25; i++) if (!sol[i]) D.setCell(i, true); o.marksOnly = !D.solved() || sol.every(v => !v); for (let i = 0; i < 25; i++) if (sol[i]) D.setCell(i, false); o.final = S.over; return o; });
   assert.deepEqual(r, { c: true, solved5: true, solved8: true, solved10: true, marksOnly: true, final: true }); assert.deepEqual(page.errs, []); await page.close();
 });
+test('sudoku: the solution is a valid grid, puzzles have exactly one solution and the right clue counts, conflicts are flagged, filling the solution wins', async () => {
+  const page = await open('sudoku', '?seed=27'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = { clues: [], uniq: [], valid: [] }; for (const m of ['easy', 'medium', 'hard']) { __g.start(m); o.clues.push(S.giv.filter(Boolean).length); o.uniq.push(D.count(S.g.slice(), 2) === 1); o.valid.push(S.sol.every((v, i) => D.valid(S.sol, i, v))); }
+    __g.start('easy'); const i = S.g.indexOf(0), good = S.sol[i], bad = good % 9 + 1; S.sel = i; D.setVal(bad); o.wrongCounted = S.errs === 1; for (let k = 0; k < 81; k++) if (!S.giv[k]) { S.sel = k; D.setVal(S.sol[k]); } o.won = S.over; return o; });
+  assert.ok(r.clues[0] >= 38 && r.clues[2] <= 31, JSON.stringify(r.clues)); assert.ok(r.uniq.every(Boolean)); assert.ok(r.valid.every(Boolean)); assert.equal(r.wrongCounted, true); assert.equal(r.won, true); assert.deepEqual(page.errs, []); await page.close();
+});
+test('flap: gravity pulls, flap lifts, hitting a pipe or the floor kills, passing a pipe scores; 2P ends when one bird is left', async () => {
+  const page = await open('flap', '?seed=28'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('normal'); S.cd = 0; const y0 = S.b[0].y; D.update(0.1); o.fall = S.b[0].y > y0; D.flap(0); o.lift = S.b[0].vy < 0;
+    __g.start('normal'); S.cd = 0; S.pipes = [{ x: S.b[0].x, gy: 100, passed: [] }]; S.b[0].y = 400; D.update(1 / 60); o.pipeKill = S.over;
+    __g.start('normal'); S.cd = 0; S.pipes = [{ x: S.b[0].x - 50, gy: S.b[0].y, passed: [] }]; S.b[0].vy = 0; D.update(1 / 60); o.score = S.score === 1;
+    __g.start('2p'); S.cd = 0; D.die(S.b[0]); o.twoP = S.over; return o; });
+  assert.deepEqual(r, { fall: true, lift: true, pipeKill: true, score: true, twoP: true }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('skyhop: landing on a platform bounces, platform gaps are always jumpable, falling off the screen ends the game, springs bounce higher', async () => {
+  const page = await open('skyhop', '?seed=29'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; const maxJump = D.JUMP * D.JUMP / (2 * D.GRAV); let worst = 0; for (const m of ['normal', 'hard']) { __g.start(m); for (let k = 0; k < 400; k++) { S.nextY = -k * 50; const g = D.gap(); worst = Math.max(worst, g); } } o.gapsOk = worst < maxJump - 5;
+    __g.start('normal'); S.plats = [{ x: S.x, y: S.y + 30, k: 'n', d: 1, gone: 0, sp: false }]; S.vy = 600; D.update(1 / 30); o.bounce = S.vy < -500; __g.start('normal'); S.plats = [{ x: S.x, y: S.y + 30, k: 'n', d: 1, gone: 0, sp: true }]; S.vy = 600; D.update(1 / 30); o.spring = S.vy < -900;
+    __g.start('normal'); S.plats = []; S.nextY = -1e9; for (let i = 0; i < 400 && !S.over; i++) D.update(1 / 30); o.fell = S.over; return o; });
+  assert.deepEqual(r, { gapsOk: true, bounce: true, spring: true, fell: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});

@@ -226,3 +226,6 @@ Ideas not yet built: Maze Chase (pac-style), Bomber Grid (bomberman), Lane Defen
 ## 2026-12-17 22:05 IST (NEW GAMES batch 2: Gravity Golf, Bomber Grid, Air Hockey, Snake Duel)
 Total mini-games now 8 (+ Splat Turf). Smoke 18/18, logic 14/14.
 Ideas not yet built: Maze Chase (pac-style), Lane Defence (tower defence), Gravity Runner (one-button), Artillery Duel (turn-based), Memory Sparks (simon), Reaction Duel, Asteroid Duel, Slide Puzzle, Minesweeper Race, Echo Pong (original), Tilt Marbles, Ink Maze (original), Magnet Push (original), Sumo Drop.
+
+## Batch 15 (2026-12-18 10:41 IST)
+New games: Sudoku (sudoku), Flap Dash (flap), Sky Hop (skyhop). Smoke + logic tests pass. Ideas left: Simon duel, Frogger river, Ink Maze, Magnet Push, Pinball-lite, Rhythm tap, Bubble shooter, Pac-duel.
