@@ -255,3 +255,6 @@ Shell: precision cursor for dense boards on touch (meta "precise" rect): gold cu
 
 ## Polish tick 4 (2026-12-18 17:40 IST)
 Pin Ball: two-thumb flippers now independent (per-pointer tracking; releasing one thumb no longer drops both). Touch tip toast moved to the bottom so it no longer covers scores/HUD. Checked hockey, sokoban, brick layouts on 844x390 emulation. Next: mines/nonogram flag flow, merge/hop swipe feel, lane (tower) touch, mancala/checkers tap sizes, portrait-rotated full pass.
+
+## Polish tick 5 (2026-12-18 18:39 IST)
+Mine Sweep: board cells enlarged on Easy (40 -> 52 canvas px) so taps are easier on phones; Medium/Hard unchanged. Checked lane/mancala/merge layouts. Next: nonogram cell size, merge/hop swipe-on-move, checkers/mancala target sizes, portrait pass.

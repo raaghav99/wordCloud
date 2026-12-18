@@ -1,7 +1,7 @@
 const CFG = { easy: [9, 9, 10], med: [12, 12, 24], hard: [16, 12, 38] };
 const S = { w: 9, h: 9, m: 10, cells: [], placed: false, time: 0, run: false, over: false, flagMode: false, down: null, lost: -1, mode: 'easy', flags: 0 };
-const CS = 40, OX = () => W / 2 - S.w * CS / 2, OY = 56;
-function startGame(m) { const c = CFG[m]; S.mode = m; S.w = c[0]; S.h = c[1]; S.m = c[2]; S.cells = Array.from({ length: S.w * S.h }, () => ({ mine: false, open: false, flag: false, n: 0 })); S.placed = false; S.time = 0; S.run = false; S.over = false; S.lost = -1; S.flags = 0; S.flagMode = false; S.down = null; }
+let CS = 40; const  OX = () => W / 2 - S.w * CS / 2, OY = 56;
+function startGame(m) { const c = CFG[m]; S.mode = m; S.w = c[0]; S.h = c[1]; S.m = c[2]; CS = Math.min(52, Math.floor(480 / S.h), Math.floor(820 / S.w)); S.cells = Array.from({ length: S.w * S.h }, () => ({ mine: false, open: false, flag: false, n: 0 })); S.placed = false; S.time = 0; S.run = false; S.over = false; S.lost = -1; S.flags = 0; S.flagMode = false; S.down = null; }
 const nb = i => { const x = i % S.w, y = (i / S.w) | 0, o = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < S.w && b < S.h) o.push(b * S.w + a); } return o; };
 function place(safe) { const ban = new Set([safe, ...nb(safe)]); let k = 0; while (k < S.m) { const i = Math.floor(G.rnd() * S.cells.length); if (ban.has(i) || S.cells[i].mine) continue; S.cells[i].mine = true; k++; } S.cells.forEach((c, i) => { c.n = nb(i).filter(j => S.cells[j].mine).length; }); S.placed = true; }
 function reveal(i) { const c = S.cells[i]; if (S.over || c.flag) return; if (!S.placed) { place(i); S.run = true; }
