@@ -23,7 +23,7 @@ canvas{display:block;background:#0a1f33}
 .go{font:800 1.05rem ui-rounded,system-ui,sans-serif;color:#10171e;border-radius:14px;border:0;min-height:48px;padding:0 22px;margin:8px 4px 0;cursor:pointer;background:var(--acc);box-shadow:none;transition:transform .12s ease-out,filter .12s}.go:active{transform:scale(.97);filter:brightness(.92)}
 .go.sm{font-size:.9rem;background:transparent;color:var(--ink);border:1.5px solid #5aa5ed66}
 .rec{font-size:.88rem;color:var(--ink2);margin:6px 0}
-#back{position:fixed;left:8px;bottom:4px;font-size:.75rem;color:var(--ink2);z-index:5;text-decoration:none}
+#back{position:fixed;left:8px;bottom:4px;font-size:.75rem;color:var(--ink);text-shadow:0 1px 3px #000a;z-index:5;text-decoration:none}
 #badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
 #toast.tip{top:auto;bottom:44px}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:700;color:var(--ink);background:#10171eee;border:1.5px solid #5aa5ed66;border-radius:12px;padding:6px 14px;display:none;z-index:7}
@@ -72,7 +72,7 @@ window.__game_def = {
       if (sh === 1) { g.fillStyle = '#9fd8ff'; g.beginPath(); g.arc(x + CS / 2, y + CS / 2, 5, 0, 7); g.fill(); } else if (sh >= 2) { g.fillStyle = sh === 3 ? '#ff2b2b' : '#ff8a4d'; g.beginPath(); g.arc(x + CS / 2, y + CS / 2, 11, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 9, y + 9); g.lineTo(x + CS - 9, y + CS - 9); g.moveTo(x + CS - 9, y + 9); g.lineTo(x + 9, y + CS - 9); g.stroke(); } } };
     grid(S.me, LX, true); grid(S.en, RX, false);
     for (const f of S.fx) { const x0 = f.who === 0 ? RX : LX, x = x0 + (f.i % SZ) * CS + CS / 2, y = GY + ((f.i / SZ) | 0) * CS + CS / 2; g.strokeStyle = f.hit ? `rgba(255,140,60,${1 - f.t / 0.6})` : `rgba(160,220,255,${1 - f.t / 0.6})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 8 + f.t * 40, 0, 7); g.stroke(); }
-    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText('YOUR FLEET', LX, GY - 12); g.fillText('ENEMY WATERS (fire here)', RX, GY - 12); g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = '800 24px system-ui'; g.fillText(S.over ? 'Game over' : S.turn === 0 ? 'Your shot' : 'Bot is aiming…', W / 2, 50); g.font = '700 18px system-ui'; g.fillStyle = '#fff'; g.fillText(S.msg, W / 2, 80);
+    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText('YOUR FLEET', LX, GY - 12); g.fillText('ENEMY WATERS (fire here)', RX, GY - 12); g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = '800 24px system-ui'; g.fillText(S.over ? 'Game over' : S.turn === 0 ? 'Your shot' : 'Bot is aiming…', W / 2, 38); g.font = '700 18px system-ui'; g.fillStyle = '#fff'; g.fillText(S.msg, W / 2, 64);
     g.textAlign = 'left'; g.fillStyle = '#fff9'; g.font = '700 16px system-ui'; g.fillText('Your ships left: ' + S.me.ships.filter(s => s.hits < s.cells.length).length, LX, GY + SZ * CS + 30); g.fillText('Enemy ships left: ' + S.en.ships.filter(s => s.hits < s.cells.length).length, RX, GY + SZ * CS + 30); },
   menu() { },
 };
@@ -80,7 +80,7 @@ window.__game_def = {
 const game = window.__game_def;
 function pt(e) { const r = cv.getBoundingClientRect(); if (__rot) { const cx = r.left + r.width / 2, cy = r.top + r.height / 2, k = W / cv.offsetWidth; return { x: W / 2 + (e.clientY - cy) * k, y: H / 2 - (e.clientX - cx) * k }; } return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
 const __coarse = matchMedia('(pointer:coarse)').matches; let __rot = false, __rotOff = localStorage.getItem('rotoff') === '1';
-const __TOUCH = "Slide: the cursor sits above your finger \u00b7 lift to place"; const __PAD = null; const __padw = $('padwrap');
+const __TOUCH = "Slide, then lift to fire"; const __PAD = null; const __padw = $('padwrap');
 if (__PAD && __coarse) { const mk = (label, code, x, y, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.style.left = x; b.style.bottom = y; const dn = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[code] = true; b.classList.add('on'); if (running && !paused && game.onKey) game.onKey(code); }, up = e => { keys[code] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); __padw.appendChild(b); };
   const D = { WASD: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], ARROWS: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'] }[__PAD.dir || ''];
   if (D) { const u = __PAD.dirs || 'udlr'; const X = 12, Y = 12; if (u.includes('u')) mk('▲', D[0], X + 76 + 'px', Y + 144 + 'px'); if (u.includes('l')) mk('◀', D[1], X + 'px', Y + 72 + 'px'); if (u.includes('d')) mk('▼', D[2], X + 76 + 'px', Y + 'px'); if (u.includes('r')) mk('▶', D[3], X + 152 + 'px', Y + 72 + 'px'); }

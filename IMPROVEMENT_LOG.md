@@ -279,3 +279,6 @@ Beat Rush: wider lanes (140px), tap rings instead of key hints on touch. Astro/B
 
 ## 2026-12-19 02:39 IST — Design pass 2: brick, bubble, cannon, checkers
 Brick: hearts moved clear of fullscreen button. Cannon: on touch, tanks start at x=360 so the d-pad no longer covers yours. Bubble/Checkers reviewed, fine.
+
+## 2026-12-19 03:39 IST — Design pass 3: dots, echo, flap, fleet
+Fleet: status text no longer overlaps grid labels, shorter touch tip. Shell: back link readable on light backgrounds (flap). Dots/Echo reviewed, fine.
