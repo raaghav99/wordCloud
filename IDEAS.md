@@ -200,10 +200,10 @@ Sources: Wavedash browser-game best practices (Escape is consumed by fullscreen 
 | 151 | Tapping the canvas closes the ☰ panel | touch UX | dropped: already works, a capture-phase pointerdown closes the ☰ panel when you tap outside it (checked in code) |
 | 152 | Perf: build the How-to-play card only when first opened (measured startup DOM) | code reading | open |
 | 153 | Menu: arrow keys move between Local / Online, Enter chooses | keyboard UX | open |
-| 154 | Confetti and the lap pulse respect Calm mode everywhere (verify) | accessibility | open |
+| 154 | Confetti and the lap pulse respect Calm mode everywhere (verify) | accessibility | built (preview 104) |
 | 155 | Results: show lap 1 vs best lap bar as text "▮▮▮▯" (coaching, text only) | coaching | open |
 | 156 | Pause card shows damage % when the car is damaged | UX | built (preview 102) |
-| 157 | Online lobby remembers the last player name (verify) | UX | open |
-| 158 | Start menu: pressing Enter anywhere starts a local race (verify) | UX | open |
+| 157 | Online lobby remembers the last player name (verify) | UX | checked: the lobby already remembers the name (sr:mpname); no change |
+| 158 | Start menu: pressing Enter anywhere starts a local race (verify) | UX | built (preview 104) |
 | 159 | Toast when Calm mode is switched on by reduced-motion at first run | accessibility | built (preview 103) |
-| 160 | HUD speed number turns amber/red together with the ring (verify) | feedback | open |
+| 160 | HUD speed number turns amber/red together with the ring (verify) | feedback | dropped: the speed ring already changes colour with speed; tinting the number too would be a graphics change |
