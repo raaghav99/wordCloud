@@ -86,7 +86,7 @@ export async function openGame(env, opts = {}) {
   if (!opts.realRaf) await page.addInitScript(INIT, !opts.draw);
   if (opts.seed) await page.addInitScript(seed => { for (const [k, v] of Object.entries(seed)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, opts.seed);
   for (const [fn, arg] of opts.initScripts || []) await page.addInitScript(fn, arg);
-  await page.goto(`${env.base}/index.html?track=${opts.track || 1}${opts.query ? '&' + opts.query : ''}${opts.query && opts.query.includes('dice=') ? '' : '&dice=0'}${opts.query && opts.query.includes('isekai=') ? '' : '&isekai=0'}#debug`);
+  await page.goto(`${env.base}/index.html?track=${opts.track || 1}${opts.query ? '&' + opts.query : ''}${opts.query && opts.query.includes('dice=') ? '' : '&dice=0'}${opts.query && opts.query.includes('isekai=') ? '' : '&isekai=0'}${opts.query && opts.query.includes('mkt=') ? '' : '&mkt=0'}#debug`);
   await page.waitForFunction(() => window.__sr && window.__sr.state.mode !== 'loading', null, { polling: 100, timeout: 30000 });
   // the game opens on the start menu: Local race → Settings → Play (opts.menu: stay on the menu)
   if (!opts.menu) await page.evaluate(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
