@@ -232,3 +232,8 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 178 | Results: "Faster than the winner's lap" tag when your best lap beat everyone's | racing stats | open |
 | 179 | Online results show each player's best lap (if the server sends it; check) | multiplayer UX | open |
 | 180 | Menu: a small "Controls: keyboard / touch / pad" line showing what was last used | onboarding | open |
+
+## Experiments (owner's free-hand mode, 2026-12-18)
+| # | Experiment | Source | Status |
+|---|---|---|---|
+| X1 | **Physics Lab ("Impossible physics")**: rare random physics events that cannot happen in real life, behind a 🧪 switch (single-player only, default OFF). Quantum tunnelling (about 1 in 100 contacts: your car passes through a rival/wall without a scratch, ghost-blue flash), cosmic ray (the engine cuts out for ~1.5 s), neutron burst (car gets heavy for a few seconds), more to invent: gravity flip pocket, time hiccup, magnet patch. Each event shows a short banner naming the physics. | owner idea, 2026-12-18 | open (build first) |
