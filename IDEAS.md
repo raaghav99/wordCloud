@@ -219,7 +219,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 165 | Local race button shows the difficulty: "vs AI · Medium" | UX | built (preview 106) |
 | 166 | Start menu names the weather next to the track | UX | built (preview 109) |
 | 167 | Perf: skip the idle-nudge timer work while the tab is hidden | code reading | open |
-| 168 | Pause card: Restart needs a second tap within 3 s (no accidental restarts) | UX | open |
+| 168 | Pause card: Restart needs a second tap within 3 s (no accidental restarts) | UX | built (preview 114) |
 | 169 | Soft chime on each lap line crossing | audio feedback | dropped: the lap line already beeps (880 Hz) since preview 30 |
 | 170 | Short haptic tap on each lap line crossing | haptics | dropped: the lap line already buzzes since preview 30/58 |
 | 171 | Results: "Hits 0" shown in green | feedback | built (preview 108) |

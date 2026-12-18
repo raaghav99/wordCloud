@@ -16,7 +16,7 @@ test('pause freezes the race, resume continues, restart starts a new race, a new
   await g.page.keyboard.press('Escape'); await g.tick(2);
   assert.equal(await g.ev(sr => sr.isPaused()), false);
   await g.sim(1); assert.ok((await g.ev(sr => sr.state.raceTime)) > t0[0], 'racing continues after Resume');
-  await g.page.keyboard.press('KeyP'); await g.tick(1); await g.page.click('#prestart'); await g.tick(2);
+  await g.page.keyboard.press('KeyP'); await g.tick(1); await g.page.click('#prestart'); await g.page.click('#prestart'); await g.tick(2);
   assert.equal(await g.ev(sr => sr.isPaused()), false); assert.equal(await g.ev(sr => sr.state.mode), 'countdown', 'restart = a fresh countdown');
   // the ☰ button, and pause is refused while finished
   await g.page.click('#hamb'); await g.page.click('#pausebtn'); assert.equal(await g.ev(sr => sr.isPaused()), true);
