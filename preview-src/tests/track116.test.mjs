@@ -2,8 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame } from './helpers.mjs';
+// experiment test: only meaningful on the Dice of Fate preview
+const t = process.env.PREVIEW === 'preview116' ? test : test.skip;
 
-test('a die is rolled on the grid: banner, every racer has a face 1-6, results line', async () => {
+t('a die is rolled on the grid: banner, every racer has a face 1-6, results line', async () => {
   const env = await startEnv();
   const g = await openGame(env, { track: 1, query: 'dice=5' });
   const r = await g.ev(sr => ({ on: sr.fate.on, you: sr.fate.you, ai: sr.fate.ai.slice() }));
@@ -26,13 +28,13 @@ const topSpeed = async (face, sec) => {
   await g.close(); await env.close(); return { v, nitro };
 };
 
-test('+100 km/h is much faster than the baseline and -100 km/h is slower', async () => {
+t('+100 km/h is much faster than the baseline and -100 km/h is slower', async () => {
   const base = await topSpeed(1, 10), plus = await topSpeed(2, 10), minus = await topSpeed(3, 10);
   assert.ok(plus.v > base.v + 15, `plus ${plus.v} vs base ${base.v}`);
   assert.ok(minus.v < base.v - 15, `minus ${minus.v} vs base ${base.v}`);
 });
 
-test('unlimited nitro keeps the bar full while holding nitro', async () => {
+t('unlimited nitro keeps the bar full while holding nitro', async () => {
   const env = await startEnv();
   const g = await openGame(env, { track: 1 });
   await g.page.evaluate(() => window.__sr.rollDice(1, [2, 2, 2]));
@@ -41,7 +43,7 @@ test('unlimited nitro keeps the bar full while holding nitro', async () => {
   await g.close(); await env.close();
 });
 
-test('reverse swaps gas/brake for 6 s, mirror flips steering, curses wear off, grip is a face', async () => {
+t('reverse swaps gas/brake for 6 s, mirror flips steering, curses wear off, grip is a face', async () => {
   const env = await startEnv();
   const g = await openGame(env, { track: 1 });
   await g.page.evaluate(() => window.__sr.rollDice(4, [1, 1, 1]));
@@ -54,7 +56,7 @@ test('reverse swaps gas/brake for 6 s, mirror flips steering, curses wear off, g
   await g.close(); await env.close();
 });
 
-test('online races never roll', async () => {
+t('online races never roll', async () => {
   const env = await startEnv();
   const g = await openGame(env, { track: 1, query: 'dice=3' });
   assert.equal(await g.ev(sr => sr.fate.on), true);
