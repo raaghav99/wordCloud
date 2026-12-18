@@ -191,10 +191,10 @@ Sources: Wavedash browser-game best practices (Escape is consumed by fullscreen 
 | 142 | Entering fullscreen shows a one-line toast "Fullscreen · P pauses · Esc leaves" | Wavedash best practices | built (preview 100) |
 | 143 | Audio is unlocked on the first tap / key (verify, Safari) | Wavedash best practices | checked: startAudio() runs on the first tap/key and resumes a suspended context; no change needed |
 | 144 | Countdown shows a target line: "Beat 1:03.200" when you have a saved best | short-term goals (Fingersoft) | built (preview 100) |
-| 145 | Results: "Next goal: under 1:03.0" (round figure just under your best lap) | short-term goals | open |
+| 145 | Results: "Next goal: under 1:03.0" (round figure just under your best lap) | short-term goals | built (preview 101) |
 | 146 | Profile: current win streak ("Streak 3") | retention loops | open |
-| 147 | Retry button shows its key on desktop: "Retry (R)" | UX | open |
-| 148 | Results: tip "fewer wall hits = faster laps" when Hits ≥ 3 | coaching | open |
+| 147 | Retry button shows its key on desktop: "Retry (R)" | UX | built (preview 101) |
+| 148 | Results: tip "fewer wall hits = faster laps" when Hits ≥ 3 | coaching | built (preview 101) |
 | 149 | Auto-pause from a hidden tab shows a one-line note on the pause card | UX | open |
 | 150 | Light haptic tick when you pass a rival | Kwalee: immediate physical feedback | open |
 | 151 | Tapping the canvas closes the ☰ panel | touch UX | open |
