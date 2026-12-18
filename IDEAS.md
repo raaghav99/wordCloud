@@ -227,7 +227,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 173 | ☰ track buttons show the saved best lap | UX | built (preview 110) |
 | 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | dropped: Minimal HUD does not hide the minimap (it only hides the stats line), so skipping the draw would change the look |
 | 175 | Desktop: hide the mouse cursor during a race after 2 s without movement | UX | built (preview 111) |
-| 176 | First run: the ☰ button pulses once after the first race | onboarding | open |
+| 176 | First run: the ☰ button pulses once after the first race | onboarding | built (preview 113) |
 | 177 | Pause card hint names H (controls) | UX | built (preview 106) |
 | 178 | Results: "Faster than the winner's lap" tag when your best lap beat everyone's | racing stats | open |
 | 179 | Online results show each player's best lap (if the server sends it; check) | multiplayer UX | open |
