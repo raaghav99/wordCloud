@@ -71,7 +71,7 @@ window.__game_def = {
 const game = window.__game_def;
 function pt(e) { const r = cv.getBoundingClientRect(); if (__rot) { const cx = r.left + r.width / 2, cy = r.top + r.height / 2, k = W / cv.offsetWidth; return { x: W / 2 + (e.clientY - cy) * k, y: H / 2 - (e.clientX - cx) * k }; } return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
 const __coarse = matchMedia('(pointer:coarse)').matches; let __rot = false, __rotOff = localStorage.getItem('rotoff') === '1';
-const __TOUCH = null; const __PAD = null; const __padw = $('padwrap');
+const __TOUCH = "Slide: the cursor sits above your finger \u00b7 lift to place"; const __PAD = null; const __padw = $('padwrap');
 if (__PAD && __coarse) { const mk = (label, code, x, y, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.style.left = x; b.style.bottom = y; const dn = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[code] = true; b.classList.add('on'); if (running && !paused && game.onKey) game.onKey(code); }, up = e => { keys[code] = false; b.classList.remove('on'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up); __padw.appendChild(b); };
   const D = { WASD: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], ARROWS: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'] }[__PAD.dir || ''];
   if (D) { const u = __PAD.dirs || 'udlr'; const X = 12, Y = 12; if (u.includes('u')) mk('▲', D[0], X + 66 + 'px', Y + 132 + 'px'); if (u.includes('l')) mk('◀', D[1], X + 'px', Y + 66 + 'px'); if (u.includes('d')) mk('▼', D[2], X + 66 + 'px', Y + 'px'); if (u.includes('r')) mk('▶', D[3], X + 132 + 'px', Y + 66 + 'px'); }
@@ -89,10 +89,16 @@ addEventListener('keydown', e => {
   if (game.onKey) game.onKey(e.code);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
-for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+const __PREC = [153, 40, 414, 414]; let __pc = null, __pcOn = false;
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault();
+  if (__PREC && e.pointerType === 'touch' && game.onPointer) { // precision cursor: sits above the finger, taps on release
+    if (ty === 'down') { const q = pt(e); __pcOn = q.x >= __PREC[0] && q.y >= __PREC[1] && q.x <= __PREC[0] + __PREC[2] && q.y <= __PREC[1] + __PREC[3]; if (!__pcOn) { game.onPointer('down', q.x, q.y, e.pointerId); return; } }
+    if (__pcOn) { if (ty !== 'up') { const r = cv.getBoundingClientRect(), dy = Math.min(40, Math.max(0, (e.clientY - r.top) * 0.6)); __pc = pt({ clientX: e.clientX, clientY: e.clientY - dy }); } else { const q = __pc; __pcOn = false; __pc = null; if (q && e.type === 'pointerup') { game.onPointer('down', q.x, q.y, e.pointerId); game.onPointer('up', q.x, q.y, e.pointerId); } } return; }
+  }
+  if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
   if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
-  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); if (__pc) { ctx.save(); ctx.strokeStyle = '#ffd23f'; ctx.fillStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(__pc.x, __pc.y, 15, 0, 7); ctx.moveTo(__pc.x - 22, __pc.y); ctx.lineTo(__pc.x - 8, __pc.y); ctx.moveTo(__pc.x + 8, __pc.y); ctx.lineTo(__pc.x + 22, __pc.y); ctx.moveTo(__pc.x, __pc.y - 22); ctx.lineTo(__pc.x, __pc.y - 8); ctx.moveTo(__pc.x, __pc.y + 8); ctx.lineTo(__pc.x, __pc.y + 22); ctx.stroke(); ctx.restore(); } }
 requestAnimationFrame(frame);
 if (game.menu) game.menu();
 window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };

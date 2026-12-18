@@ -62,3 +62,6 @@ Fix: shell PAD/padw names clashed with simon/spark globals (broke both for ~15 m
 
 ## Polish tick 2 (2026-12-18 15:40 IST)
 Shell: one-time touch tip toast per game (meta "touch") on touch devices, 33 games. Orbit hint no longer under the back link. Verified snake/orbit/tanks layouts on 844x390 emulation. Next: real-feel pass on swipe games (hop, merge, sokoban), hockey, brick, pinball on touch; check tap-target sizes in puzzle grids.
+
+## Polish tick 3 (2026-12-18 16:41 IST)
+Shell: precision cursor for dense boards on touch (meta "precise" rect): gold cursor sits ~40px above the finger, placing on release. Enabled for gomoku, fleet, sudoku, hex (cells were ~25-32px on a phone). Next: hockey/brick/pinball feel, mines/nonogram hold-flag on touch, sokoban/merge swipe feel.
