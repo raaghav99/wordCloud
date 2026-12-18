@@ -303,3 +303,21 @@ Owner (2026-12-18): weird is fine but keep SOME context (roti-style absurdity is
 |---|---|---|
 | X51 | **Dice of Fate** (random probabilistic model): at the start of every race a die is rolled and EVERY racer (you and the AI rivals; offline only) gets a random special power or curse for that race (or a few seconds of it). Outcomes the owner named: nitro cooldown removed = unlimited nitro; top speed +100 km/h; top speed -100 km/h; the car drives in reverse; steering inverted (left goes right). More to invent in the same spirit (double grip, ice-road grip, heavy car, tiny turbo, fast reflexes). A die animation + banner at the grid ("🎲 You rolled 4: Unlimited nitro!"), the result is shown on the HUD/results, rolls are seeded and forceable in tests; each racer's roll is visible on the grid list. Online stays untouched (needs server sync, not now). | open (owner idea, first) |
 Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT put any preview live; previews are the experimental area.
+
+### Owner's idea (2026-12-18): CAR POWERS / SKILLS (merge with Dice of Fate X51: the die gives each CAR one random power; the player's power has an on-screen button)
+| # | Power (skill button, cooldown, offline experiments only) | Status |
+|---|---|---|
+| X52 | **Blast**: when a rival is within the blast radius a 💥 button appears; pressing it throws nearby cars away (shockwave ring, cars tumble aside) | open (owner) |
+| X53 | **Super Speed / Tunnel Rush**: faster than nitro; for a few seconds you plough through the pack: cars are flung to the sides, the road cracks and breaks behind you (dust, debris, broken-asphalt animation) | open (owner) |
+| X54 | **Shadow World / Zombie cars**: press the button and a shadow world opens; zombie cars rise and chase/ram the rivals for you for a few seconds | open (owner) |
+| X55 | Magnet: pulls the nearest rival car back (or yourself towards it for a slipstream) | open |
+| X56 | Phase / ghost-through: pass through cars for 3 s (links to quantum tunnelling X1) | open |
+| X57 | Oil drop: leaves a slick behind you that spins rivals who hit it | open |
+| X58 | Freeze ray: the car ahead is frozen (no steering) for 1.5 s | open |
+| X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | open |
+| X60 | Clone decoys: 2 fake cars appear beside you and confuse the AI's line | open |
+| X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | open |
+| X62 | Shield: bounces the next hit back at the attacker | open |
+| X63 | Repair beam: heals engine damage / resets heat instantly | open |
+| X64 | Drift bomb: a long drift charges a shockwave released on exit | open |
+Each racer gets ONE power per race (AI rivals use theirs automatically when it makes sense); balance by cooldown; always forceable in tests.
