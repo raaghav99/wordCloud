@@ -314,7 +314,7 @@ Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT p
 | X56 | Phase / ghost-through: pass through cars for 3 s (links to quantum tunnelling X1) | open |
 | X57 | Oil drop: leaves a slick behind you that spins rivals who hit it | BUILT as preview 124 (undecided) |
 | X58 | Freeze ray: the car ahead is frozen (no steering) for 1.5 s | open |
-| X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | open |
+| X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | BUILT as preview 125 (undecided) |
 | X60 | Clone decoys: 2 fake cars appear beside you and confuse the AI's line | open |
 | X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | open |
 | X62 | Shield: bounces the next hit back at the attacker | open |
