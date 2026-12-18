@@ -273,3 +273,6 @@ Impeccable-style pass on shared shell for all games; loop goal changed to per-ga
 
 ## Sculta-style touch controls (2026-12-19 01:06 IST)
 Shell: page background = game background (no framed canvas), round 70px translucent controls like Sculta. Sculta reference notes added to ITERATIONS.md for the design pass.
+
+## 2026-12-19 01:40 IST — Design pass 1: astro, beat, blocks, bomber
+Beat Rush: wider lanes (140px), tap rings instead of key hints on touch. Astro/Blocks/Bomber reviewed, no changes needed.
