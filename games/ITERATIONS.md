@@ -54,3 +54,6 @@ New games: Word Grid (wordle), Fruit Catch (fruit), Fog Maze (inkmaze). Smoke + 
 
 ## Mobile fix (2026-12-18 14:26 IST)
 Owner feedback: too many games, none playable enough on mobile. Shell now auto-rotates the canvas on portrait touch devices (Rotate view toggle, pointer coords remapped). New-game building stopped; loop now polishes existing games for touch/feel.
+
+## Polish tick 1 (2026-12-18 14:42 IST)
+Shell: on-screen touch pad (d-pad + action buttons, data-driven by meta.json "pad", touch devices only, rotates with portrait view). Added to tanks, astro, bomber, sumo, racer, cannon, invaders (previously no visible touch controls). Next: check remaining games on phone emulation (merge/snake/hop swipe hints, hockey, orbit, echo, pong4).
