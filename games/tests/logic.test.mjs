@@ -236,3 +236,25 @@ test('tug: alternating keys pull, holding one key does not, reaching the line sc
     S.pos = -99; S.vel = -50; D.update(0.1); o.score = S.sc[0] === 1; S.pause = 0; S.rd = false; S.pos = 99; S.vel = 80; D.update(0.1); __g.start('hard'); S.pause = 0; for (let i = 0; i < 60 * 12 && !S.over; i++) D.update(1 / 60); o.botWins = S.over && S.sc[1] === 2; return o; });
   assert.deepEqual(r, { held: true, pulled: true, score: true, botWins: true }); assert.deepEqual(page.errs, []); await page.close();
 });
+test('gomoku: five in a row in every direction wins, the bot completes its own four and blocks an opponent four, full bot game ends', async () => {
+  const page = await open('gomoku', '?seed=21'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, N = 13, o = {}; const mk = () => Array(N * N).fill(0);
+    o.dirs = [[1, 0], [0, 1], [1, 1], [1, -1]].map(([dx, dy]) => { const b = mk(); for (let k = 0; k < 5; k++) b[(4 + dy * k + (dy < 0 ? 0 : 0)) * N + 4 + dx * k + 0] = 1; const cells = [0, 1, 2, 3, 4].map(k => (4 + dy * k) * N + 4 + dx * k); return !!D.lineAt(b, cells[2], 1); }).every(Boolean);
+    const b2 = mk(); [0, 1, 2, 3].forEach(k => { b2[6 * N + 3 + k] = -1; }); const pk = D.botPick(b2, -1, true); o.finish = pk === 6 * N + 2 || pk === 6 * N + 7;
+    const b3 = mk(); [0, 1, 2, 3].forEach(k => { b3[3 * N + 5 + 0] = 0; b3[(3 + k) * N + 5] = 1; }); b3[0] = -1; const pk3 = D.botPick(b3, -1, true); o.block = pk3 === 2 * N + 5 || pk3 === 7 * N + 5;
+    __g.start('2p'); let n = 0; while (!S.over && n++ < 200) { const m = D.botPick(S.b, S.turn, n % 2 === 0); D.place(m); } o.ended = S.over; o.moves = n; return o; });
+  assert.deepEqual([r.dirs, r.finish, r.block, r.ended], [true, true, true, true], JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});
+test('hex: a top-bottom chain wins for red, a left-right chain for blue, a blocked board has no path, bot picks a legal move and a game always has a winner', async () => {
+  const page = await open('hex', '?seed=22'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, N = 9, o = {}; const b = Array(81).fill(0); for (let r = 0; r < 9; r++) b[r * 9 + 4] = 1; o.red = !!D.winPath(b, 1) && !D.winPath(b, -1); const c = Array(81).fill(0); for (let k = 0; k < 9; k++) c[4 * 9 + k] = -1; o.blue = !!D.winPath(c, -1) && !D.winPath(c, 1);
+    const d = Array(81).fill(0); o.dist0 = D.dist(d, 1) === 9; d[40] = 1; o.dist1 = D.dist(d, 1) === 8;
+    __g.start('2p'); let n = 0; while (!S.over && n++ < 100) { const m = D.botPick(S.b, S.turn, n % 2 === 0); D.place(m); } o.won = S.over && S.path.length >= 9; return o; });
+  assert.deepEqual(r, { red: true, blue: true, dist0: true, dist1: true, won: true }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('gems: matches of 3+ are found in rows and columns, an invalid swap reverts, a valid swap scores and cascades settle, boards never start with matches or without a move', async () => {
+  const page = await open('gems', '?seed=23'); const r = await page.evaluate(async () => { const D = __g.game, S = D.S, N = 8, o = {}; const mk = c => ({ c, oy: 0, clr: 0 }); const g = Array.from({ length: 64 }, (_, i) => mk((i * 7 + ((i / 8) | 0) * 3) % 5 + 1)); g[0] = g[1] = g[2] = mk(0); g[8] = g[16] = g[24] = mk(0); g[8] = mk(0); o.found = D.findMatches(g).size >= 5;
+    o.fresh = []; for (let k = 0; k < 10; k++) { __g.start('timed'); o.fresh.push(D.findMatches(S.g).size === 0 && D.hasMove(S.g)); }
+    __g.start('moves'); const before = S.g.map(c => c.c).join(); let found = null; for (let i = 0; i < 63 && !found; i++) for (const j of [i + 1, i + 8]) { if (j > 63 || (j === i + 1 && i % 8 === 7)) continue; [S.g[i], S.g[j]] = [S.g[j], S.g[i]]; const ok = D.findMatches(S.g).size > 0; [S.g[i], S.g[j]] = [S.g[j], S.g[i]]; if (ok && !found) found = [i, j]; }
+    D.trySwap(found[0], found[1]); for (let i = 0; i < 400 && S.ph !== 'idle' || i < 2; i++) { D.update(1 / 30); } for (let i = 0; i < 400 && S.ph !== 'idle'; i++) D.update(1 / 30); o.scored = S.score >= 30 && S.moves === 24 && S.ph === 'idle' && D.findMatches(S.g).size === 0;
+    const bad = []; for (let i = 0; i < 63 && bad.length === 0; i++) { const j = i + 1; if (i % 8 === 7) continue; [S.g[i], S.g[j]] = [S.g[j], S.g[i]]; const ok = D.findMatches(S.g).size > 0; [S.g[i], S.g[j]] = [S.g[j], S.g[i]]; if (!ok) bad.push([i, j]); } const snap = S.g.map(c => c.c).join(); D.trySwap(bad[0][0], bad[0][1]); for (let i = 0; i < 20; i++) D.update(1 / 30); o.reverted = S.g.map(c => c.c).join() === snap && S.ph === 'idle'; return o; });
+  assert.equal(r.found, true); assert.ok(r.fresh.every(Boolean)); assert.equal(r.scored, true, JSON.stringify(r)); assert.equal(r.reverted, true); assert.deepEqual(page.errs, []); await page.close();
+});

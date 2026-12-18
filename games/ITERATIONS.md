@@ -33,3 +33,6 @@ Box Push (sokoban, 6 BFS-verified levels), Word Rain (wordrain), Pipe Link (pipe
 
 ## 2026-12-18 07:40 IST — New games batch 12
 Lights Out (lights), Memory Pairs (pairs), Tug of War (tug). Logic 44/44. Ideas left: Nonogram, Sudoku, Simon duel, Frogger river, Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Pong 4-player, Connect-3 match game, Hex, Gomoku, Snake-ladder dice party. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 08:40 IST — New games batch 13
+Gomoku (gomoku), Hex (hex), Gem Swap (gems). Logic 47/47. Ideas left: Nonogram, Sudoku, Simon duel, Frogger river, Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Pong 4-player, Snake-ladder dice party, Connect-the-dots paths (Flow), Bubble shooter, Space invaders, Tetris-like. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
