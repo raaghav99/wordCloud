@@ -217,7 +217,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 163 | Results: consistency line ("laps within 0.8 s of each other") | post-race summary | open |
 | 164 | Left-hand touch layout option (swap steering and pedals) | mobile controls study | open |
 | 165 | Local race button shows the difficulty: "vs AI · Medium" | UX | built (preview 106) |
-| 166 | Start menu names the weather next to the track | UX | open |
+| 166 | Start menu names the weather next to the track | UX | built (preview 109) |
 | 167 | Perf: skip the idle-nudge timer work while the tab is hidden | code reading | open |
 | 168 | Pause card: Restart needs a second tap within 3 s (no accidental restarts) | UX | open |
 | 169 | Soft chime on each lap line crossing | audio feedback | open |
