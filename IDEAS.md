@@ -232,3 +232,99 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 178 | Results: "Faster than the winner's lap" tag when your best lap beat everyone's | racing stats | open |
 | 179 | Online results show each player's best lap (if the server sends it; check) | multiplayer UX | open |
 | 180 | Menu: a small "Controls: keyboard / touch / pad" line showing what was last used | onboarding | open |
+
+## Experiments (owner's free-hand mode, 2026-12-18)
+| # | Experiment | Source | Status |
+|---|---|---|---|
+| X1 | **Physics Lab ("Impossible physics")**: rare random physics events that cannot happen in real life, behind a 🧪 switch (single-player only, default OFF). Quantum tunnelling (about 1 in 100 contacts: your car passes through a rival/wall without a scratch, ghost-blue flash), cosmic ray (the engine cuts out for ~1.5 s), neutron burst (car gets heavy for a few seconds), more to invent: gravity flip pocket, time hiccup, magnet patch. Each event shows a short banner naming the physics. | owner idea, 2026-12-18 | open (build first) |
+
+### Experiment domains (owner, 2026-12-18): take inspiration from OTHER fields and bring it into the racing game; physics is only ONE domain
+| # | Domain | Experiment idea | Status |
+|---|---|---|---|
+| X1 | Physics | Quantum tunnelling (pass through a car/wall ~1 in 100 contacts), cosmic ray (engine cut ~1.5 s), neutron burst (car heavy for a few s) | open |
+| X2 | Physics | Relativity: the faster you go the more the world slows and stretches (time dilation, tunnel-vision) | open |
+| X3 | Physics | Schrödinger gate: a shortcut is open or closed until you reach it (50/50 observed on arrival) | open |
+| X4 | Physics | Entropy: the track slowly gets messier lap by lap (more loose grip patches) | open |
+| X5 | Physics | Magnet and gravity-pocket patches that bend your line | open |
+| X6 | Networking | Packet loss / lag spikes: steering input arrives 0.3 s late for a moment, with a "ping" meter | open |
+| X7 | Networking | TCP slow-start: after a crash your top speed ramps back up like congestion control; clean driving "opens the window" | open |
+| X8 | Networking | Handshake start: SYN / SYN-ACK / ACK lights; "retransmit" = one rewind after a crash | open |
+| X9 | Networking | Firewall gates: barriers that open and close in a pattern ("ports"); find the open one | open |
+| X10 | Computing | Memory leak: the car slowly gets slower until you pass the pit/garbage-collect line | open |
+| X11 | Biology | Adrenaline vs fatigue: risky driving fills a boost bar but raises a shake meter | open |
+| X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | open |
+| X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |
+| X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | open |
+| X15 | Economics | **Nitro market** (owner liked): nitro has a price that moves like a market (cheap on straights nobody wants, expensive in corners / when many rivals use it); you earn "coins" by clean driving and decide when to spend | open (owner likes) |
+| X16 | Music | **Music-driven world** (owner liked): the song's tempo/section changes the environment (chorus = brighter sky and faster pace, bass drop = road shakes, quiet verse = fog); the world follows the music | open (owner likes) |
+| X17 | Economics | Tyre stock: tyres are a share that gains value while you drive clean, crashes crash the price; cash out in the pit | open |
+| X18 | Economics | Inflation: each nitro use makes the next one cost more, it recovers slowly | open |
+| X19 | Biology | Flocking rivals: AI cars move like a flock (follow the leader's line, avoid you like a predator) | open |
+| X20 | Biology | Evolution: the rivals learn from your best line between races and get a bit faster on the corners you take well | open |
+| X21 | Biology | Heartbeat: a pulse in the sound that speeds up with risk (speed, closeness to walls), calm when you drive smooth | open |
+| X22 | Chemistry | Tyre temperature phases: cold = grip low, warm = best, overheated = melts (slides) with a heat map of the track | open |
+| X23 | Chemistry | Oil/ice slick that spreads like a reaction after a crash and slowly evaporates | open |
+| X24 | Geology | Earthquake: the track cracks in places for a few seconds, with a warning rumble | open |
+| X25 | Weather/astronomy | Day-night cycle in one race: sun, dusk, stars; at night the road is only lit by your headlights | open |
+| X26 | Astronomy | Tides: a "moon" decides which side of the road is slippery, switching every lap | open |
+| X27 | Computing | Compression: a lag-free "zip" zone where the track repeats a short pattern, memorize it | open |
+| X28 | Computing | Glitch mode: sometimes the world renders wrong for a second (a bug the game calls "undefined") and a few safe shortcuts appear | open |
+| X29 | Networking | Load balancer: rivals spread over the lanes to avoid traffic; a "congested" lane is slower | open |
+| X30 | Game theory | Auction: before each lap bid your boost for a better starting grid slot | open |
+| X31 | Psychology | Focus meter: staying on the racing line builds focus (slow-mo glimpse before corners), distractions (hits) break it | open |
+| X32 | Sports | Pit crew mini-game: a rhythm tap during the pit to cut seconds | open |
+| X33 | Architecture | Modular track: the track is built from pieces that rotate between laps so lap 2 is different from lap 1 | open |
+
+### Weird combos (owner, 2026-12-18): he likes ALL listed ideas; wants totally UNCORRELATED things forced together (his example: "roti" + racing). Build them over time, one big experiment per tick.
+| # | Combo | Experiment idea | Status |
+|---|---|---|---|
+| X34 | Roti × tyres | Tyres are rotis: two sides cook; drive/drift on both sides evenly and the tyre "puffs" (best grip); stay on one side and it burns; a drift flips the tyre | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X35 | Chai × speed | The speed is a pot of chai: hold it just under the boil for a bonus, boil over and the engine floods for 2 s | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X36 | Jugaad × repair | Duct-tape repair: after a crash hold a button to patch the car while still driving (slower while patching) | open |
+| X37 | Cat × crashes | Nine lives: the car always lands on its wheels, but only nine crashes per race, then it drives like a sleepy cat | open |
+| X38 | Gardening × skid marks | Your skid marks grow plants; plants slow the rivals but also you on the second lap | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X39 | Karaoke × road | Lyrics scroll along the road; drive through the words in time to the beat for points | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X40 | Laundry × track | Spin-cycle section: the world rotates around you for a short stretch | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X41 | Tarot × pre-race | Draw a tarot card before the race: it twists one rule (e.g. "The Tower: shortcuts collapse") | open |
+| X42 | Bollywood × overtaking | Item-song slow-mo drama when you overtake, with a cheering crowd score | open |
+| X43 | Photography × rivals | Photo bonus: keeping a rival in frame for 2 s during a clean pass scores "shots" | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X44 | Dominoes × rivals | Hit a rival and they bump the next one: a chain reaction down the pack (no gain for you, pure chaos) | open |
+| X45 | Library × sound | Silent zones: engine/music mute, you only hear tyre scrub; a bonus for passing perfectly clean | open |
+| X46 | Elections × rubber band | Rivals "vote" each lap: the leader gets heavier, the last place lighter, shown as a ballot | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X47 | Origami × track | A track corner folds in half between laps, making a different shape | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X48 | Chess × lanes | Knight-move dodge: a button jumps you two lanes sideways and one forward (cooldown) | open |
+| X49 | Birthday cake × microphone | Blow into the mic to extinguish "candles" on the road for nitro (needs mic permission; optional) | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+| X50 | Sleep × focus | A drowsy meter: the longer a race, the more the picture blurs and double-images, tap a "coffee" to reset | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
+
+Owner (2026-12-18): weird is fine but keep SOME context (roti-style absurdity is too much). Prefer ideas still tied to cars/tracks/driving (X1-X33, X36, X37, X41, X42, X44, X45, X48). Build as many experiment previews as fit.
+
+### Owner's idea (2026-12-18): DICE OF FATE (build FIRST)
+| # | Experiment | Status |
+|---|---|---|
+| X51 | **Dice of Fate** (random probabilistic model): at the start of every race a die is rolled and EVERY racer (you and the AI rivals; offline only) gets a random special power or curse for that race (or a few seconds of it). Outcomes the owner named: nitro cooldown removed = unlimited nitro; top speed +100 km/h; top speed -100 km/h; the car drives in reverse; steering inverted (left goes right). More to invent in the same spirit (double grip, ice-road grip, heavy car, tiny turbo, fast reflexes). A die animation + banner at the grid ("🎲 You rolled 4: Unlimited nitro!"), the result is shown on the HUD/results, rolls are seeded and forceable in tests; each racer's roll is visible on the grid list. Online stays untouched (needs server sync, not now). | BUILT as preview 116 (undecided) |
+Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT put any preview live; previews are the experimental area.
+
+### Owner's idea (2026-12-18): CAR POWERS / SKILLS (merge with Dice of Fate X51: the die gives each CAR one random power; the player's power has an on-screen button)
+| # | Power (skill button, cooldown, offline experiments only) | Status |
+|---|---|---|
+| X52 | **Blast**: when a rival is within the blast radius a 💥 button appears; pressing it throws nearby cars away (shockwave ring, cars tumble aside) | open (owner) |
+| X53 | **Super Speed / Tunnel Rush**: faster than nitro; for a few seconds you plough through the pack: cars are flung to the sides, the road cracks and breaks behind you (dust, debris, broken-asphalt animation) | open (owner) |
+| X54 | **Shadow World / Zombie cars**: press the button and a shadow world opens; zombie cars rise and chase/ram the rivals for you for a few seconds | open (owner) |
+| X55 | Magnet: pulls the nearest rival car back (or yourself towards it for a slipstream) | open |
+| X56 | Phase / ghost-through: pass through cars for 3 s (links to quantum tunnelling X1) | open |
+| X57 | Oil drop: leaves a slick behind you that spins rivals who hit it | open |
+| X58 | Freeze ray: the car ahead is frozen (no steering) for 1.5 s | open |
+| X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | open |
+| X60 | Clone decoys: 2 fake cars appear beside you and confuse the AI's line | open |
+| X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | open |
+| X62 | Shield: bounces the next hit back at the attacker | open |
+| X63 | Repair beam: heals engine damage / resets heat instantly | open |
+| X64 | Drift bomb: a long drift charges a shockwave released on exit | open |
+Each racer gets ONE power per race (AI rivals use theirs automatically when it makes sense); balance by cooldown; always forceable in tests.
+
+### THEME of the experimental mode (owner, 2026-12-18): "CAR ISEKAI" (I read "इज़िकाई" as isekai: the anime where someone is reborn in another world and receives a special skill). The owner wants an isekai version of cars: every car is "reborn" and gets its own skill.
+| # | Idea | Status |
+|---|---|---|
+| X65 | **Car Isekai framing** for X51-X64: a short intro on the grid ("Your car was reborn in another world... the goddess rolls the die") and the die roll = the goddess granting a unique cheat SKILL to every car; skill names in isekai style ("Skill: Explosion Burst", "Skill: Shadow Legion", "Skill: Tunnel Rush"); a skill card per car on the grid; skills level up with wins (Lv 1-3, stronger blast / shorter cooldown); a "Status window" panel (name, level, skill, stats) like the anime; results show "Skill used 2x" | open (owner theme, with X51-X64) |
+
+**X65 detail (owner, 2026-12-18, confirmed meaning of isekai):** the power concept of isekai stories. When the protagonist (your car) arrives it receives a power; sometimes one OVERPOWERED "cheat" skill, sometimes several different skills. Skills have RANKS (E, D, C, B, A, S, maybe SS), like the anime guild ranks. Design: the goddess/die roll gives your car a skill AND a rank (E = weak/short, S = overpowered); an S-rank roll is rare (the cheat skill); different cars get different skills and ranks (shown on the grid skill card: "🚗 Rival 2: Shadow Legion [B]"); rank scales strength, duration and cooldown; ranks can rise with wins (E→D→C…); a Status window shows the car's rank and skill list (a car can hold 1-3 skills as it grows); the AI rivals roll too, so a lucky S-rank rival is a real threat. Rolls seeded and forceable in tests.
