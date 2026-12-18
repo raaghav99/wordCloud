@@ -51,3 +51,6 @@ New games: Snakes & Ladders (ladders), Flow Link (flow), Pin Ball (pinball). Smo
 
 ## Batch 18 (2026-12-18 13:40 IST)
 New games: Word Grid (wordle), Fruit Catch (fruit), Fog Maze (inkmaze). Smoke + logic tests pass (59/59). Ideas left: Magnet Push, Rhythm tap, Pac-duel, solo Asteroids, Minesweeper race, Connect-the-stars, Cup shuffle, Tower defence-lite, Cards (War/Blackjack), Pong breaker.
+
+## Mobile fix (2026-12-18 14:26 IST)
+Owner feedback: too many games, none playable enough on mobile. Shell now auto-rotates the canvas on portrait touch devices (Rotate view toggle, pointer coords remapped). New-game building stopped; loop now polishes existing games for touch/feel.

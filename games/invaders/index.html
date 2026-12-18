@@ -9,6 +9,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 canvas{display:block;background:#05050f;border-radius:10px;box-shadow:0 0 40px #0009}
+#rotbtn{position:fixed;left:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font:700 .8rem system-ui;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:4px 10px}
 #mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
 .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
 .panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
@@ -21,7 +22,7 @@ canvas{display:block;background:#05050f;border-radius:10px;box-shadow:0 0 40px #
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
 </style></head><body>
 <div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
-<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<button id="rotbtn" type="button" style="display:none">⟳ Rotate view</button><button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
 <div class="ov on" id="menu"><div class="panel"><h1>Invader <span>Blitz</span></h1><p>Alien invaders march down the screen. Move, shoot, and clear every wave before they reach you. Solo, or 2-player co-op sharing the lives. They speed up as their numbers drop!</p><p class="rec">P1: A/D + Space (solo: also ←/→ + Enter) · P2: ←/→ + Enter · touch: drag to move, auto-fire</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
 <div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
 <a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
@@ -72,8 +73,9 @@ window.__game_def = {
 };
 
 const game = window.__game_def;
-function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
-function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function pt(e) { const r = cv.getBoundingClientRect(); if (__rot) { const cx = r.left + r.width / 2, cy = r.top + r.height / 2, k = W / cv.offsetWidth; return { x: W / 2 + (e.clientY - cy) * k, y: H / 2 - (e.clientX - cx) * k }; } return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+const __coarse = matchMedia('(pointer:coarse)').matches; let __rot = false, __rotOff = localStorage.getItem('rotoff') === '1';
+function resize() { const portrait = innerHeight > innerWidth; __rot = __coarse && portrait && !__rotOff; const s = __rot ? Math.min(innerHeight / W, (innerWidth - 4) / H) : Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.style.transform = __rot ? 'rotate(90deg)' : ''; cv.style.flex = 'none'; const rb = $('rotbtn'); rb.style.display = __coarse && portrait ? 'block' : 'none'; rb.textContent = __rot ? '⤾ Normal view' : '⟳ Rotate view'; } addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150)); $('rotbtn').onclick = e => { e.stopPropagation(); __rotOff = !__rotOff; localStorage.setItem('rotoff', __rotOff ? '1' : '0'); resize(); }; resize();
 function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
 const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
 $('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
