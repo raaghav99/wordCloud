@@ -274,3 +274,24 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X31 | Psychology | Focus meter: staying on the racing line builds focus (slow-mo glimpse before corners), distractions (hits) break it | open |
 | X32 | Sports | Pit crew mini-game: a rhythm tap during the pit to cut seconds | open |
 | X33 | Architecture | Modular track: the track is built from pieces that rotate between laps so lap 2 is different from lap 1 | open |
+
+### Weird combos (owner, 2026-12-18): he likes ALL listed ideas; wants totally UNCORRELATED things forced together (his example: "roti" + racing). Build them over time, one big experiment per tick.
+| # | Combo | Experiment idea | Status |
+|---|---|---|---|
+| X34 | Roti × tyres | Tyres are rotis: two sides cook; drive/drift on both sides evenly and the tyre "puffs" (best grip); stay on one side and it burns; a drift flips the tyre | open |
+| X35 | Chai × speed | The speed is a pot of chai: hold it just under the boil for a bonus, boil over and the engine floods for 2 s | open |
+| X36 | Jugaad × repair | Duct-tape repair: after a crash hold a button to patch the car while still driving (slower while patching) | open |
+| X37 | Cat × crashes | Nine lives: the car always lands on its wheels, but only nine crashes per race, then it drives like a sleepy cat | open |
+| X38 | Gardening × skid marks | Your skid marks grow plants; plants slow the rivals but also you on the second lap | open |
+| X39 | Karaoke × road | Lyrics scroll along the road; drive through the words in time to the beat for points | open |
+| X40 | Laundry × track | Spin-cycle section: the world rotates around you for a short stretch | open |
+| X41 | Tarot × pre-race | Draw a tarot card before the race: it twists one rule (e.g. "The Tower: shortcuts collapse") | open |
+| X42 | Bollywood × overtaking | Item-song slow-mo drama when you overtake, with a cheering crowd score | open |
+| X43 | Photography × rivals | Photo bonus: keeping a rival in frame for 2 s during a clean pass scores "shots" | open |
+| X44 | Dominoes × rivals | Hit a rival and they bump the next one: a chain reaction down the pack (no gain for you, pure chaos) | open |
+| X45 | Library × sound | Silent zones: engine/music mute, you only hear tyre scrub; a bonus for passing perfectly clean | open |
+| X46 | Elections × rubber band | Rivals "vote" each lap: the leader gets heavier, the last place lighter, shown as a ballot | open |
+| X47 | Origami × track | A track corner folds in half between laps, making a different shape | open |
+| X48 | Chess × lanes | Knight-move dodge: a button jumps you two lanes sideways and one forward (cooldown) | open |
+| X49 | Birthday cake × microphone | Blow into the mic to extinguish "candles" on the road for nitro (needs mic permission; optional) | open |
+| X50 | Sleep × focus | A drowsy meter: the longer a race, the more the picture blurs and double-images, tap a "coffee" to reset | open |
