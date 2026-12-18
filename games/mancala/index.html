@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Mancala · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#3a2412;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Mancala</h1><p>Pick a pit and sow its stones one by one counter-clockwise. End in your store for an extra turn; end in an empty pit of yours to capture the stones opposite. Most stones wins. You play the bottom row.</p><p class="rec">Click / tap one of your pits (bottom row)</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "mancala", MODES = [{"id": "easy", "label": "VS EASY BOT"}, {"id": "hard", "label": "VS HARD BOT"}, {"id": "2p", "label": "2 PLAYERS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const S = { p: [], turn: 0, mode: 'easy', over: false, bt: 0, msg: '', anim: null, last: -1 };
+const initB = () => { const b = Array(14).fill(4); b[6] = b[13] = 0; return b; };
+const own = (i, pl) => pl === 0 ? i >= 0 && i <= 5 : i >= 7 && i <= 12;
+const store = pl => pl === 0 ? 6 : 13;
+function sow(b, i, pl) { let n = b[i], pos = i; b[i] = 0; const skip = pl === 0 ? 13 : 6; const path = []; while (n > 0) { pos = (pos + 1) % 14; if (pos === skip) continue; b[pos]++; n--; path.push(pos); } let extra = pos === store(pl), cap = 0;
+  if (!extra && own(pos, pl) && b[pos] === 1 && b[12 - pos] > 0) { cap = b[12 - pos] + 1; b[store(pl)] += cap; b[pos] = 0; b[12 - pos] = 0; }
+  const side = pl === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12], oth = pl === 0 ? [7, 8, 9, 10, 11, 12] : [0, 1, 2, 3, 4, 5]; let ended = false;
+  if (side.every(k => !b[k]) || oth.every(k => !b[k])) { for (const k of side) { b[store(pl)] += b[k]; b[k] = 0; } for (const k of oth) { b[store(1 - pl)] += b[k]; b[k] = 0; } ended = true; }
+  return { extra: extra && !ended, cap, ended, path }; }
+const legal = (b, pl) => (pl === 0 ? [0, 1, 2, 3, 4, 5] : [7, 8, 9, 10, 11, 12]).filter(i => b[i] > 0);
+function minimax(b, pl, d, me, a, bt) { const ms = legal(b, pl); if (d === 0 || !ms.length) return b[store(me)] - b[store(1 - me)]; if (pl === me) { let best = -1e9; for (const i of ms) { const b2 = b.slice(), r = sow(b2, i, pl); best = Math.max(best, r.ended ? b2[store(me)] - b2[store(1 - me)] : minimax(b2, r.extra ? pl : 1 - pl, d - 1, me, a, bt)); a = Math.max(a, best); if (a >= bt) break; } return best; } let best = 1e9; for (const i of ms) { const b2 = b.slice(), r = sow(b2, i, pl); best = Math.min(best, r.ended ? b2[store(me)] - b2[store(1 - me)] : minimax(b2, r.extra ? pl : 1 - pl, d - 1, me, a, bt)); bt = Math.min(bt, best); if (a >= bt) break; } return best; }
+function botPick(b, pl, hard) { const ms = legal(b, pl); if (!ms.length) return -1; if (!hard) { let best = ms[0], bs = -1; for (const i of ms) { const b2 = b.slice(), r = sow(b2, i, pl), s = (r.extra ? 5 : 0) + r.cap + Math.random() * 3; if (s > bs) { bs = s; best = i; } } return best; } let best = ms[0], bs = -1e9; for (const i of ms) { const b2 = b.slice(), r = sow(b2, i, pl), s = (r.ended ? b2[store(pl)] - b2[store(1 - pl)] : minimax(b2, r.extra ? pl : 1 - pl, 7, pl, -1e9, 1e9)) + Math.random() * 0.01; if (s > bs) { bs = s; best = i; } } return best; }
+function startGame(m) { S.mode = m; S.p = initB(); S.turn = 0; S.over = false; S.bt = 0.7; S.msg = ''; S.last = -1; }
+function play(i) { if (S.over || !own(i, S.turn) || !S.p[i]) return false; const r = sow(S.p, i, S.turn); S.last = i; beep(300 + r.path.length * 25, 0.1, 'triangle', 0.12); S.msg = r.cap ? 'Capture! +' + r.cap : r.extra ? 'Extra turn!' : '';
+  if (r.ended) { S.over = true; const a = S.p[6], c = S.p[13], two = S.mode === '2p'; setTimeout(() => G.end(a === c ? 'Draw!' : two ? (a > c ? 'Player 1 wins!' : 'Player 2 wins!') : (a > c ? 'You win!' : 'Bot wins'), `<p>${a} – ${c}</p><p class="rec">${G.rec(a !== c && (two || a > c))}</p>`), 800); return true; }
+  if (!r.extra) S.turn = 1 - S.turn; S.bt = 0.8; return true; }
+const botTurn = () => S.mode !== '2p' && S.turn === 1;
+const pitPos = i => i <= 5 ? [W / 2 - 250 + i * 100, 350] : i >= 7 && i <= 12 ? [W / 2 + 250 - (i - 7) * 100, 190] : i === 6 ? [W / 2 + 330, 270] : [W / 2 - 330, 270];
+window.__game_def = {
+  start: startGame, get S() { return S; }, sow, legal, botPick, play,
+  update(dt) { if (S.over) return; if (botTurn()) { S.bt -= dt; if (S.bt <= 0) { const m = botPick(S.p, 1, S.mode === 'hard'); if (m >= 0) play(m); } } },
+  onKey() { },
+  onPointer(t, x, y) { if (t !== 'down' || botTurn()) return; for (let i = 0; i < 14; i++) { if (i === 6 || i === 13) continue; const [px, py] = pitPos(i); if (Math.hypot(x - px, y - py) < 46) play(i); } },
+  draw(g) { g.fillStyle = '#3a2412'; g.fillRect(0, 0, W, H); if (!S.p.length) return; g.fillStyle = '#6b4222'; g.beginPath(); g.roundRect(W / 2 - 400, 120, 800, 300, 40); g.fill();
+    for (let i = 0; i < 14; i++) { const [x, y] = pitPos(i), st = i === 6 || i === 13; g.fillStyle = '#2a170a'; g.beginPath(); if (st) g.ellipse(x, y, 44, 110, 0, 0, 7); else g.arc(x, y, 44, 0, 7); g.fill(); if (i === S.last) { g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.stroke(); }
+      if (!S.over && !st && own(i, S.turn) && S.p[i] && !botTurn()) { g.strokeStyle = '#6dff8a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 48, 0, 7); g.stroke(); }
+      const n = S.p[i]; for (let k = 0; k < n; k++) { const a = k * 2.4, r = 6 + Math.sqrt(k) * 7, sx = x + Math.cos(a) * r * (st ? 1.2 : 1), sy = y + Math.sin(a) * r * (st ? 3 : 1); g.fillStyle = `hsl(${(k * 47 + i * 20) % 360},65%,60%)`; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.fill(); }
+      g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'center'; g.fillText(n, x, st ? y + 150 : (i <= 5 ? y + 70 : y - 56)); }
+    g.fillStyle = '#ffd23f'; g.font = '800 24px system-ui'; g.fillText(S.over ? 'Game over' : (S.mode === '2p' ? (S.turn === 0 ? 'Player 1 (bottom)' : 'Player 2 (top)') : (S.turn === 0 ? 'Your move' : 'Bot thinking…')) + (S.msg ? '  ·  ' + S.msg : ''), W / 2, 70); },
+  menu() { },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

@@ -24,3 +24,6 @@ Reversi (reversi; hard bot beats easy bot in tests), Brick Breaker (brick), Road
 
 ## 2026-12-18 04:41 IST — New games batch 9
 Checkers (checkers), Word Guess (hangman), Ultimate Tic-Tac-Toe (ultimate). Logic 35/35. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Battleship, Dots and Boxes, Mancala, Simon duel. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 05:41 IST — New games batch 10
+Mancala (mancala), Dots & Boxes (dots), Fleet Battle (fleet). Logic 38/38. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Connect-the-pipes, Sokoban, Snake variants, Tower stacker 2P, Typing race. Todo: Lane Guard toast overlap; logic tests for orbit/lane.

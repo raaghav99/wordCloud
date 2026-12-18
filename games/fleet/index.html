@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Fleet Battle · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#0a1f33;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Fleet <span>Battle</span></h1><p>Battleship! Your fleet is hidden on the left grid; find and sink the enemy fleet on the right grid before the bot sinks yours. One shot each turn. Sink all 5 ships to win.</p><p class="rec">Click / tap a square on the right grid to fire</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "fleet", MODES = [{"id": "easy", "label": "EASY ADMIRAL"}, {"id": "hard", "label": "HARD ADMIRAL"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const SZ = 10, CS = 36, LX = 60, RX = W - 60 - SZ * CS, GY = 110, LENS = [5, 4, 3, 3, 2];
+const S = { me: null, en: null, mode: 'easy', turn: 0, over: false, bt: 0, msg: '', targets: [], fx: [] };
+function mkFleet() { const g = Array(SZ * SZ).fill(0), ships = []; for (const L of LENS) { for (;;) { const hz = G.rnd() < 0.5, x = Math.floor(G.rnd() * (SZ - (hz ? L : 0))), y = Math.floor(G.rnd() * (SZ - (hz ? 0 : L))), cells = []; for (let k = 0; k < L; k++) cells.push((y + (hz ? 0 : k)) * SZ + x + (hz ? k : 0)); if (cells.every(c => !g[c])) { const id = ships.length + 1; cells.forEach(c => { g[c] = id; }); ships.push({ cells, hits: 0 }); break; } } } return { g, ships, shot: Array(SZ * SZ).fill(0) }; }
+function startGame(m) { S.mode = m; S.me = mkFleet(); S.en = mkFleet(); S.turn = 0; S.over = false; S.bt = 0.8; S.msg = 'Fire at the right grid!'; S.targets = []; S.fx = []; }
+function fire(f, i) { if (f.shot[i]) return null; f.shot[i] = 1; const id = f.g[i]; if (!id) { return { hit: false }; } const sh = f.ships[id - 1]; sh.hits++; f.shot[i] = 2; const sunk = sh.hits === sh.cells.length; if (sunk) sh.cells.forEach(c => { f.shot[c] = 3; }); return { hit: true, sunk, len: sh.cells.length }; }
+const allSunk = f => f.ships.every(s => s.hits === s.cells.length);
+function botShot(hard) { const f = S.me, free = []; for (let i = 0; i < SZ * SZ; i++) if (!f.shot[i]) free.push(i); if (!hard) return free[Math.floor(Math.random() * free.length)];
+  const hot = []; f.shot.forEach((v, i) => { if (v === 2) hot.push(i); }); const cand = new Set(); for (const h of hot) { const x = h % SZ, y = (h / SZ) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < SZ && b < SZ && !f.shot[b * SZ + a]) { cand.add(b * SZ + a); } } }
+  if (cand.size) { const arr = [...cand]; const line = arr.filter(c => { const x = c % SZ, y = (c / SZ) | 0; return hot.some(h => { const hx = h % SZ, hy = (h / SZ) | 0; return (hy === y && Math.abs(hx - x) === 1 && hot.some(h2 => h2 !== h && (h2 / SZ | 0) === y)) || (hx === x && Math.abs(hy - y) === 1 && hot.some(h2 => h2 !== h && h2 % SZ === x)); }); }); const pool = line.length ? line : arr; return pool[Math.floor(Math.random() * pool.length)]; }
+  const par = free.filter(i => ((i % SZ) + ((i / SZ) | 0)) % 2 === 0); const pool = par.length ? par : free; return pool[Math.floor(Math.random() * pool.length)]; }
+function after(r, who, i, f) { S.fx.push({ i, who, t: 0, hit: r.hit }); beep(r.hit ? 220 : 520, r.hit ? 0.25 : 0.08, r.hit ? 'sawtooth' : 'sine', 0.12); S.msg = (who === 0 ? 'You: ' : 'Bot: ') + (r.sunk ? 'sunk a ' + r.len + '-ship!' : r.hit ? 'hit!' : 'miss'); if (allSunk(f)) { S.over = true; setTimeout(() => G.end(who === 0 ? 'Victory!' : 'Fleet lost', `<p>${who === 0 ? 'You sank the entire enemy fleet' : 'The bot sank all your ships'}</p><p class="rec">${G.rec(who === 0)}</p>`), 900); return true; } return false; }
+function playerFire(i) { if (S.over || S.turn !== 0) return false; const r = fire(S.en, i); if (!r) return false; if (after(r, 0, i, S.en)) return true; S.turn = 1; S.bt = 0.7; return true; }
+window.__game_def = {
+  start: startGame, get S() { return S; }, fire, playerFire, botShot, allSunk,
+  update(dt) { S.fx.forEach(f => f.t += dt); S.fx = S.fx.filter(f => f.t < 0.6); if (S.over) return; if (S.turn === 1) { S.bt -= dt; if (S.bt <= 0) { const i = botShot(S.mode === 'hard'), r = fire(S.me, i); if (r && !after(r, 1, i, S.me)) { S.turn = 0; } } } },
+  onKey() { },
+  onPointer(t, x, y) { if (t !== 'down') return; const cx = Math.floor((x - RX) / CS), cy = Math.floor((y - GY) / CS); if (cx >= 0 && cy >= 0 && cx < SZ && cy < SZ) playerFire(cy * SZ + cx); },
+  draw(g) { g.fillStyle = '#0a1f33'; g.fillRect(0, 0, W, H); if (!S.me) return;
+    const grid = (f, x0, mine) => { for (let i = 0; i < SZ * SZ; i++) { const x = x0 + (i % SZ) * CS, y = GY + ((i / SZ) | 0) * CS, sh = f.shot[i], id = f.g[i]; g.fillStyle = '#12395a'; g.fillRect(x + 1, y + 1, CS - 2, CS - 2); if (mine && id) { g.fillStyle = '#6b7f99'; g.fillRect(x + 2, y + 2, CS - 4, CS - 4); } if (sh === 3 && !mine) { g.fillStyle = '#7a2b2b'; g.fillRect(x + 2, y + 2, CS - 4, CS - 4); }
+      if (sh === 1) { g.fillStyle = '#9fd8ff'; g.beginPath(); g.arc(x + CS / 2, y + CS / 2, 5, 0, 7); g.fill(); } else if (sh >= 2) { g.fillStyle = sh === 3 ? '#ff2b2b' : '#ff8a4d'; g.beginPath(); g.arc(x + CS / 2, y + CS / 2, 11, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 9, y + 9); g.lineTo(x + CS - 9, y + CS - 9); g.moveTo(x + CS - 9, y + 9); g.lineTo(x + 9, y + CS - 9); g.stroke(); } } };
+    grid(S.me, LX, true); grid(S.en, RX, false);
+    for (const f of S.fx) { const x0 = f.who === 0 ? RX : LX, x = x0 + (f.i % SZ) * CS + CS / 2, y = GY + ((f.i / SZ) | 0) * CS + CS / 2; g.strokeStyle = f.hit ? `rgba(255,140,60,${1 - f.t / 0.6})` : `rgba(160,220,255,${1 - f.t / 0.6})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 8 + f.t * 40, 0, 7); g.stroke(); }
+    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText('YOUR FLEET', LX, GY - 12); g.fillText('ENEMY WATERS (fire here)', RX, GY - 12); g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = '800 24px system-ui'; g.fillText(S.over ? 'Game over' : S.turn === 0 ? 'Your shot' : 'Bot is aiming…', W / 2, 50); g.font = '700 18px system-ui'; g.fillStyle = '#fff'; g.fillText(S.msg, W / 2, 80);
+    g.textAlign = 'left'; g.fillStyle = '#fff9'; g.font = '700 16px system-ui'; g.fillText('Your ships left: ' + S.me.ships.filter(s => s.hits < s.cells.length).length, LX, GY + SZ * CS + 30); g.fillText('Enemy ships left: ' + S.en.ships.filter(s => s.hits < s.cells.length).length, RX, GY + SZ * CS + 30); },
+  menu() { },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>
