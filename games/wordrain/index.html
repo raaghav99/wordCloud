@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Word Rain · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#101a2e;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Word <span>Rain</span></h1><p>Words fall from the sky. Type them before they hit the ground! Typing the first letter locks onto a word. Miss 5 and the storm wins. The rain gets faster and heavier.</p><p class="rec">Type the letters on your keyboard · tap the on-screen keys on touch</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "wordrain", MODES = [{"id": "short", "label": "SHORT WORDS"}, {"id": "long", "label": "LONG WORDS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const SHORT = 'CAT DOG SUN MOON STAR TREE FISH BIRD CAKE RAIN WIND SNOW FIRE LAKE ROCK SAND WAVE LEAF BOOK DOOR HAND MILK GOLD JUMP KING LION BEAR FROG DUCK PLUM CORN RICE SOUP BELL DRUM KITE CLOUD STORM RIVER HOUSE MOUSE PLANT SMILE TIGER BREAD CLOCK'.split(' ');
+const LONG = 'ADVENTURE MOUNTAIN ELEPHANT KEYBOARD BUTTERFLY CHOCOLATE UNIVERSE TREASURE LIGHTNING DINOSAUR UMBRELLA PLATFORM RAINBOW SANDWICH TELESCOPE VOLCANO WATERFALL FIREWORKS GALAXY NOTEBOOK ORCHESTRA PINEAPPLE QUESTION SKELETON TORNADO LANTERN MAGNIFY HORIZON'.split(' ');
+const S = { w: [], lock: null, score: 0, lives: 5, t: 0, nx: 1, mode: 'short', over: false, fx: [], combo: 0, typed: 0, wrong: 0 };
+function startGame(m) { S.mode = m; S.w = []; S.lock = null; S.score = 0; S.lives = 5; S.t = 0; S.nx = 0.5; S.over = false; S.fx = []; S.combo = 0; S.typed = 0; S.wrong = 0; }
+function spawn() { const list = S.mode === 'long' ? LONG : SHORT, used = new Set(S.w.map(w => w.s[0])); let s, tries = 0; do { s = list[Math.floor(G.rnd() * list.length)]; tries++; } while ((used.has(s[0]) || S.w.some(w => w.s === s)) && tries < 40); const x = 80 + G.rnd() * (W - 240); S.w.push({ s, x, y: -10, i: 0, sp: (S.mode === 'long' ? 16 : 24) + Math.min(40, S.t * 0.5) + G.rnd() * 10 }); }
+function key(ch) { if (S.over || !/^[A-Z]$/.test(ch)) return false; S.typed++; if (S.lock && S.lock.i < S.lock.s.length && S.lock.s[S.lock.i] === ch) { S.lock.i++; beep(500 + S.lock.i * 40, 0.04, 'square', 0.07); if (S.lock.i >= S.lock.s.length) { S.score += S.lock.s.length * 10 + S.combo * 2; S.combo++; S.fx.push({ x: S.lock.x, y: S.lock.y, t: 0, txt: '+' + S.lock.s.length * 10 }); S.w = S.w.filter(w => w !== S.lock); S.lock = null; beep(900, 0.1, 'triangle', 0.12); } return true; }
+  if (!S.lock) { const c = S.w.filter(w => w.s[0] === ch).sort((a, b) => b.y - a.y)[0]; if (c) { S.lock = c; c.i = 1; if (c.s.length === 1) key(''); beep(520, 0.04, 'square', 0.07); return true; } }
+  S.combo = 0; S.wrong++; beep(130, 0.06, 'sawtooth', 0.08); return false; }
+window.__game_def = {
+  start: startGame, get S() { return S; }, key,
+  update(dt) { S.t += dt; S.fx.forEach(f => f.t += dt); S.fx = S.fx.filter(f => f.t < 0.7); if (S.over) return; S.nx -= dt; if (S.nx <= 0) { spawn(); S.nx = Math.max(0.9, 2.6 - S.t * 0.025) * (S.mode === 'long' ? 1.4 : 1); }
+    for (const w of S.w) { w.y += w.sp * dt; if (w.y > H - 120) { w.dead = true; S.lives--; S.combo = 0; if (S.lock === w) S.lock = null; beep(110, 0.3, 'sawtooth', 0.16, -30); } } S.w = S.w.filter(w => !w.dead);
+    if (S.lives <= 0) { S.over = true; const b = G.best(S.mode, S.score); setTimeout(() => G.end('The storm won', `<p>Score <b>${S.score}</b></p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`), 600); } },
+  onKey(c) { const m = /^Key([A-Z])$/.exec(c); if (m) key(m[1]); },
+  onPointer(t, x, y) { if (t !== 'down') return; for (const k of KB()) if (x >= k.x && x <= k.x + k.w && y >= k.y && y <= k.y + k.h) key(k.c); },
+  draw(g) { g.fillStyle = '#101a2e'; g.fillRect(0, 0, W, H); g.fillStyle = '#1b2d4d'; g.fillRect(0, H - 118, W, 118);
+    for (const w of S.w) { g.font = '800 30px ui-monospace,monospace'; g.textAlign = 'left'; const tw = g.measureText(w.s).width; g.fillStyle = w === S.lock ? '#ffd23f33' : '#ffffff14'; g.beginPath(); g.roundRect(w.x - 8, w.y - 30, tw + 16, 42, 10); g.fill(); g.fillStyle = '#6dff8a'; g.fillText(w.s.slice(0, w.i), w.x, w.y); const dw = g.measureText(w.s.slice(0, w.i)).width; g.fillStyle = '#fff'; g.fillText(w.s.slice(w.i), w.x + dw, w.y); }
+    for (const f of S.fx) { g.globalAlpha = 1 - f.t / 0.7; g.fillStyle = '#ffd23f'; g.font = '900 28px system-ui'; g.textAlign = 'left'; g.fillText(f.txt, f.x, f.y - f.t * 50); g.globalAlpha = 1; }
+    for (const k of KB()) { g.fillStyle = '#34415a'; g.beginPath(); g.roundRect(k.x, k.y, k.w, k.h, 5); g.fill(); g.fillStyle = '#fff'; g.font = '700 14px system-ui'; g.textAlign = 'center'; g.fillText(k.c, k.x + k.w / 2, k.y + 19); }
+    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 24, 36); g.textAlign = 'center'; g.fillText(S.combo > 1 ? 'Combo x' + S.combo : '', W / 2, 36); g.textAlign = 'right'; g.fillText('♥'.repeat(S.lives), W - 90, 36); },
+  menu() { },
+};
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+function KB() { const out = []; ROWS.forEach((r, ri) => [...r].forEach((c, i) => out.push({ c, x: W / 2 - r.length * 21 + i * 42 + 2, y: H - 112 + ri * 34, w: 38, h: 30 }))); return out; }
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

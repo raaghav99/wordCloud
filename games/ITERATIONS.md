@@ -27,3 +27,6 @@ Checkers (checkers), Word Guess (hangman), Ultimate Tic-Tac-Toe (ultimate). Logi
 
 ## 2026-12-18 05:41 IST — New games batch 10
 Mancala (mancala), Dots & Boxes (dots), Fleet Battle (fleet). Logic 38/38. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Connect-the-pipes, Sokoban, Snake variants, Tower stacker 2P, Typing race. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 06:41 IST — New games batch 11
+Box Push (sokoban, 6 BFS-verified levels), Word Rain (wordrain), Pipe Link (pipes). Logic 41/41. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Lights Out, Nonogram, Simon duel, Pong 4-player, Tug of war, Sudoku, Memory pairs, Frogger river. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
