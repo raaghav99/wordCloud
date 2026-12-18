@@ -200,7 +200,7 @@ test('phone in landscape with the address bar showing (740 x 250): start menu, s
     await g.ev(() => { document.getElementById('mback').click(); document.getElementById('monline').click(); document.getElementById('mplay').click(); });
     ok('online', await fit('#mp .gbox'));
     await g.ev(sr => { sr.mp.on = true; sr.mp.id = 'a'; sr.mp.code = 'P9C8W'; sr.mp.lobby = { phase: 'lobby', track: 0, host: 'a', results: [], players: ['Raaghav', 'Ann', 'Ben', 'Chris', 'Dee', 'Eve'].map((n, i) => ({ id: i ? 'p' + i : 'a', name: n, paint: i, slot: i, racing: false })) }; });
-    await g.ev(async () => (await import('/mp.js?v=200')).showPanel(true));
+    await g.ev(async () => (await import('/mp.js?v=201')).showPanel(true));
     ok('room with 6 players', await fit('#mp .gbox'));
     assert.equal(await g.ev(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none', 'no page overscroll (it moves the address bar)');
   } finally { await g.close(); }
@@ -260,7 +260,7 @@ test('livery: racing stripes + accent by default, garage changes it, it is saved
 test('race music: soft music plays while racing (not on the menu), and the Settings switch turns it off', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const playing = () => g.ev(async () => (await import('/audio.js?v=200')).raceMusicPlaying());
+    const playing = () => g.ev(async () => (await import('/audio.js?v=201')).raceMusicPlaying());
     await g.page.mouse.click(5, 5); await g.tick(2);
     assert.equal(await playing(), false, 'not on the menu');
     await g.ev(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
