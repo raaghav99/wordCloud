@@ -1,0 +1,36 @@
+# FEATURE-LOG: which feature lives in which preview / branch / commit
+
+Use this BEFORE any revert. Ask "where was X added?" -> look here, then `git show <commit>` and read the diff first. Never revert blind.
+
+**Branch:** all work is on `claude/gifted-carson-3so8pn` and merged into `main` through `merge-tmp` (each preview = one commit "Preview N: ..." on both). Every `previewN/` folder is a full copy of the game. The LIVE game is still preview 28 (root files untouched).
+
+**To get an old version back:** `git show <commit>:previewN/game.js` (or `git checkout <commit> -- previewN`). To undo a preview: `git revert <commit>` (the commit only touches previewN, preview-src/tests, .assetsignore, HANDOFF.md, IDEAS.md).
+
+## Concept previews now in the repo (one per concept)
+| Preview | Concept | What it has | Added in commit |
+|---|---|---|---|
+| 116 | Dice of Fate | random event dice each race | d0c59d1 |
+| 120 | Car Isekai | skills E–S, status window (I), burst button | 32b9968 |
+| 121 | Nitro market | nitro tank = wallet, price 0.4–3x | 9391371 |
+| 122 | Music world | 40 s song drives the world | 96cb29a |
+| 123 | Physics Lab | tunnelling, cosmic ray, neutron, gravity flip, superfluid | 21cbbbd |
+| 132 | **Powers** (all 11 powers, panel, testing mode) | see below | (see `git log -- preview132`) |
+
+## Powers: where each single power came from (their old one-power previews were DELETED in the 132 merge; the code is in preview132/game.js, block "EXPERIMENT (preview N)")
+| Power | Key | Old preview (deleted) | Commit that added it (read the old code with `git show <commit>:previewN/game.js`) |
+|---|---|---|---|
+| Blast | B | 117 | 8cd964f |
+| Tunnel Rush | X | 118 | f1668e9 |
+| Shadow World (zombie cars) | Z | 119 | 0dd41d3 |
+| Oil drop | O | 124 | 0cabe01 |
+| Time-slow bubble | V | 125 | b074eea (+ 6033eeb regression test) |
+| Gravity hop | J | 126 | 38ded29 |
+| Freeze ray | K | 127 | 7274e0e |
+| Shield | U | 128 | e28d704 |
+| Drift bomb | auto | 129 | 4eb0e9b |
+| Magnet | Y | 130 | 83a4b8b |
+| Clone decoys | L | 131 | d0f8cfe |
+Last commit that still had all those folders: d0f8cfe (preview 131). Phone-button fix for 117–120: see `git log` "phone".
+
+## Rule for the future
+Every new preview/commit adds a row here (preview, feature, commit hash).
