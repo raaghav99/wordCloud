@@ -276,3 +276,6 @@ Shell: page background = game background (no framed canvas), round 70px transluc
 
 ## 2026-12-19 01:40 IST — Design pass 1: astro, beat, blocks, bomber
 Beat Rush: wider lanes (140px), tap rings instead of key hints on touch. Astro/Blocks/Bomber reviewed, no changes needed.
+
+## 2026-12-19 02:39 IST — Design pass 2: brick, bubble, cannon, checkers
+Brick: hearts moved clear of fullscreen button. Cannon: on touch, tanks start at x=360 so the d-pad no longer covers yours. Bubble/Checkers reviewed, fine.

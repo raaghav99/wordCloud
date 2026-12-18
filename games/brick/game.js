@@ -23,6 +23,6 @@ window.__game_def = {
   draw(g) { g.fillStyle = '#10152b'; g.fillRect(0, 0, W, H); if (!S.balls.length) return; for (const r of S.br) { g.fillStyle = `hsl(${r.h},75%,55%)`; g.beginPath(); g.roundRect(r.x, r.y, BW - 2, BH, 5); g.fill(); }
     g.fillStyle = '#fff'; g.beginPath(); g.roundRect(S.px - S.pw / 2, PY - 6, S.pw, 12, 6); g.fill(); for (const b of S.balls) { g.beginPath(); g.arc(b.x, b.y, 7, 0, 7); g.fill(); }
     for (const c of S.caps) { g.fillStyle = c.k === 'W' ? '#6dff8a' : '#ffd23f'; g.beginPath(); g.roundRect(c.x - 14, c.y - 9, 28, 18, 8); g.fill(); g.fillStyle = '#000'; g.font = '900 14px system-ui'; g.textAlign = 'center'; g.fillText(c.k, c.x, c.y + 5); }
-    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 24, 36); g.textAlign = 'center'; g.fillText('Level ' + (S.lv + 1), W / 2, 36); g.textAlign = 'right'; g.fillText('♥'.repeat(S.lives), W - 90, 36); if (S.stuck) { g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.fillText('Tap / Space to launch', W / 2, H - 80); } },
+    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 24, 36); g.textAlign = 'center'; g.fillText('Level ' + (S.lv + 1), W / 2, 36); g.textAlign = 'right'; g.fillText('♥'.repeat(S.lives), W - 140, 36); if (S.stuck) { g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.fillText('Tap / Space to launch', W / 2, H - 80); } },
   menu() { },
 };
