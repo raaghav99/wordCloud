@@ -220,13 +220,13 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 166 | Start menu names the weather next to the track | UX | built (preview 109) |
 | 167 | Perf: skip the idle-nudge timer work while the tab is hidden | code reading | open |
 | 168 | Pause card: Restart needs a second tap within 3 s (no accidental restarts) | UX | open |
-| 169 | Soft chime on each lap line crossing | audio feedback | open |
-| 170 | Short haptic tap on each lap line crossing | haptics | open |
+| 169 | Soft chime on each lap line crossing | audio feedback | dropped: the lap line already beeps (880 Hz) since preview 30 |
+| 170 | Short haptic tap on each lap line crossing | haptics | dropped: the lap line already buzzes since preview 30/58 |
 | 171 | Results: "Hits 0" shown in green | feedback | built (preview 108) |
 | 172 | Results hint line names all keys: "Enter next · R retry · Esc menu" | UX | built (preview 106) |
 | 173 | ☰ track buttons show the saved best lap | UX | built (preview 110) |
 | 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | open |
-| 175 | Desktop: hide the mouse cursor during a race after 2 s without movement | UX | open |
+| 175 | Desktop: hide the mouse cursor during a race after 2 s without movement | UX | built (preview 111) |
 | 176 | First run: the ☰ button pulses once after the first race | onboarding | open |
 | 177 | Pause card hint names H (controls) | UX | built (preview 106) |
 | 178 | Results: "Faster than the winner's lap" tag when your best lap beat everyone's | racing stats | open |
