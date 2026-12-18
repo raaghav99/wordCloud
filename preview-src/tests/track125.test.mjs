@@ -60,3 +60,13 @@ for (const [w, h] of [[640, 300], [740, 360], [844, 390]]) {
     await g.close(); await env.close();
   });
 }
+
+t('manual-play finding: when the race finishes while the bubble runs, the button hides and the blue-grey filter is cleared (nothing sits over the results card)', async () => {
+  const env = await startEnv(); const g = await openGame(env, { track: 1, mobile: true, size: { width: 640, height: 300 } }); await g.race(); await g.sim(1);
+  await g.page.evaluate(() => window.__sr.doSlow()); await g.tick(1);
+  assert.equal(await g.ev(() => document.body.classList.contains('slowmo')), true);
+  await g.page.evaluate(() => { window.__sr.state.mode = 'finished'; }); await g.tick(2);
+  assert.equal(await g.ev(() => document.body.classList.contains('slowmo')), false);
+  assert.equal(await g.ev(() => document.getElementById('slowbtn').style.display), 'none');
+  await g.close(); await env.close();
+});

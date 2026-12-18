@@ -247,3 +247,5 @@ that could make the game heavy on a mid phone. 5. Tell me which "unverified" ite
 
 ## 9. Pending questions to the owner
 Speed-limit option (a/b/c) and what was on screen at 151 km/h; reduce trees/grass?; engine-sound labels; delete previews 9–11 (preview 12 contains everything)?; grass tufts are Quaternius's — replace with the owner's own files? (The owner decided to keep the palm.)
+
+**Manual play (scripted Playwright, not a human) done on preview 125, 2026-12-18:** desktop 1280x720 + phone 640x300: menu, race with the ability pressed, pause, results; no page scrolling (scrollWidth/Height = screen). Finding: none real (the ability button over the results card was an artifact of the test shortcut; a regression test now proves it hides when the race finishes). Next manual play due after about preview 135.
