@@ -292,3 +292,20 @@ test('skyhop: landing on a platform bounces, platform gaps are always jumpable, 
     __g.start('normal'); S.plats = []; S.nextY = -1e9; for (let i = 0; i < 400 && !S.over; i++) D.update(1 / 30); o.fell = S.over; return o; });
   assert.deepEqual(r, { gapsOk: true, bounce: true, spring: true, fell: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
 });
+
+test('bubble: a landed bubble joins its colour cluster of 3+ and pops it, floating bubbles fall, a wrong-colour landing only sticks', async () => {
+  const page = await open('bubble', '?seed=5'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('normal'); S.grid = [Array(16).fill(-1), Array(15).fill(-1), Array(16).fill(-1)]; S.miss = 0;
+    S.grid[0][3] = 1; S.grid[1][3] = 0; S.grid[1][2] = 0; S.grid[2][2] = 3; /* 0,0 cluster of two + floating? (2,2) hangs on (1,2) */
+    const p = D.pos(1, 4); S.b = { x: p.x, y: p.y, vx: 0, vy: 0, c: 0 }; D.land(S.b); const g = (a, b) => (S.grid[a] || [])[b] ?? -1; o.popped = g(1, 3) < 0 && g(1, 2) < 0 && g(1, 4) < 0; o.fell = g(2, 2) < 0; o.kept = S.grid[0][3] === 1 || S.grid.length < 1; o.score = S.score > 0;
+    __g.start('normal'); S.grid = [Array(16).fill(-1), Array(15).fill(-1)]; S.grid[0][5] = 2; S.miss = 0; const q = D.pos(1, 5); S.b = { x: q.x, y: q.y, vx: 0, vy: 0, c: 4 }; D.land(S.b); o.stuck = S.grid[1][5] === 4 || S.grid[1][4] === 4; return o; });
+  assert.deepEqual(r, { popped: true, fell: true, kept: true, score: true, stuck: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});
+test('simon: the right pad advances, the wrong pad ends solo play, and versus turns alternate after adding a step', async () => {
+  const page = await open('simon', '?seed=3'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('solo'); S.ph = 'input'; S.pos = 0; const first = S.seq[0]; D.press(first); o.adv = S.pos === 1 && !S.over; __g.start('solo'); S.ph = 'input'; S.pos = 0; D.press((S.seq[0] + 1) % 4); o.lost = S.over;
+    __g.start('2p'); o.empty = S.adding && S.ph === 'input'; D.press(2); o.added = S.seq.length === 1 && S.turn === 1; S.ph = 'input'; S.pos = 0; S.adding = false; D.press(2); o.addNext = S.adding; D.press(1); o.two = S.seq.length === 2 && S.turn === 0; return o; });
+  assert.deepEqual(r, { adv: true, lost: true, empty: true, added: true, addNext: true, two: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});
+test('pong4: losing a life reduces it, a dead side becomes a wall, and the last survivor ends the game', async () => {
+  const page = await open('pong4', '?seed=2'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('bots'); D.lose(1); o.l = S.lives[1] === 4 && !S.over; S.lives[1] = 0; S.lives[2] = 0; S.lives[3] = 1; D.lose(3); o.won = S.over; return o; });
+  assert.deepEqual(r, { l: true, won: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});

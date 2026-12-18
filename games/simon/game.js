@@ -1,0 +1,24 @@
+const PAD = [{ c: '#ff5a5a', f: 330, x: W / 2 - 150, y: H / 2 - 150 }, { c: '#4dd96a', f: 392, x: W / 2 + 10, y: H / 2 - 150 }, { c: '#ffd23f', f: 494, x: W / 2 - 150, y: H / 2 + 10 }, { c: '#4db8ff', f: 587, x: W / 2 + 10, y: H / 2 + 10 }], PS = 140;
+const S = { seq: [], ph: 'show', i: 0, t: 0, lit: -1, litT: 0, turn: 0, mode: 'solo', pos: 0, msg: '', over: false, round: 0, botT: 0, adding: false };
+function startGame(m) { S.mode = m; S.seq = []; S.turn = 0; S.over = false; S.round = 0; S.lit = -1; beginRound(); }
+function beginRound() { S.round++; if (S.mode === 'solo') S.seq.push(Math.floor(G.rnd() * 4)); S.ph = 'show'; S.i = 0; S.t = -0.6; S.pos = 0; S.adding = false; S.msg = S.mode === 'solo' ? 'Watch…' : (who() + ' watch…'); if (S.mode !== 'solo' && S.seq.length === 0) { S.ph = 'input'; S.adding = true; S.msg = who() + ': pick the first step'; if (S.mode === 'bot' && S.turn === 1) S.botT = 0.7; } }
+const who = () => S.mode === 'bot' ? (S.turn === 0 ? 'You' : 'Bot') : S.mode === '2p' ? 'Player ' + (S.turn + 1) : 'You';
+function light(p) { S.lit = p; S.litT = 0.3; beep(PAD[p].f, 0.28, 'sine', 0.2); }
+function lose() { if (S.over) return; S.over = true; beep(110, 0.6, 'sawtooth', 0.2, -40); const len = S.seq.length; setTimeout(() => { if (S.mode === 'solo') { const sc = Math.max(0, len - 1), b = G.best('solo', sc); G.end('Wrong pad!', `<p>You remembered <b>${sc}</b> steps</p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`); } else { const winner = 1 - S.turn; G.end(S.mode === 'bot' ? (winner === 0 ? 'You win!' : 'Bot wins') : 'Player ' + (winner + 1) + ' wins!', `<p>Sequence length <b>${len}</b></p>` + (S.mode === 'bot' ? `<p class="rec">${G.rec(winner === 0)}</p>` : '')); } }, 800); }
+function press(p) { if (S.over || S.ph !== 'input') return; if (S.mode === 'bot' && S.turn === 1 && !S.fromBot) return; light(p);
+  if (S.adding) { S.seq.push(p); nextTurn(); return; }
+  if (p !== S.seq[S.pos]) { lose(); return; } S.pos++; if (S.pos >= S.seq.length) { if (S.mode === 'solo') { S.ph = 'pause'; S.t = 0; S.msg = 'Nice!'; } else { S.adding = true; S.msg = who() + ': add a new step'; if (S.mode === 'bot' && S.turn === 1) S.botT = 0.7; } } else if (S.mode === 'bot' && S.turn === 1) S.botT = 0.45; }
+function nextTurn() { S.turn = S.mode === 'solo' ? 0 : 1 - S.turn; S.ph = 'pause'; S.t = 0; S.msg = ''; }
+function botStep() { S.fromBot = true; const n = S.seq.length; if (S.adding) press(Math.floor(G.rnd() * 4)); else { const errp = Math.min(0.5, 0.025 * n); press(G.rnd() < errp ? (S.seq[S.pos] + 1 + Math.floor(G.rnd() * 3)) % 4 : S.seq[S.pos]); } S.fromBot = false; }
+window.__game_def = {
+  start: startGame, get S() { return S; }, press,
+  update(dt) { if (S.litT > 0) { S.litT -= dt; if (S.litT <= 0) S.lit = -1; } if (S.over) return; S.t += dt;
+    if (S.ph === 'pause' && S.t > 0.7) { if (S.mode === 'solo') beginRound(); else { S.ph = 'show'; S.i = 0; S.t = -0.4; S.pos = 0; S.adding = false; S.round++; S.msg = who() + ' repeat, then add a step'; } }
+    else if (S.ph === 'show') { const step = Math.max(0.32, 0.6 - S.seq.length * 0.02); if (S.t >= step) { S.t = 0; if (S.i < S.seq.length) { light(S.seq[S.i]); S.i++; } else { S.ph = 'input'; S.pos = 0; S.msg = S.mode === 'solo' ? 'Your turn!' : who() + ': repeat the pattern'; if (S.mode === 'bot' && S.turn === 1) S.botT = 0.6; if (S.seq.length === 0) S.adding = true; } } }
+    else if (S.ph === 'input' && S.mode === 'bot' && S.turn === 1) { S.botT -= dt; if (S.botT <= 0) botStep(); } },
+  onKey(c) { const m = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, ArrowLeft: 0, ArrowUp: 1, ArrowDown: 2, ArrowRight: 3, KeyQ: 0, KeyW: 1, KeyA: 2, KeyS: 3 }; if (c in m) press(m[c]); },
+  onPointer(t, x, y) { if (t !== 'down') return; for (let i = 0; i < 4; i++) { const p = PAD[i]; if (x >= p.x && x <= p.x + PS && y >= p.y && y <= p.y + PS) press(i); } },
+  draw(g) { g.fillStyle = '#14172b'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '900 30px system-ui'; g.fillText(S.msg || '', W / 2, 60); g.font = '700 18px system-ui'; g.fillStyle = '#fff9'; g.fillText('Sequence length: ' + S.seq.length, W / 2, 90);
+    for (let i = 0; i < 4; i++) { const p = PAD[i], on = S.lit === i; g.fillStyle = on ? '#fff' : p.c; g.globalAlpha = on ? 1 : 0.55; g.beginPath(); g.roundRect(p.x, p.y, PS, PS, 24); g.fill(); g.globalAlpha = 1; g.fillStyle = '#0008'; g.font = '800 22px system-ui'; g.fillText(i + 1, p.x + PS / 2, p.y + PS / 2 + 8); }
+    if (S.mode !== 'solo') { g.font = '800 20px system-ui'; g.fillStyle = S.turn === 0 ? '#ffd23f' : '#fff6'; g.textAlign = 'left'; g.fillText('◀ ' + (S.mode === 'bot' ? 'You' : 'P1'), 40, H / 2); g.textAlign = 'right'; g.fillStyle = S.turn === 1 ? '#ffd23f' : '#fff6'; g.fillText((S.mode === 'bot' ? 'Bot' : 'P2') + ' ▶', W - 40, H / 2); } }
+};

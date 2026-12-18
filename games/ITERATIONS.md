@@ -42,3 +42,6 @@ Invader Blitz (invaders), Block Drop (blocks), Nonogram (nonogram). Logic 50/50 
 
 ## Batch 15 (2026-12-18 10:41 IST)
 New games: Sudoku (sudoku), Flap Dash (flap), Sky Hop (skyhop). Smoke + logic tests pass. Ideas left: Simon duel, Frogger river, Ink Maze, Magnet Push, Pinball-lite, Rhythm tap, Bubble shooter, Pac-duel.
+
+## Batch 16 (2026-12-18 11:42 IST)
+New games: Bubble Pop (bubble), Simon Duel (simon), Pong Quad (pong4). Smoke + logic tests pass (56/56). Ideas left: Ink Maze, Magnet Push, Pinball-lite, Rhythm tap, Pac-duel, Snake-ladder dice party, Flow, solo Asteroids, Minesweeper race.

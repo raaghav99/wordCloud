@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Pong Quad · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#101820;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Pong <span>Quad</span></h1><p>Four paddles, one ball, <b>5 lives each</b>. Let the ball past your edge and you lose a life; at zero your side becomes a wall. Be the last one standing!</p><p class="rec">P1: A/D or Left/Right or drag · 2P mode: P2 uses J/L (top side)</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "pong4", MODES = [{"id": "bots", "label": "YOU VS 3 BOTS"}, {"id": "hard", "label": "YOU VS 3 HARD BOTS"}, {"id": "2p", "label": "2 PLAYERS + 2 BOTS"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const A = 440, AX = (W - A) / 2, AY = (H - A) / 2, PL = 90, PT = 12, LIVES = 5, CO = ['#4db8ff', '#ff5a5a', '#4dd96a', '#ffd23f'];
+// sides: 0 bottom (human), 1 top, 2 left, 3 right. p = paddle centre offset along side, -1..1
+const S = { ps: [], lives: [], b: null, mode: 'bots', over: false, t: 0, serve: 0, bs: 0, hits: 0, msg: '' };
+function startGame(m) { S.mode = m; S.ps = [0, 0, 0, 0]; S.lives = [LIVES, LIVES, LIVES, LIVES]; S.over = false; S.t = 0; S.hits = 0; serve(); }
+function serve() { const ang = G.rnd() * Math.PI * 2; S.bs = 260; S.b = { x: W / 2, y: H / 2, vx: Math.cos(ang) * S.bs, vy: Math.sin(ang) * S.bs, w: 0.8 }; if (Math.abs(S.b.vx) < 60 && Math.abs(S.b.vy) < 60) S.b.vx = 200; S.last = -1; }
+const alive = i => S.lives[i] > 0;
+function human(i) { return i === 0 || (S.mode === '2p' && i === 1); }
+function lose(i) { S.lives[i]--; beep(150, 0.3, 'sawtooth', 0.15); const left = [0, 1, 2, 3].filter(alive); if (left.length <= 1 || !alive(0) && S.mode !== '2p' || S.mode === '2p' && !alive(0) && !alive(1)) { finish(left); return; } serve(); S.b.w = 0.8; }
+function finish(left) { S.over = true; S.b = null; const win = S.mode === '2p' ? (left.length === 1 && left[0] <= 1) : (left.length === 1 && left[0] === 0); setTimeout(() => { const w = left.length === 1 ? left[0] : -1; G.end(S.mode === '2p' ? (w === 0 ? 'Player 1 wins!' : w === 1 ? 'Player 2 wins!' : 'The bots win') : win ? 'You win!' : 'Eliminated', S.mode === '2p' ? '' : `<p class="rec">${G.rec(win)}</p>`); }, 800); }
+window.__game_def = {
+  start: startGame, get S() { return S; }, lose,
+  update(dt) { if (S.over) return; S.t += dt; const K = G.keys, sp = 2.2;
+    if (alive(0)) { if (K.KeyA || K.ArrowLeft) S.ps[0] -= sp * dt; if (K.KeyD || K.ArrowRight) S.ps[0] += sp * dt; if (S.pt != null) S.ps[0] += Math.max(-sp * dt, Math.min(sp * dt, S.pt - S.ps[0])); }
+    if (S.mode === '2p' && alive(1)) { if (K.KeyJ) S.ps[1] -= sp * dt; if (K.KeyL) S.ps[1] += sp * dt; }
+    const b = S.b; const hard = S.mode === 'hard';
+    for (let i = 0; i < 4; i++) { if (human(i) || !alive(i)) continue; let tgt = 0; if (b) { tgt = i === 1 ? (b.x - W / 2) / (A / 2) : i === 2 ? (b.y - H / 2) / (A / 2) : (b.y - H / 2) / (A / 2); } const bs = hard ? 1.9 : 1.35; tgt += Math.sin(S.t * 0.9 + i) * (hard ? 0.05 : 0.2); S.ps[i] += Math.max(-bs * dt, Math.min(bs * dt, tgt - S.ps[i])); }
+    const lim = 1 - PL / A; for (let i = 0; i < 4; i++) S.ps[i] = Math.max(-lim, Math.min(lim, S.ps[i]));
+    if (!b) return; if (S.t < 0.8 && S.hits === 0) { b.x += 0; }
+    b.x += b.vx * dt; b.y += b.vy * dt; const R = 9, L = AX, Rr = AX + A, T = AY, B = AY + A;
+    // each side: either a paddle (alive) or a wall (dead); otherwise ball exits -> life lost
+    const side = (i, dist, inward) => { if (alive(i)) { const c = S.ps[i] * A / 2 + (i < 2 ? W / 2 : H / 2), along = i < 2 ? b.x : b.y; if (Math.abs(along - c) <= PL / 2 + R) { return 'hit'; } return 'miss'; } return 'wall'; };
+    const refl = (i) => { S.hits++; const off = (i < 2 ? b.x - (S.ps[i] * A / 2 + W / 2) : b.y - (S.ps[i] * A / 2 + H / 2)) / (PL / 2); S.bs = Math.min(640, S.bs * 1.04 + 4); const sgn = i === 0 ? -1 : i === 1 ? 1 : i === 2 ? 1 : -1; const a = off * 0.9; if (i < 2) { b.vy = sgn * Math.cos(a) * S.bs; b.vx = Math.sin(a) * S.bs; } else { b.vx = sgn * Math.cos(a) * S.bs; b.vy = Math.sin(a) * S.bs; } beep(420 + i * 60, 0.05, 'square', 0.1); };
+    if (b.y + R >= B && b.vy > 0) { const r = side(0); if (r === 'hit') { b.y = B - R; refl(0); } else if (r === 'wall') { b.y = B - R; b.vy = -Math.abs(b.vy); } else if (b.y > B + 40) { lose(0); return; } }
+    if (b.y - R <= T && b.vy < 0) { const r = side(1); if (r === 'hit') { b.y = T + R; refl(1); } else if (r === 'wall') { b.y = T + R; b.vy = Math.abs(b.vy); } else if (b.y < T - 40) { lose(1); return; } }
+    if (b.x - R <= L && b.vx < 0) { const r = side(2); if (r === 'hit') { b.x = L + R; refl(2); } else if (r === 'wall') { b.x = L + R; b.vx = Math.abs(b.vx); } else if (b.x < L - 40) { lose(2); return; } }
+    if (b.x + R >= Rr && b.vx > 0) { const r = side(3); if (r === 'hit') { b.x = Rr - R; refl(3); } else if (r === 'wall') { b.x = Rr - R; b.vx = -Math.abs(b.vx); } else if (b.x > Rr + 40) { lose(3); return; } } },
+  onKey(c) { },
+  onPointer(t, x, y) { if (t === 'down' || t === 'move') { if (t === 'move' && !G.pointerDown && false) return; S.pt = Math.max(-1, Math.min(1, (x - W / 2) / (A / 2))); } if (t === 'up') S.pt = null; },
+  draw(g) { g.fillStyle = '#101820'; g.fillRect(0, 0, W, H); g.fillStyle = '#18242f'; g.fillRect(AX, AY, A, A); g.strokeStyle = '#ffffff20'; g.strokeRect(AX, AY, A, A);
+    for (let i = 0; i < 4; i++) { const al = alive(i) ? 1 : 0; const c = S.ps[i] * A / 2; g.fillStyle = CO[i]; g.globalAlpha = al ? 1 : 0.35; if (i === 0) g.fillRect(W / 2 + c - PL / 2, AY + A - (al ? PT : 4), al ? PL : A, al ? PT : 4); if (i === 1) g.fillRect(al ? W / 2 + c - PL / 2 : AX, AY - (al ? 0 : 0), al ? PL : A, al ? PT : 4); if (i === 2) g.fillRect(AX, al ? H / 2 + c - PL / 2 : AY, al ? PT : 4, al ? PL : A); if (i === 3) g.fillRect(AX + A - (al ? PT : 4), al ? H / 2 + c - PL / 2 : AY, al ? PT : 4, al ? PL : A); g.globalAlpha = 1; }
+    if (S.b) { g.fillStyle = '#fff'; g.beginPath(); g.arc(S.b.x, S.b.y, 9, 0, 7); g.fill(); }
+    g.font = '900 22px system-ui'; g.textAlign = 'center'; const lab = (i, x, y) => { g.fillStyle = CO[i]; g.fillText((S.mode === '2p' ? ['P1', 'P2', 'Bot', 'Bot'] : ['You', 'Bot', 'Bot', 'Bot'])[i] + '  ' + '♥'.repeat(Math.max(0, S.lives[i])), x, y); }; lab(0, W / 2, H - 14); lab(1, W / 2, 28); g.save(); g.translate(AX - 28, H / 2); g.rotate(-Math.PI / 2); lab(2, 0, 0); g.restore(); g.save(); g.translate(AX + A + 34, H / 2); g.rotate(Math.PI / 2); lab(3, 0, 0); g.restore(); }
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

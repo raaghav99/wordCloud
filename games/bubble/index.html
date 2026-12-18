@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Bubble Pop · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#1b1f4a;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Bubble <span>Pop</span></h1><p>Aim and shoot bubbles. Match <b>3 or more</b> of a colour to pop them; anything left hanging falls. Clear the board before the ceiling crushes you!</p><p class="rec">Mouse / touch to aim, click or tap to shoot · Left/Right to aim, Space to shoot</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "bubble", MODES = [{"id": "normal", "label": "NORMAL (5 COLOURS)"}, {"id": "hard", "label": "HARD (6 COLOURS, FASTER)"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const R = 20, X0 = 160, COLS = 16, RH = 35, Y0 = 24, ROWS = 12, COL = ['#ff5a5a', '#ffd23f', '#4dd96a', '#4db8ff', '#b06bff', '#ff9a4d'];
+const S = { grid: [], par: 0, ang: -Math.PI / 2, b: null, next: 0, cur: 0, miss: 0, score: 0, over: false, mode: 'normal', nc: 5, lim: 6, pops: [], t: 0 };
+const len = r => ((r + S.par) % 2 === 0) ? COLS : COLS - 1;
+const pos = (r, c) => ({ x: X0 + R + c * 2 * R + (((r + S.par) % 2) ? R : 0), y: Y0 + R + r * RH });
+function newRow() { return Array.from({ length: 0 }, () => 0); }
+function fillRow(r) { const a = []; for (let c = 0; c < len(r); c++) a.push(Math.floor(G.rnd() * S.nc)); return a; }
+function startGame(m) { S.mode = m; S.nc = m === 'hard' ? 6 : 5; S.lim = m === 'hard' ? 4 : 6; S.par = 0; S.grid = []; for (let r = 0; r < 6; r++) S.grid.push(fillRow(r)); S.b = null; S.miss = 0; S.score = 0; S.over = false; S.pops = []; S.ang = -Math.PI / 2; S.cur = pick(); S.next = pick(); S.t = 0; }
+function present() { const s = new Set(); for (const row of S.grid) for (const v of row) if (v != null && v >= 0) s.add(v); return [...s]; }
+function pick() { const p = present(); return p.length ? p[Math.floor(G.rnd() * p.length)] : Math.floor(G.rnd() * S.nc); }
+function nbrs(r, c) { const odd = (r + S.par) % 2; const o = [[r, c - 1], [r, c + 1], [r - 1, c - 1 + odd], [r - 1, c + odd], [r + 1, c - 1 + odd], [r + 1, c + odd]]; return o.filter(([a, b]) => a >= 0 && a < S.grid.length && b >= 0 && b < len(a)); }
+const at = (r, c) => S.grid[r][c];
+function shoot() { if (S.over || S.b) return; S.b = { x: X0 + COLS * R, y: H - 44, vx: Math.cos(S.ang) * 900, vy: Math.sin(S.ang) * 900, c: S.cur }; beep(500, 0.06, 'triangle', 0.1); S.cur = S.next; S.next = pick(); }
+function place(b) { let best = null, bd = 1e9; const r0 = Math.round((b.y - Y0 - R) / RH); for (let r = Math.max(0, r0 - 1); r <= r0 + 1; r++) { while (S.grid.length <= r) S.grid.push(Array(len(S.grid.length)).fill(-1)); for (let c = 0; c < len(r); c++) { if (at(r, c) >= 0) continue; const p = pos(r, c), d = (p.x - b.x) ** 2 + (p.y - b.y) ** 2; if (d < bd) { bd = d; best = [r, c]; } } } return best; }
+function cluster(r, c) { const col = at(r, c), seen = new Set([r + ',' + c]), q = [[r, c]]; while (q.length) { const [a, b] = q.pop(); for (const [x, y] of nbrs(a, b)) { if (at(x, y) === col && !seen.has(x + ',' + y)) { seen.add(x + ',' + y); q.push([x, y]); } } } return [...seen].map(s => s.split(',').map(Number)); }
+function floating() { const seen = new Set(), q = []; for (let c = 0; c < len(0); c++) if (at(0, c) >= 0) { seen.add('0,' + c); q.push([0, c]); } while (q.length) { const [a, b] = q.pop(); for (const [x, y] of nbrs(a, b)) if (at(x, y) >= 0 && !seen.has(x + ',' + y)) { seen.add(x + ',' + y); q.push([x, y]); } } const out = []; for (let r = 0; r < S.grid.length; r++) for (let c = 0; c < len(r); c++) if (at(r, c) >= 0 && !seen.has(r + ',' + c)) out.push([r, c]); return out; }
+function land(b) { const cell = place(b); if (!cell) { S.b = null; return; } const [r, c] = cell; S.grid[r][c] = b.c; const cl = cluster(r, c); let popped = false; if (cl.length >= 3) { popped = true; for (const [a, d] of cl) { const p = pos(a, d); S.pops.push({ x: p.x, y: p.y, c: S.grid[a][d], t: 0 }); S.grid[a][d] = -1; } const fl = floating(); for (const [a, d] of fl) { const p = pos(a, d); S.pops.push({ x: p.x, y: p.y, c: S.grid[a][d], t: 0, fall: 1 }); S.grid[a][d] = -1; } S.score += cl.length * 10 + fl.length * 20; beep(700 + cl.length * 40, 0.12, 'square', 0.12); } else { beep(250, 0.05, 'sine', 0.1); }
+  S.b = null; trim(); if (popped) S.miss = 0; else S.miss++; if (S.miss >= S.lim) { S.miss = 0; drop(); } check(); S.next = present().includes(S.next) ? S.next : pick(); S.cur = present().includes(S.cur) ? S.cur : pick(); }
+function trim() { while (S.grid.length > 1 && S.grid[S.grid.length - 1].every(v => v < 0)) S.grid.pop(); }
+function drop() { S.par ^= 1; S.grid.unshift(fillRow(0)); beep(120, 0.2, 'sawtooth', 0.12); }
+function check() { if (S.over) return; if (!S.grid.some(row => row.some(v => v >= 0))) { fin(true); return; } for (let r = ROWS - 1; r < S.grid.length; r++) if (S.grid[r].some(v => v >= 0)) { fin(false); return; } }
+function fin(won) { S.over = true; const sc = S.score + (won ? 500 : 0); const b = G.best(S.mode, sc); setTimeout(() => G.end(won ? 'Board cleared!' : 'Crushed!', `<p>Score <b>${sc}</b></p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`), 700); }
+window.__game_def = {
+  start: startGame, get S() { return S; }, shoot, land, place, cluster, floating, pos, len,
+  update(dt) { S.t += dt; for (const p of S.pops) p.t += dt; S.pops = S.pops.filter(p => p.t < 0.6); if (S.over) return; const K = G.keys; if (K.ArrowLeft || K.KeyA) S.ang -= dt * 1.8; if (K.ArrowRight || K.KeyD) S.ang += dt * 1.8; S.ang = Math.max(-Math.PI + 0.2, Math.min(-0.2, S.ang));
+    const b = S.b; if (!b) return; for (let i = 0; i < 3; i++) { b.x += b.vx * dt / 3; b.y += b.vy * dt / 3; if (b.x < X0 + R) { b.x = X0 + R; b.vx = Math.abs(b.vx); } if (b.x > X0 + COLS * 2 * R - R) { b.x = X0 + COLS * 2 * R - R; b.vx = -Math.abs(b.vx); } let hit = b.y <= Y0 + R; if (!hit) for (let r = 0; r < S.grid.length && !hit; r++) for (let c = 0; c < len(r); c++) { if (at(r, c) < 0) continue; const p = pos(r, c); if ((p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (2 * R - 6) ** 2) { hit = true; break; } } if (hit) { land(b); return; } } },
+  onKey(c) { if (c === 'Space' || c === 'ArrowUp') shoot(); },
+  onPointer(t, x, y) { const dx = x - (X0 + COLS * R), dy = y - (H - 44); if (t === 'move' || t === 'down') { if (dy < -20) S.ang = Math.max(-Math.PI + 0.2, Math.min(-0.2, Math.atan2(dy, dx))); } if (t === 'down') shoot(); },
+  draw(g) { const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#1b1f4a'); grd.addColorStop(1, '#0c0e26'); g.fillStyle = grd; g.fillRect(0, 0, W, H); g.fillStyle = '#ffffff10'; g.fillRect(X0, 0, COLS * 2 * R, H); g.strokeStyle = '#ffffff40'; g.beginPath(); g.moveTo(X0, 0); g.lineTo(X0, H); g.moveTo(X0 + COLS * 2 * R, 0); g.lineTo(X0 + COLS * 2 * R, H); g.stroke(); g.strokeStyle = '#ff5a5a80'; g.setLineDash([8, 8]); g.beginPath(); g.moveTo(X0, Y0 + R + (ROWS - 1) * RH - R); g.lineTo(X0 + COLS * 2 * R, Y0 + R + (ROWS - 1) * RH - R); g.stroke(); g.setLineDash([]);
+    const bub = (x, y, c, a = 1) => { g.globalAlpha = a; g.fillStyle = COL[c % 6]; g.beginPath(); g.arc(x, y, R - 1, 0, 7); g.fill(); g.fillStyle = '#ffffff55'; g.beginPath(); g.arc(x - 6, y - 7, 5, 0, 7); g.fill(); g.globalAlpha = 1; };
+    for (let r = 0; r < S.grid.length; r++) for (let c = 0; c < len(r); c++) { const v = S.grid[r][c]; if (v >= 0) { const p = pos(r, c); bub(p.x, p.y, v); } }
+    for (const p of S.pops) bub(p.x, p.y + (p.fall ? p.t * p.t * 900 : 0), p.c, 1 - p.t / 0.6);
+    const sx = X0 + COLS * R, sy = H - 44; if (!S.over) { g.strokeStyle = '#ffffff50'; g.setLineDash([4, 8]); g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(S.ang) * 160, sy + Math.sin(S.ang) * 160); g.stroke(); g.setLineDash([]); }
+    bub(sx, sy, S.cur); if (S.b) bub(S.b.x, S.b.y, S.b.c); bub(sx - 80, sy + 6, S.next, 0.7);
+    g.fillStyle = '#fff'; g.font = '800 14px system-ui'; g.textAlign = 'center'; g.fillText('NEXT', sx - 80, sy + 40); g.textAlign = 'left'; g.font = '900 26px system-ui'; g.fillText(S.score, 20, 40); g.font = '700 14px system-ui'; g.fillStyle = '#fff9'; g.fillText('drop in ' + (S.lim - S.miss), 20, 62); }
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>
