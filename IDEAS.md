@@ -174,9 +174,9 @@ Sources: GamesRadar arcade-racer pieces, Goodwood racing-game features, CTR Nitr
 | 130 | Tab title "⏸ Paused" while the pause card is open | UX | built (preview 94) |
 | 131 | Option: haptics on/off in ☰ (if not there yet) | accessibility | dropped: the start menu already has a haptics On/Off switch (mhapt) |
 | 132 | Pause card hint also names the M mute key | UX | built (preview 96) |
-| 133 | Countdown number pulses (off in Calm mode) | feedback | open |
+| 133 | Countdown number pulses (off in Calm mode) | feedback | built (preview 105) |
 | 134 | Lap banner shows the change against the previous lap | racing UI | dropped: the lap banner already shows the delta against your best lap |
-| 135 | Start menu: Enter hint pulses after 20 s idle | UX | open |
+| 135 | Start menu: Enter hint pulses after 20 s idle | UX | built (preview 105) |
 | 136 | Gamepad B goes back to the menu on results | gamepad | built (preview 99; A next, X retry, B menu) |
 | 137 | Unit default follows the language (US/UK start in mph) | localisation | dropped: the Playwright default locale is en-US, so every test would start in mph (and Reset options would need a locale rule); the unit switch is one tap in ☰ |
 | 138 | Copied result text includes overtakes and best drift | UX | built (preview 95) |
@@ -199,7 +199,7 @@ Sources: Wavedash browser-game best practices (Escape is consumed by fullscreen 
 | 150 | Light haptic tick when you pass a rival | Kwalee: immediate physical feedback | built (preview 102) |
 | 151 | Tapping the canvas closes the ☰ panel | touch UX | dropped: already works, a capture-phase pointerdown closes the ☰ panel when you tap outside it (checked in code) |
 | 152 | Perf: build the How-to-play card only when first opened (measured startup DOM) | code reading | open |
-| 153 | Menu: arrow keys move between Local / Online, Enter chooses | keyboard UX | open |
+| 153 | Menu: arrow keys move between Local / Online, Enter chooses | keyboard UX | dropped: Tab works natively and Enter on the menu now starts a local race (preview 104) |
 | 154 | Confetti and the lap pulse respect Calm mode everywhere (verify) | accessibility | built (preview 104) |
 | 155 | Results: show lap 1 vs best lap bar as text "▮▮▮▯" (coaching, text only) | coaching | open |
 | 156 | Pause card shows damage % when the car is damaged | UX | built (preview 102) |
