@@ -71,3 +71,6 @@ Pin Ball: two-thumb flippers now independent (per-pointer tracking; releasing on
 
 ## Polish tick 5 (2026-12-18 18:39 IST)
 Mine Sweep: board cells enlarged on Easy (40 -> 52 canvas px) so taps are easier on phones; Medium/Hard unchanged. Checked lane/mancala/merge layouts. Next: nonogram cell size, merge/hop swipe-on-move, checkers/mancala target sizes, portrait pass.
+
+## Polish tick 6 (2026-12-18 19:39 IST)
+Arcade index (Pages): mini-game cards now compact 2-column tiles on phones (page length 12373 -> 4421 px) with a search box. Reviewed merge/hop/maze/sokoban swipe handling (fine). Next: nonogram cell size, checkers/mancala tap sizes, categories/featured shelf once the owner names favourites.

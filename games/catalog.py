@@ -13,5 +13,9 @@ def sub(path, block, anchor_before=None):
     open(os.path.join(R, path), 'w').write(s)
 prev = '<h2>Mini games (new, 1-2 players)</h2>' + ''.join(f'<a class="c" href="{n}/preview1/"><b>{m["emoji"]} {m["title"]}<i>PREVIEW</i></b><span>{m["blurb"]}</span></a>' for n, m in ms)
 sub('depth-arcade/previews.html', prev, '<h2>Brawl</h2>')
-cards = ''.join(f'<a class="card live" href="{n}/preview1/"><h2>{m["emoji"]} {m["title"]}</h2><p>{m["blurb"]}</p><span class="badge">New · try it</span></a> ' for n, m in ms)
+HEAD = ('<style>.card.mini{padding:12px 14px}.card.mini h2{font-size:1rem;margin:0 0 4px}.card.mini p{font-size:.78rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.card.mini .badge{display:none}'
+        '@media(max-width:640px){main{grid-template-columns:repeat(2,1fr)!important;gap:10px!important;padding:10px!important}.card{padding:14px}.card.mini{padding:10px 12px}}</style>'
+        '<input type="search" placeholder="🔎 Search games (e.g. chess, race, puzzle)" style="grid-column:1/-1;padding:12px 14px;border-radius:12px;border:1px solid #2a3558;background:#0f1530;color:#e8ecf4;font-size:1rem" '
+        'oninput="var q=this.value.toLowerCase();document.querySelectorAll(\'a.card.mini\').forEach(function(a){a.style.display=a.textContent.toLowerCase().indexOf(q)<0?\'none\':\'\'})"> ')
+cards = HEAD + ''.join(f'<a class="card live mini" href="{n}/preview1/"><h2>{m["emoji"]} {m["title"]}</h2><p>{m["blurb"]}</p><span class="badge">New · try it</span></a> ' for n, m in ms)
 sub('arcade-hub/pages-cards.html', cards, '<a class="card live" href="splat/preview1/">')
