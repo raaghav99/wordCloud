@@ -308,7 +308,7 @@ Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT p
 | # | Power (skill button, cooldown, offline experiments only) | Status |
 |---|---|---|
 | X52 | **Blast**: when a rival is within the blast radius a 💥 button appears; pressing it throws nearby cars away (shockwave ring, cars tumble aside) | BUILT as preview 117 (undecided) |
-| X53 | **Super Speed / Tunnel Rush**: faster than nitro; for a few seconds you plough through the pack: cars are flung to the sides, the road cracks and breaks behind you (dust, debris, broken-asphalt animation) | open (owner) |
+| X53 | **Super Speed / Tunnel Rush**: faster than nitro; for a few seconds you plough through the pack: cars are flung to the sides, the road cracks and breaks behind you (dust, debris, broken-asphalt animation) | BUILT as preview 118 (undecided) |
 | X54 | **Shadow World / Zombie cars**: press the button and a shadow world opens; zombie cars rise and chase/ram the rivals for you for a few seconds | open (owner) |
 | X55 | Magnet: pulls the nearest rival car back (or yourself towards it for a slipstream) | open |
 | X56 | Phase / ghost-through: pass through cars for 3 s (links to quantum tunnelling X1) | open |
