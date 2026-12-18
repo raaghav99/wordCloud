@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Nonogram · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#1d2331;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Nonogram</h1><p>Picture-cross puzzle. The numbers beside each row and column tell the lengths of the runs of filled squares in that line. Fill squares to match every clue and reveal the picture. Tap the X button (or hold a square) to mark squares you know are empty.</p><p class="rec">Click / tap = fill · X button or hold = mark empty</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "nonogram", MODES = [{"id": "5", "label": "5 \u00d7 5"}, {"id": "8", "label": "8 \u00d7 8"}, {"id": "10", "label": "10 \u00d7 10"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const S = { n: 5, sol: [], g: [], rc: [], cc: [], time: 0, run: false, over: false, mark: false, down: null, moves: 0 };
+function clues(line) { const o = []; let k = 0; for (const v of line) { if (v) k++; else if (k) { o.push(k); k = 0; } } if (k) o.push(k); return o.length ? o : [0]; }
+const row = (g, n, y) => g.slice(y * n, y * n + n).map(v => v === 1 ? 1 : 0), col = (g, n, x) => Array.from({ length: n }, (_, y) => g[y * n + x] === 1 ? 1 : 0);
+function startGame(m) { const n = +m; S.n = n; do { S.sol = Array.from({ length: n * n }, () => (G.rnd() < 0.58 ? 1 : 0)); } while (S.sol.reduce((a, b) => a + b, 0) < n * n * 0.4); S.g = Array(n * n).fill(0); S.rc = Array.from({ length: n }, (_, y) => clues(row(S.sol, n, y))); S.cc = Array.from({ length: n }, (_, x) => clues(col(S.sol, n, x))); S.time = 0; S.run = false; S.over = false; S.mark = false; S.down = null; S.moves = 0; }
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+function solved() { const n = S.n; for (let i = 0; i < n; i++) if (!same(clues(row(S.g, n, i)), S.rc[i]) || !same(clues(col(S.g, n, i)), S.cc[i])) return false; return true; }
+function setCell(i, markMode) { if (S.over) return false; const v = S.g[i]; S.g[i] = markMode ? (v === 2 ? 0 : v === 1 ? 1 : 2) : (v === 1 ? 0 : v === 2 ? 2 : 1); if (S.g[i] === v) return false; S.run = true; S.moves++; beep(S.g[i] === 1 ? 420 : 300, 0.04, 'square', 0.07); if (solved()) { S.over = true; S.run = false; beep(900, 0.3, 'triangle', 0.15); const b = G.best('n' + S.n, -Math.round(S.time * 10)); setTimeout(() => G.end('Picture revealed!', `<p>Time <b>${S.time.toFixed(1)}</b> s</p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + (-b.best / 10).toFixed(1) + ' s'}</p>`), 700); } return true; }
+const geo = () => { const n = S.n, c = n === 5 ? 56 : n === 8 ? 44 : 38, cw = Math.max(...S.rc.map(r => r.length)) * 18 + 16, ch = Math.max(...S.cc.map(r => r.length)) * 18 + 10; return { c, ox: W / 2 - (n * c + cw) / 2 + cw, oy: 60 + ch, cw, ch }; };
+const BTN = { x: 24, y: H - 66, w: 120, h: 44 };
+window.__game_def = {
+  start: startGame, get S() { return S; }, setCell, solved, clues,
+  update(dt) { if (S.run) S.time += dt; if (S.down && !S.down.done && performance.now() - S.down.t > 420) { S.down.done = true; if (S.down.i >= 0) setCell(S.down.i, true); } },
+  onKey() { },
+  onPointer(t, x, y) { const q = geo(); if (t === 'down') { if (x >= BTN.x && x <= BTN.x + BTN.w && y >= BTN.y && y <= BTN.y + BTN.h) { S.mark = !S.mark; S.down = null; return; } const cx = Math.floor((x - q.ox) / q.c), cy = Math.floor((y - q.oy) / q.c); S.down = { i: cx >= 0 && cy >= 0 && cx < S.n && cy < S.n ? cy * S.n + cx : -1, t: performance.now(), done: false }; } else if (t === 'up' && S.down) { const d = S.down; S.down = null; if (!d.done && d.i >= 0) setCell(d.i, S.mark); } },
+  draw(g) { g.fillStyle = '#1d2331'; g.fillRect(0, 0, W, H); if (!S.g.length) return; const q = geo(), n = S.n;
+    g.fillStyle = '#fff'; g.font = '700 15px system-ui'; S.cc.forEach((cl, x) => cl.forEach((v, k) => { g.textAlign = 'center'; g.fillStyle = same(clues(col(S.g, n, x)), cl) ? '#6dff8a' : '#fff'; g.fillText(v, q.ox + x * q.c + q.c / 2, q.oy - 8 - (cl.length - 1 - k) * 18); })); S.rc.forEach((cl, y) => { const ok = same(clues(row(S.g, n, y)), cl); g.fillStyle = ok ? '#6dff8a' : '#fff'; g.textAlign = 'right'; g.fillText(cl.join(' '), q.ox - 10, q.oy + y * q.c + q.c / 2 + 5); });
+    for (let i = 0; i < n * n; i++) { const x = q.ox + (i % n) * q.c, y = q.oy + ((i / n) | 0) * q.c, v = S.g[i]; g.fillStyle = (((i % n) / 5 | 0) + ((i / n | 0) / 5 | 0)) % 2 ? '#2a3350' : '#242c45'; g.fillRect(x + 1, y + 1, q.c - 2, q.c - 2); if (v === 1) { g.fillStyle = S.over ? '#ffd23f' : '#4dd2ff'; g.fillRect(x + 3, y + 3, q.c - 6, q.c - 6); } else if (v === 2) { g.strokeStyle = '#ff8a8a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 10, y + 10); g.lineTo(x + q.c - 10, y + q.c - 10); g.moveTo(x + q.c - 10, y + 10); g.lineTo(x + 10, y + q.c - 10); g.stroke(); } }
+    g.fillStyle = S.mark ? '#ff6b6b' : '#33415a'; g.beginPath(); g.roundRect(BTN.x, BTN.y, BTN.w, BTN.h, 12); g.fill(); g.fillStyle = '#fff'; g.font = '800 18px system-ui'; g.textAlign = 'center'; g.fillText(S.mark ? '✖ mark ON' : '✖ mark', BTN.x + BTN.w / 2, BTN.y + 28); g.font = '800 22px system-ui'; g.textAlign = 'right'; g.fillText(S.time.toFixed(1) + ' s', W - 90, 38); },
+  menu() { },
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

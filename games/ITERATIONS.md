@@ -36,3 +36,6 @@ Lights Out (lights), Memory Pairs (pairs), Tug of War (tug). Logic 44/44. Ideas 
 
 ## 2026-12-18 08:40 IST — New games batch 13
 Gomoku (gomoku), Hex (hex), Gem Swap (gems). Logic 47/47. Ideas left: Nonogram, Sudoku, Simon duel, Frogger river, Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Pong 4-player, Snake-ladder dice party, Connect-the-dots paths (Flow), Bubble shooter, Space invaders, Tetris-like. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 09:41 IST — New games batch 14
+Invader Blitz (invaders), Block Drop (blocks), Nonogram (nonogram). Logic 50/50 (gomoku test failed once in a full run, 13 later runs passed: possibly flaky). Ideas left: Sudoku, Simon duel, Frogger river, Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Pong 4-player, Snake-ladder dice party, Flow, Bubble shooter, Asteroids solo, Flappy, Doodle jump, Pac-duel. Todo: Lane Guard toast overlap; logic tests for orbit/lane.

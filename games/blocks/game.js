@@ -1,0 +1,33 @@
+const BW = 10, BHH = 20, CS = 25, OX = W / 2 - BW * CS / 2, OY = 20;
+const SH = { I: [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]], O: [[1, 1], [1, 1]], T: [[0, 1, 0], [1, 1, 1], [0, 0, 0]], S: [[0, 1, 1], [1, 1, 0], [0, 0, 0]], Z: [[1, 1, 0], [0, 1, 1], [0, 0, 0]], J: [[1, 0, 0], [1, 1, 1], [0, 0, 0]], L: [[0, 0, 1], [1, 1, 1], [0, 0, 0]] };
+const COL = { I: '#4dd2ff', O: '#ffd23f', T: '#b18cff', S: '#6dff8a', Z: '#ff4d6d', J: '#4d7cff', L: '#ff9a4d' };
+const S = { b: [], p: null, bag: [], next: [], score: 0, lines: 0, lvl: 1, t: 0, drop: 0, over: false, mode: 'marathon', time: 0, lock: 0, das: 0, fx: [] };
+const rot = m => m[0].map((_, i) => m.map(r => r[i]).reverse());
+function refill() { while (S.next.length < 4) { if (!S.bag.length) { S.bag = Object.keys(SH); for (let i = 6; i > 0; i--) { const j = Math.floor(G.rnd() * (i + 1)); [S.bag[i], S.bag[j]] = [S.bag[j], S.bag[i]]; } } S.next.push(S.bag.pop()); } }
+function spawn() { refill(); const k = S.next.shift(); refill(); S.p = { k, m: SH[k].map(r => r.slice()), x: Math.floor((BW - SH[k][0].length) / 2), y: 0 }; S.lock = 0; if (collide(S.p.m, S.p.x, S.p.y)) { S.over = true; end(false); } }
+function collide(m, x, y) { for (let r = 0; r < m.length; r++) for (let c = 0; c < m[r].length; c++) if (m[r][c]) { const a = x + c, b = y + r; if (a < 0 || a >= BW || b >= BHH || (b >= 0 && S.b[b][a])) return true; } return false; }
+function startGame(m) { S.mode = m; S.b = Array.from({ length: BHH }, () => Array(BW).fill(null)); S.bag = []; S.next = []; S.score = 0; S.lines = 0; S.lvl = 1; S.t = 0; S.drop = 0; S.over = false; S.time = 0; S.fx = []; spawn(); }
+function move(dx) { if (S.over || !S.p) return false; if (!collide(S.p.m, S.p.x + dx, S.p.y)) { S.p.x += dx; return true; } return false; }
+function rotate(dir) { if (S.over || !S.p) return false; let m = S.p.m; for (let i = 0; i < (dir > 0 ? 1 : 3); i++) m = rot(m); for (const k of [0, -1, 1, -2, 2]) if (!collide(m, S.p.x + k, S.p.y)) { S.p.m = m; S.p.x += k; beep(500, 0.03, 'square', 0.06); return true; } return false; }
+function lockP() { const p = S.p; p.m.forEach((r, ri) => r.forEach((v, ci) => { if (v && p.y + ri >= 0) S.b[p.y + ri][p.x + ci] = p.k; })); let n = 0; for (let y = BHH - 1; y >= 0; y--) if (S.b[y].every(v => v)) { S.b.splice(y, 1); S.b.unshift(Array(BW).fill(null)); n++; y++; } if (n) { S.lines += n; S.score += [0, 100, 300, 500, 800][n] * S.lvl; S.lvl = 1 + Math.floor(S.lines / 10); S.fx.push({ t: 0, n }); beep(500 + n * 120, 0.15, 'triangle', 0.14); } else beep(180, 0.05, 'square', 0.08);
+  if (S.mode === 'sprint' && S.lines >= 40) { S.over = true; end(true); return; } S.p = null; spawn(); }
+function hard() { if (S.over || !S.p) return; let d = 0; while (!collide(S.p.m, S.p.x, S.p.y + 1)) { S.p.y++; d++; } S.score += d * 2; lockP(); }
+function end(win) { setTimeout(() => { if (S.mode === 'sprint') { if (win) { const b = G.best('sprint', -Math.round(S.time * 10)); G.end('40 lines!', `<p>Time <b>${S.time.toFixed(1)}</b> s</p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + (-b.best / 10).toFixed(1) + ' s'}</p>`); } else G.end('Topped out', `<p>${S.lines} of 40 lines</p><p class="rec">${G.rec(false)}</p>`); } else { const b = G.best('marathon', S.score); G.end('Topped out', `<p>Score <b>${S.score}</b> · ${S.lines} lines · level ${S.lvl}</p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + b.best}</p>`); } }, 600); }
+const BTN = [['◀', 20, 400], ['▶', 150, 400], ['⟳', 740, 400], ['⤓', 850, 400]];
+window.__game_def = {
+  start: startGame, get S() { return S; }, move, rotate, hard, collide, lockP,
+  update(dt) { S.fx.forEach(f => f.t += dt); S.fx = S.fx.filter(f => f.t < 0.5); if (S.over) return; S.time += dt; const K = G.keys, soft = K.ArrowDown; const sp = soft ? 0.04 : Math.max(0.06, 0.8 * Math.pow(0.85, S.lvl - 1)); S.drop += dt; if (S.drop >= sp) { S.drop = 0; if (!collide(S.p.m, S.p.x, S.p.y + 1)) { S.p.y++; if (soft) S.score++; S.lock = 0; } else { S.lock += sp; } } if (S.p && collide(S.p.m, S.p.x, S.p.y + 1)) { S.lock += dt * 0.0; if (S.lock >= 0.5) lockP(); }
+    const dir = (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0); if (dir) { S.das += dt; if (S.das > 0.16) { if (S.das > 0.16 + 0.05) { move(dir); S.das = 0.16; } } } else S.das = 0; },
+  onKey(c) { if (c === 'ArrowLeft') move(-1); else if (c === 'ArrowRight') move(1); else if (c === 'ArrowUp' || c === 'KeyX') rotate(1); else if (c === 'KeyZ') rotate(-1); else if (c === 'Space') hard(); },
+  onPointer(t, x, y) { if (t !== 'down') return; for (const [l, bx, by] of BTN) if (x >= bx && x <= bx + 100 && y >= by && y <= by + 100) { if (l === '◀') move(-1); else if (l === '▶') move(1); else if (l === '⟳') rotate(1); else hard(); } },
+  draw(g) { g.fillStyle = '#0e1020'; g.fillRect(0, 0, W, H); if (!S.b.length) return; g.fillStyle = '#161a33'; g.fillRect(OX, OY, BW * CS, BHH * CS);
+    const cell = (x, y, k, a) => { g.globalAlpha = a || 1; g.fillStyle = COL[k]; g.fillRect(OX + x * CS + 1, OY + y * CS + 1, CS - 2, CS - 2); g.fillStyle = '#ffffff40'; g.fillRect(OX + x * CS + 1, OY + y * CS + 1, CS - 2, 4); g.globalAlpha = 1; };
+    for (let y = 0; y < BHH; y++) for (let x = 0; x < BW; x++) if (S.b[y][x]) cell(x, y, S.b[y][x]);
+    if (S.p) { let gy = S.p.y; while (!collide(S.p.m, S.p.x, gy + 1)) gy++; S.p.m.forEach((r, ri) => r.forEach((v, ci) => { if (v) cell(S.p.x + ci, gy + ri, S.p.k, 0.25); })); S.p.m.forEach((r, ri) => r.forEach((v, ci) => { if (v && S.p.y + ri >= 0) cell(S.p.x + ci, S.p.y + ri, S.p.k); })); }
+    g.strokeStyle = '#ffffff22'; g.strokeRect(OX, OY, BW * CS, BHH * CS);
+    g.fillStyle = '#fff'; g.font = '800 18px system-ui'; g.textAlign = 'left'; g.fillText('NEXT', OX + BW * CS + 30, OY + 24); S.next.slice(0, 3).forEach((k, i) => SH[k].forEach((r, ri) => r.forEach((v, ci) => { if (v) { g.fillStyle = COL[k]; g.fillRect(OX + BW * CS + 30 + ci * 18, OY + 40 + i * 70 + ri * 18, 16, 16); } })));
+    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'right'; g.fillText('Score ' + S.score, OX - 30, OY + 40); g.fillText('Lines ' + S.lines + (S.mode === 'sprint' ? ' / 40' : ''), OX - 30, OY + 76); g.fillText('Level ' + S.lvl, OX - 30, OY + 112); g.fillText(S.time.toFixed(1) + ' s', OX - 30, OY + 148);
+    for (const [l, bx, by] of BTN) { g.fillStyle = '#ffffff1a'; g.beginPath(); g.roundRect(bx, by, 100, 100, 18); g.fill(); g.fillStyle = '#fff'; g.font = '900 40px system-ui'; g.textAlign = 'center'; g.fillText(l, bx + 50, by + 64); }
+    for (const f of S.fx) { g.fillStyle = `rgba(255,255,255,${0.35 - f.t * 0.7})`; g.fillRect(OX, OY, BW * CS, BHH * CS); } },
+  menu() { },
+};
