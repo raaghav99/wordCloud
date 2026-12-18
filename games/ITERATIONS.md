@@ -30,3 +30,6 @@ Mancala (mancala), Dots & Boxes (dots), Fleet Battle (fleet). Logic 38/38. Ideas
 
 ## 2026-12-18 06:41 IST — New games batch 11
 Box Push (sokoban, 6 BFS-verified levels), Word Rain (wordrain), Pipe Link (pipes). Logic 41/41. Ideas left: Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Lights Out, Nonogram, Simon duel, Pong 4-player, Tug of war, Sudoku, Memory pairs, Frogger river. Todo: Lane Guard toast overlap; logic tests for orbit/lane.
+
+## 2026-12-18 07:40 IST — New games batch 12
+Lights Out (lights), Memory Pairs (pairs), Tug of War (tug). Logic 44/44. Ideas left: Nonogram, Sudoku, Simon duel, Frogger river, Ink Maze, Magnet Push, Minesweeper Race, Pinball-lite, Rhythm tap, Dodge-the-bullets, Pong 4-player, Connect-3 match game, Hex, Gomoku, Snake-ladder dice party. Todo: Lane Guard toast overlap; logic tests for orbit/lane.

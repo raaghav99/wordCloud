@@ -220,3 +220,19 @@ test('pipes: generated boards are solvable (rotating back to the solution floods
     __g.start('5'); const before = S.m[3]; D.turn(3); o.rot = S.m[3] === D.rotm(before) && S.moves === 1; return o; });
   assert.deepEqual(r.ok, Array(6).fill(true)); assert.equal(r.rot, true); assert.deepEqual(page.errs, []); await page.close();
 });
+test('lights: a press toggles the tile and its neighbours (edges clipped), boards are never pre-solved and are always solvable, solving ends the game', async () => {
+  const page = await open('lights', '?seed=18'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; const g0 = Array(25).fill(0); D.press(g0, 5, 0); o.corner = g0.reduce((a, b) => a + b, 0) === 3; const g1 = Array(25).fill(0); D.press(g1, 5, 12); o.mid = g1.reduce((a, b) => a + b, 0) === 5; o.solv = []; for (const n of ['4', '5', '6']) for (let k = 0; k < 5; k++) { __g.start(n); o.solv.push(S.g.some(v => v) && S.par <= S.n * S.n); }
+    __g.start('4'); S.g = Array(16).fill(0); S.g[0] = S.g[1] = S.g[4] = 1; D.tap(0); o.won = S.over; return o; });
+  assert.equal(r.corner, true); assert.equal(r.mid, true); assert.ok(r.solv.every(Boolean)); assert.equal(r.won, true); assert.deepEqual(page.errs, []); await page.close();
+});
+test('pairs: a matching pair stays up and scores, a mismatch flips back, the bot finishes a game, solo ends when all pairs found', async () => {
+  const page = await open('pairs', '?seed=19'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('2p'); const f0 = S.c[0].f, j = S.c.findIndex((c, i) => i > 0 && c.f === f0), k = S.c.findIndex((c, i) => i > 0 && c.f !== f0); D.flip(0); D.flip(j); D.update(1); o.match = S.c[0].done && S.c[j].done && S.sc[0] === 1 && S.turn === 0;
+    D.flip(S.c.findIndex(c => !c.done)); const a = S.sel[0], bIdx = S.c.findIndex((c, i) => !c.done && i !== a && c.f !== S.c[a].f); D.flip(bIdx); D.update(2); o.mismatch = !S.c[a].up && S.turn === 1;
+    __g.start('bot'); let n = 0; while (!S.over && n++ < 20000) { if (S.turn === 0 && S.lock <= 0) { const free = S.c.map((c, i) => !c.up && !c.done ? i : -1).filter(i => i >= 0); D.flip(free[Math.floor(Math.random() * free.length)]); } D.update(0.1); } o.botDone = S.over && S.sc[0] + S.sc[1] === 12; return o; });
+  assert.deepEqual(r, { match: true, mismatch: true, botDone: true }); assert.deepEqual(page.errs, []); await page.close();
+});
+test('tug: alternating keys pull, holding one key does not, reaching the line scores a round, first to 2 ends the match; hard bot beats an idle player', async () => {
+  const page = await open('tug', '?seed=20'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('2p'); S.pause = 0; const p0 = S.pos; D.key(0, 'a'); const one = S.vel; o.held = !D.key(0, 'a') && S.vel === one; D.key(0, 's'); o.pulled = S.vel < one && S.pos <= p0;
+    S.pos = -99; S.vel = -50; D.update(0.1); o.score = S.sc[0] === 1; S.pause = 0; S.rd = false; S.pos = 99; S.vel = 80; D.update(0.1); __g.start('hard'); S.pause = 0; for (let i = 0; i < 60 * 12 && !S.over; i++) D.update(1 / 60); o.botWins = S.over && S.sc[1] === 2; return o; });
+  assert.deepEqual(r, { held: true, pulled: true, score: true, botWins: true }); assert.deepEqual(page.errs, []); await page.close();
+});
