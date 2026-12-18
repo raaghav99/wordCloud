@@ -297,3 +297,9 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X50 | Sleep × focus | A drowsy meter: the longer a race, the more the picture blurs and double-images, tap a "coffee" to reset | parked: too far from racing for the owner ("keep some context"); revisit only in a closer form |
 
 Owner (2026-12-18): weird is fine but keep SOME context (roti-style absurdity is too much). Prefer ideas still tied to cars/tracks/driving (X1-X33, X36, X37, X41, X42, X44, X45, X48). Build as many experiment previews as fit.
+
+### Owner's idea (2026-12-18): DICE OF FATE (build FIRST)
+| # | Experiment | Status |
+|---|---|---|
+| X51 | **Dice of Fate** (random probabilistic model): at the start of every race a die is rolled and EVERY racer (you and the AI rivals; offline only) gets a random special power or curse for that race (or a few seconds of it). Outcomes the owner named: nitro cooldown removed = unlimited nitro; top speed +100 km/h; top speed -100 km/h; the car drives in reverse; steering inverted (left goes right). More to invent in the same spirit (double grip, ice-road grip, heavy car, tiny turbo, fast reflexes). A die animation + banner at the grid ("🎲 You rolled 4: Unlimited nitro!"), the result is shown on the HUD/results, rolls are seeded and forceable in tests; each racer's roll is visible on the grid list. Online stays untouched (needs server sync, not now). | open (owner idea, first) |
+Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT put any preview live; previews are the experimental area.
