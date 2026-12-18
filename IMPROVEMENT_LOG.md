@@ -261,3 +261,6 @@ Mine Sweep: board cells enlarged on Easy (40 -> 52 canvas px) so taps are easier
 
 ## Polish tick 6 (2026-12-18 19:39 IST)
 Arcade index (Pages): mini-game cards now compact 2-column tiles on phones (page length 12373 -> 4421 px) with a search box. Reviewed merge/hop/maze/sokoban swipe handling (fine). Next: nonogram cell size, checkers/mancala tap sizes, categories/featured shelf once the owner names favourites.
+
+## Polish tick 7 (2026-12-18 20:43 IST)
+Shell: touch Pause button next to mute and auto-pause when the tab/app is hidden (previously only the P key paused). Phone sweep of all 58 games in portrait+landscape: no page errors, no horizontal overflow. Nonogram/checkers layouts fine. Next: wait for owner favourites for a Best-picks shelf; real-feel checks on bot difficulty.
