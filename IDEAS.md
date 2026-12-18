@@ -307,24 +307,29 @@ Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT p
 ### Owner's idea (2026-12-18): CAR POWERS / SKILLS (merge with Dice of Fate X51: the die gives each CAR one random power; the player's power has an on-screen button)
 | # | Power (skill button, cooldown, offline experiments only) | Status |
 |---|---|---|
-| X52 | **Blast**: when a rival is within the blast radius a 💥 button appears; pressing it throws nearby cars away (shockwave ring, cars tumble aside) | BUILT as preview 117 (undecided) |
-| X53 | **Super Speed / Tunnel Rush**: faster than nitro; for a few seconds you plough through the pack: cars are flung to the sides, the road cracks and breaks behind you (dust, debris, broken-asphalt animation) | BUILT as preview 118 (undecided) |
-| X54 | **Shadow World / Zombie cars**: press the button and a shadow world opens; zombie cars rise and chase/ram the rivals for you for a few seconds | BUILT as preview 119 (undecided) |
-| X55 | Magnet: pulls the nearest rival car back (or yourself towards it for a slipstream) | BUILT as preview 130 (undecided) |
+| X52 | **Blast**: when a rival is within the blast radius a 💥 button appears; pressing it throws nearby cars away (shockwave ring, cars tumble aside) | BUILT in preview 132 (Powers) (undecided) |
+| X53 | **Super Speed / Tunnel Rush**: faster than nitro; for a few seconds you plough through the pack: cars are flung to the sides, the road cracks and breaks behind you (dust, debris, broken-asphalt animation) | BUILT in preview 132 (Powers) (undecided) |
+| X54 | **Shadow World / Zombie cars**: press the button and a shadow world opens; zombie cars rise and chase/ram the rivals for you for a few seconds | BUILT in preview 132 (Powers) (undecided) |
+| X55 | Magnet: pulls the nearest rival car back (or yourself towards it for a slipstream) | BUILT in preview 132 (Powers) (undecided) |
 | X56 | Phase / ghost-through: pass through cars for 3 s (links to quantum tunnelling X1) | open |
-| X57 | Oil drop: leaves a slick behind you that spins rivals who hit it | BUILT as preview 124 (undecided) |
-| X58 | Freeze ray: the car ahead is frozen (no steering) for 1.5 s | BUILT as preview 127 (undecided) |
-| X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | BUILT as preview 125 (undecided) |
-| X60 | Clone decoys: 2 fake cars appear beside you and confuse the AI's line | BUILT as preview 131 (undecided) |
-| X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | BUILT as preview 126 (undecided) |
-| X62 | Shield: bounces the next hit back at the attacker | BUILT as preview 128 (undecided) |
+| X57 | Oil drop: leaves a slick behind you that spins rivals who hit it | BUILT in preview 132 (Powers) (undecided) |
+| X58 | Freeze ray: the car ahead is frozen (no steering) for 1.5 s | BUILT in preview 132 (Powers) (undecided) |
+| X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | BUILT in preview 132 (Powers) (undecided) |
+| X60 | Clone decoys: 2 fake cars appear beside you and confuse the AI's line | BUILT in preview 132 (Powers) (undecided) |
+| X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | BUILT in preview 132 (Powers) (undecided) |
+| X62 | Shield: bounces the next hit back at the attacker | BUILT in preview 132 (Powers) (undecided) |
 | X63 | Repair beam: heals engine damage / resets heat instantly | open |
-| X64 | Drift bomb: a long drift charges a shockwave released on exit | BUILT as preview 129 (undecided) |
+| X64 | Drift bomb: a long drift charges a shockwave released on exit | BUILT in preview 132 (Powers) (undecided) |
 Each racer gets ONE power per race (AI rivals use theirs automatically when it makes sense); balance by cooldown; always forceable in tests.
 
 ### THEME of the experimental mode (owner, 2026-12-18): "CAR ISEKAI" (I read "इज़िकाई" as isekai: the anime where someone is reborn in another world and receives a special skill). The owner wants an isekai version of cars: every car is "reborn" and gets its own skill.
 | # | Idea | Status |
 |---|---|---|
-| X65 | **Car Isekai framing** for X51-X64: a short intro on the grid ("Your car was reborn in another world... the goddess rolls the die") and the die roll = the goddess granting a unique cheat SKILL to every car; skill names in isekai style ("Skill: Explosion Burst", "Skill: Shadow Legion", "Skill: Tunnel Rush"); a skill card per car on the grid; skills level up with wins (Lv 1-3, stronger blast / shorter cooldown); a "Status window" panel (name, level, skill, stats) like the anime; results show "Skill used 2x" | BUILT as preview 120 (undecided) |
+| X65 | **Car Isekai framing** for X51-X64: a short intro on the grid ("Your car was reborn in another world... the goddess rolls the die") and the die roll = the goddess granting a unique cheat SKILL to every car; skill names in isekai style ("Skill: Explosion Burst", "Skill: Shadow Legion", "Skill: Tunnel Rush"); a skill card per car on the grid; skills level up with wins (Lv 1-3, stronger blast / shorter cooldown); a "Status window" panel (name, level, skill, stats) like the anime; results show "Skill used 2x" | BUILT in preview 132 (Powers) (undecided) |
 
 **X65 detail (owner, 2026-12-18, confirmed meaning of isekai):** the power concept of isekai stories. When the protagonist (your car) arrives it receives a power; sometimes one OVERPOWERED "cheat" skill, sometimes several different skills. Skills have RANKS (E, D, C, B, A, S, maybe SS), like the anime guild ranks. Design: the goddess/die roll gives your car a skill AND a rank (E = weak/short, S = overpowered); an S-rank roll is rare (the cheat skill); different cars get different skills and ranks (shown on the grid skill card: "🚗 Rival 2: Shadow Legion [B]"); rank scales strength, duration and cooldown; ranks can rise with wins (E→D→C…); a Status window shows the car's rank and skill list (a car can hold 1-3 skills as it grows); the AI rivals roll too, so a lucky S-rank rival is a real threat. Rolls seeded and forceable in tests.
+
+
+## NEW CONCEPT IDEAS from the owner (2026-12-18, typed; none built yet — each becomes ONE preview, in a later tick)
+- **X66 GRAVITY WELLS** (genre: space/physics): big stars/planets beside the track; message "Gravity is unstable"; gravity is visible faintly; fly INTO a well = you get pulled in; graze it like a SLINGSHOT = speed x2–x3; two wells at once = car harder to control (some steering trouble); you can PUSH A RIVAL INTO a well so it struggles to get out. Also "different gravity" worlds.
+- **X67 STORM + LIGHTNING** (genre: weather): lightning strikes and a storm. Electric car: charges, goes further, a strike gives nitro + extreme power boost. Manual/automatic (fuel) car: catches FIRE, speed drops (does not stop), engine damage. Storm acts on cars differently: downforce / aero design / sporty body helps; every stage should reward a different car design (each car type gets an advantage somewhere).
