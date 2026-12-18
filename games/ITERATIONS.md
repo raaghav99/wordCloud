@@ -65,3 +65,6 @@ Shell: one-time touch tip toast per game (meta "touch") on touch devices, 33 gam
 
 ## Polish tick 3 (2026-12-18 16:41 IST)
 Shell: precision cursor for dense boards on touch (meta "precise" rect): gold cursor sits ~40px above the finger, placing on release. Enabled for gomoku, fleet, sudoku, hex (cells were ~25-32px on a phone). Next: hockey/brick/pinball feel, mines/nonogram hold-flag on touch, sokoban/merge swipe feel.
+
+## Polish tick 4 (2026-12-18 17:40 IST)
+Pin Ball: two-thumb flippers now independent (per-pointer tracking; releasing one thumb no longer drops both). Touch tip toast moved to the bottom so it no longer covers scores/HUD. Checked hockey, sokoban, brick layouts on 844x390 emulation. Next: mines/nonogram flag flow, merge/hop swipe feel, lane (tower) touch, mancala/checkers tap sizes, portrait-rotated full pass.

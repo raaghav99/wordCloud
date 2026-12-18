@@ -23,6 +23,7 @@ canvas{display:block;background:#26301f;border-radius:10px;box-shadow:0 0 40px #
 .rec{font-size:.85rem;opacity:.85;margin:4px 0}
 #back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
 #badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast.tip{top:auto;bottom:44px}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
 </style></head><body>
 <div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
@@ -41,7 +42,7 @@ function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) retu
 $('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
 const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
 const G = { W, H, ctx, rnd, keys, beep, name: NAME,
-  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  toast(t, ms = 1200) { const e = $('toast'); e.classList.remove('tip'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
   best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
   getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
   end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
@@ -99,7 +100,7 @@ if (__PAD && __coarse) { const mk = (label, code, x, y, cls) => { const b = docu
   if (D) { const u = __PAD.dirs || 'udlr'; const X = 12, Y = 12; if (u.includes('u')) mk('▲', D[0], X + 66 + 'px', Y + 132 + 'px'); if (u.includes('l')) mk('◀', D[1], X + 'px', Y + 66 + 'px'); if (u.includes('d')) mk('▼', D[2], X + 66 + 'px', Y + 'px'); if (u.includes('r')) mk('▶', D[3], X + 132 + 'px', Y + 66 + 'px'); }
   (__PAD.btns || []).forEach((bt, i) => mk(bt[0], bt[1], 'calc(100% - ' + (100 + (i % 2) * 96) + 'px)', 16 + Math.floor(i / 2) * 96 + 'px', 'act')); }
 function resize() { const portrait = innerHeight > innerWidth; __rot = __coarse && portrait && !__rotOff; const s = __rot ? Math.min(innerHeight / W, (innerWidth - 4) / H) : Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; cv.style.transform = __rot ? 'rotate(90deg)' : ''; cv.style.flex = 'none'; const pw = __padw; pw.style.display = __PAD && __coarse ? 'block' : 'none'; pw.style.width = cv.style.width; pw.style.height = cv.style.height; pw.style.transform = __rot ? 'rotate(90deg)' : ''; const cr = (() => { const wr = $('wrap').getBoundingClientRect(); return wr; })(); pw.style.left = (innerWidth - parseFloat(cv.style.width)) / 2 + 'px'; pw.style.top = (innerHeight - parseFloat(cv.style.height)) / 2 + 'px'; const rb = $('rotbtn'); rb.style.display = __coarse && portrait ? 'block' : 'none'; rb.textContent = __rot ? '⤾ Normal view' : '⟳ Rotate view'; } addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 150)); $('rotbtn').onclick = e => { e.stopPropagation(); __rotOff = !__rotOff; localStorage.setItem('rotoff', __rotOff ? '1' : '0'); resize(); }; resize();
-function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); if (__coarse && __TOUCH && !sessionStorage.getItem('tip:' + NAME)) { sessionStorage.setItem('tip:' + NAME, '1'); G.toast('📱 ' + __TOUCH, 3800); } }
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); if (__coarse && __TOUCH && !sessionStorage.getItem('tip:' + NAME)) { sessionStorage.setItem('tip:' + NAME, '1'); G.toast('📱 ' + __TOUCH, 3800); $('toast').classList.add('tip'); } }
 const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
 $('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
 addEventListener('keydown', e => {
