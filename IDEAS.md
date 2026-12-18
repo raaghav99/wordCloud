@@ -195,7 +195,7 @@ Sources: Wavedash browser-game best practices (Escape is consumed by fullscreen 
 | 146 | Profile: current win streak ("Streak 3") | retention loops | built (preview 102) |
 | 147 | Retry button shows its key on desktop: "Retry (R)" | UX | built (preview 101) |
 | 148 | Results: tip "fewer wall hits = faster laps" when Hits ≥ 3 | coaching | built (preview 101) |
-| 149 | Auto-pause from a hidden tab shows a one-line note on the pause card | UX | open |
+| 149 | Auto-pause from a hidden tab shows a one-line note on the pause card | UX | built (preview 103) |
 | 150 | Light haptic tick when you pass a rival | Kwalee: immediate physical feedback | built (preview 102) |
 | 151 | Tapping the canvas closes the ☰ panel | touch UX | dropped: already works, a capture-phase pointerdown closes the ☰ panel when you tap outside it (checked in code) |
 | 152 | Perf: build the How-to-play card only when first opened (measured startup DOM) | code reading | open |
@@ -205,5 +205,5 @@ Sources: Wavedash browser-game best practices (Escape is consumed by fullscreen 
 | 156 | Pause card shows damage % when the car is damaged | UX | built (preview 102) |
 | 157 | Online lobby remembers the last player name (verify) | UX | open |
 | 158 | Start menu: pressing Enter anywhere starts a local race (verify) | UX | open |
-| 159 | Toast when Calm mode is switched on by reduced-motion at first run | accessibility | open |
+| 159 | Toast when Calm mode is switched on by reduced-motion at first run | accessibility | built (preview 103) |
 | 160 | HUD speed number turns amber/red together with the ring (verify) | feedback | open |
