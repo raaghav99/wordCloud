@@ -255,3 +255,22 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | open |
 | X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |
 | X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | open |
+| X15 | Economics | **Nitro market** (owner liked): nitro has a price that moves like a market (cheap on straights nobody wants, expensive in corners / when many rivals use it); you earn "coins" by clean driving and decide when to spend | open (owner likes) |
+| X16 | Music | **Music-driven world** (owner liked): the song's tempo/section changes the environment (chorus = brighter sky and faster pace, bass drop = road shakes, quiet verse = fog); the world follows the music | open (owner likes) |
+| X17 | Economics | Tyre stock: tyres are a share that gains value while you drive clean, crashes crash the price; cash out in the pit | open |
+| X18 | Economics | Inflation: each nitro use makes the next one cost more, it recovers slowly | open |
+| X19 | Biology | Flocking rivals: AI cars move like a flock (follow the leader's line, avoid you like a predator) | open |
+| X20 | Biology | Evolution: the rivals learn from your best line between races and get a bit faster on the corners you take well | open |
+| X21 | Biology | Heartbeat: a pulse in the sound that speeds up with risk (speed, closeness to walls), calm when you drive smooth | open |
+| X22 | Chemistry | Tyre temperature phases: cold = grip low, warm = best, overheated = melts (slides) with a heat map of the track | open |
+| X23 | Chemistry | Oil/ice slick that spreads like a reaction after a crash and slowly evaporates | open |
+| X24 | Geology | Earthquake: the track cracks in places for a few seconds, with a warning rumble | open |
+| X25 | Weather/astronomy | Day-night cycle in one race: sun, dusk, stars; at night the road is only lit by your headlights | open |
+| X26 | Astronomy | Tides: a "moon" decides which side of the road is slippery, switching every lap | open |
+| X27 | Computing | Compression: a lag-free "zip" zone where the track repeats a short pattern, memorize it | open |
+| X28 | Computing | Glitch mode: sometimes the world renders wrong for a second (a bug the game calls "undefined") and a few safe shortcuts appear | open |
+| X29 | Networking | Load balancer: rivals spread over the lanes to avoid traffic; a "congested" lane is slower | open |
+| X30 | Game theory | Auction: before each lap bid your boost for a better starting grid slot | open |
+| X31 | Psychology | Focus meter: staying on the racing line builds focus (slow-mo glimpse before corners), distractions (hits) break it | open |
+| X32 | Sports | Pit crew mini-game: a rhythm tap during the pit to cut seconds | open |
+| X33 | Architecture | Modular track: the track is built from pieces that rotate between laps so lap 2 is different from lap 1 | open |
