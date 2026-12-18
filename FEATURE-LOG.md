@@ -14,7 +14,7 @@ Use this BEFORE any revert. Ask "where was X added?" -> look here, then `git sho
 | 121 | Nitro market | nitro tank = wallet, price 0.4–3x | 9391371 |
 | 122 | Music world | 40 s song drives the world | 96cb29a |
 | 123 | Physics Lab | tunnelling, cosmic ray, neutron, gravity flip, superfluid | 21cbbbd |
-| 132 | **Powers** (all 11 powers, panel, testing mode) | see below | (see `git log -- preview132`) |
+| 132 | **Powers** (all 11 powers, ⚡ Powers panel, testing mode, merge of the old single-power previews) | see below | 16c1bf0 |
 
 ## Powers: where each single power came from (their old one-power previews were DELETED in the 132 merge; the code is in preview132/game.js, block "EXPERIMENT (preview N)")
 | Power | Key | Old preview (deleted) | Commit that added it (read the old code with `git show <commit>:previewN/game.js`) |
