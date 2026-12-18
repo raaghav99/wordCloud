@@ -207,3 +207,28 @@ Sources: Wavedash browser-game best practices (Escape is consumed by fullscreen 
 | 158 | Start menu: pressing Enter anywhere starts a local race (verify) | UX | built (preview 104) |
 | 159 | Toast when Calm mode is switched on by reduced-motion at first run | accessibility | built (preview 103) |
 | 160 | HUD speed number turns amber/red together with the ring (verify) | feedback | dropped: the speed ring already changes colour with speed; tinting the number too would be a graphics change |
+
+## Loop 9 (2026-12-18 03:40 UTC) — 20 new ideas (161–180)
+Sources: forum comments that live lap timers distract and a post-session summary is preferred (Forza forums), WPI racing-interface study, mobile joystick-vs-tilt study (Rocha et al. 2019), York HUD study (show information in the form that suits it); checked against ideas 1–160.
+| # | Idea (one line) | Source | Status |
+|---|---|---|---|
+| 161 | Option "Timers: on/off": hides the live time / lap lines in the race (summary and banners stay) | Forza forum: timers distract | open |
+| 162 | Results lap list shows each lap's gap to your best lap | post-race summary | open |
+| 163 | Results: consistency line ("laps within 0.8 s of each other") | post-race summary | open |
+| 164 | Left-hand touch layout option (swap steering and pedals) | mobile controls study | open |
+| 165 | Local race button shows the difficulty: "vs AI · Medium" | UX | built (preview 106) |
+| 166 | Start menu names the weather next to the track | UX | open |
+| 167 | Perf: skip the idle-nudge timer work while the tab is hidden | code reading | open |
+| 168 | Pause card: Restart needs a second tap within 3 s (no accidental restarts) | UX | open |
+| 169 | Soft chime on each lap line crossing | audio feedback | open |
+| 170 | Short haptic tap on each lap line crossing | haptics | open |
+| 171 | Results: "Hits 0" shown in green | feedback | open |
+| 172 | Results hint line names all keys: "Enter next · R retry · Esc menu" | UX | built (preview 106) |
+| 173 | ☰ track buttons show the saved best lap | UX | open |
+| 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | open |
+| 175 | Desktop: hide the mouse cursor during a race after 2 s without movement | UX | open |
+| 176 | First run: the ☰ button pulses once after the first race | onboarding | open |
+| 177 | Pause card hint names H (controls) | UX | built (preview 106) |
+| 178 | Results: "Faster than the winner's lap" tag when your best lap beat everyone's | racing stats | open |
+| 179 | Online results show each player's best lap (if the server sends it; check) | multiplayer UX | open |
+| 180 | Menu: a small "Controls: keyboard / touch / pad" line showing what was last used | onboarding | open |
