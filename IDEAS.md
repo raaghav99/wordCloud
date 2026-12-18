@@ -256,7 +256,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |
 | X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | open |
 | X15 | Economics | **Nitro market** (owner liked): nitro has a price that moves like a market (cheap on straights nobody wants, expensive in corners / when many rivals use it); you earn "coins" by clean driving and decide when to spend | BUILT as preview 121 (undecided) |
-| X16 | Music | **Music-driven world** (owner liked): the song's tempo/section changes the environment (chorus = brighter sky and faster pace, bass drop = road shakes, quiet verse = fog); the world follows the music | open (owner likes) |
+| X16 | Music | **Music-driven world** (owner liked): the song's tempo/section changes the environment (chorus = brighter sky and faster pace, bass drop = road shakes, quiet verse = fog); the world follows the music | BUILT as preview 122 (undecided) |
 | X17 | Economics | Tyre stock: tyres are a share that gains value while you drive clean, crashes crash the price; cash out in the pit | open |
 | X18 | Economics | Inflation: each nitro use makes the next one cost more, it recovers slowly | open |
 | X19 | Biology | Flocking rivals: AI cars move like a flock (follow the leader's line, avoid you like a predator) | open |
