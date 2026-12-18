@@ -267,3 +267,6 @@ Shell: touch Pause button next to mute and auto-pause when the tab/app is hidden
 
 ## Polish tick 8 (2026-12-18 21:38 IST)
 Shell: fullscreen button on touch (also tries landscape lock) so phones can hide browser bars. Gomoku logic test failed once in a full run and passed 3/3 alone: still a load-dependent flake (full bot game), not a game bug.
+
+## Shell design restyle (2026-12-19 01:02 IST)
+Impeccable-style pass on shared shell for all games; loop goal changed to per-game design pass (disabled until owner sets games per loop).

@@ -80,3 +80,12 @@ Shell: touch Pause button next to mute and auto-pause when the tab/app is hidden
 
 ## Polish tick 8 (2026-12-18 21:38 IST)
 Shell: fullscreen button on touch (also tries landscape lock) so phones can hide browser bars. Gomoku logic test failed once in a full run and passed 3/3 alone: still a load-dependent flake (full bot game), not a game bug.
+
+## Design pass (Impeccable-style) - started 2026-12-19 01:02 IST
+Shell restyled once for all 58 games: per-game tinted accent (from meta bg), rounded font stack, flat 48px buttons, tinted off-white ink, 44px controls, pad hidden behind menus. Per-game in-canvas pass TODO (59 games incl. Splat Turf), in this order:
+astro beat blocks bomber brick bubble cannon checkers dots echo flap fleet flood flow four fruit
+gems golf gomoku hangman hex hockey hop inkmaze invaders ladders lane lights mancala marble maze
+merge mines mole nonogram orbit pairs pinball pipes pong4 racer react reversi runner simon skyhop
+slide snake sokoban spark stack sudoku sumo tanks tug ultimate wordle wordrain splat
+
+Done so far: (none)
