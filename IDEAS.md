@@ -321,3 +321,8 @@ Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT p
 | X63 | Repair beam: heals engine damage / resets heat instantly | open |
 | X64 | Drift bomb: a long drift charges a shockwave released on exit | open |
 Each racer gets ONE power per race (AI rivals use theirs automatically when it makes sense); balance by cooldown; always forceable in tests.
+
+### THEME of the experimental mode (owner, 2026-12-18): "CAR ISEKAI" (I read "इज़िकाई" as isekai: the anime where someone is reborn in another world and receives a special skill). The owner wants an isekai version of cars: every car is "reborn" and gets its own skill.
+| # | Idea | Status |
+|---|---|---|
+| X65 | **Car Isekai framing** for X51-X64: a short intro on the grid ("Your car was reborn in another world... the goddess rolls the die") and the die roll = the goddess granting a unique cheat SKILL to every car; skill names in isekai style ("Skill: Explosion Burst", "Skill: Shadow Legion", "Skill: Tunnel Rush"); a skill card per car on the grid; skills level up with wins (Lv 1-3, stronger blast / shorter cooldown); a "Status window" panel (name, level, skill, stats) like the anime; results show "Skill used 2x" | open (owner theme, with X51-X64) |
