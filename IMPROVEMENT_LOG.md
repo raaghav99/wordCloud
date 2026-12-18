@@ -264,3 +264,6 @@ Arcade index (Pages): mini-game cards now compact 2-column tiles on phones (page
 
 ## Polish tick 7 (2026-12-18 20:43 IST)
 Shell: touch Pause button next to mute and auto-pause when the tab/app is hidden (previously only the P key paused). Phone sweep of all 58 games in portrait+landscape: no page errors, no horizontal overflow. Nonogram/checkers layouts fine. Next: wait for owner favourites for a Best-picks shelf; real-feel checks on bot difficulty.
+
+## Polish tick 8 (2026-12-18 21:38 IST)
+Shell: fullscreen button on touch (also tries landscape lock) so phones can hide browser bars. Gomoku logic test failed once in a full run and passed 3/3 alone: still a load-dependent flake (full bot game), not a game bug.
