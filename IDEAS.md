@@ -237,3 +237,21 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | # | Experiment | Source | Status |
 |---|---|---|---|
 | X1 | **Physics Lab ("Impossible physics")**: rare random physics events that cannot happen in real life, behind a 🧪 switch (single-player only, default OFF). Quantum tunnelling (about 1 in 100 contacts: your car passes through a rival/wall without a scratch, ghost-blue flash), cosmic ray (the engine cuts out for ~1.5 s), neutron burst (car gets heavy for a few seconds), more to invent: gravity flip pocket, time hiccup, magnet patch. Each event shows a short banner naming the physics. | owner idea, 2026-12-18 | open (build first) |
+
+### Experiment domains (owner, 2026-12-18): take inspiration from OTHER fields and bring it into the racing game; physics is only ONE domain
+| # | Domain | Experiment idea | Status |
+|---|---|---|---|
+| X1 | Physics | Quantum tunnelling (pass through a car/wall ~1 in 100 contacts), cosmic ray (engine cut ~1.5 s), neutron burst (car heavy for a few s) | open |
+| X2 | Physics | Relativity: the faster you go the more the world slows and stretches (time dilation, tunnel-vision) | open |
+| X3 | Physics | Schrödinger gate: a shortcut is open or closed until you reach it (50/50 observed on arrival) | open |
+| X4 | Physics | Entropy: the track slowly gets messier lap by lap (more loose grip patches) | open |
+| X5 | Physics | Magnet and gravity-pocket patches that bend your line | open |
+| X6 | Networking | Packet loss / lag spikes: steering input arrives 0.3 s late for a moment, with a "ping" meter | open |
+| X7 | Networking | TCP slow-start: after a crash your top speed ramps back up like congestion control; clean driving "opens the window" | open |
+| X8 | Networking | Handshake start: SYN / SYN-ACK / ACK lights; "retransmit" = one rewind after a crash | open |
+| X9 | Networking | Firewall gates: barriers that open and close in a pattern ("ports"); find the open one | open |
+| X10 | Computing | Memory leak: the car slowly gets slower until you pass the pit/garbage-collect line | open |
+| X11 | Biology | Adrenaline vs fatigue: risky driving fills a boost bar but raises a shake meter | open |
+| X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | open |
+| X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |
+| X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | open |
