@@ -317,7 +317,7 @@ Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT p
 | X59 | Time-slow bubble: everything around you moves at half speed for 3 s, you at full | BUILT as preview 125 (undecided) |
 | X60 | Clone decoys: 2 fake cars appear beside you and confuse the AI's line | open |
 | X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | BUILT as preview 126 (undecided) |
-| X62 | Shield: bounces the next hit back at the attacker | open |
+| X62 | Shield: bounces the next hit back at the attacker | BUILT as preview 128 (undecided) |
 | X63 | Repair beam: heals engine damage / resets heat instantly | open |
 | X64 | Drift bomb: a long drift charges a shockwave released on exit | open |
 Each racer gets ONE power per race (AI rivals use theirs automatically when it makes sense); balance by cooldown; always forceable in tests.
