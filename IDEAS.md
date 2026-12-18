@@ -319,7 +319,7 @@ Owner decision (2026-12-18): the LIVE game stays as it is (preview 28); do NOT p
 | X61 | Rocket jump / gravity hop: the car hops over a rival (a short jump) | BUILT as preview 126 (undecided) |
 | X62 | Shield: bounces the next hit back at the attacker | BUILT as preview 128 (undecided) |
 | X63 | Repair beam: heals engine damage / resets heat instantly | open |
-| X64 | Drift bomb: a long drift charges a shockwave released on exit | open |
+| X64 | Drift bomb: a long drift charges a shockwave released on exit | BUILT as preview 129 (undecided) |
 Each racer gets ONE power per race (AI rivals use theirs automatically when it makes sense); balance by cooldown; always forceable in tests.
 
 ### THEME of the experimental mode (owner, 2026-12-18): "CAR ISEKAI" (I read "इज़िकाई" as isekai: the anime where someone is reborn in another world and receives a special skill). The owner wants an isekai version of cars: every car is "reborn" and gets its own skill.
