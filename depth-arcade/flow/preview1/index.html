@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Flow Link · Depth Arcade (preview1)</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd23f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1020;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#14182b;border-radius:10px;box-shadow:0 0 40px #0009}
+#mute{position:fixed;right:8px;top:max(8px,env(safe-area-inset-top));z-index:6;font-size:1.1rem;color:#fff;background:#0b1224cc;border:2px solid #ffffff3a;border-radius:12px;padding:2px 9px;cursor:pointer}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#050816d0;z-index:20;padding:14px}.ov.on{display:flex}
+.panel{background:linear-gradient(#26305a,#121a36);border:2px solid #ffffff40;border-radius:22px;padding:18px 22px;max-width:480px;width:100%;text-align:center;box-shadow:0 12px 40px #000a;max-height:96vh;overflow:auto}
+.panel h1{margin:0 0 6px;font-size:2rem;letter-spacing:.03em}.panel h1 span{color:var(--gold)}.panel p{margin:6px 0;line-height:1.4}.panel b{color:var(--gold)}
+.go{font:900 1.05rem system-ui;color:#2a1600;border-radius:16px;border:2px solid #fff8;padding:10px 20px;margin:6px 4px 0;cursor:pointer;background:linear-gradient(#ffc94a,#f08a00);box-shadow:0 5px 0 #a35a00}
+.go.sm{font-size:.85rem;padding:7px 14px;background:#ffffff22;color:#fff;box-shadow:none}
+.rec{font-size:.85rem;opacity:.85;margin:4px 0}
+#back{position:fixed;left:8px;bottom:4px;font-size:.7rem;color:#fff9;z-index:5;text-decoration:none}
+#badge{position:fixed;right:8px;bottom:4px;font:600 10px system-ui;color:#fff;background:#c82828cc;padding:2px 8px;border-radius:9px;pointer-events:none;z-index:5}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);font-weight:800;background:#0b1224dd;border:2px solid #ffffff40;border-radius:12px;padding:4px 14px;display:none;z-index:7}
+</style></head><body>
+<div id="wrap"><canvas id="cv" width="960" height="540"></canvas></div>
+<button id="mute" aria-label="Sound on" type="button">🔊</button><div id="toast"></div>
+<div class="ov on" id="menu"><div class="panel"><h1>Flow <span>Link</span></h1><p>Connect each pair of same-coloured dots with a path. Paths can't cross: drawing over another colour cuts it. Every puzzle is freshly generated and always solvable.</p><p class="rec">Drag from a dot through the grid · mouse or touch</p><div id="modes"></div><p class="rec" id="bestline"></p></div></div>
+<div class="ov" id="end"><div class="panel"><h1 id="et">Result</h1><div id="eb"></div><button class="go" id="again">PLAY AGAIN</button><button class="go sm" id="tomenu">Menu</button></div></div>
+<a id="back" href="../../">&larr; Depth Arcade</a><div id="badge">PREVIEW1</div>
+<script>
+'use strict';
+const qs = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+const NAME = "flow", MODES = [{"id": "5", "label": "5 \u00d7 5"}, {"id": "6", "label": "6 \u00d7 6"}, {"id": "7", "label": "7 \u00d7 7"}];
+let seed = +qs.get('seed') || 0; const rnd = seed ? (() => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })() : Math.random;
+let muted = localStorage.getItem(NAME + ':mute') === '1', ac = null;
+function beep(f, d = 0.1, type = 'square', v = 0.1, slide = 0) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.linearRampToValueAtTime(Math.max(20, f + slide), ac.currentTime + d); g.gain.value = v; g.gain.linearRampToValueAtTime(0, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { } }
+$('mute').textContent = muted ? '🔇' : '🔊'; $('mute').onclick = e => { e.stopPropagation(); muted = !muted; localStorage.setItem(NAME + ':mute', muted ? '1' : '0'); $('mute').textContent = muted ? '🔇' : '🔊'; };
+const keys = {}; let running = false, paused = false, mode = null, speed = +qs.get('speed') || 1, last = 0, rAt = 0, toastT = 0;
+const G = { W, H, ctx, rnd, keys, beep, name: NAME,
+  toast(t, ms = 1200) { const e = $('toast'); e.textContent = t; e.style.display = t ? 'block' : 'none'; toastT = ms; },
+  best(key, score, higher = true) { const k = NAME + ':best:' + key; const prev = localStorage.getItem(k); const p = prev == null ? null : +prev; const isNew = p == null || (higher ? score > p : score < p); if (isNew) localStorage.setItem(k, String(score)); return { best: isNew ? score : p, isNew, prev: p }; },
+  getBest(key) { const v = localStorage.getItem(NAME + ':best:' + key); return v == null ? null : +v; },
+  end(title, html = '') { if (!running) return; running = false; $('et').textContent = title; $('eb').innerHTML = html; $('end').classList.add('on'); },
+  rec(won) { try { const k = NAME + ':rec', r = JSON.parse(localStorage.getItem(k) || '{"w":0,"g":0}'); r.g++; if (won) r.w++; localStorage.setItem(k, JSON.stringify(r)); return `Record: ${r.w} win${r.w === 1 ? '' : 's'} in ${r.g}`; } catch (e) { return ''; } },
+};
+const CO = ['#ff5a5a', '#4db8ff', '#4dd96a', '#ffd23f', '#b06bff', '#ff9a4d', '#35e0d0', '#ff7ac8'];
+const S = { n: 5, segs: [], dots: [], paths: [], drag: -1, t: 0, over: false, mode: '5', cs: 90, ox: 0, oy: 0, moves: 0 };
+function gen(n, k) { const N = n * n, nb = i => { const r = Math.floor(i / n), c = i % n, o = []; if (r > 0) o.push(i - n); if (r < n - 1) o.push(i + n); if (c > 0) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; }; let p = []; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) p.push(r * n + (r % 2 ? n - 1 - c : c));
+  for (let it = 0; it < 600; it++) { if (G.rnd() < 0.5) p.reverse(); const e = p[N - 1], prev = p[N - 2], cand = nb(e).filter(x => x !== prev), x = cand[Math.floor(G.rnd() * cand.length)], idx = p.indexOf(x); p = p.slice(0, idx + 1).concat(p.slice(idx + 1).reverse()); }
+  const cuts = new Set(); while (cuts.size < k - 1) { const c = 2 + Math.floor(G.rnd() * (N - 3)); let ok = true; for (const d of cuts) if (Math.abs(d - c) < 3) ok = false; if (c < 3 || N - c < 3) ok = false; if (ok) cuts.add(c); else if (cuts.size === 0 && !ok) { } if (cuts.size < k - 1 && G.rnd() < 0.02) break; }
+  const cs = [...cuts].sort((a, b) => a - b), segs = []; let s = 0; for (const c of cs) { segs.push(p.slice(s, c)); s = c; } segs.push(p.slice(s)); return segs; }
+function startGame(m) { S.mode = m; S.n = +m; const k = S.n; let segs; for (let a = 0; a < 20; a++) { segs = gen(S.n, k); if (segs.length >= k - 1) break; } S.segs = segs; S.dots = segs.map(s => [s[0], s[s.length - 1]]); S.paths = segs.map(() => []); S.drag = -1; S.t = 0; S.over = false; S.moves = 0; S.cs = Math.floor(470 / S.n); S.ox = Math.floor((W - S.cs * S.n) / 2); S.oy = Math.floor((H - S.cs * S.n) / 2); }
+const dotAt = i => S.dots.findIndex(d => d[0] === i || d[1] === i);
+const owner = i => S.paths.findIndex(p => p.includes(i));
+const complete = c => { const p = S.paths[c]; return p.length > 1 && p[0] !== p[p.length - 1] && S.dots[c].includes(p[0]) && S.dots[c].includes(p[p.length - 1]); };
+function step(i) { const c = S.drag; if (c < 0 || S.over) return; const p = S.paths[c], h = p[p.length - 1]; const n = S.n, dr = Math.abs(Math.floor(i / n) - Math.floor(h / n)), dc = Math.abs(i % n - h % n); if (dr + dc !== 1) return; if (complete(c) && p.indexOf(i) < 0) return; const d = dotAt(i); if (d >= 0 && d !== c) return; const own = p.indexOf(i); if (own >= 0) { if (own === 0 && p.length === 1) return; S.paths[c] = p.slice(0, own + 1); return; } if (d === c && p.length < 2) return; const o = owner(i); if (o >= 0 && o !== c) { const q = S.paths[o]; S.paths[o] = q.slice(0, q.indexOf(i)); if (S.paths[o].length < 2 && !S.dots[o].includes(S.paths[o][0])) S.paths[o] = []; if (S.paths[o].length === 1) S.paths[o] = []; } p.push(i); S.moves++; beep(400 + p.length * 30, 0.04, 'sine', 0.06); if (complete(c)) { beep(800, 0.12, 'triangle', 0.14); S.drag = -1; checkWin(); } }
+function checkWin() { if (S.dots.every((_, c) => complete(c))) { S.over = true; const t = Math.round(S.t * 10) / 10, filled = new Set(S.paths.flat()).size === S.n * S.n; const b = G.best(S.mode, -t); setTimeout(() => G.end('Linked!', `<p>Time <b>${t} s</b> · ${filled ? 'every cell filled ⭐' : 'try filling every cell!'}</p><p class="rec">${b.isNew ? 'New best!' : 'Best: ' + (-b.best).toFixed(1) + ' s'}</p>`), 500); } }
+function cellAt(x, y) { const c = Math.floor((x - S.ox) / S.cs), r = Math.floor((y - S.oy) / S.cs); return c < 0 || r < 0 || c >= S.n || r >= S.n ? -1 : r * S.n + c; }
+window.__game_def = {
+  start: startGame, get S() { return S; }, gen, step, complete, checkWin,
+  update(dt) { if (!S.over) S.t += dt; }, onKey() { },
+  onPointer(t, x, y) { if (S.over) return; const i = cellAt(x, y); if (t === 'down') { if (i < 0) return; const d = dotAt(i); if (d >= 0) { S.paths[d] = [i]; S.drag = d; } else { const o = owner(i); if (o >= 0) { S.paths[o] = S.paths[o].slice(0, S.paths[o].indexOf(i) + 1); S.drag = o; } } } else if (t === 'move' && S.drag >= 0 && i >= 0) { let guard = 0; while (guard++ < 12) { const p = S.paths[S.drag]; if (!p.length) break; const h = p[p.length - 1]; if (h === i) break; const n = S.n; let nx = h; const hr = Math.floor(h / n), hc = h % n, ir = Math.floor(i / n), ic = i % n; if (hr !== ir) nx = h + (ir > hr ? n : -n); else nx = h + (ic > hc ? 1 : -1); const before = p.length; step(nx); if (S.drag < 0 || (S.paths[S.drag] && S.paths[S.drag][S.paths[S.drag].length - 1] === h && S.paths[S.drag].length === before)) break; } } else if (t === 'up') S.drag = -1; },
+  draw(g) { g.fillStyle = '#14182b'; g.fillRect(0, 0, W, H); if (!S.segs.length) return; const { n, cs, ox, oy } = S; g.fillStyle = '#1e2442'; g.fillRect(ox, oy, n * cs, n * cs); g.strokeStyle = '#ffffff22'; g.lineWidth = 1; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(ox + i * cs, oy); g.lineTo(ox + i * cs, oy + n * cs); g.moveTo(ox, oy + i * cs); g.lineTo(ox + n * cs, oy + i * cs); g.stroke(); }
+    const ctr = i => ({ x: ox + (i % n) * cs + cs / 2, y: oy + Math.floor(i / n) * cs + cs / 2 }); g.lineCap = 'round'; g.lineJoin = 'round'; S.paths.forEach((p, c) => { if (p.length < 2) return; g.strokeStyle = CO[c % 8]; g.lineWidth = cs * 0.34; g.globalAlpha = 0.9; g.beginPath(); p.forEach((i, k) => { const q = ctr(i); k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); g.globalAlpha = 1; });
+    S.dots.forEach((d, c) => { for (const i of d) { const q = ctr(i); g.fillStyle = CO[c % 8]; g.beginPath(); g.arc(q.x, q.y, cs * 0.3, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; if (complete(c)) g.stroke(); } });
+    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText(S.t.toFixed(1) + ' s', 20, 36); g.textAlign = 'right'; g.fillStyle = '#fff9'; g.fillText(S.dots.filter((_, c) => complete(c)).length + ' / ' + S.dots.length + ' linked', W - 70, 36); }
+};
+
+const game = window.__game_def;
+function pt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function resize() { const s = Math.min(innerWidth / W, (innerHeight - 8) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } addEventListener('resize', resize); resize();
+function start(m) { mode = m; running = true; paused = false; $('menu').classList.remove('on'); $('end').classList.remove('on'); G.toast('', 0); game.start(m); }
+const mb = $('modes'); for (const m of MODES) { const b = document.createElement('button'); b.className = 'go'; b.textContent = m.label; b.onclick = () => start(m.id); mb.appendChild(b); }
+$('again').onclick = () => start(mode); $('tomenu').onclick = () => { running = false; $('end').classList.remove('on'); $('menu').classList.add('on'); if (game.menu) game.menu(); };
+addEventListener('keydown', e => {
+  keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
+  if ((e.code === 'Enter' || e.code === 'Space') && $('end').classList.contains('on')) { $('again').click(); return; }
+  if (!running) return; const k = e.key.toLowerCase();
+  if (k === 'p') { paused = !paused; G.toast(paused ? 'PAUSED · P to resume' : '', paused ? 3600000 : 0); return; }
+  if (k === 'r') { const t = performance.now(); if (rAt && t - rAt < 2000) { rAt = 0; start(mode); } else { rAt = t; G.toast('Press R again to restart', 1500); } return; }
+  if (game.onKey) game.onKey(e.code);
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+for (const [ev, ty] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) cv.addEventListener(ev, e => { if (!running || paused) return; e.preventDefault(); if (game.onPointer) { const p = pt(e); game.onPointer(ty, p.x, p.y, e.pointerId); } });
+function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (toastT > 0 && (toastT -= dt * 1000) <= 0) $('toast').style.display = 'none';
+  if (running && !paused) { const n = Math.max(1, Math.round(speed)); for (let i = 0; i < n && running; i++) game.update(dt * (speed < 1 ? speed : 1)); }
+  ctx.save(); ctx.clearRect(0, 0, W, H); if (game.draw) game.draw(ctx); ctx.restore(); }
+requestAnimationFrame(frame);
+if (game.menu) game.menu();
+window.__g = { G, game, start, get running() { return running; }, get paused() { return paused; }, get mode() { return mode; }, setSpeed: v => { speed = v; } };
+</script></body></html>

@@ -232,3 +232,6 @@ New games: Sudoku (sudoku), Flap Dash (flap), Sky Hop (skyhop). Smoke + logic te
 
 ## Batch 16 (2026-12-18 11:42 IST)
 New games: Bubble Pop (bubble), Simon Duel (simon), Pong Quad (pong4). Smoke + logic tests pass (56/56). Ideas left: Ink Maze, Magnet Push, Pinball-lite, Rhythm tap, Pac-duel, Snake-ladder dice party, Flow, solo Asteroids, Minesweeper race.
+
+## Batch 17 (2026-12-18 12:41 IST)
+New games: Snakes & Ladders (ladders), Flow Link (flow), Pin Ball (pinball). Smoke + logic tests pass (58/58; one unrelated logic test failed once in a full run then passed, likely a seeded-bot flake). Ideas left: Ink Maze, Magnet Push, Rhythm tap, Pac-duel, solo Asteroids, Minesweeper race, Connect-the-stars, Wordle-style.

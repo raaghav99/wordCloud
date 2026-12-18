@@ -309,3 +309,18 @@ test('pong4: losing a life reduces it, a dead side becomes a wall, and the last 
   const page = await open('pong4', '?seed=2'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = {}; __g.start('bots'); D.lose(1); o.l = S.lives[1] === 4 && !S.over; S.lives[1] = 0; S.lives[2] = 0; S.lives[3] = 1; D.lose(3); o.won = S.over; return o; });
   assert.deepEqual(r, { l: true, won: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
 });
+
+test('pinball: a launched ball leaves the lane, a raised flipper kicks the ball upward, a drained ball costs a ball', async () => {
+  const page = await open('pinball', '?seed=4'); const r = await page.evaluate(async () => { const D = __g.game, S = D.S, o = {}; __g.start('normal'); S.launch = true; for (let i = 0; i < 90; i++) D.update(1 / 60); o.left = S.b.y < 400; o.inb = S.b.x > 300 && S.b.x < 660;
+    __g.start('normal'); S.b = { x: 440, y: 484, vx: 0, vy: 80, lane: false }; S.fl[0].a = 0.5; S.tl = true; let up = 0; for (let i = 0; i < 6; i++) { D.update(1 / 60); } o.kick = S.b.vy < 0; S.tl = false;
+    __g.start('normal'); S.b = { x: 480, y: 600, vx: 0, vy: 100, lane: false }; D.update(1 / 60); o.drain = S.balls === 2; return o; });
+  assert.deepEqual(r, { left: true, inb: true, kick: true, drain: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+});
+
+test('flow: generated puzzles partition the grid into contiguous paths and drawing each solution links every pair; ladders: snakes and ladders move tokens, exact 100 wins', async () => {
+  const page = await open('flow', '?seed=8'); const r = await page.evaluate(() => { const D = __g.game, S = D.S, o = { ok: true }; for (const m of ['5', '6', '7']) { __g.start(m); const n = S.n, all = S.segs.flat(); if (new Set(all).size !== n * n || all.length !== n * n) o.ok = false; for (const s of S.segs) for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; if (Math.abs(Math.floor(a / n) - Math.floor(b / n)) + Math.abs(a % n - b % n) !== 1) o.ok = false; } if (S.segs.length < n - 2) o.ok = false;
+      S.segs.forEach((seg, c) => { S.drag = c; S.paths[c] = [seg[0]]; for (let i = 1; i < seg.length; i++) D.step(seg[i]); }); o.solved = (o.solved !== false) && S.over; } return o; });
+  assert.deepEqual(r, { ok: true, solved: true }, JSON.stringify(r)); assert.deepEqual(page.errs, []); await page.close();
+  const p2 = await open('ladders', '?seed=9'); const q = await p2.evaluate(() => { const D = __g.game, S = D.S, o = {}; o.l = D.dest(1) === 38 && D.dest(16) === 6 && D.dest(50) === 50 && D.dest(80) === 100; __g.start('2p'); S.pos = [97, 0]; S.die = 3; S.turn = 0; D.afterMove && (S.pos[0] = 100, D.afterMove()); o.win = S.over; __g.start('2p'); S.pos = [98, 0]; S.ph = 'rolling'; S.t = 0.7; S.turn = 0; for (let i = 0; i < 3; i++) { S.ph = 'rolling'; S.t = 0.7; D.update(0.01); } o.safe = S.pos[0] <= 100; return o; });
+  assert.deepEqual(q, { l: true, win: true, safe: true }, JSON.stringify(q)); assert.deepEqual(p2.errs, []); await p2.close();
+});
