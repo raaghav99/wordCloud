@@ -214,7 +214,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 |---|---|---|---|
 | 161 | Option "Timers: on/off": hides the live time / lap lines in the race (summary and banners stay) | Forza forum: timers distract | open |
 | 162 | Results lap list shows each lap's gap to your best lap | post-race summary | open |
-| 163 | Results: consistency line ("laps within 0.8 s of each other") | post-race summary | open |
+| 163 | Results: consistency line ("laps within 0.8 s of each other") | post-race summary | built (preview 112) |
 | 164 | Left-hand touch layout option (swap steering and pedals) | mobile controls study | open |
 | 165 | Local race button shows the difficulty: "vs AI · Medium" | UX | built (preview 106) |
 | 166 | Start menu names the weather next to the track | UX | built (preview 109) |
@@ -225,7 +225,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 171 | Results: "Hits 0" shown in green | feedback | built (preview 108) |
 | 172 | Results hint line names all keys: "Enter next · R retry · Esc menu" | UX | built (preview 106) |
 | 173 | ☰ track buttons show the saved best lap | UX | built (preview 110) |
-| 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | open |
+| 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | dropped: Minimal HUD does not hide the minimap (it only hides the stats line), so skipping the draw would change the look |
 | 175 | Desktop: hide the mouse cursor during a race after 2 s without movement | UX | built (preview 111) |
 | 176 | First run: the ☰ button pulses once after the first race | onboarding | open |
 | 177 | Pause card hint names H (controls) | UX | built (preview 106) |
