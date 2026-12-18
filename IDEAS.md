@@ -224,7 +224,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | 170 | Short haptic tap on each lap line crossing | haptics | open |
 | 171 | Results: "Hits 0" shown in green | feedback | built (preview 108) |
 | 172 | Results hint line names all keys: "Enter next · R retry · Esc menu" | UX | built (preview 106) |
-| 173 | ☰ track buttons show the saved best lap | UX | open |
+| 173 | ☰ track buttons show the saved best lap | UX | built (preview 110) |
 | 174 | Perf: skip the minimap draw entirely while Minimal HUD hides it (measured) | code reading | open |
 | 175 | Desktop: hide the mouse cursor during a race after 2 s without movement | UX | open |
 | 176 | First run: the ☰ button pulses once after the first race | onboarding | open |
