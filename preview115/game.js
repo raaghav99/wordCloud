@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=188';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=189';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=188';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=188';
+import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=189';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=189';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -744,12 +744,13 @@ const $tracks = document.getElementById('tracks'), $hamb = document.getElementBy
 const markBest = () => { for (const b of $tracks.children) if (b.dataset.i != null && !b.dataset.w) { const t = store.get('best:' + b.dataset.i, null); if (t) b.dataset.best = fmt(t); else delete b.dataset.best; } };   // (preview 110, idea 173) the saved best lap shows after each track name
 // (preview 141, owner) opening the ☰ menu in a race vs the AI PAUSES the race (world, clock, rivals stand still); closing it resumes. Online races never pause.
 var hambPaused = false;
+const $hambNote = document.createElement('div'); $hambNote.id = 'hambnote'; $hambNote.textContent = '⏸ Race paused · close ☰ to continue'; $hambNote.style.cssText = 'display:none;position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:8;pointer-events:none;white-space:nowrap;font:700 13px system-ui,sans-serif;color:#ffd54f;background:rgba(10,16,28,.9);padding:5px 12px;border-radius:12px'; document.body.appendChild($hambNote);   // (preview 115, UX) say why the world stands still
 function hambPauseSync(open) {
   if (!hambPaused && !open) return;
   if (open) {
     if (hambPaused || mp.on || state.paused || pauseMenu || (state.mode !== 'countdown' && state.mode !== 'racing')) return;
-    hambPaused = true; pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false; setTitle(`⏸ Paused · ${BASE_TITLE}`);
-  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
+    hambPaused = true; $hambNote.style.display = ''; pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false; setTitle(`⏸ Paused · ${BASE_TITLE}`);
+  } else { hambPaused = false; $hambNote.style.display = 'none'; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
 }
 const setHamb = open => { hambPauseSync(open); if (open) { markBest(); $hamb.classList.remove('hint'); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top
 $hamb.addEventListener('pointerdown', e => e.stopPropagation());
@@ -2052,7 +2053,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v188   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v189   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2440,7 +2441,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=188`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=189`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2451,7 +2452,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=188`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=189`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;

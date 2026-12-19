@@ -263,3 +263,5 @@ Speed-limit option (a/b/c) and what was on screen at 151 km/h; reduce trees/gras
 **Preview 115 round 2 (v187):** the 'NOT fixed' list above is now fixed except: dead code (GFX levels, speed/air lines: unreachable, harmless), world.js stale LOD lists (unreachable, only forest tracks are enabled), audio NaN guard (speculative), timing-tower swatch colour online. Go-live still needs importmap ../vendor -> ./vendor and removing the red PREVIEW badge. Full suite on 115: 404 pass, 0 fail.
 
 **Preview 115 v188 (owner: UX changes go INTO 115):** ☰ pauses an offline race; ☰ is a full-screen horizontal menu on phones; main > Garage & Settings (Garage button) > Race. A short-lived preview 141 was merged back into 115 and deleted. Full suite 407 pass, 0 fail (perf40 is a timing test: failed once at 0.0200 vs 0.0195 under load, passes alone). Go-live still needs importmap ../vendor -> ./vendor and removing the red PREVIEW badge. Live is still 28.
+
+**Preview 115 v189:** pause note while ☰ pauses a race (screenshots looked at, 640x300 and desktop). Scoped 341/341. Live is still 28.
