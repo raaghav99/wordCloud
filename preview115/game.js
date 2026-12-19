@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=186';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=187';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=186';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=186';
+import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=187';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=187';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -344,6 +344,7 @@ function vortexStep(t) {
 // the Low level, where the heavy post-processing chain of the higher levels (god rays) does not exist.
 const SUNFX = { c: null, x: null, W: 0, H: 0, on: false }, _sfv = new THREE.Vector3(), _sff = new THREE.Vector3();
 function sunFxStep(t) {
+  if (!SUNFX.c && !settings.sunfx) return;   // (preview 115 fix) no full-screen blend canvas while the effect is off
   if (!SUNFX.c) {
     SUNFX.c = document.createElement('canvas'); SUNFX.c.id = 'sunfx';
     SUNFX.c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;mix-blend-mode:screen';
@@ -725,7 +726,7 @@ function resetRace(idx = track.idx) {
   winStop();
   if (idx !== track.idx || !track.pts.length) loadTrack(idx);
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
-  Object.assign(player, { x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
+  Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, topSpd: 0, dist: 0, bestDrift: 0, offT: 0, hits: 0, passes: 0, laps: [], dirty: false, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
     hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
@@ -903,7 +904,7 @@ async function setTilt(on) {
   if (on) {
     if (typeof DeviceOrientationEvent === 'undefined') { tiltBtn.textContent = '🎮 No gyro'; return; }
     if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-      try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { tiltBtn.textContent = '🎮 Denied'; return; } } catch { return; }
+      try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { tiltBtn.textContent = '🎮 Denied'; return; } } catch { tiltBtn.textContent = '🎮 No access'; return; }
     }
     addEventListener('deviceorientation', onOrient);
   } else { removeEventListener('deviceorientation', onOrient); tilt.val = 0; }
@@ -1833,7 +1834,7 @@ function getRemote(r) {
   if (o && o.car !== carIdx && models[carIdx]) { o.mesh.remove(o.label); scene.remove(o.mesh); disposeCar(o.mesh); const mesh = makeCar(modelOf(carIdx), PAINTS[o.paint] ?? PAINTS[1]); mesh.add(o.label); o.mesh = mesh; o.car = carIdx; o.look = -1; }
   if (!o && models.length) {
     const mesh = makeCar(modelOf(carIdx), PAINTS[r.paint] ?? PAINTS[1]), label = nameTag(r.name);
-    mesh.add(label); o = { car: carIdx, look: -1, mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
+    mesh.add(label); o = { id: r.id, car: carIdx, look: -1, mesh, label, snaps: [], paint: r.paint | 0, name: r.name, prog: 0, lap: 0, racing: false, finished: false, away: false, r: null, off: null, touch: 0, av: 0, lvf: 0 };
     remotes.set(r.id, o);
   }
   const look = (r.look | 0) & 63;
@@ -2042,7 +2043,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v186   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v187   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2230,7 +2231,7 @@ function applyBuildVisuals() {
 let pauseMenu = false;
 const $pause = document.createElement('div'); $pause.id = 'pausebox';
 $pause.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.55);font-family:system-ui,sans-serif;color:#fff';
-$pause.innerHTML = '<div style="background:rgba(14,22,42,.94);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 22px;text-align:center;min-width:220px"><div style="font-size:22px;font-weight:800;margin-bottom:2px">⏸ Paused</div><div id="pinfo" style="font-size:13px;opacity:.85;margin-bottom:6px"></div><button id="presume" type="button" style="display:block;width:100%;margin:4px 0;padding:8px 16px;border-radius:12px;border:0;background:#e8383d;color:#fff;font:700 16px system-ui">▶ Resume</button><button id="prestart" type="button" style="display:block;width:100%;margin:4px 0;padding:7px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 15px system-ui">↻ Restart race</button><div style="display:flex;gap:6px;margin:4px 0"><button id="pmusic" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui"></button><button id="pmenu" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui">🏠 Menu</button></div><div style="font-size:11px;opacity:.7;margin-top:4px">P / Esc resume · R restart · hold R in a race · M mute · H help</div></div>';
+$pause.innerHTML = '<div style="background:rgba(14,22,42,.94);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 22px;text-align:center;min-width:220px;max-height:calc(100vh - 16px);overflow-y:auto"><div style="font-size:22px;font-weight:800;margin-bottom:2px">⏸ Paused</div><div id="pinfo" style="font-size:13px;opacity:.85;margin-bottom:6px"></div><button id="presume" type="button" style="display:block;width:100%;margin:4px 0;padding:8px 16px;border-radius:12px;border:0;background:#e8383d;color:#fff;font:700 16px system-ui">▶ Resume</button><button id="prestart" type="button" style="display:block;width:100%;margin:4px 0;padding:7px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 15px system-ui">↻ Restart race</button><div style="display:flex;gap:6px;margin:4px 0"><button id="pmusic" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui"></button><button id="pmenu" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui">🏠 Menu</button></div><div style="font-size:11px;opacity:.7;margin-top:4px">P / Esc resume · R restart · hold R in a race · M mute · H help</div></div>';
 document.body.appendChild($pause);
 let pauseNote = '';   // (preview 103, idea 149) why the game paused itself
 function pauseInfo() {
@@ -2426,7 +2427,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=186`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=187`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2437,7 +2438,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=186`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=187`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;

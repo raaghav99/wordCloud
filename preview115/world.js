@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=186';
+import { addSpectators, tickCrowd } from './spectators.js?v=187';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track

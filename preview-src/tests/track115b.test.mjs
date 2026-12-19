@@ -33,7 +33,25 @@ t('touchmove inside the results card is not blocked (it can scroll); on the trac
 t('the diagnostics label names this build, not v124', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const src = await g.page.evaluate(async () => (await fetch('./game.js?v=186')).text());
-    assert.ok(src.includes('build preview115 v186') && !src.includes('build v124'));
+    const src = await g.page.evaluate(async () => (await fetch('./game.js?v=187')).text());
+    assert.ok(src.includes('build preview115 v187') && !src.includes('build v124'));
+  } finally { await g.close(); }
+});
+t('640x300: minimap and speed gauge no longer touch; no idle sun-effect canvas; restart clears stuck timers; pause box can scroll', async () => {
+  const g = await openGame(env, { track: 1, size: { width: 640, height: 300 }, mobile: true });
+  try {
+    await g.race(); await g.tick(5);
+    const r = await g.ev(() => {
+      const b = id => document.getElementById(id).getBoundingClientRect();
+      const m = b('mini'), s = b('speed');
+      const overlap = m.right > s.left && m.left < s.right && m.bottom > s.top && m.top < s.bottom;
+      return { overlap, sunfx: !!document.getElementById('sunfx') };
+    });
+    assert.equal(r.overlap, false, 'mini vs gauge');
+    assert.equal(r.sunfx, false, 'no sunfx canvas while off');
+    const st = await g.ev(sr => { sr.player.stillT = 9; sr.player.wrongT = 9; sr.resetRace(); return [sr.player.stillT, sr.player.wrongT]; });
+    assert.deepEqual(st, [0, 0]);
+    const css = await g.ev(() => { const p = document.getElementById('pausebox'); return p && p.firstElementChild ? getComputedStyle(p.firstElementChild).overflowY : 'none'; });
+    assert.equal(css, 'auto');
   } finally { await g.close(); await env.close(); }
 });

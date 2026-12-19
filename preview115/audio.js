@@ -107,7 +107,7 @@ export function startAudio() {
     nosGain = ac.createGain(); nosGain.gain.value = 0; loop().connect(nhp).connect(nosGain).connect(master);
   } catch { ac = null; }
 }
-export function pauseAudio(on) { if (!ac) return; if (on) ac.suspend(); else ac.resume(); }
+export function pauseAudio(on) { if (!ac) return; try { (on ? ac.suspend() : ac.resume())?.catch?.(() => {}); } catch {} }
 // (preview 52, idea 23) overall volume steps (1 / 0.55 / 0.3), applied to the master gain
 let vol = 1;
 export function setVolume(v) { vol = v; if (master && !muted) master.gain.setTargetAtTime(0.95 * vol, ac.currentTime, 0.05); }

@@ -43,6 +43,7 @@ Last commit that still had all those folders: d0f8cfe (preview 131). Phone-butto
 ## Fixes after the first push
 - Preview 132 Powers panel on phones: 2 columns so nothing is cut off (v206): see the commit "Preview 132: Powers panel fits phones".
 - Preview 115 review fixes (v186, 2026-12-19, owner asked for a full review before maybe going live): F3/backquote no longer swallowed while typing in the online name/room-code boxes; touch scrolling allowed inside the results card (`#msg .card`); remote-car paint fallback in the minimap; diagnostics label says `build preview115 v186` (was `v124`). Test: track115b (3). Commit: see `git log -- preview115`. Also `preview-src/run-tests.sh` now aligns `?v=` in the shared tests with the previewed build (older previews such as 115 test cleanly).
+- Preview 115 second review round (v187, 2026-12-19, owner: "fix every problem"): remote cars get an id so online skid marks no longer share one key; restart clears stuck/wrong-way timers; tilt permission error shows "No access"; no full-screen sun-effect canvas while the effect is off; pause card scrolls on short phones; track list height follows the real viewport; audio pause/resume promise errors caught; no grey tap flash on buttons; 640x300 minimap shrinks to 80 px so it no longer touches the speed gauge. Test: track115b (4 tests). Full suite 404 pass, 0 fail.
 
 ## Rule for the future
 Every new preview/commit adds a row here (preview, feature, commit hash).
