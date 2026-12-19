@@ -303,3 +303,6 @@ Side-view 3D fighters and stages (toon + outline, swinging/tilting perspective c
 
 ## 2026-12-19 13:40 IST — Design pass 8: mancala, marble, maze, merge
 Marble timer and Merge best-score moved clear of the fullscreen button. Mancala and Maze reviewed, fine.
+
+## 2026-12-19 15:40 IST — Design pass 9: mines, mole, nonogram, orbit
+Mines and Nonogram timers moved clear of the fullscreen button. Mole and Orbit reviewed, fine.

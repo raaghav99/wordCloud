@@ -22,7 +22,7 @@ window.__game_def = {
     const COLS = ['', '#4dd2ff', '#6dff8a', '#ff6b6b', '#b18cff', '#ffa94d', '#4dffd2', '#fff', '#aaa'];
     S.cells.forEach((c, i) => { const x = ox + (i % S.w) * CS, y = OY + ((i / S.w) | 0) * CS; g.fillStyle = c.open ? (c.mine ? (i === S.lost ? '#ff3b3b' : '#6a2b2b') : '#2c3a4c') : '#4a6a8f'; g.beginPath(); g.roundRect(x + 1, y + 1, CS - 2, CS - 2, 6); g.fill();
       if (c.open && c.mine) { g.fillStyle = '#111'; g.beginPath(); g.arc(x + CS / 2, y + CS / 2, 9, 0, 7); g.fill(); } else if (c.open && c.n) { g.fillStyle = COLS[c.n]; g.font = '900 24px system-ui'; g.textAlign = 'center'; g.fillText(c.n, x + CS / 2, y + CS / 2 + 8); } else if (c.flag) { g.fillStyle = '#ff4d4d'; g.beginPath(); g.moveTo(x + 14, y + 10); g.lineTo(x + 30, y + 17); g.lineTo(x + 14, y + 24); g.fill(); g.fillStyle = '#fff'; g.fillRect(x + 13, y + 10, 3, 22); } });
-    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('💣 ' + (S.m - S.flags), 30, 38); g.textAlign = 'right'; g.fillText(S.time.toFixed(1) + ' s', W - 30, 38);
+    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('💣 ' + (S.m - S.flags), 30, 38); g.textAlign = 'right'; g.fillText(S.time.toFixed(1) + ' s', W - 150, 38);
     g.fillStyle = S.flagMode ? '#ff4d4d' : '#33465c'; g.beginPath(); g.roundRect(BTN.x, BTN.y, BTN.w, BTN.h, 12); g.fill(); g.fillStyle = '#fff'; g.font = '800 18px system-ui'; g.textAlign = 'center'; g.fillText(S.flagMode ? '🚩 ON' : '🚩 flag', BTN.x + BTN.w / 2, BTN.y + 31); },
   menu() { },
 };
