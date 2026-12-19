@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=202';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=206';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=202';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=202';
+import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=206';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=206';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -1161,7 +1161,7 @@ const $pp = document.createElement('div'); $pp.id = 'powerpanel';
 $pp.style.cssText = 'position:fixed;inset:0;z-index:62;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.7);font-family:system-ui,sans-serif;color:#fff';
 function powerPanelFill() {
   const rows = grp => POWERS.filter(p => p.grp === grp).map(p => `<label style="display:flex;align-items:center;gap:6px;padding:3px 4px;font-size:13px;white-space:nowrap"><input type="checkbox" data-p="${p.id}" ${PW.test || PW.on[p.id] !== false ? 'checked' : ''} ${PW.test ? 'disabled' : ''}> ${p.icon} ${p.name}${p.key ? ` <span style="opacity:.6">(${p.key})</span>` : ''}</label>`).join('');
-  $pp.innerHTML = `<div style="background:rgba(14,22,42,.96);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:8px 14px;max-height:92vh;overflow:auto;max-width:96vw"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px"><div style="font-weight:800;font-size:17px">⚡ Powers <span style="font-size:11px;opacity:.7">(offline only)</span></div><button id="pclose" type="button" style="padding:7px 20px;border-radius:12px;border:0;background:#2e7bff;color:#fff;font:700 15px system-ui;touch-action:manipulation">Done</button></div><label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 4px;color:#ffd24a"><input type="checkbox" id="ptest" ${PW.test ? 'checked' : ''}> 🧪 Testing mode: every power on, no cooldowns</label><div style="display:flex;gap:18px;flex-wrap:wrap"><div><div style="font-size:11px;opacity:.7;margin:4px 0 0">Arcade</div>${rows('Arcade')}</div><div><div style="font-size:11px;opacity:.7;margin:4px 0 0">Anime-style</div>${rows('Anime-style')}</div></div></div>`;
+  $pp.innerHTML = `<div style="background:rgba(14,22,42,.96);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:8px 14px;max-height:92vh;overflow:auto;max-width:96vw"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px"><div style="font-weight:800;font-size:17px">⚡ Powers <span style="font-size:11px;opacity:.7">(offline only)</span></div><button id="pclose" type="button" style="padding:7px 20px;border-radius:12px;border:0;background:#2e7bff;color:#fff;font:700 15px system-ui;touch-action:manipulation">Done</button></div><label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:3px 4px;color:#ffd24a"><input type="checkbox" id="ptest" ${PW.test ? 'checked' : ''}> 🧪 Testing mode: every power on, no cooldowns</label><div style="display:flex;gap:18px;flex-wrap:wrap"><div><div style="font-size:11px;opacity:.7;margin:4px 0 0">Arcade</div><div style="${mobile ? 'columns:2;column-gap:12px' : ''}">${rows('Arcade')}</div></div><div><div style="font-size:11px;opacity:.7;margin:4px 0 0">Anime-style</div><div style="${mobile ? 'columns:2;column-gap:12px' : ''}">${rows('Anime-style')}</div></div></div></div>`;
   $pp.querySelector('#ptest').onchange = e => { PW.test = e.target.checked; powerSave(); powerPanelFill(); };
   for (const c of $pp.querySelectorAll('input[data-p]')) c.onchange = () => { PW.on[c.dataset.p] = c.checked; powerSave(); };
   $pp.querySelector('#pclose').onclick = () => { $pp.style.display = 'none'; };
@@ -2922,7 +2922,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=202`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=206`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2933,7 +2933,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=202`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=206`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;

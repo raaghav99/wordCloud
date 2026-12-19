@@ -35,5 +35,8 @@ Use this BEFORE any revert. Ask "where was X added?" -> look here, then `git sho
 | Clone decoys | L | 131 | d0f8cfe |
 Last commit that still had all those folders: d0f8cfe (preview 131). Phone-button fix for 117–120: see `git log` "phone".
 
+## Fixes after the first push
+- Preview 132 Powers panel on phones: 2 columns so nothing is cut off (v206): see the commit "Preview 132: Powers panel fits phones".
+
 ## Rule for the future
 Every new preview/commit adds a row here (preview, feature, commit hash).
