@@ -297,3 +297,6 @@ Invaders lives and Lights timer moved clear of fullscreen button; Lane tower-car
 
 ## 2026-12-19 12:57 IST — Sky Brawl (new): Brawlhalla-style platform fighter
 New standalone preview at depth-arcade/skybrawl/preview1 (source skybrawl/). 4 fighters, 2 stages, bots/2P/gamepad/touch, procedural art+sound, 8 browser tests. Live Brawl Arena (top-down shooter) untouched.
+
+## 2026-12-19 — Sky Brawl v2: 2.5D (Three.js) + physics/combos
+Side-view 3D fighters and stages (toon + outline, swinging/tilting perspective camera), snappier movement, stronger hit-stop/VFX, 3-hit chains, launcher + juggles, one special per fighter on a meter, calmer/more consistent bots (combo follow-ups, island crossing). 9 browser tests.

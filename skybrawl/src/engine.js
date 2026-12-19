@@ -34,7 +34,8 @@ const A = {
     s.connect(fl); fl.connect(g); g.connect(dest || this.master); s.start(t, Math.random() * .5); s.stop(t + dur + .02);
   },
   swing(h) { this.noise(h ? .2 : .12, h ? .32 : .22, h ? 700 : 1400, h ? 3000 : 5000, 1.2); },
-  hit(p) { this.tone(160 + 40 * Math.random(), 50, .14 + p * .12, 'sine', .55); this.noise(.1 + p * .1, .5, 1800, 300, .8, 'lowpass'); if (p > .5) this.tone(90, 35, .35, 'sine', .6); },
+  hit(p) { this.tone(190 + 40 * Math.random(), 45, .16 + p * .14, 'sine', .6); this.noise(.07 + p * .1, .55, 2600, 300, .8, 'lowpass'); this.tone(900 + 600 * p, 300, .05, 'square', .09); if (p > .5) this.tone(80, 30, .4, 'sine', .7); },
+  special() { this.tone(110, 400, .5, 'sawtooth', .22); this.tone(660, 1320, .3, 'triangle', .14); this.noise(.5, .3, 400, 4000, 1); },
   jump() { this.tone(300, 620, .13, 'triangle', .14); },
   djump() { this.tone(420, 900, .15, 'triangle', .15); this.noise(.1, .1, 4000, 8000, 1); },
   land() { this.noise(.08, .18, 500, 150, .9, 'lowpass'); },
@@ -68,8 +69,8 @@ const A = {
 /* ---------- input ---------- */
 const keys = Object.create(null), pressed = Object.create(null);
 const KEYMAPS = [
-  { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', jump: 'Space', atk: 'KeyJ', heavy: 'KeyK', dodge: 'KeyL' },
-  { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', jump: 'Enter', atk: 'Comma', heavy: 'Period', dodge: 'Slash' }];
+  { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', jump: 'Space', atk: 'KeyJ', heavy: 'KeyK', dodge: 'KeyL', special: 'KeyI' },
+  { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', jump: 'Enter', atk: 'Comma', heavy: 'Period', dodge: 'Slash', special: 'ShiftRight' }];
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Slash') e.preventDefault();
   if (!e.repeat) pressed[e.code] = true; keys[e.code] = true; A.init();
@@ -79,14 +80,14 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.mode === 'fight') UI.pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'fight') UI.pause(); });
 
-const touchIn = { x: 0, y: 0, jump: false, q: { jump: false, atk: false, heavy: false, dodge: false } };
+const touchIn = { x: 0, y: 0, jump: false, q: { jump: false, atk: false, heavy: false, dodge: false, special: false } };
 const padPrev = [{}, {}, {}, {}];
 function pollPad(i) {
   const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[i]; if (!gp) return null;
   const b = k => gp.buttons[k] && gp.buttons[k].pressed, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
   let x = Math.abs(ax) > .22 ? ax : 0, y = Math.abs(ay) > .3 ? ay : 0;
   if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = -1; if (b(13)) y = 1;
-  const cur = { jump: b(0) || b(4), atk: b(2), heavy: b(3) || b(1), dodge: b(5) || b(6) || b(7) };
+  const cur = { jump: b(0) || b(4), atk: b(2), heavy: b(3), special: b(1), dodge: b(5) || b(6) || b(7) };
   const pp = padPrev[i], out = { x, y, jump: cur.jump, e: {} };
   for (const k in cur) out.e[k] = cur[k] && !pp[k]; padPrev[i] = cur; return out;
 }

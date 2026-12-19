@@ -7,7 +7,8 @@
 :root{--ink:#f4efe4;--ink2:#c9c3b4;--acc:#ffb23e;--acc2:#ff6b4a;--glass:#0e1b27d9;--line:#ffffff24;--font:ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN",Nunito,Quicksand,"Trebuchet MS",system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0f2230;color:var(--ink);font-family:var(--font);touch-action:none;user-select:none;-webkit-user-select:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#gl,canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#c{pointer-events:none}
 .hide{display:none!important}
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;background:radial-gradient(ellipse at 50% 40%,#0b1822a8,#071019e6);overflow:auto;touch-action:pan-y}
 .mwrap{width:min(1040px,96vw);max-height:100vh;padding:max(10px,2.2vh) 12px;display:grid;grid-template-columns:1.25fr 1fr;grid-template-areas:"h h" "c o" "c g";gap:clamp(8px,1.6vh,16px) 18px;align-items:start}
@@ -57,6 +58,8 @@ h2{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;c
 #touch .tb.jump{right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:88px;height:88px;border-color:var(--acc)}
 #touch .tb.atk{right:calc(max(18px,env(safe-area-inset-right)) + 100px);bottom:max(22px,env(safe-area-inset-bottom));width:74px;height:74px}
 #touch .tb.heavy{right:calc(max(18px,env(safe-area-inset-right)) + 70px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 96px);width:74px;height:74px;border-color:var(--acc2)}
+#touch .tb.special{right:calc(max(18px,env(safe-area-inset-right)) + 8px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 124px);width:62px;height:62px;border-color:#ffe36a;opacity:.35;font-size:10px}
+#touch .tb.special.rdy{opacity:1;background:#ffd23fcc;color:#2a1700;box-shadow:0 0 18px #ffd23f}
 #touch .tb.dodge{right:calc(max(18px,env(safe-area-inset-right)) + 166px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 92px);width:60px;height:60px}
 #stickbase{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;border:2px solid #ffffff80;background:#0000003d;pointer-events:none}
 #stickknob{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffffff8c;border:2px solid #fff;pointer-events:none}
@@ -64,7 +67,7 @@ h2{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;c
 @media (max-height:520px){.mwrap{grid-template-columns:1.3fr 1fr;padding:6px 10px;gap:6px 14px}header p{display:none}h1{font-size:34px}.cc canvas{max-width:70px}.cc .st{display:none}.cc i{display:none}.opts{padding:8px 10px;gap:5px}.seg button{min-height:34px;font-size:13px}.go{min-height:44px}#keyhelp{display:none}}
 @media (max-width:640px) and (min-height:521px){.mwrap{grid-template-columns:1fr;grid-template-areas:"h" "c" "o" "g"}}
 </style></head><body>
-<canvas id="c"></canvas>
+<canvas id="gl"></canvas><canvas id="c"></canvas>
 <div id="menu" class="screen"><div class="mwrap">
  <header><h1>SKY<b>BRAWL</b></h1><p>Knock your rivals off the floating ruins. The more damage they take, the farther they fly.</p></header>
  <div><h2>Choose your fighter</h2><div id="chars"></div></div>
@@ -82,6 +85,7 @@ h2{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;c
 <div id="result" class="screen hide"><div class="card"><h1 id="r-title">VICTORY</h1><p class="sub" id="r-sub"></p><div class="stats" id="r-stats"></div><div class="btns"><button class="go" id="r-again">REMATCH</button><button class="go alt" id="r-menu">MENU</button></div></div></div>
 <div id="hudbtns" class="hide"><button id="bfs" aria-label="Fullscreen">⛶</button><button id="bpause" aria-label="Pause">❚❚</button><button id="bmute" aria-label="Sound">🔊</button></div>
 <div id="touch" class="hide"><div class="zone" id="zone"></div><div id="sthint">MOVE</div><div id="stickbase" class="hide"></div><div id="stickknob" class="hide"></div>
- <div class="tb dodge" data-k="dodge">DODGE</div><div class="tb heavy" data-k="heavy">HEAVY</div><div class="tb atk" data-k="atk">ATTACK</div><div class="tb jump" data-k="jump">JUMP</div></div>
+ <div class="tb special" data-k="special">SPECIAL</div><div class="tb dodge" data-k="dodge">DODGE</div><div class="tb heavy" data-k="heavy">HEAVY</div><div class="tb atk" data-k="atk">ATTACK</div><div class="tb jump" data-k="jump">JUMP</div></div>
 <a id="back" href="../../">&larr; Depth Arcade</a>
-<script>
+<script type="module">
+import * as THREE from './vendor/three.module.js';

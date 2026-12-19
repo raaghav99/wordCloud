@@ -9,12 +9,11 @@ const UI = {
     items.forEach(([v, label]) => { const b = document.createElement('button'); b.textContent = label; b.className = opts[key] === v ? 'on' : ''; b.onclick = () => { opts[key] = v; save(); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); A.init(); A.ui(); if (key === 'stage') demoStage(); }; el.appendChild(b); });
   },
   buildMenu() {
+    if (!PORT.length) makePortraits();
     const box = $('chars'); box.innerHTML = '';
     CHARS.forEach((c, i) => {
       const d = document.createElement('div'); d.className = 'cc' + (opts.char === i ? ' on' : ''); const cv = document.createElement('canvas'); cv.width = 240; cv.height = 320; d.appendChild(cv);
-      const g = cv.getContext('2d'); g.translate(120, 292); g.scale(2.1, 2.1); const fk = { ch: c, x: 0, y: 0, face: 1, state: 'free', anim: 2.3, runPh: 0, vx: 0, vy: 0, grounded: true, squash: 0, rot: 0, flash: 0, inv: 0, mv: null, slot: 0, at: 0, dt: 0 };
-      const sh = g.createRadialGradient(0, 0, 4, 0, 0, 40); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.beginPath(); g.ellipse(0, 3, 40, 8, 0, 0, TAU); g.fill();
-      drawFighter(g, fk, true);
+      const g = cv.getContext('2d'); const sh = g.createRadialGradient(120, 306, 4, 120, 306, 70); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.beginPath(); g.ellipse(120, 306, 70, 12, 0, 0, TAU); g.fill(); if (PORT[i]) g.drawImage(PORT[i], 0, 0);
       d.insertAdjacentHTML('beforeend', `<b>${c.name}</b><i>${c.title}</i><div class="st">${['Power', 'Speed', 'Reach', 'Weight'].map((n, k) => `${n}<s><u style="width:${c.stats[k] * 20}%"></u></s>`).join('')}</div>`);
       d.onclick = () => { opts.char = i; save(); [...box.children].forEach(x => x.classList.remove('on')); d.classList.add('on'); A.init(); A.ui(); };
       box.appendChild(d);
@@ -22,8 +21,8 @@ const UI = {
     UI.seg('o-n', [[2, '2'], [3, '3'], [4, '4']], 'n'); UI.seg('o-mode', [['solo', '1 Player'], ['2p', '2 Players']], 'mode');
     UI.seg('o-lvl', LV.map((l, i) => [i, l.n[0] + l.n.slice(1).toLowerCase()]), 'lvl'); UI.seg('o-stage', STAGES.map((s, i) => [i, s.name]), 'stage'); UI.seg('o-stocks', [[1, '1'], [3, '3'], [5, '5']], 'stocks');
     if (COARSE) $('r-mode').classList.add('hide');
-    $('keyhelp').innerHTML = COARSE ? 'Left thumb: move · hold <b>up/down</b> while attacking for up/down moves. Right: <b>JUMP</b> (tap twice for a double jump), <b>ATTACK</b>, <b>HEAVY</b>, <b>DODGE</b>.' :
-      '<kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd>/<kbd>S</kbd> aim up/down (<kbd>S</kbd> drops through platforms) · <kbd>Space</kbd> jump (twice = double jump) · <kbd>J</kbd> attack · <kbd>K</kbd> heavy · <kbd>L</kbd> dodge.<br>Player 2: arrows · <kbd>Enter</kbd> jump · <kbd>,</kbd> attack · <kbd>.</kbd> heavy · <kbd>/</kbd> dodge. Gamepads work too.';
+    $('keyhelp').innerHTML = COARSE ? 'Left thumb: move · hold <b>up/down</b> while attacking for up/down moves. Right: <b>JUMP</b> (tap twice = double jump), <b>ATTACK</b> (tap 3&times; = combo), <b>HEAVY</b>, <b>DODGE</b>, and <b>SPECIAL</b> when its meter is full.' :
+      '<kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd>/<kbd>S</kbd> aim up/down (<kbd>S</kbd> drops through platforms) · <kbd>Space</kbd> jump (twice = double jump) · <kbd>J</kbd> attack · <kbd>K</kbd> heavy · <kbd>L</kbd> dodge · <kbd>I</kbd> special (full meter).<br><b>Combos:</b> tap attack up to 3&times; on a hit · heavy-up launches, then jump + attack to juggle · jump/dodge cancel on hit.<br>Player 2: arrows · <kbd>Enter</kbd> jump · <kbd>,</kbd> attack · <kbd>.</kbd> heavy · <kbd>/</kbd> dodge · <kbd>R-Shift</kbd> special. Gamepads work too.';
   },
   begin() {
     A.init(); A.musicOn = true; A.ui(); save();
@@ -89,11 +88,12 @@ function frame(now) {
   }
   render(g2, CW, CH, G.mode === 'paused' ? 0 : dt, DPR);
 }
+makePortraits();
 if (qs.get('auto')) {
   $('menu').classList.add('hide'); $('hudbtns').classList.remove('hide'); if (COARSE) $('touch').classList.remove('hide');
   startMatch({ char: +qs.get('char') || 0, n: +qs.get('n') || 2, mode: qs.get('mode') || 'solo', lvl: qs.get('lvl') == null ? 1 : +qs.get('lvl'), stage: +qs.get('stage') || 0, stocks: +qs.get('stocks') || 3, allbots: !!qs.get('bots') });
   if (qs.get('skip')) { G.mode = 'fight'; G.count = 0; for (const f of G.fighters) f.state = 'free'; }
 } else { UI.buildMenu(); demoStage(); }
 A.musicOn = false; document.addEventListener('pointerdown', () => { A.init(); A.musicOn = !A.muted || true; }, { once: false });
-window.__sb = { G, A, UI, CHARS, STAGES, startMatch, worldStep, pollInputs, cam, step(n) { for (let i = 0; i < n; i++) worldStep(STEP); }, keys, pressed };
+window.__sb = { G, A, UI, R3, GL, PORT, CHARS, STAGES, startMatch, worldStep, pollInputs, cam, step(n) { for (let i = 0; i < n; i++) worldStep(STEP); }, keys, pressed };
 requestAnimationFrame(frame);
