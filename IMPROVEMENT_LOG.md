@@ -300,3 +300,6 @@ New standalone preview at depth-arcade/skybrawl/preview1 (source skybrawl/). 4 f
 
 ## 2026-12-19 — Sky Brawl v2: 2.5D (Three.js) + physics/combos
 Side-view 3D fighters and stages (toon + outline, swinging/tilting perspective camera), snappier movement, stronger hit-stop/VFX, 3-hit chains, launcher + juggles, one special per fighter on a meter, calmer/more consistent bots (combo follow-ups, island crossing). 9 browser tests.
+
+## 2026-12-19 13:40 IST — Design pass 8: mancala, marble, maze, merge
+Marble timer and Merge best-score moved clear of the fullscreen button. Mancala and Maze reviewed, fine.

@@ -68,7 +68,7 @@ window.__game_def = {
   draw(g) { g.fillStyle = '#1c1a28'; g.fillRect(0, 0, W, H); if (!S.g.length) return; const n = S.n, sz = 440, c = sz / n, x0 = W / 2 - sz / 2, y0 = 80;
     g.fillStyle = '#3a3550'; g.beginPath(); g.roundRect(x0 - 8, y0 - 8, sz + 16, sz + 16, 14); g.fill();
     S.g.forEach((v, i) => { const x = x0 + (i % n) * c, y = y0 + ((i / n) | 0) * c, sc = 1 + (S.pop[i] || 0) * 0.15; g.save(); g.translate(x + c / 2, y + c / 2); g.scale(sc, sc); g.fillStyle = v ? (COL[v] || '#3c3a32') : '#4a4566'; g.beginPath(); g.roundRect(-c / 2 + 4, -c / 2 + 4, c - 8, c - 8, 10); g.fill(); if (v) { g.fillStyle = v <= 4 ? '#776e65' : '#fff'; g.font = `900 ${c * (v > 999 ? 0.3 : 0.4)}px system-ui`; g.textAlign = 'center'; g.fillText(v, 0, c * 0.14); } g.restore(); });
-    g.fillStyle = '#fff'; g.font = '800 26px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 30, 50); const b = G.getBest('n' + n); g.textAlign = 'right'; g.fillStyle = '#fff9'; g.fillText('Best ' + Math.max(b || 0, S.score), W - 30, 50); if (S.tmp > 0) { g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = '900 40px system-ui'; g.fillText('2048! Keep going', W / 2, 60); } },
+    g.fillStyle = '#fff'; g.font = '800 26px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 30, 50); const b = G.getBest('n' + n); g.textAlign = 'right'; g.fillStyle = '#fff9'; g.fillText('Best ' + Math.max(b || 0, S.score), W - 150, 50); if (S.tmp > 0) { g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = '900 40px system-ui'; g.fillText('2048! Keep going', W / 2, 60); } },
   menu() { },
 };
 
