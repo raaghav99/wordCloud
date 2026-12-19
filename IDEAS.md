@@ -246,11 +246,11 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X3 | Physics | Schrödinger gate: a shortcut is open or closed until you reach it (50/50 observed on arrival) | open |
 | X4 | Physics | Entropy: the track slowly gets messier lap by lap (more loose grip patches) | open |
 | X5 | Physics | Magnet and gravity-pocket patches that bend your line | open |
-| X6 | Networking | Packet loss / lag spikes: steering input arrives 0.3 s late for a moment, with a "ping" meter | open |
-| X7 | Networking | TCP slow-start: after a crash your top speed ramps back up like congestion control; clean driving "opens the window" | open |
+| X6 | Networking | Packet loss / lag spikes: steering input arrives 0.3 s late for a moment, with a "ping" meter | BUILT in preview 135 (Network concept, undecided) |
+| X7 | Networking | TCP slow-start: after a crash your top speed ramps back up like congestion control; clean driving "opens the window" | BUILT in preview 135 (Network concept, undecided) |
 | X8 | Networking | Handshake start: SYN / SYN-ACK / ACK lights; "retransmit" = one rewind after a crash | open |
 | X9 | Networking | Firewall gates: barriers that open and close in a pattern ("ports"); find the open one | open |
-| X10 | Computing | Memory leak: the car slowly gets slower until you pass the pit/garbage-collect line | open |
+| X10 | Computing | Memory leak: the car slowly gets slower until you pass the pit/garbage-collect line | BUILT in preview 135 (Network concept, undecided) |
 | X11 | Biology | Adrenaline vs fatigue: risky driving fills a boost bar but raises a shake meter | open |
 | X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | open |
 | X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |

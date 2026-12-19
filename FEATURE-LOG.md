@@ -14,6 +14,7 @@ Use this BEFORE any revert. Ask "where was X added?" -> look here, then `git sho
 | 121 | Nitro market | nitro tank = wallet, price 0.4–3x | 9391371 |
 | 122 | Music world | 40 s song drives the world | 96cb29a |
 | 123 | Physics Lab | tunnelling, cosmic ray, neutron, gravity flip, superfluid | 21cbbbd |
+| 135 | **Network / computing** (lag spikes, TCP slow-start, memory leak, pause-card switches + test mode) | | (hash after deploy) |
 | 134 | **Storm + lightning** (3 lap stages, electric charges / fuel burns, wing + body matter, pause-card Storm + Electric/Fuel) | | 0cb5d47 |
 | 133 | **Gravity wells** (stars pull, slingshot, unstable gravity, rivals sucked in, pause-card on/test/off) | | bc3838a |
 | 132 | **Powers** (all 11 powers, ⚡ Powers panel, testing mode, merge of the old single-power previews) | see below | 16c1bf0 |
