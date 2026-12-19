@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=189';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=190';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=189';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=189';
+import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=190';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=190';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -53,7 +53,7 @@ for (let k = 0; k < 3; k++) try { localStorage.removeItem('sr:ghost:' + k); } ca
 
 // player settings (start menu → Settings page); tilt is a phone-only feature
 const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // (preview 74, idea 94) first run: Calm cam if the system asks for less motion
-const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto', weather: 'clear', diff: 'medium', haptics: true, cam: 'chase', calm: REDUCED_MOTION, minhud: false, unit: 'kmh' }, store.get('settings', {}));
+const settings = Object.assign({ tilt: false, auto: false, music: true, gfx: 'auto', weather: 'clear', diff: 'medium', haptics: true, cam: 'chase', calm: REDUCED_MOTION, minhud: mobile, unit: 'kmh' }, store.get('settings', {}));   // (preview 115 review, owner: clean phone screen) a phone starts with the minimal HUD (no timing tower); ☰ → Options → HUD switches it back
 // (preview 14) every phone buzz goes through here, so Settings can switch vibration off
 const rumble = p => { try { const ms = Array.isArray(p) ? p.reduce((a, b, k) => a + (k % 2 ? 0 : b), 0) : p; for (const g of navigator.getGamepads ? navigator.getGamepads() : []) if (g && g.vibrationActuator && g.vibrationActuator.playEffect) g.vibrationActuator.playEffect('dual-rumble', { duration: Math.min(300, ms * 3), strongMagnitude: 0.6, weakMagnitude: 0.4 }).catch(() => {}); } catch { /* no rumble */ } };   // (preview 67, idea 78)
 const buzz = p => { if (settings.haptics !== false) { if (navigator.vibrate) navigator.vibrate(p); rumble(p); } };
@@ -719,6 +719,7 @@ function loadTrack(idx) {
   skids.count = 0; skidHead = 0; skidLast.clear(); VTX.pts = [[], []];
 }
 
+let resetNeedUntil = 0, offRun = 0, noProgT = 0, progMark = 0;   // (preview 115 review) when the phone's ↺ Reset button is shown (see updateHud)
 const GRID_TIPS = ['Tip: tap the brake before a corner, then gas out of it', 'Tip: sit behind a car to get a slipstream boost', 'Tip: hold DRIFT through a bend to build a combo', 'Tip: kerbs are fine, the grass slows you down', 'Tip: stuck or facing backwards? T puts you back on the road', 'Tip: watch the brake boards before a hard corner'];
 function resetRace(idx = track.idx) {
   if (!mp.on && trackOk(idx)) store.set('lastTrack', idx);   // (preview 31, idea 16) the next visit starts on the track you last raced
@@ -733,26 +734,29 @@ function resetRace(idx = track.idx) {
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
   skids.count = 0; skidHead = 0; skidLast.clear(); VTX.pts = [[], []]; skids.instanceMatrix.needsUpdate = true; shiftReq = 0;
-  flashWarn(GRID_TIPS[raceNo % GRID_TIPS.length], 3400, false);   // (preview 33, idea 10) one short tip per race while the lights count down
-  pauseMenu = false; hambPaused = false; $pause.style.display = 'none';
+  { const tip = GRID_TIPS[raceNo % GRID_TIPS.length]; flashWarn(mobile ? tip.replace('T puts you back on the road', 'tap ↺ Reset') : tip, 3400, false); }   // (preview 33, idea 10) one short tip per race while the lights count down (phones have no T key)
+  pauseMenu = false; hambPaused = false; helpPaused = false; $hambNote.classList.remove('on'); $pause.style.display = 'none'; resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;
   lastCorner = -1e9; lastPlace = 0; lastNitro = 1; topToasted = false; topRec = (store.get('profile', null) || {}).top || 0; state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
+  if ($tracks.classList.contains('open')) hambPauseSync(true);   // (preview 115 review) restarted with the ☰ still open (R / 1-4 keys): the new race waits too
 }
 const $tracks = document.getElementById('tracks'), $hamb = document.getElementById('hamb');
 // ☰ button (top-left): tracks, garage, online and menu live in one small drop-down instead of a bar across the screen
 const markBest = () => { for (const b of $tracks.children) if (b.dataset.i != null && !b.dataset.w) { const t = store.get('best:' + b.dataset.i, null); if (t) b.dataset.best = fmt(t); else delete b.dataset.best; } };   // (preview 110, idea 173) the saved best lap shows after each track name
 // (preview 141, owner) opening the ☰ menu in a race vs the AI PAUSES the race (world, clock, rivals stand still); closing it resumes. Online races never pause.
-var hambPaused = false;
-const $hambNote = document.createElement('div'); $hambNote.id = 'hambnote'; $hambNote.textContent = '⏸ Race paused · close ☰ to continue'; $hambNote.style.cssText = 'display:none;position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:8;pointer-events:none;white-space:nowrap;font:700 13px system-ui,sans-serif;color:#ffd54f;background:rgba(10,16,28,.9);padding:5px 12px;border-radius:12px'; document.body.appendChild($hambNote);   // (preview 115, UX) say why the world stands still
+var hambPaused = false, helpPaused = false;   // (helpPaused: the How-to-play card holds the race, see helpPause)
+const $hambNote = document.createElement('div'); $hambNote.id = 'hambnote'; $hambNote.textContent = '⏸ Race paused · close ☰ to continue'; document.body.appendChild($hambNote);   // (preview 115, UX) say why the world stands still (styled in index.html: below the nitro bar on a computer)
 function hambPauseSync(open) {
+  if (!open) $hambNote.classList.remove('on');   // (preview 115 review) never left on screen once the ☰ is closed
   if (!hambPaused && !open) return;
   if (open) {
     if (hambPaused || mp.on || state.paused || pauseMenu || (state.mode !== 'countdown' && state.mode !== 'racing')) return;
-    hambPaused = true; $hambNote.style.display = ''; pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false; setTitle(`⏸ Paused · ${BASE_TITLE}`);
-  } else { hambPaused = false; $hambNote.style.display = 'none'; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
+    hambPaused = true; $hambNote.classList.add('on'); pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false; setTitle(`⏸ Paused · ${BASE_TITLE}`);
+  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
 }
-const setHamb = open => { hambPauseSync(open); if (open) { markBest(); $hamb.classList.remove('hint'); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top
+// (preview 115 review) buttons that do nothing online (tracks, weather, pause; Online during an online race) are hidden there
+const setHamb = open => { hambPauseSync(open); if (open) { markBest(); $hamb.classList.remove('hint'); document.body.classList.toggle('mpon', !!mp.on); onlineBtn.style.display = mp.on && mp.inRace ? 'none' : ''; hBackBtn.style.display = state.mode === 'racing' && player.started && !player.finished ? '' : 'none'; syncTogs(); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top
 $hamb.addEventListener('pointerdown', e => e.stopPropagation());
 $hamb.addEventListener('click', () => { setHamb(!$tracks.classList.contains('open')); $hamb.blur(); });
 $tracks.addEventListener('click', e => { if (e.target.closest('button')) setHamb(false); });
@@ -802,7 +806,7 @@ let fsOwnExit = false;
 const toggleFullscreen = () => { fsCalls++; try { if (document.fullscreenElement) { fsOwnExit = true; document.exitFullscreen(); } else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch { /* not allowed here */ } };
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !mobile && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && e.target.matches && e.target.matches('input, select, textarea'))) toggleFullscreen(); });
 // (preview 98, idea 125) H or ? shows / hides the controls card (desktop and keyboards)
-addEventListener('keydown', e => { if ((e.code === 'KeyH' || e.key === '?') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && e.target.matches && e.target.matches('input, select, textarea'))) { startAudio(); $help.style.display = $help.style.display === 'flex' ? 'none' : 'flex'; } });
+addEventListener('keydown', e => { if ((e.code === 'KeyH' || e.key === '?') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && e.target.matches && e.target.matches('input, select, textarea'))) { startAudio(); if ($help.style.display !== 'flex') helpPause(); $help.style.display = $help.style.display === 'flex' ? 'none' : 'flex'; } });   // (preview 115 review) a race vs the AI pauses while the help card is open
 let rHold = 0; const RESTART_HOLD_MS = 800;
 addEventListener('keydown', e => {
   if (pauseMenu && !hambPaused) { startAudio(); if (e.code === 'KeyP' || e.code === 'Escape' || e.code === 'Enter') togglePause(false); else if (e.code === 'KeyR') { togglePause(false); resetRace(track.idx); } else if (e.code === 'KeyM') toggleMute(); return; }
@@ -865,7 +869,8 @@ document.querySelectorAll('#touch button[data-k]').forEach(b => {
 });
 let auto = false;
 const autoBtn = document.getElementById('autobtn');
-function setAuto(on) { auto = on; autoBtn.textContent = auto ? '⚡ Auto: on' : '⚡ Auto: off'; }
+let syncTogs = () => {};   // (preview 115 review) the ☰ → Options copies of Auto / Tilt (set up with the ☰ panel below)
+function setAuto(on) { auto = on; autoBtn.textContent = auto ? '⚡ Auto: on' : '⚡ Auto: off'; syncTogs(); }
 autoBtn.addEventListener('click', () => { setAuto(!auto); settings.auto = auto; saveSettings(); startAudio(); });
 autoBtn.addEventListener('pointerdown', e => e.stopPropagation());
 const backBtn = document.getElementById('backbtn');   // (preview 29) the phone's ↺ Back on track pill
@@ -919,7 +924,7 @@ async function setTilt(on) {
     addEventListener('deviceorientation', onOrient);
   } else { removeEventListener('deviceorientation', onOrient); tilt.val = 0; }
   tilt.on = on; document.body.classList.toggle('tilt', on);
-  tiltBtn.textContent = on ? '🎮 Tilt: on' : '🎮 Tilt: off';
+  tiltBtn.textContent = on ? '🎮 Tilt: on' : '🎮 Tilt: off'; syncTogs();
 }
 tiltBtn.addEventListener('click', async () => { startAudio(); await setTilt(!tilt.on); settings.tilt = tilt.on; saveSettings(); });
 tiltBtn.addEventListener('pointerdown', e => e.stopPropagation());
@@ -952,7 +957,7 @@ function cornerAlert(i, sp) {
 }
 function backOnTrack() {
   if (state.mode !== 'racing' || !player.started || state.paused || performance.now() - lastBack < 2000) return false;
-  lastBack = performance.now();
+  lastBack = performance.now(); resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;   // (preview 115 review) the phone's ↺ Reset button goes away at once
   const { pts, tans } = track, i = player.idx, t = tans[i];
   Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, nitroOn: false });
   VTX.pts = [[], []]; skidLast.clear(); camInit = false; camYaw = null;
@@ -1790,6 +1795,15 @@ function updateHud(dt) {
   setW($heat.firstElementChild, Math.min(100, player.heat * 100).toFixed(0) + '%');
   $heat.classList.toggle('hot', player.heat > 0.7);
   const nowT = performance.now();
+  // (preview 115 review, owner: clean phone screen) the ↺ Reset button shows only when it helps: stopped, facing the wrong way, long off the road
+  // or no progress for a while (and 2.5 s after that); CSS hides it on a phone otherwise (a computer has the T key and no touch buttons)
+  { const run = state.mode === 'racing' && player.started && !player.finished && !state.paused && !pauseMenu;
+    if (run) {
+      offRun = player.off ? offRun + dt : 0;
+      if (player.prog > progMark + 2) { progMark = player.prog; noProgT = 0; } else noProgT += dt;
+      if ((player.dist || 0) > 25 && ((player.stillT || 0) > 2.5 || (player.wrongT || 0) > 1 || offRun > 2.5 || noProgT > 5)) resetNeedUntil = nowT + 2500;
+    } else if (state.mode !== 'racing' || player.finished) resetNeedUntil = 0;
+    const nd = nowT < resetNeedUntil; if (backBtn._need !== nd) { backBtn._need = nd; backBtn.classList.toggle('need', nd); } }
   let wt = '', wbad = false;
   if (player.overheated) { wt = '🔥 OVERHEATED — nitro off, power down'; wbad = true; }
   else if (player.heat > 0.72 && player.nitroOn) { wt = '⚠ ENGINE TOO HOT'; wbad = true; }
@@ -2053,7 +2067,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v189   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v190   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2097,7 +2111,7 @@ function simulate(dt, now) {
 // (preview 62, idea 47) IDLE MENU: after 60 s without any touch / key / mouse on the start menu the 3D backdrop stops drawing (battery, heat); any input wakes it.
 let lastInputAt = performance.now(), idleSkipped = 0;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'resize', 'orientationchange']) addEventListener(ev, () => { lastInputAt = performance.now(); }, { passive: true });
-const menuIdle = now => state.mode === 'menu' && now - lastInputAt > 60000;
+const menuIdle = now => state.mode === 'menu' && !state.paused && now - lastInputAt > 60000;   // (preview 115 review) not while the garage is open from the settings page: the car on the turntable froze after a minute
 // (preview 105, idea 135) after 20 s without input on the start menu the Local race button gently pulses (Calm mode: CSS turns it off)
 function menuNudge(now = performance.now()) { const b = document.getElementById('mlocal'); if (!b) return false; const on = state.mode === 'menu' && now - lastInputAt > 20000; b.classList.toggle('nudge', on); return on; }
 // (preview 111, idea 175) desktop: the mouse cursor hides during a race after ~2-4 s without mouse movement (keys do not count) and returns on the first move
@@ -2241,7 +2255,7 @@ function applyBuildVisuals() {
 let pauseMenu = false;
 const $pause = document.createElement('div'); $pause.id = 'pausebox';
 $pause.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.55);font-family:system-ui,sans-serif;color:#fff';
-$pause.innerHTML = '<div style="background:rgba(14,22,42,.94);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 22px;text-align:center;min-width:220px;max-height:calc(100vh - 16px);overflow-y:auto"><div style="font-size:22px;font-weight:800;margin-bottom:2px">⏸ Paused</div><div id="pinfo" style="font-size:13px;opacity:.85;margin-bottom:6px"></div><button id="presume" type="button" style="display:block;width:100%;margin:4px 0;padding:8px 16px;border-radius:12px;border:0;background:#e8383d;color:#fff;font:700 16px system-ui">▶ Resume</button><button id="prestart" type="button" style="display:block;width:100%;margin:4px 0;padding:7px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 15px system-ui">↻ Restart race</button><div style="display:flex;gap:6px;margin:4px 0"><button id="pmusic" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui"></button><button id="pmenu" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui">🏠 Menu</button></div><div style="font-size:11px;opacity:.7;margin-top:4px">P / Esc resume · R restart · hold R in a race · M mute · H help</div></div>';
+$pause.innerHTML = '<div style="background:rgba(14,22,42,.94);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:10px 22px;text-align:center;min-width:220px;max-height:calc(100vh - 16px);overflow-y:auto"><div style="font-size:22px;font-weight:800;margin-bottom:2px">⏸ Paused</div><div id="pinfo" style="font-size:13px;opacity:.85;margin-bottom:6px"></div><button id="presume" type="button" style="display:block;width:100%;margin:4px 0;padding:8px 16px;border-radius:12px;border:0;background:#e8383d;color:#fff;font:700 16px system-ui">▶ Resume</button><button id="prestart" type="button" style="display:block;width:100%;margin:4px 0;padding:7px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 15px system-ui">↻ Restart race</button><div style="display:flex;gap:6px;margin:4px 0"><button id="pmusic" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui"></button><button id="pmenu" type="button" style="flex:1;padding:6px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:600 13px system-ui">🏠 Menu</button></div><div class="kbdhint" style="font-size:11px;opacity:.7;margin-top:4px">P / Esc resume · R restart · hold R in a race · M mute · H help</div></div>';
 document.body.appendChild($pause);
 let pauseNote = '';   // (preview 103, idea 149) why the game paused itself
 function pauseInfo() {
@@ -2254,6 +2268,7 @@ function targetLine() { const b = store.get('best:' + track.idx, null); return b
 function togglePause(on) {
   if (on) { if (mp.on || state.paused || (state.mode !== 'countdown' && state.mode !== 'racing')) return false; }
   else if (!pauseMenu) return false;
+  if ($tracks.classList.contains('open')) setHamb(false);   // (preview 115 review) P / gamepad Start / leaving the tab with the ☰ open: one clear state (before, P could not resume and Start resumed under the open ☰)
   pauseMenu = on; $pause.style.display = on ? 'flex' : 'none';
   if (!on) pauseNote = '';
   if (on) setTitle(`⏸ Paused · ${BASE_TITLE}`);   // (preview 94, idea 130) the HUD loop does not run while paused: set it here; resuming lets updateHud restore the race title
@@ -2273,7 +2288,7 @@ $pause.addEventListener('pointerdown', e => e.stopPropagation());
 const GDONE_LABEL = document.getElementById('gdone').textContent;
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
-  if (open) { document.getElementById('gdone').textContent = garageFrom === 'menu' ? '✔ Save & back to settings' : GDONE_LABEL; buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; document.body.classList.add('garage'); }
+  if (open) { if ($tracks.classList.contains('open')) setHamb(false); document.getElementById('gdone').textContent = garageFrom === 'menu' ? '✔ Save & back to settings' : GDONE_LABEL; buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; document.body.classList.add('garage'); }   // (preview 115 review) the G key with the ☰ open: the ☰ closes first
   else if (state.paused) {
     $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals();
     const from = garageFrom; garageFrom = null;
@@ -2307,7 +2322,7 @@ unitBtn.addEventListener('click', () => { settings.unit = settings.unit === 'mph
 showCalmUnit(); // (preview 50) the five comfort options sit behind one "⚙ More options" row, so the ☰ panel stays short on a phone
 // (preview 71, idea 72) RESET OPTIONS: back to the defaults of the seven comfort options; asks for a second tap within 3 s
 const resetBtn = document.createElement('button'); resetBtn.id = 'resetbtn'; let resetArm = 0;
-const OPT_DEFAULTS = { calm: false, corner: false, vol: 'full', big: false, steer: 'normal', minhud: false, unit: 'kmh' };
+const OPT_DEFAULTS = { calm: false, corner: false, vol: 'full', big: false, steer: 'normal', minhud: mobile, unit: 'kmh' };   // (preview 115 review) phones: minimal HUD, as on a first start
 const resetOptions = () => { Object.assign(settings, OPT_DEFAULTS); saveSettings(); lastSpd = ''; showCalmUnit(); };
 const showReset = () => { resetBtn.textContent = resetArm && performance.now() - resetArm < 3000 ? '♻ Tap again to reset' : '♻ Reset options'; };
 resetBtn.addEventListener('click', () => { if (resetArm && performance.now() - resetArm < 3000) { resetArm = 0; resetOptions(); } else resetArm = performance.now(); showReset(); resetBtn.blur(); });
@@ -2317,31 +2332,51 @@ const fpsBtn = document.createElement('button'); fpsBtn.id = 'fpsbtn';
 const showFps = () => { fpsBtn.textContent = DIAG.on ? '📈 FPS: on' : '📈 FPS: off'; };
 fpsBtn.addEventListener('click', () => { diagToggle(); showFps(); fpsBtn.blur(); }); fpsBtn.addEventListener('pointerdown', e => e.stopPropagation()); showFps();
 addEventListener('keydown', e => { if (e.code === 'F3' || e.code === 'Backquote') showFps(); });
-const moreBtn = document.createElement('button'); moreBtn.id = 'morebtn'; const optBtns = [volBtn, cornerBtn, calmBtn, unitBtn, hudBtn, steerBtn, bigBtn, fpsBtn, resetBtn];
+// (preview 115 review, owner: clean phone screen) Auto accelerate and Tilt steering left the race screen (two pills next to ▶); they can be switched here mid-race
+const hAutoBtn = document.createElement('button'); hAutoBtn.id = 'hautobtn'; const hTiltBtn = document.createElement('button'); hTiltBtn.id = 'htiltbtn';
+syncTogs = () => { hAutoBtn.textContent = auto ? '⚡ Auto accelerate: on' : '⚡ Auto accelerate: off'; hTiltBtn.textContent = tilt.on ? '🎮 Tilt steering: on' : /Tilt/.test(tiltBtn.textContent) ? '🎮 Tilt steering: off' : tiltBtn.textContent; };
+hAutoBtn.addEventListener('click', () => { setAuto(!auto); settings.auto = auto; saveSettings(); startAudio(); hAutoBtn.blur(); });
+hTiltBtn.addEventListener('click', async () => { startAudio(); hTiltBtn.blur(); await setTilt(!tilt.on); settings.tilt = tilt.on; saveSettings(); syncTogs(); });
+for (const b of [hAutoBtn, hTiltBtn]) b.addEventListener('pointerdown', e => e.stopPropagation());
+syncTogs();
+const moreBtn = document.createElement('button'); moreBtn.id = 'morebtn'; const optBtns = [hAutoBtn, ...(mobile ? [hTiltBtn] : []), volBtn, cornerBtn, calmBtn, unitBtn, hudBtn, steerBtn, bigBtn, fpsBtn, resetBtn];
 let moreOpen = false;
 const showMore = () => { moreBtn.textContent = moreOpen ? '⚙ Options ▴' : '⚙ Options ▾'; for (const b of optBtns) b.style.display = moreOpen ? '' : 'none'; };
 moreBtn.addEventListener('pointerdown', e => e.stopPropagation()); moreBtn.addEventListener('click', e => { e.stopPropagation(); moreOpen = !moreOpen; showMore(); moreBtn.blur(); });
 showMore();
 // (preview 73, idea 73) tooltips: what each option does (desktop hover / long-press)
-const OPT_TIPS = { volbtn: 'Overall volume: full, medium, low', cornerbtn: 'A soft tick and a warning before a sharp corner when you are fast', calmbtn: 'No zoom, swing, tilt or shake of the camera', unitbtn: 'Speed in km/h or mph', hudbtn: 'Hide the timing tower', steerbtn: 'How quickly the car turns: soft, normal, sharp', bigbtn: 'Bigger left panel, speedometer and map', resetbtn: 'Back to the default options (tap twice)', fpsbtn: 'Show the frame rate and frame times (desktop: F3)' };
+const OPT_TIPS = { hautobtn: 'The car drives forward by itself: you steer, brake and drift', htiltbtn: 'Steer by tilting your phone', volbtn: 'Overall volume: full, medium, low', cornerbtn: 'A soft tick and a warning before a sharp corner when you are fast', calmbtn: 'No zoom, swing, tilt or shake of the camera', unitbtn: 'Speed in km/h or mph', hudbtn: 'Hide the timing tower', steerbtn: 'How quickly the car turns: soft, normal, sharp', bigbtn: 'Bigger left panel, speedometer and map', resetbtn: 'Back to the default options (tap twice)', fpsbtn: 'Show the frame rate and frame times (desktop: F3)' };
 for (const b of optBtns) if (OPT_TIPS[b.id]) { b.title = OPT_TIPS[b.id]; }   // title only: an aria-label would hide the live state text (e.g. "Volume: low") from screen readers
 document.getElementById('tracks').append(moreBtn, ...optBtns);
 // (preview 43, idea 26) HOW TO PLAY: the controls for phone and keyboard, any time from the ☰ panel (tap / any key closes it)
 const $help = document.createElement('div'); $help.id = 'helpbox';
 $help.style.cssText = 'position:fixed;inset:0;z-index:61;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.6);font-family:system-ui,sans-serif;color:#fff;padding:10px;box-sizing:border-box';
-$help.innerHTML = '<div style="background:rgba(14,22,42,.95);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:14px 20px;max-width:560px;max-height:92vh;overflow:auto;font-size:14px;line-height:1.5"><div style="font-size:20px;font-weight:800;margin-bottom:6px">❓ How to play</div><b>Phone:</b> ◀ ▶ steer · ▲ gas · ■ brake · DRIFT slides · NOS double-tap · ↺ Reset if stuck<br><b>Keyboard:</b> ← → or A D steer · ↑ or W gas · ↓ or S brake · Space drift · Shift nitro · Q / E gears (manual gearbox)<br><b>Gamepad:</b> stick or d-pad steer · RT gas · LT brake · A drift · RB nitro · Start pause · C camera · T back on track · P pause · hold R restart · G garage · M mute<br><b>Tips:</b> brake before the corner, slipstream behind a car, hold DRIFT in bends, kerbs are fine, grass is slow.<div style="opacity:.65;font-size:12px;margin-top:8px">Tap anywhere or press a key to close</div></div>';
+$help.innerHTML = '<div style="background:rgba(14,22,42,.95);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:14px 20px;max-width:560px;max-height:92vh;overflow:auto;font-size:14px;line-height:1.5"><div style="font-size:20px;font-weight:800;margin-bottom:6px">❓ How to play</div><b>Phone:</b> ◀ ▶ steer · ▲ gas · ■ brake · DRIFT slides · NOS nitro (or double-tap ▲) · a red ↺ Reset button appears when you are stuck · ☰ → Options: auto accelerate, tilt steering<br><b>Keyboard:</b> ← → or A D steer · ↑ or W gas · ↓ or S brake · Space drift · Shift nitro · Q / E gears (manual gearbox)<br><b>Gamepad:</b> stick or d-pad steer · RT gas · LT brake · A drift · RB nitro · Start pause · C camera · T back on track · P pause · hold R restart · G garage · M mute<br><b>Tips:</b> brake before the corner, slipstream behind a car, hold DRIFT in bends, kerbs are fine, grass is slow.<div style="opacity:.65;font-size:12px;margin-top:8px">Tap anywhere or press a key to close</div></div>';
 document.body.appendChild($help);
-const closeHelp = () => { $help.style.display = 'none'; };
+// (preview 115 review) a race vs the AI stands still while the help card is open (before, the rivals drove on); closing the card carries on
+// (opened from the pause menu, it goes back to the pause menu). Online races never pause.
+const helpPause = () => {
+  if (mp.on || state.paused || (state.mode !== 'racing' && state.mode !== 'countdown')) return;
+  if (hambPaused) { hambPaused = false; $hambNote.classList.remove('on'); helpPaused = true; return; }   // opened from the ☰ (which closes now): the help card keeps its pause
+  if (pauseMenu) return;
+  pauseMenu = true; helpPaused = true; for (const k of Object.keys(keys)) keys[k] = false; setTitle(`⏸ Paused · ${BASE_TITLE}`);
+};
+const closeHelp = () => { $help.style.display = 'none'; if (helpPaused) { helpPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; } };
 $help.addEventListener('pointerdown', e => { e.stopPropagation(); closeHelp(); });
 addEventListener('keydown', e => { if ($help.style.display === 'flex') { closeHelp(); e.stopImmediatePropagation(); } }, true);
 const helpBtn = document.createElement('button'); helpBtn.textContent = '❓ How to play'; helpBtn.id = 'helpbtn';
-helpBtn.addEventListener('pointerdown', e => e.stopPropagation()); helpBtn.addEventListener('click', () => { startAudio(); helpBtn.blur(); $help.style.display = 'flex'; });
+helpBtn.addEventListener('pointerdown', e => e.stopPropagation()); helpBtn.addEventListener('click', () => { startAudio(); helpBtn.blur(); helpPause(); $help.style.display = 'flex'; });
 document.getElementById('tracks').appendChild(helpBtn);
+// (preview 115 review) ↺ Back on track from the ☰ too (the phone's Reset button only appears when you are stuck; this one is always there in a race)
+const hBackBtn = document.createElement('button'); hBackBtn.textContent = '↺ Back on track'; hBackBtn.id = 'hbackbtn'; hBackBtn.title = 'Puts your car back on the road, facing the right way (key: T)';
+hBackBtn.addEventListener('pointerdown', e => e.stopPropagation()); hBackBtn.addEventListener('click', () => { startAudio(); hBackBtn.blur(); backOnTrack(); });
+document.getElementById('tracks').appendChild(hBackBtn);
 const pauseBtn = document.createElement('button'); pauseBtn.textContent = '⏸ Pause'; pauseBtn.id = 'pausebtn';
 pauseBtn.addEventListener('pointerdown', e => e.stopPropagation()); pauseBtn.addEventListener('click', () => { startAudio(); pauseBtn.blur(); togglePause(true); });
 document.getElementById('tracks').appendChild(pauseBtn);
 const onlineBtn = document.createElement('button'); onlineBtn.textContent = '🌐 Online'; onlineBtn.id = 'onlinebtn';
-onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { if (staticHost) return goOfficial(); startAudio(); if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
+onlineBtn.addEventListener('pointerdown', e => e.stopPropagation()); onlineBtn.addEventListener('click', () => { if (staticHost) return goOfficial(); startAudio(); if (!mp.on && state.mode !== 'menu') { openMenu(); closeMenu(); }   // (preview 115 review) from a race vs the AI: that race ends first (it ran on behind the panel); ✕ then goes to the start menu, as from Home → Online
+  if (!(mp.on && mp.inRace)) showPanel(true); onlineBtn.blur(); });
 document.getElementById('tracks').appendChild(onlineBtn);
 const menuBtn = document.createElement('button'); menuBtn.textContent = '🏠 Main menu'; menuBtn.id = 'menubtn';
 menuBtn.addEventListener('pointerdown', e => e.stopPropagation()); menuBtn.addEventListener('click', () => {
@@ -2408,6 +2443,8 @@ $m('mback').onclick = () => menuPage('home');
 // (preview 141, owner) main screen > Garage & Settings > Race: the garage opens from the settings page and comes back to it (no race starts)
 $m('mgarage').onclick = () => { startAudio(); garageFrom = 'menu'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
 $m('mplay').onclick = () => play();
+// (preview 115 review) the whole settings tile is the switch (the small On / Off pill was a hard target for a thumb)
+for (const t of document.querySelectorAll('#msettings .set')) t.addEventListener('click', e => { const b = t.querySelector('.tog'); if (b && !b.disabled && !e.target.closest('button')) b.click(); });
 $m('mhapt').onclick = () => { settings.haptics = settings.haptics === false; saveSettings(); if (settings.haptics) buzz(30); menuPage('settings'); };
 $m('mdiff').onclick = () => { const o = Object.keys(DIFFS); settings.diff = o[(o.indexOf(settings.diff) + 1) % o.length]; saveSettings(); menuPage('settings'); };
 $m('mauto').onclick = () => { settings.auto = !settings.auto; saveSettings(); menuPage('settings'); };
@@ -2441,7 +2478,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=189`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=190`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2452,7 +2489,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=189`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=190`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;
@@ -2502,4 +2539,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else menuPage('home');   // a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

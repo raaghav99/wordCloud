@@ -131,6 +131,7 @@
   #tracks { left: 12px; top: 60px; transform: none; display: none; flex-direction: column; gap: 6px; padding: 8px; background: rgba(10,16,28,.88); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; z-index: 6; }
   #tracks.open { display: flex; }
   #tracks button { text-align: left; font-size: 15px; padding: 7px 14px; min-width: 150px; }
+  #tracks { max-height: calc(100vh - 72px); max-height: calc(var(--vh, 1vh) * 100 - 72px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; } #tracks.open > * { flex-shrink: 0; }   /* (preview 115 review) a computer / tablet: with ⚙ Options open the list ran off the bottom (Help, Pause, Online, Main menu out of reach); it scrolls now */
   #info { top: 60px; }
   #nitro { top: 10px; width: min(22vw, 170px); height: 7px; border-width: 1px; }
   #nitrolbl { top: 19px; font-size: 9px; letter-spacing: 1px; opacity: .75; }
@@ -309,6 +310,57 @@
     #tracks.open button { flex: 0 1 auto; }
     #hamb { z-index: 7; }
   }
+  /* (preview 115 review) the "race paused" note of the ☰ menu: under the nitro bar on a computer (it covered the bar), at the top on a phone */
+  #hambnote { display: none; position: fixed; left: 50%; top: 44px; transform: translateX(-50%); z-index: 8; pointer-events: none; white-space: nowrap; font: 700 13px system-ui, sans-serif; color: #ffd54f; background: rgba(10,16,28,.9); padding: 5px 12px; border-radius: 12px; }
+  #hambnote.on { display: block; }
+  @media (max-height: 520px) and (pointer: coarse) { #hambnote { top: 10px; } }
+  body:has(#hambnote.on) #draft { opacity: 0 !important; }   /* (the SLIPSTREAM label sits in the same place: not half under the note) */
+  @media (pointer: coarse) { .sl input { height: 32px; } }   /* garage sliders: a taller touch strip for a thumb */
+  /* (preview 115 review) online: the ☰ buttons that cannot work there (track, weather, pause) are hidden */
+  body.mpon #tracks button[data-i], body.mpon #tracks .wbtn, body.mpon #pausebtn { display: none !important; }
+  /* (preview 115 review) garage on a phone: the sliders were cut off on the right in the two-column layout */
+  .sl input { min-width: 0; }
+  @media (max-height: 520px) { #gopts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }   /* (the two columns are true halves: a slider's natural width pushed the right column past the panel edge) */
+  /* (preview 115 review) phone garage: the car numbers at the bottom were 150 px blue blocks with the labels squeezed into 3-4 lines and the right column cut off; now one line each, the value in a small pill */
+  @media (max-height: 520px) { #gstats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; } #gstats .srow span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #gstats .srow b { width: auto; min-width: 58px; flex: none; height: auto; padding: 1px 6px; border-radius: 5px; } }
+  /* (preview 115 review) bigger ✕ on the online panel for a finger */
+  @media (pointer: coarse) { #mpclose { width: 44px; height: 44px; right: 4px; top: 2px; font-size: 24px; padding: 0; } #mp .gbox h2 { padding-right: 44px; } }
+  /* (preview 115 review) settings page: the whole tile switches the setting (the small On / Off pill was hard to hit) */
+  #msettings .set { cursor: pointer; }
+  @media (pointer: coarse) { #pausebox .kbdhint { display: none; } }   /* (preview 115 review) a phone's pause card without the keyboard key list */
+  /* (preview 115 review, owner: "screen as clear as possible on a phone, buttons easy for a simple two-thumb player")
+     - the Tilt / Auto pills leave the race screen (both are on the settings page and in ☰ → Options)
+     - ↺ Reset shows only when it is needed (stuck, wrong way, long off the road), in the middle of the screen
+     - gas and brake as big as the steering buttons; every button sits on the bottom edge (thumbs rest there)
+     - manual gearbox: ⬆ above ⬇ in one narrow column, so all buttons fit a small phone (▲ was off the screen on 640-740 px)
+     - the speedometer sits above the buttons (it was half behind ■ / ▲) */
+  /* (preview 115 review, UI) gas green and brake red (as DRIFT is orange and NOS blue): told apart without looking; every button lights up while pressed (NOS and DRIFT did not) */
+  #touch button[data-k=gas] { background: rgba(67,160,71,.5); } #touch button[data-k=brake] { background: rgba(229,57,53,.42); }
+  #touch .grp button.on, #touch .grp button:active, #touch #backbtn:active { background: rgba(255,255,255,.42); border-color: #fff; }
+  #touch .shcol { display: none; } body.manual #touch .shcol { display: flex; }
+  #touch .shcol button.shf { align-self: auto; }
+  #touch #backbtn { white-space: nowrap; }
+  @media (pointer: coarse) {
+    #touch { align-items: flex-end; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    #touch .grp { align-items: flex-end; }
+    #touch .grp > .col:not(.shcol) { display: contents; }
+    #touch button[data-k=brake], #touch button[data-k=gas] { width: 92px; height: 92px; font-size: 34px; }
+    #touch #tiltbtn, #touch #autobtn { display: none !important; }
+    #touch #backbtn { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: 4; height: 46px; padding: 0 20px; font-size: 17px; background: rgba(229,57,53,.85); border-color: #fff; }
+    #touch #backbtn:not(.need) { display: none; }
+    #speed { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (pointer: coarse) and (max-height: 520px) {
+    #touch button[data-k=brake], #touch button[data-k=gas] { width: 84px; height: 84px; }
+    #touch #backbtn { top: 36%; height: 42px; font-size: 16px; }
+    #speed { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (pointer: coarse) and (max-height: 320px) { #speed { width: 110px; height: 110px; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); } }
+  @media (pointer: coarse) and (max-width: 700px) { #touch .grp { gap: 8px; } }
+  @media (pointer: coarse) and (max-width: 600px) {
+    #touch button[data-k=left], #touch button[data-k=right], #touch button[data-k=brake], #touch button[data-k=gas] { width: 72px; height: 72px; font-size: 28px; }
+    #touch button.drf, #touch button.nit { width: 58px; height: 58px; } #touch button.shf { width: 46px; height: 46px; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
@@ -367,9 +419,9 @@
 <div id="rotate">Rotate your phone to landscape to play 📱↻</div>
 <div id="touch">
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
-  <div class="grp"><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
+  <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=189"></script>
+<script type="module" src="./game.js?v=190"></script>
 <div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW115 BUILD</div>
 </body>
 </html>

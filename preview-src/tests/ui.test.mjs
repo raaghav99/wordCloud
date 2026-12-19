@@ -35,13 +35,13 @@ describe('HUD at runtime', () => {
     const r = await g.ev(() => {
       const ids = ['game', 'info', 'speed', 'mini', 'msg', 'touch', 'tiltbtn', 'autobtn', 'nitro', 'heat', 'warn', 'garage', 'gopts', 'gstats', 'gdone', 'tracks', 'nitrolbl', 'drift', 'wheel', 'fx', 'mp', 'mpname', 'mpcode', 'mpcreate', 'mpjoinbtn', 'mpstart', 'mpleave', 'mptrack', 'mpplayers', 'mppaint', 'mpgarage', 'hamb', 'menu', 'mhome', 'mlocal', 'monline', 'msettings', 'mtilt', 'mauto', 'mplay', 'mback', 'menubtn'];
       const keys = [...document.querySelectorAll('#touch button[data-k]')].map(b => b.dataset.k).sort();
-      return { missing: ids.filter(i => !document.getElementById(i)), keys, speed: document.getElementById('speed').textContent, info: document.getElementById('info').textContent, nitroW: document.querySelector('#nitro i').style.width, heatW: document.querySelector('#heat i').style.width, lbl: document.getElementById('nitrolbl').textContent, trackBtns: document.querySelectorAll('#tracks button').length };
+      return { missing: ids.filter(i => !document.getElementById(i)), keys, speed: document.getElementById('speed').textContent, info: document.getElementById('info').textContent, nitroW: document.querySelector('#nitro i').style.width, heatW: document.querySelector('#heat i').style.width, lbl: document.getElementById('nitrolbl').textContent, trackBtns: document.querySelectorAll('#tracks button').length, extra: ['hbackbtn', 'hautobtn', 'htiltbtn'].filter(i => document.getElementById(i)).length };
     });
     assert.deepEqual(r.missing, []);
     assert.deepEqual(r.keys, ['brake', 'drift', 'gas', 'left', 'nitro', 'right', 'shiftdn', 'shiftup']);
     assert.match(r.speed, /\d+\s*km\/h/); assert.match(r.info, /Lap 1\/3/); assert.match(r.info, /1st of 4|\dth of 4|\d(st|nd|rd|th) of 4/);
     assert.match(r.info, /Green Valley/); assert.equal(r.nitroW, '100%', 'full tank at the start'); assert.equal(r.heatW, '0%'); assert.match(r.lbl, /NITRO/);
-    assert.equal(r.trackBtns, 21, 'camera + Valley + Eifel Ring + 3 weather + garage + help + options row + 9 options + pause + online + menu button');
+    assert.equal(r.trackBtns, 21 + r.extra, 'camera + Valley + Eifel Ring + 3 weather + garage + help + options row + 9 options + pause + online + menu button (preview 115: + back on track, auto accelerate; tilt on a phone)');
   });
   test('speed readout, nitro bar and burst label follow the game state', async () => {
     await g.race(); await g.place(40, { speed: 20 }); await g.ev(sr => { sr.player.nitro = 0.3; sr.tryBurst(); });

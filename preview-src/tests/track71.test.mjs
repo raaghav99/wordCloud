@@ -13,7 +13,8 @@ test('reset options needs a second tap and restores defaults', async () => {
   assert.match(await g.ev(() => document.getElementById('resetbtn').textContent), /Tap again/);
   await open(); await g.page.click('#resetbtn');
   const s = await g.ev(sr => ({ ...sr.settings }));
-  assert.deepEqual([s.calm, s.corner, s.vol, s.big, s.steer, s.minhud, s.unit], [false, false, 'full', false, 'normal', false, 'kmh']);
+  const minDef = await g.ev(sr => sr.OPT_DEFAULTS ? sr.OPT_DEFAULTS.minhud : false);   // (preview 115: a phone's default is the minimal HUD)
+  assert.deepEqual([s.calm, s.corner, s.vol, s.big, s.steer, s.minhud, s.unit], [false, false, 'full', false, 'normal', minDef, 'kmh']);
   assert.equal((await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')))).unit, 'kmh');
   assert.equal(await g.ev(() => document.body.classList.contains('bighud')), false);
   await g.close(); await env.close();
