@@ -729,7 +729,7 @@ function dealTick(dt) {
   const test = DEAL.mode === 'test', sp = track.spacing; DEAL.bonusOn = false;
   if (!DEAL.offer && !DEAL.pact && state.raceTime >= (test ? Math.min(DEAL.nextOffer, 4) : DEAL.nextOffer)) {
     let best = null, bg = 1e9; ais.forEach((a, k) => { if (a.finished) return; const gap = (a.prog - player.prog) * sp; if (gap > 4 && gap < 40 && gap < bg) { bg = gap; best = k; } });
-    if (best != null) { DEAL.offer = { k: best, t: 8 }; flashWarn(`🤝 ${AI_NAMES[best]} offers a draft pact`, 1500, false); beep(660, 0.1); } else DEAL.nextOffer = state.raceTime + 3;
+    if (best != null) { DEAL.offer = { k: best, t: 8 }; beep(660, 0.1); } else DEAL.nextOffer = state.raceTime + 3;
   }
   if (DEAL.offer) { DEAL.offer.t -= dt; if (DEAL.offer.t <= 0) { DEAL.offer = null; DEAL.declined++; DEAL.nextOffer = state.raceTime + 25; } }
   if (DEAL.pact) {
