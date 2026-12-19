@@ -282,3 +282,6 @@ Brick: hearts moved clear of fullscreen button. Cannon: on touch, tanks start at
 
 ## 2026-12-19 03:39 IST — Design pass 3: dots, echo, flap, fleet
 Fleet: status text no longer overlaps grid labels, shorter touch tip. Shell: back link readable on light backgrounds (flap). Dots/Echo reviewed, fine.
+
+## 2026-12-19 05:40 IST — Design pass 4: flood, flow, four, fruit
+Flow: "linked" counter moved clear of the fullscreen button. Flood/Four/Fruit reviewed, fine.

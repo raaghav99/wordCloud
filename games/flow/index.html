@@ -70,7 +70,7 @@ window.__game_def = {
   draw(g) { g.fillStyle = '#14182b'; g.fillRect(0, 0, W, H); if (!S.segs.length) return; const { n, cs, ox, oy } = S; g.fillStyle = '#1e2442'; g.fillRect(ox, oy, n * cs, n * cs); g.strokeStyle = '#ffffff22'; g.lineWidth = 1; for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(ox + i * cs, oy); g.lineTo(ox + i * cs, oy + n * cs); g.moveTo(ox, oy + i * cs); g.lineTo(ox + n * cs, oy + i * cs); g.stroke(); }
     const ctr = i => ({ x: ox + (i % n) * cs + cs / 2, y: oy + Math.floor(i / n) * cs + cs / 2 }); g.lineCap = 'round'; g.lineJoin = 'round'; S.paths.forEach((p, c) => { if (p.length < 2) return; g.strokeStyle = CO[c % 8]; g.lineWidth = cs * 0.34; g.globalAlpha = 0.9; g.beginPath(); p.forEach((i, k) => { const q = ctr(i); k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }); g.stroke(); g.globalAlpha = 1; });
     S.dots.forEach((d, c) => { for (const i of d) { const q = ctr(i); g.fillStyle = CO[c % 8]; g.beginPath(); g.arc(q.x, q.y, cs * 0.3, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; if (complete(c)) g.stroke(); } });
-    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText(S.t.toFixed(1) + ' s', 20, 36); g.textAlign = 'right'; g.fillStyle = '#fff9'; g.fillText(S.dots.filter((_, c) => complete(c)).length + ' / ' + S.dots.length + ' linked', W - 70, 36); }
+    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText(S.t.toFixed(1) + ' s', 20, 36); g.textAlign = 'right'; g.fillStyle = '#fff9'; g.fillText(S.dots.filter((_, c) => complete(c)).length + ' / ' + S.dots.length + ' linked', W - 150, 36); }
 };
 
 const game = window.__game_def;
