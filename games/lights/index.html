@@ -63,7 +63,7 @@ window.__game_def = {
   draw(g) { g.fillStyle = '#101624'; g.fillRect(0, 0, W, H); if (!S.g.length) return; const q = geo(), n = S.n;
     for (let i = 0; i < n * n; i++) { const x = q.ox + (i % n) * q.c, y = q.oy + ((i / n) | 0) * q.c, on = S.g[i]; g.fillStyle = '#1a2238'; g.beginPath(); g.roundRect(x + 3, y + 3, q.c - 6, q.c - 6, 14); g.fill(); if (on) { g.shadowColor = '#ffd23f'; g.shadowBlur = 24; g.fillStyle = '#ffd23f'; g.beginPath(); g.roundRect(x + 8, y + 8, q.c - 16, q.c - 16, 12); g.fill(); g.shadowBlur = 0; } else { g.fillStyle = '#2a3452'; g.beginPath(); g.roundRect(x + 14, y + 14, q.c - 28, q.c - 28, 8); g.fill(); }
       if (S.pulse[i] > 0) { g.strokeStyle = `rgba(255,255,255,${S.pulse[i]})`; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 3 - (1 - S.pulse[i]) * 8, y + 3 - (1 - S.pulse[i]) * 8, q.c - 6 + (1 - S.pulse[i]) * 16, q.c - 6 + (1 - S.pulse[i]) * 16, 14); g.stroke(); } if (i === S.cur) { g.strokeStyle = '#ffffff66'; g.lineWidth = 2; g.beginPath(); g.roundRect(x + 1, y + 1, q.c - 2, q.c - 2, 16); g.stroke(); } }
-    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('Presses ' + S.moves, 24, 40); g.textAlign = 'center'; g.fillText('Lit ' + S.g.reduce((a, b) => a + b, 0), W / 2, 40); g.textAlign = 'right'; g.fillText(S.time.toFixed(1) + ' s', W - 90, 40); },
+    g.fillStyle = '#fff'; g.font = '800 22px system-ui'; g.textAlign = 'left'; g.fillText('Presses ' + S.moves, 24, 40); g.textAlign = 'center'; g.fillText('Lit ' + S.g.reduce((a, b) => a + b, 0), W / 2, 40); g.textAlign = 'right'; g.fillText(S.time.toFixed(1) + ' s', W - 150, 40); },
   menu() { },
 };
 

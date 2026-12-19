@@ -75,7 +75,7 @@ window.__game_def = {
     g.fillStyle = '#fff'; for (const b of S.bl) g.fillRect(b.x - 2, b.y - 10, 4, 14); g.fillStyle = '#ff6b6b'; for (const b of S.eb) g.fillRect(b.x - 2, b.y - 8, 4, 14);
     S.ships.forEach(s => { if (s.inv > 0 && Math.floor(S.t * 12) % 2) return; g.fillStyle = s.c; g.beginPath(); g.moveTo(s.x, H - 70); g.lineTo(s.x + 22, H - 32); g.lineTo(s.x - 22, H - 32); g.closePath(); g.fill(); });
     for (const f of S.fx) { g.strokeStyle = `rgba(255,200,100,${1 - f.t / 0.8})`; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 6 + f.t * 40, 0, 7); g.stroke(); }
-    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 24, 30); g.textAlign = 'center'; g.fillText('Wave ' + S.wave, W / 2, 30); g.textAlign = 'right'; g.fillText('♥'.repeat(Math.max(0, S.lives)), W - 90, 30); },
+    g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.textAlign = 'left'; g.fillText('Score ' + S.score, 24, 30); g.textAlign = 'center'; g.fillText('Wave ' + S.wave, W / 2, 30); g.textAlign = 'right'; g.fillText('♥'.repeat(Math.max(0, S.lives)), W - 150, 30); },
   menu() { },
 };
 

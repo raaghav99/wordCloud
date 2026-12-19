@@ -291,3 +291,6 @@ Gems timer and Golf stroke counter moved clear of fullscreen button; Golf hint c
 
 ## 2026-12-19 09:40 IST — Design pass 6: hex, hockey, hop, inkmaze
 Ink Maze: timer moved off the back link (bottom centre). Hex/Sudoku: touch tip shortened. Hockey/Hop reviewed, fine.
+
+## 2026-12-19 11:40 IST — Design pass 7: invaders, ladders, lane, lights
+Invaders lives and Lights timer moved clear of fullscreen button; Lane tower-card label no longer clipped, wave text lifted off the bottom edge. Ladders reviewed, fine.
