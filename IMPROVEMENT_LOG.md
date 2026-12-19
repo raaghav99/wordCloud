@@ -285,3 +285,6 @@ Fleet: status text no longer overlaps grid labels, shorter touch tip. Shell: bac
 
 ## 2026-12-19 05:40 IST — Design pass 4: flood, flow, four, fruit
 Flow: "linked" counter moved clear of the fullscreen button. Flood/Four/Fruit reviewed, fine.
+
+## 2026-12-19 07:40 IST — Design pass 5: gems, golf, gomoku, hangman
+Gems timer and Golf stroke counter moved clear of fullscreen button; Golf hint clear of back link; Gomoku touch tip shortened. Hangman reviewed, fine.
