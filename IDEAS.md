@@ -244,7 +244,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X1 | Physics | Quantum tunnelling (pass through a car/wall ~1 in 100 contacts), cosmic ray (engine cut ~1.5 s), neutron burst (car heavy for a few s) | BUILT as preview 123 (undecided) |
 | X2 | Physics | Relativity: the faster you go the more the world slows and stretches (time dilation, tunnel-vision) | open |
 | X3 | Physics | Schrödinger gate: a shortcut is open or closed until you reach it (50/50 observed on arrival) | open |
-| X4 | Physics | Entropy: the track slowly gets messier lap by lap (more loose grip patches) | open |
+| X4 | Physics | Entropy: the track slowly gets messier lap by lap (more loose grip patches) | BUILT in preview 137 (Chemistry concept, undecided) |
 | X5 | Physics | Magnet and gravity-pocket patches that bend your line | open |
 | X6 | Networking | Packet loss / lag spikes: steering input arrives 0.3 s late for a moment, with a "ping" meter | BUILT in preview 135 (Network concept, undecided) |
 | X7 | Networking | TCP slow-start: after a crash your top speed ramps back up like congestion control; clean driving "opens the window" | BUILT in preview 135 (Network concept, undecided) |
@@ -262,7 +262,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X19 | Biology | Flocking rivals: AI cars move like a flock (follow the leader's line, avoid you like a predator) | open |
 | X20 | Biology | Evolution: the rivals learn from your best line between races and get a bit faster on the corners you take well | open |
 | X21 | Biology | Heartbeat: a pulse in the sound that speeds up with risk (speed, closeness to walls), calm when you drive smooth | BUILT in preview 136 (Biology concept, undecided) |
-| X22 | Chemistry | Tyre temperature phases: cold = grip low, warm = best, overheated = melts (slides) with a heat map of the track | open |
+| X22 | Chemistry | Tyre temperature phases: cold = grip low, warm = best, overheated = melts (slides) with a heat map of the track | BUILT in preview 137 (Chemistry concept, undecided) |
 | X23 | Chemistry | Oil/ice slick that spreads like a reaction after a crash and slowly evaporates | open |
 | X24 | Geology | Earthquake: the track cracks in places for a few seconds, with a warning rumble | open |
 | X25 | Weather/astronomy | Day-night cycle in one race: sun, dusk, stars; at night the road is only lit by your headlights | open |
