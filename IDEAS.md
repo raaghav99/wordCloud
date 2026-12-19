@@ -251,7 +251,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X8 | Networking | Handshake start: SYN / SYN-ACK / ACK lights; "retransmit" = one rewind after a crash | open |
 | X9 | Networking | Firewall gates: barriers that open and close in a pattern ("ports"); find the open one | open |
 | X10 | Computing | Memory leak: the car slowly gets slower until you pass the pit/garbage-collect line | BUILT in preview 135 (Network concept, undecided) |
-| X11 | Biology | Adrenaline vs fatigue: risky driving fills a boost bar but raises a shake meter | open |
+| X11 | Biology | Adrenaline vs fatigue: risky driving fills a boost bar but raises a shake meter | BUILT in preview 136 (Biology concept, undecided) |
 | X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | open |
 | X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |
 | X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | open |
@@ -261,7 +261,7 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X18 | Economics | Inflation: each nitro use makes the next one cost more, it recovers slowly | open |
 | X19 | Biology | Flocking rivals: AI cars move like a flock (follow the leader's line, avoid you like a predator) | open |
 | X20 | Biology | Evolution: the rivals learn from your best line between races and get a bit faster on the corners you take well | open |
-| X21 | Biology | Heartbeat: a pulse in the sound that speeds up with risk (speed, closeness to walls), calm when you drive smooth | open |
+| X21 | Biology | Heartbeat: a pulse in the sound that speeds up with risk (speed, closeness to walls), calm when you drive smooth | BUILT in preview 136 (Biology concept, undecided) |
 | X22 | Chemistry | Tyre temperature phases: cold = grip low, warm = best, overheated = melts (slides) with a heat map of the track | open |
 | X23 | Chemistry | Oil/ice slick that spreads like a reaction after a crash and slowly evaporates | open |
 | X24 | Geology | Earthquake: the track cracks in places for a few seconds, with a warning rumble | open |
