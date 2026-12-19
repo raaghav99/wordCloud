@@ -294,3 +294,6 @@ Ink Maze: timer moved off the back link (bottom centre). Hex/Sudoku: touch tip s
 
 ## 2026-12-19 11:40 IST — Design pass 7: invaders, ladders, lane, lights
 Invaders lives and Lights timer moved clear of fullscreen button; Lane tower-card label no longer clipped, wave text lifted off the bottom edge. Ladders reviewed, fine.
+
+## 2026-12-19 12:57 IST — Sky Brawl (new): Brawlhalla-style platform fighter
+New standalone preview at depth-arcade/skybrawl/preview1 (source skybrawl/). 4 fighters, 2 stages, bots/2P/gamepad/touch, procedural art+sound, 8 browser tests. Live Brawl Arena (top-down shooter) untouched.
