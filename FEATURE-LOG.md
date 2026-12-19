@@ -14,6 +14,7 @@ Use this BEFORE any revert. Ask "where was X added?" -> look here, then `git sho
 | 121 | Nitro market | nitro tank = wallet, price 0.4–3x | 9391371 |
 | 122 | Music world | 40 s song drives the world | 96cb29a |
 | 123 | Physics Lab | tunnelling, cosmic ray, neutron, gravity flip, superfluid | 21cbbbd |
+| 139 | **Deals: betting + slipstream pact** (coins, top-3/win bet, pact offers with 🤝/✖ buttons, betrayal, pause-card Deals + Bet) | | (hash after deploy) |
 | 138 | **Geology** (rockfall boulders, earthquake shake + grip loss, pause-card Geology + Rockfall + Quake switches) | | 424a965 |
 | 137 | **Chemistry: tyre temperature + entropy** (cold/optimal/hot grip, loose patches each lap, pause-card Tyres + Entropy) | | 1620339 |
 | 136 | **Biology / driver body** (adrenaline, fatigue shake, heartbeat, pause-card Body + Heartbeat) | | 749186e |

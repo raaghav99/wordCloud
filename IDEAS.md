@@ -252,9 +252,9 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X9 | Networking | Firewall gates: barriers that open and close in a pattern ("ports"); find the open one | open |
 | X10 | Computing | Memory leak: the car slowly gets slower until you pass the pit/garbage-collect line | BUILT in preview 135 (Network concept, undecided) |
 | X11 | Biology | Adrenaline vs fatigue: risky driving fills a boost bar but raises a shake meter | BUILT in preview 136 (Biology concept, undecided) |
-| X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | open |
+| X12 | Economics | Betting: bet before the race on your place, payout multiplies a score | BUILT in preview 139 (Deals concept, undecided) |
 | X13 | Music | The track has a beat; drifting on the beat gives bonus charge | open |
-| X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | open |
+| X14 | Game theory | Slipstream pact: an AI rival offers to cooperate; betray or share | BUILT in preview 139 (Deals concept, undecided) |
 | X15 | Economics | **Nitro market** (owner liked): nitro has a price that moves like a market (cheap on straights nobody wants, expensive in corners / when many rivals use it); you earn "coins" by clean driving and decide when to spend | BUILT as preview 121 (undecided) |
 | X16 | Music | **Music-driven world** (owner liked): the song's tempo/section changes the environment (chorus = brighter sky and faster pace, bass drop = road shakes, quiet verse = fog); the world follows the music | BUILT as preview 122 (undecided) |
 | X17 | Economics | Tyre stock: tyres are a share that gains value while you drive clean, crashes crash the price; cash out in the pit | open |
