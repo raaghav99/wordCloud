@@ -18,13 +18,13 @@ test('how-to-play opens from the ☰ panel and closes on a key without driving',
   await g.close(); await env.close();
 });
 
-// code review of the ☰ panel (13 buttons): on a landscape phone it must stay inside the screen and scroll
+// code review of the ☰ panel (13 buttons): on a landscape phone it must stay inside the screen and scroll (preview 115: it is now a full-screen panel with the buttons in rows, so its height may equal the screen)
 test('the ☰ panel is shorter than a 740x250 phone screen and scrolls inside', async () => {
   const env = await startEnv();
   const g = await openGame(env, { track: 1, mobile: true, size: { width: 740, height: 250 } }); await g.race();
   await g.page.click('#hamb'); await g.tick(2);
   const r = await g.ev(() => { const e = document.getElementById('tracks'), b = e.getBoundingClientRect(); return { bottom: b.bottom, h: innerHeight, sy: getComputedStyle(e).overflowY, sh: e.scrollHeight, ch: e.clientHeight }; });
-  assert.equal(r.sy, 'auto'); assert.ok(r.ch < r.h && r.sh >= r.ch, `scrolls inside (client ${r.ch}, scroll ${r.sh}, screen ${r.h}): every button is reachable`);
+  assert.equal(r.sy, 'auto'); assert.ok(r.ch <= r.h && r.sh >= r.ch, `scrolls inside (client ${r.ch}, scroll ${r.sh}, screen ${r.h}): every button is reachable`);
   await g.close(); await env.close();
 });
 

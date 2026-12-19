@@ -33,8 +33,8 @@ t('touchmove inside the results card is not blocked (it can scroll); on the trac
 t('the diagnostics label names this build, not v124', async () => {
   const g = await openGame(env, { track: 1, menu: true });
   try {
-    const src = await g.page.evaluate(async () => (await fetch('./game.js?v=187')).text());
-    assert.ok(src.includes('build preview115 v187') && !src.includes('build v124'));
+    const src = await g.page.evaluate(async () => (await fetch('./game.js?v=188')).text());
+    assert.ok(src.includes('build preview115 v188') && !src.includes('build v124'));
   } finally { await g.close(); }
 });
 t('640x300: minimap and speed gauge no longer touch; no idle sun-effect canvas; restart clears stuck timers; pause box can scroll', async () => {

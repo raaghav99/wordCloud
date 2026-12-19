@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=187';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=188';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=187';
-import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=187';
+import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume } from './audio.js?v=188';
+import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=188';
 
 // ---------- constants ----------
 const LAPS = 3;
@@ -734,7 +734,7 @@ function resetRace(idx = track.idx) {
   for (const o of remotes.values()) o.touch = 0;
   skids.count = 0; skidHead = 0; skidLast.clear(); VTX.pts = [[], []]; skids.instanceMatrix.needsUpdate = true; shiftReq = 0;
   flashWarn(GRID_TIPS[raceNo % GRID_TIPS.length], 3400, false);   // (preview 33, idea 10) one short tip per race while the lights count down
-  pauseMenu = false; $pause.style.display = 'none';
+  pauseMenu = false; hambPaused = false; $pause.style.display = 'none';
   lastCorner = -1e9; lastPlace = 0; lastNitro = 1; topToasted = false; topRec = (store.get('profile', null) || {}).top || 0; state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
@@ -742,7 +742,16 @@ function resetRace(idx = track.idx) {
 const $tracks = document.getElementById('tracks'), $hamb = document.getElementById('hamb');
 // ☰ button (top-left): tracks, garage, online and menu live in one small drop-down instead of a bar across the screen
 const markBest = () => { for (const b of $tracks.children) if (b.dataset.i != null && !b.dataset.w) { const t = store.get('best:' + b.dataset.i, null); if (t) b.dataset.best = fmt(t); else delete b.dataset.best; } };   // (preview 110, idea 173) the saved best lap shows after each track name
-const setHamb = open => { if (open) { markBest(); $hamb.classList.remove('hint'); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top
+// (preview 141, owner) opening the ☰ menu in a race vs the AI PAUSES the race (world, clock, rivals stand still); closing it resumes. Online races never pause.
+var hambPaused = false;
+function hambPauseSync(open) {
+  if (!hambPaused && !open) return;
+  if (open) {
+    if (hambPaused || mp.on || state.paused || pauseMenu || (state.mode !== 'countdown' && state.mode !== 'racing')) return;
+    hambPaused = true; pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false; setTitle(`⏸ Paused · ${BASE_TITLE}`);
+  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
+}
+const setHamb = open => { hambPauseSync(open); if (open) { markBest(); $hamb.classList.remove('hint'); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top
 $hamb.addEventListener('pointerdown', e => e.stopPropagation());
 $hamb.addEventListener('click', () => { setHamb(!$tracks.classList.contains('open')); $hamb.blur(); });
 $tracks.addEventListener('click', e => { if (e.target.closest('button')) setHamb(false); });
@@ -795,7 +804,7 @@ addEventListener('keydown', e => { if (e.code === 'KeyF' && !mobile && !e.repeat
 addEventListener('keydown', e => { if ((e.code === 'KeyH' || e.key === '?') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target && e.target.matches && e.target.matches('input, select, textarea'))) { startAudio(); $help.style.display = $help.style.display === 'flex' ? 'none' : 'flex'; } });
 let rHold = 0; const RESTART_HOLD_MS = 800;
 addEventListener('keydown', e => {
-  if (pauseMenu) { startAudio(); if (e.code === 'KeyP' || e.code === 'Escape' || e.code === 'Enter') togglePause(false); else if (e.code === 'KeyR') { togglePause(false); resetRace(track.idx); } else if (e.code === 'KeyM') toggleMute(); return; }
+  if (pauseMenu && !hambPaused) { startAudio(); if (e.code === 'KeyP' || e.code === 'Escape' || e.code === 'Enter') togglePause(false); else if (e.code === 'KeyR') { togglePause(false); resetRace(track.idx); } else if (e.code === 'KeyM') toggleMute(); return; }
   if (e.code === 'Escape' && $tracks.classList.contains('open')) { setHamb(false); return; }   // (preview 74, idea 99) Esc closes the ☰ panel first
   if ((e.code === 'KeyP' || e.code === 'Escape') && !state.paused) { if (togglePause(true) || e.code !== 'Escape' || state.mode !== 'finished') return; }
   if (state.paused) {   // garage open: only close / mute
@@ -2043,7 +2052,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v187   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview115 v188   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2260,13 +2269,15 @@ const $prs = $pause.querySelector('#prestart'), prsLabel = $prs.textContent;
 function restartTap(now = performance.now()) { if (restartArmed && now - restartArmed < 3000) { restartArmed = 0; $prs.textContent = prsLabel; togglePause(false); resetRace(track.idx); return true; } restartArmed = now; $prs.textContent = '↻ Tap again to restart'; setTimeout(() => { if (restartArmed === now) { restartArmed = 0; $prs.textContent = prsLabel; } }, 3000); return false; }
 $prs.onclick = () => restartTap();
 $pause.addEventListener('pointerdown', e => e.stopPropagation());
+const GDONE_LABEL = document.getElementById('gdone').textContent;
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
-  if (open) { buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; document.body.classList.add('garage'); }
+  if (open) { document.getElementById('gdone').textContent = garageFrom === 'menu' ? '✔ Save & back to settings' : GDONE_LABEL; buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; document.body.classList.add('garage'); }
   else if (state.paused) {
     $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals();
     const from = garageFrom; garageFrom = null;
     if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); paintMine(); showPanel(true); }
+    else if (from === 'menu') { $menu.style.display = 'flex'; document.body.classList.add('menu'); menuPage('settings'); }   // (preview 141) back to Garage & Settings, the race has not started
     else if (from === 'panel' && !mp.on) showPanel(true);   // opened from the online panel before joining a room: back to it
     else if (!mp.on) resetRace(track.idx);
   }
@@ -2362,7 +2373,7 @@ function menuPage(p) {
   $menu.querySelector('.gbox').classList.toggle('home', p === 'home'); $menu.querySelector('.gbox').classList.toggle('setpage', p === 'settings');   // home: a slim panel on the right, over the key art
   if (p === 'settings') {
     $m('mfor').textContent = menuNext === 'online' ? 'for your online race' : 'for your race vs the AI';
-    $m('mplay').textContent = menuNext === 'online' ? '▶ Play online' : '▶ Play';
+    $m('mplay').textContent = menuNext === 'online' ? '▶ Play online' : '🏁 Race';
     const t = $m('mtilt'); t.disabled = !mobile; t.classList.toggle('on', mobile && !!settings.tilt); t.textContent = !mobile ? 'Phone only' : settings.tilt ? 'On' : 'Off';
     $m('mtiltnote').textContent = mobile ? 'Steer by tilting your phone' : 'Only on phones / tablets (off on desktop)';
     $m('mhapt').textContent = settings.haptics === false ? 'Off' : 'On'; $m('mhapt').classList.toggle('on', settings.haptics !== false);
@@ -2393,6 +2404,8 @@ $menu.addEventListener('pointerdown', e => e.stopPropagation());
 $m('mlocal').onclick = () => { menuNext = 'local'; menuPage('settings'); };
 $m('monline').onclick = () => { if (staticHost) return goOfficial(); menuNext = 'online'; menuPage('settings'); };
 $m('mback').onclick = () => menuPage('home');
+// (preview 141, owner) main screen > Garage & Settings > Race: the garage opens from the settings page and comes back to it (no race starts)
+$m('mgarage').onclick = () => { startAudio(); garageFrom = 'menu'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
 $m('mplay').onclick = () => play();
 $m('mhapt').onclick = () => { settings.haptics = settings.haptics === false; saveSettings(); if (settings.haptics) buzz(30); menuPage('settings'); };
 $m('mdiff').onclick = () => { const o = Object.keys(DIFFS); settings.diff = o[(o.indexOf(settings.diff) + 1) % o.length]; saveSettings(); menuPage('settings'); };
@@ -2427,7 +2440,7 @@ for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, ()
 document.body.classList.toggle('manual', build.gearbox === 'manual');
 
 // ---------- boot ----------
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=187`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${CARS[i].file}?v=188`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); models[i] = model; ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, undefined, no));
@@ -2438,7 +2451,7 @@ const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`./assets/${C
 const lodBodies = [];
 async function loadLodBody(i) {
   try {
-    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=187`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
+    const buf = await (await fetch(`./assets/${CARS[i].file.replace('.glb', '-lod.bin')}?v=188`)).arrayBuffer(), h = new Uint32Array(buf, 0, 3);
     if (h[0] !== 0x32444c43) throw new Error('not a light-body file');
     const nv = h[1], ni = h[2]; let o = 12;
     const pos = new Float32Array(buf.slice(o, o + nv * 12)); o += nv * 12;

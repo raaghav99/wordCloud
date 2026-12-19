@@ -137,7 +137,7 @@
   #heat { top: 31px; width: min(22vw, 170px); height: 4px; }
   @media (max-height: 520px) {
     #hamb { left: 8px; top: 8px; width: 36px; height: 36px; font-size: 19px; }
-    #tracks { left: 8px; top: 50px; max-height: calc(100vh - 60px); max-height: calc(var(--vh, 1vh) * 100 - 60px); overflow-y: auto; } #tracks button { font-size: 13px; padding: 5px 12px; }
+    #tracks { left: 8px; top: 50px; max-height: calc(100vh - 60px); max-height: calc(var(--vh, 1vh) * 100 - 60px); overflow-y: auto; box-sizing: border-box; touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }   /* (preview 141) the ☰ panel scrolls by touch on phones and stays inside the screen */ #tracks button { font-size: 13px; padding: 5px 12px; }
     #info { top: 48px; }
     #nitro { top: 6px; height: 6px; } #nitrolbl { top: 14px; font-size: 8px; } #heat { top: 25px; height: 3px; }
   }
@@ -302,6 +302,13 @@
   body.calm .podium.rise .pd, body.calm .podium .confetti i { animation: none !important; } body.calm .podium .confetti { display: none; }   /* (preview 104, idea 154) Calm mode: no podium rise / confetti motion */
   @media (max-height: 320px) { #mini { width: 80px; height: 80px; } }   /* (preview 115 fix) 640x300: the minimap no longer touches the speed gauge */
   button { -webkit-tap-highlight-color: transparent; }
+  @media (max-height: 330px) { #menu #mgarage small { display: none !important; } #menu #mgarage { padding-top: 5px; padding-bottom: 5px; margin-top: 4px; } }   /* (preview 141) very short phone screens: a one-line Garage button so the settings page still fits */
+  /* (preview 141, owner) on a phone the ☰ menu fills the screen and lays its buttons out HORIZONTALLY (rows that wrap), not one tall vertical list */
+  @media (max-height: 520px) and (pointer: coarse) {
+    #tracks.open { left: 0; right: 0; top: 0; bottom: 0; transform: none; width: auto; max-height: none; flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: center; gap: 8px; padding: 50px 16px 12px; box-sizing: border-box; background: rgba(10,16,28,.94); border: 0; border-radius: 0; overflow-y: auto; z-index: 6; }
+    #tracks.open button { flex: 0 1 auto; }
+    #hamb { z-index: 7; }
+  }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
@@ -345,7 +352,8 @@
     <button id="monline" class="big alt" type="button" disabled>🌐 Online <small>with friends</small></button></div>
     <button id="minstall" class="big alt" type="button" style="display:none">📲 Install: play without the address bar</button>
     <p id="mloading">Loading…</p><p id="mtip" class="tip"></p><p id="mstats" class="tip"></p></div>
-  <div id="msettings" style="display:none"><h1>⚙️ Settings <span class="sub" id="mfor"></span></h1>
+  <div id="msettings" style="display:none"><h1>🔧 Garage &amp; Settings <span class="sub" id="mfor"></span></h1>
+    <button id="mgarage" class="big alt" type="button">🔧 Garage <small>customise your car: body, wing, tyres, paint</small></button>
     <div class="sets">
     <div class="set"><div>🎮 Tilt steering<small id="mtiltnote">Steer by tilting your phone</small></div><button id="mtilt" class="tog" type="button">Off</button></div>
     <div class="set"><div>⚡ Auto accelerate<small>The car drives forward by itself: you steer, brake, drift</small></div><button id="mauto" class="tog" type="button">Off</button></div>
@@ -361,7 +369,7 @@
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
   <div class="grp"><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=187"></script>
+<script type="module" src="./game.js?v=188"></script>
 <div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW115 BUILD</div>
 </body>
 </html>

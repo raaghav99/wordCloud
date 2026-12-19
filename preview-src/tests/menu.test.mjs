@@ -29,7 +29,7 @@ test('the game opens on the start menu and does NOT start by itself', async () =
 test('Local race → Settings page → Back → Local → Play starts the countdown', async () => {
   await click('mlocal');
   let u = await ui(); assert.deepEqual([u.home, u.settings], [false, true]);
-  assert.match(await g.ev(() => document.getElementById('mplay').textContent), /Play/);
+  assert.match(await g.ev(() => document.getElementById('mplay').textContent), /Play|Race/);
   await click('mback'); u = await ui(); assert.deepEqual([u.home, u.settings], [true, false]);
   await click('mlocal'); await click('mplay');
   u = await ui(); assert.deepEqual([u.mode, u.menu, u.tracks], ['countdown', 'none', 'block'], 'menu gone, ☰ button shown');
