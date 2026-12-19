@@ -265,8 +265,8 @@ Sources: forum comments that live lap timers distract and a post-session summary
 | X22 | Chemistry | Tyre temperature phases: cold = grip low, warm = best, overheated = melts (slides) with a heat map of the track | BUILT in preview 137 (Chemistry concept, undecided) |
 | X23 | Chemistry | Oil/ice slick that spreads like a reaction after a crash and slowly evaporates | open |
 | X24 | Geology | Earthquake: the track cracks in places for a few seconds, with a warning rumble | open |
-| X25 | Weather/astronomy | Day-night cycle in one race: sun, dusk, stars; at night the road is only lit by your headlights | open |
-| X26 | Astronomy | Tides: a "moon" decides which side of the road is slippery, switching every lap | open |
+| X25 | Weather/astronomy | Day-night cycle in one race: sun, dusk, stars; at night the road is only lit by your headlights | BUILT in preview 140 (Astronomy concept, undecided) |
+| X26 | Astronomy | Tides: a "moon" decides which side of the road is slippery, switching every lap | BUILT in preview 140 (Astronomy concept, undecided) |
 | X27 | Computing | Compression: a lag-free "zip" zone where the track repeats a short pattern, memorize it | open |
 | X28 | Computing | Glitch mode: sometimes the world renders wrong for a second (a bug the game calls "undefined") and a few safe shortcuts appear | open |
 | X29 | Networking | Load balancer: rivals spread over the lanes to avoid traffic; a "congested" lane is slower | open |
