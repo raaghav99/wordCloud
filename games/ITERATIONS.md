@@ -88,7 +88,7 @@ gems golf gomoku hangman hex hockey hop inkmaze invaders ladders lane lights man
 merge mines mole nonogram orbit pairs pinball pipes pong4 racer react reversi runner simon skyhop
 slide snake sokoban spark stack sudoku sumo tanks tug ultimate wordle wordrain splat
 
-Done so far: astro, beat, blocks, bomber, brick, bubble, cannon, checkers, dots, echo, flap, fleet, flood, flow, four, fruit, gems, golf, gomoku, hangman
+Done so far: astro, beat, blocks, bomber, brick, bubble, cannon, checkers, dots, echo, flap, fleet, flood, flow, four, fruit, gems, golf, gomoku, hangman, hex, hockey, hop, inkmaze
 
 ## Sculta Racer = the quality bar (owner: "perfect UI, easy to play, controllable, easy to understand")
 Read-only study of index.html on main (do not edit Sculta). Patterns to copy in every game's design pass:
