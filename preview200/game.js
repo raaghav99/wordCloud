@@ -1096,9 +1096,10 @@ function moneyShift(over) {
 // comes to rest on its roof or side, burns for a moment, and only then is put back on the track.
 function startFlip(S) {
   const dir = Math.sign(player.steer) || 1, sx = Math.sin(player.h), sz = Math.cos(player.h);   // (sx, sz) = the car's right: a left turn throws it right
-  player.vx += sx * dir * 9; player.vz += sz * dir * 9;
-  player.flip = { t: 0, dir, hop: 0.01, vy: 9.5, roll: 0, rollV: dir * 9, yaw: 0, yawV: dir * 2.2, hits: 0, down: false, rest: 0 };
-  player.flowTop = 0; player.dirty = true; buzz([60, 40, 90]); crash(0.6); flashWarn('Airborne!', 1200, true);
+  const speed = Math.hypot(player.vx, player.vz), railHits = player.hits || 0;
+  player.vx += sx * dir * 3; player.vz += sz * dir * 3;
+  player.flip = { damage: player.damage, speed, railHits, t: 0, dir, hop: 0.01, vy: 10, roll: 0, rollV: dir * 5, yaw: 0, yawV: dir * 2.2, hits: 0, down: false, rest: 0 };
+  player.flowTop = 0; player.dirty = true; buzz([60, 40, 90]); crash(0.6); flashWarn('Airborne! Steer the other way!', 1300, true);
 }
 function flipImpact(F) {
   const car = player.mesh, fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
@@ -1110,12 +1111,22 @@ function flipImpact(F) {
   for (let k = 0; k < 10; k++) emit(dust, px, 0.3, pz, (Math.random() - 0.5) * 6, 1 + Math.random() * 2, (Math.random() - 0.5) * 6, 0.9, 0.8, 2.2);
   F.hits++;
 }
-function stepFlip(dt) {
+function stepFlip(dt, held) {
   const F = player.flip, sp = Math.hypot(player.vx, player.vz); F.t += dt;
+  // THE SAVE: steering against the roll while still in the air brings the car back level (too late and it is past the point of no return)
+  if (!F.hits && held * F.dir < -0.5 && Math.abs(F.roll) < 2.3) { F.rollV += (-F.roll * 30 - F.rollV * 8) * dt; F.yawV *= Math.exp(-6 * dt); F.yaw *= Math.exp(-6 * dt); }
   if (!F.down) {   // tumbling: gravity, spin, a bounce on every landing
     F.vy -= 22 * dt; F.hop += F.vy * dt; F.roll += F.rollV * dt; F.yaw += F.yawV * dt;
     if (F.hop <= 0 && F.vy < 0) {
-      F.hop = 0; flipImpact(F); player.vx *= 0.68; player.vz *= 0.68;
+      F.hop = 0;
+      if (!F.hits && Math.abs(F.roll) < 0.55) {   // landed on its wheels: no damage, the speed stays
+        player.damage = F.damage; const v = F.speed; player.vx = Math.cos(player.h) * v; player.vz = -Math.sin(player.h) * v;
+        player.flip = null; player.saveUntil = performance.now() + 1500; crash(0.25); buzz(40); camera.userData.hit = 0.4;
+        for (let k = 0; k < 24; k++) emit(spark, player.x + (Math.random() - 0.5) * 3, 0.15, player.z + (Math.random() - 0.5) * 3, player.vx * 0.5 + (Math.random() - 0.5) * 8, 1 + Math.random() * 3, player.vz * 0.5 + (Math.random() - 0.5) * 8, 0.4, 0.24, 0);
+        flashWarn('Saved it!', 1400, false); return;
+      }
+      if (!F.hits) { F.rollV = F.dir * 9; player.vx += Math.sin(player.h) * F.dir * 6; player.vz += Math.cos(player.h) * F.dir * 6; }   // missed: now it really tumbles
+      flipImpact(F); player.vx *= 0.68; player.vz *= 0.68;
       if (sp > 11 && F.hits < 5) { F.vy = Math.max(3.5, -F.vy * 0.55); F.rollV *= 0.78; F.yawV *= 0.7; }
       else {   // out of energy: it drops onto its roof or its side, never back on its wheels
         F.down = true; F.vy = 0;
@@ -1145,7 +1156,7 @@ function stepPlayer(dt) {
   let vf = player.vx * fx + player.vz * fz, vl = player.vx * sx + player.vz * sz;
   const prevVf = vf, racing = state.mode === 'racing';
   if (state.mode === 'finished') { c.gas = false; c.brake = true; c.nitro = false; c.hand = false; }
-  if (player.flip) { for (const k of Object.keys(c)) c[k] = false; stepFlip(dt); }   // wrecking: no controls
+  if (player.flip) { const held = tilt.on ? tilt.val : (c.left ? 1 : 0) - (c.right ? 1 : 0); for (const k of Object.keys(c)) c[k] = false; stepFlip(dt, held); }   // in the air: only the counter-steer counts
   const wreckVx = player.vx, wreckVz = player.vz;
 
   // --- nitro: hold NOS, or double-tap gas for a 3 s burst (then a 3 s gap). Long use heats the engine up; an overheat locks
@@ -1271,7 +1282,7 @@ function stepPlayer(dt) {
     }
   }
   // light at speed: the nose lifts and a warning shows; a kerb, the grass or full lock while light (for a quarter second) rolls the car. A straight line never does.
-  const light = racing && !mp.inRace && !player.flip && sp > flipSpeed(S) * 0.96;
+  const light = racing && !mp.inRace && !player.flip && !(performance.now() < player.saveUntil) && sp > flipSpeed(S) * 0.96;
   player.light = light ? Math.min(1, (sp - flipSpeed(S) * 0.96) / 5) : 0;
   if (light) {
     if (performance.now() - (player.lightT || 0) > 4000) { player.lightT = performance.now(); flashWarn('⚠ Car is getting light: do not turn hard', 1600, true); }
@@ -1324,7 +1335,7 @@ function stepPlayer(dt) {
       const ht = Math.atan2(-tans[i].z, tans[i].x), df = angDiff(ht, player.h);
       const along = Math.abs(df) < Math.PI / 2 ? df : angDiff(ht + Math.PI, player.h);
       player.h += along * Math.min(1, 6 * dt); // slide along the rail instead of sticking
-      if (vn > 3 && player.hitT <= 0) {   // a hit: crunch, sparks, dents + scratches on that side; a hard one costs engine power
+      if (vn > 3 && player.hitT <= 0 && !(player.flip && !player.flip.hits)) {   // (not while it is still flying, before the first landing) a hit: crunch, sparks, dents + scratches on that side; a hard one costs engine power
         player.hitT = 0.3; player.flowTop = 0; player.dirty = true; player.hits = (player.hits || 0) + 1; crash(Math.min(1, vn / 22)); buzz(vn > 10 ? [60, 30, 90] : 60);
         camera.userData.hit = Math.min(1, vn / 20);
         const cx = player.x + dx * 1.1, cz = player.z + dz * 1.1;
@@ -2708,4 +2719,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else { menuPage('home'); openStartGarage(); }   // choose your car first; a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
