@@ -275,6 +275,26 @@ function airDims() {   // length / width / height of the car body in its own fra
   AIR.dims = L > 1 && L < 12 && W > 0.8 && H > 0.4 ? { nose: b.max.x, tail: b.min.x, hw: W / 2 * 0.92, cz: (b.max.z + b.min.z) / 2, H: Math.min(H, 1.6) } : { nose: 2.3, tail: -2.3, hw: 0.95, cz: 0, H: 1.15 };
   AIR.dimsOf = m.uuid; return AIR.dims;
 }
+// where this car's rear-top corners really are (spoiler tips, or the edges of the boot lid), read from its own bodywork
+function tipsOf(D) {
+  const m = player.mesh;
+  if (VTX.of === m.uuid) return VTX.tip;
+  m.updateMatrixWorld(true); m.inner.updateMatrixWorld(true);
+  const inv = m.inner.matrixWorld.clone().invert(), M = new THREE.Matrix4(), v = new THREE.Vector3(), pts = [];
+  m.inner.traverse(o => {
+    if (!o.isMesh || !o.visible || /^[drw][1-4]$/.test(o.name)) return;
+    M.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) pts.push(v.fromBufferAttribute(P, i).applyMatrix4(M).clone());
+  });
+  if (!pts.length) return { x: D.tail + 0.15, y: D.H * 0.86, l: D.cz - D.hw * 0.85, r: D.cz + D.hw * 0.85 };
+  let tail = Infinity, nose = -Infinity; for (const p of pts) { tail = Math.min(tail, p.x); nose = Math.max(nose, p.x); }
+  const back = pts.filter(p => p.x < tail + (nose - tail) * 0.16);
+  let top = -Infinity; for (const p of back) top = Math.max(top, p.y);
+  const high = back.filter(p => p.y > top - 0.14);
+  let l = Infinity, r = -Infinity, x = 0; for (const p of high) { l = Math.min(l, p.z); r = Math.max(r, p.z); x += p.x; }
+  VTX.of = m.uuid; VTX.tip = { x: x / high.length, y: top - 0.04, l: l + 0.04, r: r - 0.04 };
+  return VTX.tip;
+}
 function airNew(a, fresh) {
   a.top = Math.random() < 0.4;                                    // over the roof, or along a flank
   a.side = Math.random() < 0.5 ? -1 : 1; a.lat = Math.random();   // roof: across the width; flank: low..high on the side
@@ -342,12 +362,13 @@ function vortexStep(t) {
   if (!VTX.mesh) vortexInit();
   const dt = Math.min(0.1, Math.max(0.001, t - VTX.last)); VTX.last = t;
   const sp = Math.hypot(player.vx, player.vz), on = (state.mode === 'racing' || state.mode === 'finished') && player.mesh && player.mesh.visible !== false;
-  const k = on ? Math.min(1, sp / 83) : 0;   // (preview 22, owner) opacity straight in proportion to speed: half opacity at ~300 km/h, never more
+  const k = on && !player.flip && !player.tip ? Math.min(1, sp / 83) : 0;   // (preview 22, owner) opacity straight in proportion to speed: half opacity at ~300 km/h, never more
   const D = airDims(); if (!D) { VTX.mesh.visible = false; return; }   // (no car model yet: still loading)
+  const tp = tipsOf(D), ride = player.mesh.inner.position.y;
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h), MAXAGE = 0.12;   // (preview 22, owner: "very small lines from the spoiler") only ~0.12 s of path: a few metres
   let any = false;
   for (let r = 0; r < 2; r++) {
-    const P = VTX.pts[r], side = r ? 1 : -1, wx = D.tail + 0.15, wl = D.cz + side * D.hw * 0.92, wy = D.H * 0.86;
+    const P = VTX.pts[r], side = r ? 1 : -1, wx = tp.x, wl = r ? tp.r : tp.l, wy = tp.y + ride;
     const x = player.x + fx * wx + sx * wl, z = player.z + fz * wx + sz * wl;
     for (const q of P) q.age += dt;
     while (P.length && P[P.length - 1].age > MAXAGE) P.pop();
@@ -359,9 +380,9 @@ function vortexStep(t) {
   VTX.mesh.visible = any; if (!any) return;
   const pos = VTX.mesh.geometry.attributes.position.array, al = VTX.mesh.geometry.attributes.aA.array, cp = camera.position;
   for (let r = 0; r < 2; r++) {
-    const P = VTX.pts[r], side = r ? 1 : -1, wx = D.tail + 0.15, wl = D.cz + side * D.hw * 0.92;
+    const P = VTX.pts[r], side = r ? 1 : -1, wx = tp.x, wl = r ? tp.r : tp.l;
     // the live tip (point 0) sits on the wing; then the stored points, oldest last
-    const live = { x: player.x + fx * wx + sx * wl, y: D.H * 0.86, z: player.z + fz * wx + sz * wl, age: 0, k, sx: sx * side, sz: sz * side, ph: 0 };
+    const live = { x: player.x + fx * wx + sx * wl, y: tp.y + ride, z: player.z + fz * wx + sz * wl, age: 0, k, sx: sx * side, sz: sz * side, ph: 0 };
     const L = [live, ...P];
     for (let i = 0; i < VTX.n; i++) {
       const o = (r * VTX.n + i) * 2, q = L[Math.min(i, L.length - 1)], dead = i >= L.length;
@@ -1040,7 +1061,7 @@ function backOnTrack() {
   if (state.mode !== 'racing' || !player.started || state.paused || performance.now() - lastBack < 2000) return false;
   lastBack = performance.now(); resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;   // (preview 115 review) the phone's ↺ Reset button goes away at once
   const { pts, tans } = track, i = player.idx, t = tans[i];
-  Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, flip: null, air: 0, light: 0, nitroOn: false });
+  Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, flip: null, tip: null, wobble: 0, air: 0, light: 0, nitroOn: false });
   VTX.pts = [[], []]; skidLast.clear(); camInit = false; camYaw = null;
   beep(660, 0.08); flashWarn('↺ Back on track', 900, false);
   return true;
@@ -1117,12 +1138,40 @@ function moneyShift(over) {
 
 // THE WRECK: a car that takes off is thrown to the outside of the turn, tumbles, smashes the ground and the rails, loses parts,
 // comes to rest on its roof or side, burns for a moment, and only then is put back on the track.
+// ROLLOVER. Above about 90% of the car's flip speed the air lifts it: it gets light and wobbles. Turning hard then overloads the
+// outer tyres; after a short shudder the inner wheels lift and the car balances on two, a rigid body tipping about the outer tyres
+// (half track T, centre of mass height H): tyre grip turns it over, its weight pulls it back. Steer back or brake and it drops.
+// Past LIFT it leaves the road and flies under gravity (stepFlip).
+const TIP = { T: 0.8, H: 0.5, LIFT: 0.62, SHAKE: 0.35, G: 9.81 };
 function startFlip(S) {
-  const dir = Math.sign(player.steer) || 1, sx = Math.sin(player.h), sz = Math.cos(player.h);   // (sx, sz) = the car's right: a left turn throws it right
-  const speed = Math.hypot(player.vx, player.vz), railHits = player.hits || 0;
-  player.vx += sx * dir * 3; player.vz += sz * dir * 3;
-  player.flip = { damage: player.damage, speed, railHits, t: 0, dir, hop: 0.01, vy: 10, roll: 0, rollV: dir * 5, yaw: 0, yawV: dir * 2.2, hits: 0, down: false, rest: 0 };
-  player.flowTop = 0; player.dirty = true; buzz([60, 40, 90]); crash(0.6); flashWarn('Airborne! Steer the other way!', 1300, true);
+  const T = player.tip, dir = T.dir, sx = Math.sin(player.h), sz = Math.cos(player.h);   // (sx, sz) = the car's right: a left turn throws it right
+  const speed = Math.hypot(player.vx, player.vz), railHits = player.hits || 0, w = player.light || 0;
+  player.vx += sx * dir * 2; player.vz += sz * dir * 2;
+  player.flip = { damage: player.damage, speed, railHits, t: 0, dir, hop: 0.01, vy: 3.2 + 2 * w, roll: dir * T.phi, rollV: dir * Math.max(3.5, Math.min(5, 2.8 + 1.5 * T.om)), yaw: 0, yawV: dir * 1.2, hits: 0, down: false, rest: 0 };
+  player.tip = null; player.wobble = 0; player.flowTop = 0; player.dirty = true; buzz([60, 40, 90]); crash(0.6); flashWarn('Airborne! Steer the other way!', 1300, true);
+}
+function stepRoll(dt, S, sp, racing) {
+  if (player.flip || !racing || mp.inRace || performance.now() < player.saveUntil) { player.light = 0; player.wobble = 0; player.air = 0; player.tip = null; return; }
+  const w = clamp01((sp / flipSpeed(S) - 0.9) / 0.14), bump = (player.onKerb ? 0.25 : 0) + (player.off ? 0.3 : 0);
+  player.light = w;
+  const push = d => d * (0.65 + 0.55 * w) + bump * w;   // sideways force compared with what tips the car over (1 = the limit)
+  const T = player.tip, demand = push(Math.abs(player.steer));
+  if (w > 0 && performance.now() - (player.lightT || 0) > 4000) { player.lightT = performance.now(); flashWarn('⚠ Car is getting light: do not turn hard', 1600, true); }
+  if (!T) {
+    player.air = Math.max(0, (player.air || 0) + (w > 0 && demand >= 1 ? dt : -2 * dt));
+    if (player.air > TIP.SHAKE) { player.air = 0; player.tip = { dir: Math.sign(player.steer) || 1, phi: 0.01, om: 0.25 }; flashWarn('⚠ Two wheels! Steer back!', 900, true); buzz([30, 30, 30]); }
+  } else {
+    const g = TIP.G * (1 - 0.35 * w), k = push(player.steer * T.dir), a = g * TIP.T / TIP.H * k, c = Math.cos(T.phi), n = Math.sin(T.phi);
+    T.om += ((a * (TIP.H * c + TIP.T * n) - g * (TIP.T * c - TIP.H * n)) / (TIP.H * TIP.H + TIP.T * TIP.T)) * dt;
+    T.om *= Math.exp(-0.8 * dt); T.phi += T.om * dt;
+    const side = Math.sin(player.h) * T.dir, sidez = Math.cos(player.h) * T.dir;   // sparks where the outer tyres are being crushed
+    if (Math.random() < dt * 40) emit(spark, player.x + side, 0.1, player.z + sidez, player.vx * 0.5 + (Math.random() - 0.5) * 5, 0.6 + Math.random() * 2, player.vz * 0.5 + (Math.random() - 0.5) * 5, 0.3, 0.2, 0);
+    if (T.phi <= 0) { player.tip = null; player.air = 0; crash(0.3); buzz(40); camera.userData.hit = 0.35; flashWarn('Saved it!', 1200, false); }
+    else if (T.phi > TIP.LIFT) { startFlip(S); return; }
+  }
+  // the wobble: the soft body rocks at about 2 Hz; bigger the lighter the car is and the nearer it is to the limit
+  const amp = w * (0.02 + 0.075 * clamp01((demand - 0.4) / 0.6)) * (player.tip ? 0.6 : 1);
+  player.wobble = amp * (Math.sin(simT * 14) + 0.45 * Math.sin(simT * 23));
 }
 function flipImpact(F) {
   const car = player.mesh, fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
@@ -1139,7 +1188,7 @@ function stepFlip(dt, held) {
   // THE SAVE: steering against the roll while still in the air brings the car back level (too late and it is past the point of no return)
   if (!F.hits && held * F.dir < -0.5 && Math.abs(F.roll) < 2.3) { F.rollV += (-F.roll * 30 - F.rollV * 8) * dt; F.yawV *= Math.exp(-6 * dt); F.yaw *= Math.exp(-6 * dt); }
   if (!F.down) {   // tumbling: gravity, spin, a bounce on every landing
-    F.vy -= 22 * dt; F.hop += F.vy * dt; F.roll += F.rollV * dt; F.yaw += F.yawV * dt;
+    F.vy -= TIP.G * dt; player.vx *= Math.exp(-0.12 * dt); player.vz *= Math.exp(-0.12 * dt); F.hop += F.vy * dt; F.roll += F.rollV * dt; F.yaw += F.yawV * dt;
     if (F.hop <= 0 && F.vy < 0) {
       F.hop = 0;
       if (!F.hits && Math.abs(F.roll) < 0.55) {   // landed on its wheels: no damage, the speed stays
@@ -1148,9 +1197,9 @@ function stepFlip(dt, held) {
         for (let k = 0; k < 24; k++) emit(spark, player.x + (Math.random() - 0.5) * 3, 0.15, player.z + (Math.random() - 0.5) * 3, player.vx * 0.5 + (Math.random() - 0.5) * 8, 1 + Math.random() * 3, player.vz * 0.5 + (Math.random() - 0.5) * 8, 0.4, 0.24, 0);
         flashWarn('Saved it!', 1400, false); return;
       }
-      if (!F.hits) { F.rollV = F.dir * 9; player.vx += Math.sin(player.h) * F.dir * 6; player.vz += Math.cos(player.h) * F.dir * 6; }   // missed: now it really tumbles
+      if (!F.hits) { F.rollV = F.dir * 7; player.vx += Math.sin(player.h) * F.dir * 6; player.vz += Math.cos(player.h) * F.dir * 6; }   // missed: now it really tumbles
       flipImpact(F); player.vx *= 0.68; player.vz *= 0.68;
-      if (sp > 11 && F.hits < 5) { F.vy = Math.max(3.5, -F.vy * 0.55); F.rollV *= 0.78; F.yawV *= 0.7; }
+      if (sp > 11 && F.hits < 5) { F.vy = Math.max(2, -F.vy * 0.4); F.rollV *= 0.78; F.yawV *= 0.7; }
       else {   // out of energy: it drops onto its roof or its side, never back on its wheels
         F.down = true; F.vy = 0;
         let q = Math.round(F.roll / (Math.PI / 2)); if (((q % 4) + 4) % 4 === 0) q += F.dir; F.target = q * Math.PI / 2;
@@ -1304,15 +1353,7 @@ function stepPlayer(dt) {
       emit(spark, player.x - nfx * back + nsx * side, 0.09, player.z - nfz * back + nsz * side, player.vx * 0.55 + (Math.random() - 0.5) * 5, 0.8 + Math.random() * 2.2, player.vz * 0.55 + (Math.random() - 0.5) * 5, 0.35 + Math.random() * 0.3, 0.24, 0);
     }
   }
-  // light at speed: the nose lifts and a warning shows; a kerb, the grass or full lock while light (for a quarter second) rolls the car. A straight line never does.
-  const light = racing && !mp.inRace && !player.flip && !(performance.now() < player.saveUntil) && sp > flipSpeed(S) * 0.96;
-  player.light = light ? Math.min(1, (sp - flipSpeed(S) * 0.96) / 5) : 0;
-  if (light) {
-    if (performance.now() - (player.lightT || 0) > 4000) { player.lightT = performance.now(); flashWarn('⚠ Car is getting light: do not turn hard', 1600, true); }
-    const upset = sp > flipSpeed(S) && (Math.abs(player.steer) > 0.6 || player.onKerb || player.off);
-    player.air = Math.max(0, (player.air || 0) + (upset ? dt : -2 * dt));
-    if (player.air > 0.25) { player.air = 0; startFlip(S); }
-  } else player.air = 0;
+  stepRoll(dt, S, sp, racing);
   // drift scoring -> fills nitro
   const sliding = sp > 14 && Math.abs(vl) > 4.5 && !player.off && !player.flip && state.mode === 'racing';
   if (sliding) {
@@ -1536,6 +1577,8 @@ function damageCar(car, px, pz, power, vx, vz) {
   bodyLod(car, false);   // dents always go into the car's own body, never into the shared light one
   const P = partsOf(car); car.updateMatrixWorld(true);
   const loc = car.inner.worldToLocal(_v.set(px, 0.6, pz)), front = loc.x, side = loc.z;   // model: +x = nose, z = sideways
+  // the contact point is pulled onto the bodywork (it used to sit just outside the car, which left only a faint dent)
+  { const q = car.inner.localToWorld(_v.set(Math.max(-2.1, Math.min(2.1, front)), loc.y, Math.max(-0.9, Math.min(0.9, side)))); px = q.x; pz = q.z; }
   car.hits = (car.hits || 0) + power;
   dent(car, px, pz, Math.min(0.22, 0.02 + power * 0.009));
   scuff(car, Math.min(0.25, power * 0.012));
@@ -1564,7 +1607,7 @@ function repairCar(car) {
   }
   car.inner.traverse(o => { if (o.userData.lost) { o.userData.lost = false; o.visible = true; } });
   for (const m of car.paint) if (m.userData.base) { m.color.copy(m.userData.base.c); m.roughness = m.userData.base.r; delete m.userData.base; }
-  car.hits = 0; car.wheelsOff = 0; car.sagX = 0; car.sagZ = 0; car.rotation.x = 0; car.rotation.z = 0;
+  car.hits = 0; car.hurt = 0; car.wheelsOff = 0; car.sagX = 0; car.sagZ = 0; car.rotation.x = 0; car.rotation.z = 0;
 }
 function stepDebris(dt) {
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -1650,6 +1693,7 @@ function stepAI(dt) {
     const offRoad = Math.abs(a.lat) > HALF_W + 1.4;
     let want = racing && !a.finished ? AI_PACE[k] * D.pace * 54 * f * (1 - Math.min(0.35, cur * D.corner)) : 0;
     if (a.stun > 0) want *= 0.55;
+    if (a.mesh.hurt) { want *= 1 - 0.3 * a.mesh.hurt; if (a.mesh.hurt > 0.2 && Math.random() < a.mesh.hurt * dt * 14) emit(smoke, a.x + Math.cos(a.h) * 1.6, 0.9, a.z - Math.sin(a.h) * 1.6, Math.random() - 0.5, 1.8, Math.random() - 0.5, 0.9, 0.8, 2.2); }
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
     if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
     a.speed += (want * (1 + ((CARS[a.car] || CARS[0]).tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * (CARS[a.car] || CARS[0]).tune.accel) * dt);
@@ -1679,7 +1723,8 @@ function stepAI(dt) {
       if (hit) {
         const { dvx, dvz, cx, cz, power } = hit;   // velocity change and position shift for the AI car
         if (newImpact(a, power)) {   // one contact = one hit of damage, not one per frame of pushing
-          damageCar(a.mesh, a.x + hit.nx * CAR_R, a.z + hit.nz * CAR_R, power, tx * a.speed, tz * a.speed);
+          damageCar(a.mesh, a.x + hit.nx * CAR_R, a.z + hit.nz * CAR_R, power * 1.6, tx * a.speed, tz * a.speed);
+          if (power > 4) a.mesh.hurt = Math.min(1, (a.mesh.hurt || 0) + (power - 4) * 0.015);   // engine damage: it slows down and smokes
           damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, power, player.vx, player.vz);
         }
         a.speed = Math.max(-5, a.speed + dvx * tx + dvz * tz);
@@ -1747,8 +1792,13 @@ function animatePlayer(dt) {
   car.inner.rotation.x = car.roll; car.inner.rotation.z = car.pitch + (player.light || 0) * 0.05;   // light at speed: the nose comes up
   const rumble = (player.off ? 0.07 : 0.012) * Math.min(1, sp / 25) + specOf(build).porp * Math.min(1, Math.max(0, sp - 40) / 16) * 0.05;
   car.inner.position.y = (build.ride - 0.5) * 0.12 + Math.sin(simT * 38) * rumble + Math.sin(simT * 11) * rumble * 0.6;
-  const F = player.flip;
+  const F = player.flip, T = player.tip;
   car.inner.position.x = car.inner.position.z = 0; car.inner.rotation.y = 0;
+  if (!F && (T || player.wobble)) {   // wobble, or up on the outer two wheels (turning about the line where they touch the road)
+    const th = (T ? T.dir * T.phi : car.roll) + (player.wobble || 0), p = Math.sign(th) * TIP.T;
+    car.inner.rotation.x = th;
+    if (T) { car.inner.position.y += p * Math.sin(th); car.inner.position.z = p * (1 - Math.cos(th)); }
+  }
   if (F) {   // tumble about the middle of the car, resting on whatever side is down
     const sup = Math.abs(Math.cos(F.roll)) * 0.6 + Math.abs(Math.sin(F.roll)) * 1.1;
     car.inner.rotation.x = F.roll; car.inner.rotation.y = F.yaw;
@@ -2763,7 +2813,7 @@ const LOD_FAR = 65, LOD_NEAR = 55;
 function bodyLod(car, far) {
   if (!car || !car.inner) return;
   const b = car.bodyMesh || (car.bodyMesh = car.inner.getObjectByName('body') || null); if (!b) return;
-  if (far && !car.lodOn) { const lg = lodBodies[car.carIdx]; if (!lg) return; const lm = lodMaterial(car, b.material); lm.roughness = b.material.roughness;
+  if (far && !car.lodOn && !car.hits) { const lg = lodBodies[car.carIdx]; if (!lg) return; const lm = lodMaterial(car, b.material); lm.roughness = b.material.roughness;
     b.userData.hiGeo = b.geometry; b.userData.hiMat = b.material; b.geometry = lg; b.material = lm; car.lodOn = true; }
   else if (!far && car.lodOn) { b.geometry = b.userData.hiGeo; b.material = b.userData.hiMat; delete b.userData.hiGeo; delete b.userData.hiMat; car.lodOn = false; }
 }
