@@ -74,25 +74,25 @@ const ACCENTS = [0x1e6bff, 0xff6d00, 0xffffff, 0x111111, 0xffc400, 0x22b14c, 0x9
 // in the paint, sill = strength of the blue sills (0: this car has none), stripe = 0: no white stripes in its texture
 const CARS = [
   { id: 'racer', name: 'Racer', blurb: 'the all-rounder', file: 'car.glb', cal: { ref: 0.40, sill: 0.085, blue: 1 },
-    look: { main: 0xd91414, acc: 0x1e6bff, str: 0xf4f4f4, dot: 0xd91414 }, tune: { top: 1.0, accel: 1.0, grip: 1.0, slide: 1.0 } },
+    look: { main: 0xd91414, acc: 0x1e6bff, str: 0xf4f4f4, dot: 0xd91414 }, tune: { top: 1.0, accel: 1.0, grip: 1.0, turn: 1.0, cl: 1.0, cd: 1.0, slide: 1.0 }, good: 'Does everything well', bad: 'No single strong suit' },
   { id: 'muscle', name: 'Muscle GT', blurb: 'strong launch, loves to slide', file: 'car-muscle.glb', cal: { ref: 0.058, sill: 0.085, blue: 0 },
-    look: { main: 0xf26a0f, acc: 0x14181c, str: 0x14181c, dot: 0xf26a0f }, tune: { top: 1.01, accel: 1.05, grip: 0.93, slide: 1.2 } },
+    look: { main: 0xf26a0f, acc: 0x14181c, str: 0x14181c, dot: 0xf26a0f }, tune: { top: 1.02, accel: 1.12, grip: 0.82, turn: 0.92, cl: 0.75, cd: 1.15, slide: 1.35 }, good: 'Hard launch, easy drifts', bad: 'Washes wide in fast corners' },
   { id: 'aurora', name: 'Aurora GT', blurb: 'highest top speed, lighter grip', file: 'car-koenigsegg.glb', cal: { ref: 0.68, sill: 0.50, blue: 1 }, noLod: true,
-    look: { main: 0x74c4e8, acc: 0x1d2b44, str: 0xff6a13, dot: 0x74c4e8 }, tune: { top: 1.06, accel: 1.03, grip: 0.95, slide: 0.95 } },
+    look: { main: 0x74c4e8, acc: 0x1d2b44, str: 0xff6a13, dot: 0x74c4e8 }, tune: { top: 1.16, accel: 1.05, grip: 0.82, turn: 0.9, cl: 0.8, cd: 0.85, slide: 1.05 }, good: 'Highest top speed', bad: 'Little grip: brake early' },
   { id: 'vortex', name: 'Vortex P4', blurb: 'planted in corners', file: 'car-p45.glb', cal: { ref: 0.68, sill: 0.50, blue: 1 }, noLod: true,
-    look: { main: 0xece9e2, acc: 0x2b2d33, str: 0xc1121f, dot: 0xece9e2 }, tune: { top: 1.0, accel: 0.98, grip: 1.07, slide: 0.9 } },
+    look: { main: 0xece9e2, acc: 0x2b2d33, str: 0xc1121f, dot: 0xece9e2 }, tune: { top: 0.96, accel: 0.96, grip: 1.22, turn: 1.1, cl: 1.25, cd: 1.05, slide: 0.85 }, good: 'Sharp and planted', bad: 'Runs out of speed on straights' },
   { id: 'lemans', name: 'Le Mans 68', blurb: 'endurance grip', file: 'car-fordgt.glb', cal: { ref: 0.60, sill: 0.15, blue: 1 }, noLod: true,
-    look: { main: 0x17181d, acc: 0xd4af37, str: 0xf4f4f4, dot: 0xd4af37 }, tune: { top: 1.02, accel: 0.99, grip: 1.06, slide: 0.9 } },
+    look: { main: 0x17181d, acc: 0xd4af37, str: 0xf4f4f4, dot: 0xd4af37 }, tune: { top: 1.04, accel: 0.94, grip: 1.18, turn: 1.0, cl: 1.4, cd: 1.15, slide: 0.8 }, good: 'Huge grip at speed', bad: 'Slow to pull away, draggy' },
   { id: 'rosso', name: 'Rosso 40', blurb: 'turbo punch, loose rear', file: 'car-f40.glb', cal: { ref: 0.60, sill: 0.20, blue: 0 }, noLod: true,
-    look: { main: 0x0b5c34, acc: 0xd4af37, str: 0xf0e8cd, dot: 0x1f9d55 }, tune: { top: 1.03, accel: 1.07, grip: 0.92, slide: 1.15 } },
+    look: { main: 0x0b5c34, acc: 0xd4af37, str: 0xf0e8cd, dot: 0x1f9d55 }, tune: { top: 1.07, accel: 1.15, grip: 0.8, turn: 1.05, cl: 0.7, cd: 0.95, slide: 1.35 }, good: 'Violent turbo launch', bad: 'Rear steps out easily' },
   { id: 'azure', name: 'Azure Vision', blurb: 'most grip, lower top speed', file: 'car-alpine.glb', cal: { ref: 0.60, sill: 0.12, blue: 1 }, noLod: true,
-    look: { main: 0xb8ff3d, acc: 0x5b2bb8, str: 0xf4f4f4, dot: 0x7a3ff2 }, tune: { top: 0.98, accel: 1.02, grip: 1.1, slide: 0.82 } },
+    look: { main: 0xb8ff3d, acc: 0x5b2bb8, str: 0xf4f4f4, dot: 0x7a3ff2 }, tune: { top: 0.9, accel: 1.02, grip: 1.32, turn: 1.22, cl: 1.55, cd: 1.2, slide: 0.7 }, good: 'Takes corners flat out', bad: 'Lowest top speed, high drag' },
   { id: 'proto', name: 'Proto LM', blurb: 'fast and stable, slow off the line', file: 'car-mazda.glb', cal: { fixed: true }, noLod: true,
-    look: { main: 0xf2f2f2, acc: 0x111111, str: 0xf4f4f4, dot: 0xf2f2f2 }, tune: { top: 1.04, accel: 0.94, grip: 1.08, slide: 0.85 } },
+    look: { main: 0xf2f2f2, acc: 0x111111, str: 0xf4f4f4, dot: 0xf2f2f2 }, tune: { top: 1.1, accel: 0.88, grip: 1.15, turn: 0.95, cl: 1.45, cd: 1.0, slide: 0.75 }, good: 'Fast and very stable', bad: 'Lazy off the line' },
   { id: 'toro', name: 'Toro V12', blurb: 'big top speed', file: 'car-lambo.glb', cal: { fixed: true }, noLod: true,
-    look: { main: 0xffac00, acc: 0x111111, str: 0x111111, dot: 0xffac00 }, tune: { top: 1.05, accel: 1.0, grip: 0.95, slide: 1.05 } },
+    look: { main: 0xffac00, acc: 0x111111, str: 0x111111, dot: 0xffac00 }, tune: { top: 1.13, accel: 1.0, grip: 0.88, turn: 0.88, cl: 0.9, cd: 0.95, slide: 1.15 }, good: 'Big speed on long straights', bad: 'Heavy steering' },
   { id: 'ion', name: 'Ion X', blurb: 'fastest off the line, short on top end', file: 'car-future.glb', cal: { fixed: true }, noLod: true,
-    look: { main: 0x9aa0a6, acc: 0x111111, str: 0xf4f4f4, dot: 0x9aa0a6 }, tune: { top: 0.97, accel: 1.11, grip: 1.0, slide: 1.1 } },
+    look: { main: 0x9aa0a6, acc: 0x111111, str: 0xf4f4f4, dot: 0x9aa0a6 }, tune: { top: 0.92, accel: 1.25, grip: 0.98, turn: 1.18, cl: 0.7, cd: 1.1, slide: 1.15 }, good: 'Quickest off the line', bad: 'Short on top speed' },
 ];
 const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0, cp: false, ca: false };   // cp / ca: the player picked a paint / accent of their own
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -111,7 +111,7 @@ const specOf = b => {
   const Cl = (0.15 + 1.6 * b.wing) * (1.15 - 0.45 * b.ride);        // downforce coefficient: wing angle + ground effect (low ride)
   const Cd = 0.9 + 1.7 * b.wing * b.wing + 0.25 * b.ride;          // drag grows with the SQUARE of wing angle, and with ride height
   return {
-    Cl, Cd,
+    Cl: Cl * T.cl, Cd, drag: Cd * T.cd, turn: T.turn,   // drag = what slows the car; Cd alone sets the top speed (T.top scales it)
     top: T.top * Math.pow(1.178 / Cd, 0.4) * (1 - 0.06 * (b.tyre - 0.5)) * (1 + 0.03 * b.boost),   // drag + soft-tyre rolling resistance set the top speed
     gearScale: 0.45 + 1.1 * b.gearing, gearTq: 1.55 - 1.1 * b.gearing,                     // short gearing: pull hard, hit the limiter early; long: the opposite
     grip: T.grip * (5.5 + 4.5 * b.tyre) * (1 - 0.18 * b.diff),                                      // soft tyres grip more; a locked diff understeers a little
@@ -693,6 +693,26 @@ function setLook(car, main, livery, accent, stripe) {
     L.uLivSill.value = style === 'racing' || style === 'twotone' ? 1 : 0;
   }
 }
+// RIMS: the cars' wheels are plain black tyres. Each gets one flat alloy disc (a ring, five spokes, a hub drawn once on a small canvas).
+let rimGeo = null, rimTex = null;
+function addRims(root) {
+  if (!rimGeo) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.translate(64, 64); x.strokeStyle = '#d5dae3'; x.fillStyle = '#d5dae3'; x.lineWidth = 9; x.beginPath(); x.arc(0, 0, 58, 0, 7); x.stroke();
+    for (let i = 0; i < 5; i++) { x.rotate(Math.PI * 2 / 5); x.beginPath(); x.moveTo(-9, 0); x.lineTo(-5, -57); x.lineTo(5, -57); x.lineTo(9, 0); x.fill(); }
+    x.beginPath(); x.arc(0, 0, 17, 0, 7); x.fill(); x.fillStyle = '#2a2f3a'; x.beginPath(); x.arc(0, 0, 7, 0, 7); x.fill();
+    rimTex = new THREE.CanvasTexture(c); rimTex.colorSpace = THREE.SRGBColorSpace;
+    rimGeo = new THREE.PlaneGeometry(2, 2);
+  }
+  for (const w of root.wheels) {
+    const m = w.mesh; if (!m || !m.isMesh || m.material.map) continue;
+    m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox, side = w.piv.position.z < 0 ? -1 : 1, r = (b.max.y - b.min.y) / 2 * 0.66;
+    const rim = new THREE.Mesh(rimGeo, new THREE.MeshStandardMaterial({ map: rimTex, alphaTest: 0.5, metalness: 0.55, roughness: 0.38, side: THREE.DoubleSide }));
+    rim.position.set((b.max.x + b.min.x) / 2, (b.max.y + b.min.y) / 2, (side > 0 ? b.max.z : b.min.z) + side * 0.012);
+    rim.scale.set(r, r, 1); m.add(rim);
+  }
+}
 function makeCar(model, color) {
   const cal = model.userData.cal || CARS[0].cal;
   const g = model.clone(true);
@@ -709,6 +729,7 @@ function makeCar(model, color) {
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
+  addRims(root);
   root.carIdx = Math.max(0, models.indexOf(model)); root.roll = 0; root.pitch = 0; root.spin = 0;
   setLook(root, color == null ? PAINTS[0] : color, 0, ACCENTS[0]);
   return root;
@@ -1135,7 +1156,7 @@ function stepPlayer(dt) {
   if (state.mode === 'finished') vf = vf > 0 ? Math.max(0, vf - 12 * dt) : Math.min(0, vf + 20 * dt);   // after the flag: roll to a stop at the side, never reverse away
   else if (c.brake) vf += (vf > 0 ? (driftBrake ? -8 : -55) : -14) * dt;
   if (vf < -REVERSE_MAX) vf = -REVERSE_MAX;
-  vf -= vf * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
+  vf -= vf * (0.12 * (S.drag / 1.178) + S.roll) * dt;
   if (!c.gas && !c.brake && !wantNos) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
   // above what the car can hold (after a nitro boost): the extra speed bleeds off like air drag would, over a few seconds
   if (vf > maxV) vf -= (vf - maxV) * Math.min(1, (wantNos ? 1 : 0.7) * dt);
@@ -1170,7 +1191,7 @@ function stepPlayer(dt) {
   // gradually, so there is no snap), and every number below is a blend between "gripping" and "sliding" by driftAmt (0..1).
   player.driftAmt = (player.driftAmt || 0) + ((drift ? 1 : 0) - (player.driftAmt || 0)) * Math.min(1, (drift ? 16 : 2.6) * dt);
   const dA = player.driftAmt;
-  let yaw = player.steer * 1.9 * Math.min(1, sp / 9) / (1 + sp / (70 * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (1 + 0.55 * dA);
+  let yaw = player.steer * S.turn * 1.9 * Math.min(1, sp / 9) / (1 + sp / (70 * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (1 + 0.55 * dA);
   // a steady, controllable slide: the nose is gently pulled back toward where the car is really going (like a driver's counter-steer), less so
   // while you steer into the corner. Without it a slide at the wrong angle just spins out; with it you hold an angle with the steering.
   if (dA > 0.05 && sp > 8) yaw -= 0.4 * dA * (1 - 0.7 * Math.abs(player.steer)) * Math.max(-0.7, Math.min(0.7, Math.atan2(vl, Math.abs(vf))));
@@ -1187,6 +1208,14 @@ function stepPlayer(dt) {
   player.vf = vf; player.slip = Math.abs(vl);
   player.accel += ((vf - prevVf) / Math.max(dt, 1e-3) - player.accel) * Math.min(1, 6 * dt);
 
+  // floor sparks: at speed the car is pressed onto the road (downforce) and the floor scrapes; low ride and big wings spark more
+  if (racing && sp > 34 && !player.off) {
+    const press = (sp - 34) / 20 * (0.3 + S.porp + Math.max(0, S.Cl - 0.6) * 0.8);
+    for (let n = Math.random() < press * dt * 24 ? 5 + (Math.random() * 6 | 0) : 0; n > 0; n--) {
+      const side = (Math.random() - 0.5) * 1.7, back = 1.5 + Math.random() * 0.6;
+      emit(spark, player.x - nfx * back + nsx * side, 0.09, player.z - nfz * back + nsz * side, player.vx * 0.55 + (Math.random() - 0.5) * 5, 0.8 + Math.random() * 2.2, player.vz * 0.55 + (Math.random() - 0.5) * 5, 0.35 + Math.random() * 0.3, 0.24, 0);
+    }
+  }
   // drift scoring -> fills nitro
   const sliding = sp > 14 && Math.abs(vl) > 4.5 && !player.off && state.mode === 'racing';
   if (sliding) {
@@ -2099,7 +2128,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
     `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
     `scene ${liteWhy}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
-    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview200 v200   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
+    `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview200 v201   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
   ].join('\n');
   D.cpu = [0, 0, 0, 0]; D.cpuN = 0;
   diagEl().firstChild.textContent = D.txt;
@@ -2109,16 +2138,12 @@ if (DIAG.on) diagToggle(true);
 let garageAng = 0.6, garageHold = 0; const _gf = new THREE.Vector3(), _gr = new THREE.Vector3(), _gt = new THREE.Vector3();
 function garageView(dt) {
   if (player.mesh) player.mesh.visible = true;   // (the bumper camera hides it while racing)
-  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.35;   // slow turn, paused while you pick a view or drag
-  const cx = player.x, cz = player.z, vf = 38, aspect = innerWidth / innerHeight, side = innerWidth > 700;   // wide screen: panel left, car right
-  const panelR = side ? Math.min(640, 0.58 * innerWidth) + 0.02 * innerWidth : 0, free = innerWidth - panelR;
-  const tanH = Math.tan(vf * Math.PI / 360) * aspect;                                   // half the view width / distance
-  const R = side ? Math.max(8, Math.min(24, 5.6 * innerWidth / (free * 0.92) / (2 * tanH))) : 9;   // far enough that the whole car fits in the free part
-  const shift = side ? ((panelR + innerWidth) / 2 - innerWidth / 2) / (innerWidth / 2) * R * tanH : 0;   // metres to look to the left, so the car sits in the free part
-  camera.position.set(cx + Math.cos(garageAng) * R, 0.55 + R * 0.2, cz + Math.sin(garageAng) * R);
-  _gf.set(cx - camera.position.x, 0, cz - camera.position.z).normalize(); _gr.set(-_gf.z, 0, _gf.x);   // screen right
-  _gt.set(cx, 0.55, cz).addScaledVector(_gr, -shift);
-  camera.fov = vf; camera.updateProjectionMatrix(); camera.lookAt(_gt);
+  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.3;   // slow turn, paused while you drag
+  const cx = player.x, cz = player.z, vf = 34, th = Math.tan(vf * Math.PI / 360), aspect = innerWidth / innerHeight;
+  const dock = document.querySelector('#garage .gdock'), f = Math.min(0.62, (dock ? dock.offsetHeight : 0) / innerHeight);
+  const R = Math.max(8, 6.4 / (2 * th * aspect) * 1.2, 2.3 / (2 * th * (1 - f)) * 1.3);   // the whole car fits the free part, on wide and tall screens
+  camera.position.set(cx + Math.cos(garageAng) * R, 0.7 + R * 0.19, cz + Math.sin(garageAng) * R);
+  camera.fov = vf; camera.updateProjectionMatrix(); camera.lookAt(cx, 0.55 - f * R * th, cz);
 }
 // one physics step: countdown, race clock, your car, the AI cars
 function simulate(dt, now) {
@@ -2221,57 +2246,82 @@ function estimate(b) {
     r = v / GT[gear]; sh = Math.max(0, sh - dt);
     const gf = b.gearbox === 'cvt' ? 1.12 : GEAR_MUL[gear] * S.gearTq * torque(r) * (sh > 0 ? 0 : 1);
     spool += (1 - spool) * Math.min(1, dt / S.lag);
-    v += 30 * gf * S.accel * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.Cd / 1.178) + S.roll) * dt;
+    v += 30 * gf * S.accel * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.drag / 1.178) + S.roll) * dt;
     t += dt; if (t100 == null && v * 3.6 >= 100) t100 = t;
   }
   return { t100, top: Math.min(v, GT[6]) * 3.6 };
 }
+let garageTab = 'cars';
+const hex6 = h => '#' + h.toString(16).padStart(6, '0');
+function gEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function gBtn(cls, text, on, click) { const b = gEl('button', cls + (on ? ' on' : ''), text); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.onclick = click; return b; }
+function pickCar(step, to) {
+  let i = to == null ? build.car : to;
+  if (to == null) do i = (i + step + CARS.length) % CARS.length; while (!models[i]);
+  if (i === build.car) return;
+  build.car = i; build.cp = build.ca = false; build.livery = 0; saveBuild(); applyBuildVisuals(); buildGarageUI(); beep(520, 0.05);
+}
 function buildGarageUI() {
-  $gopts.innerHTML = '';
-  const row0 = document.createElement('div'); row0.className = 'grow'; row0.innerHTML = '<h3>Gearbox</h3>';
-  const wrap0 = document.createElement('div'); wrap0.className = 'gbtns';
-  for (const [val, label] of GEARBOXES) { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label; bt.className = 'opt' + (build.gearbox === val ? ' on' : ''); bt.onclick = () => { build.gearbox = val; player.gear = 1; saveBuild(); buildGarageUI(); }; wrap0.appendChild(bt); }
-  row0.appendChild(wrap0); const p0 = document.createElement('p'); p0.textContent = GEARBOXES.find(o => o[0] === build.gearbox)[2]; row0.appendChild(p0); $gopts.appendChild(row0);
-  for (const s of SLIDERS) {
-    const row = document.createElement('div'); row.className = 'grow';
-    row.innerHTML = `<h3>${s.title} <em>${Math.round(build[s.key] * 100)}%</em></h3><div class="sl"><span>${s.lo}</span><input type="range" min="0" max="100" value="${Math.round(build[s.key] * 100)}"><span>${s.hi}</span></div>${s.key === 'gearing' ? '<div id="gearwarn" class="gwarn"></div>' : ''}<p>${s.tip}</p>`;
-    const inp = row.querySelector('input'), em = row.querySelector('em');
-    inp.addEventListener('input', () => { build[s.key] = inp.value / 100; em.textContent = inp.value + '%'; saveBuild(); renderStats(); });
-    $gopts.appendChild(row);
+  const keep = $gopts.scrollTop, c = CARS[build.car], redo = () => { saveBuild(); applyBuildVisuals(); buildGarageUI(); };
+  $gopts.innerHTML = ''; $garage.dataset.tab = garageTab;
+  for (const t of $garage.querySelectorAll('[data-tab-btn]')) t.setAttribute('aria-selected', t.dataset.tabBtn === garageTab ? 'true' : 'false');
+  document.getElementById('gname').textContent = c.name;
+  document.getElementById('gcount').textContent = `${build.car + 1} of ${CARS.length}`;
+  const group = (title, cls = 'gbtns') => { const g = gEl('div', 'ggroup'), body = gEl('div', cls); g.append(gEl('h3', null, title), body); $gopts.appendChild(g); return body; };
+  if (garageTab === 'cars') {
+    const about = gEl('div', 'gabout'); about.append(gEl('p', 'gplus', c.good), gEl('p', 'gminus', c.bad)); $gopts.appendChild(about);
+    const strip = gEl('div', 'gstrip');
+    CARS.forEach((car, i) => {
+      if (!models[i]) return;
+      const b = gBtn('gcar', car.name, i === build.car, () => pickCar(0, i)); b.style.setProperty('--dot', hex6(car.look.dot)); strip.appendChild(b);
+    });
+    $gopts.appendChild(strip);
+    const on = strip.querySelector('.on'); if (on) strip.scrollLeft = on.offsetLeft - strip.offsetLeft - strip.clientWidth / 2 + on.offsetWidth / 2;
+  } else if (garageTab === 'paint') {
+    if (c.cal.fixed) group('Paint').appendChild(gEl('p', 'gnote', `${c.name} keeps its own colours. Pick another car to repaint.`));
+    else {
+      const paint = group('Body colour');
+      PAINTS.forEach((h, i) => { const b = gBtn('sw', '', build.cp && build.paint === i, () => { build.paint = i; build.cp = true; redo(); }); b.style.background = hex6(h); b.setAttribute('aria-label', 'Body colour ' + (i + 1)); paint.appendChild(b); });
+      paint.appendChild(gBtn('opt', 'Factory colours', !build.cp && !build.ca, () => { build.cp = build.ca = false; build.livery = 0; redo(); }));
+      const liv = group('Livery');
+      LIVERIES.forEach(([, label], i) => liv.appendChild(gBtn('opt', label, build.livery === i, () => { build.livery = i; redo(); })));
+      if ((LIVERIES[build.livery] || LIVERIES[0])[0] !== 'solid') {
+        const acc = group('Livery colour');
+        ACCENTS.forEach((h, i) => { const b = gBtn('sw', '', build.ca && build.accent === i, () => { build.accent = i; build.ca = true; redo(); }); b.style.background = hex6(h); b.setAttribute('aria-label', 'Livery colour ' + (i + 1)); acc.appendChild(b); });
+      }
+    }
+  } else {
+    const grid = gEl('div', 'gsetup'); $gopts.appendChild(grid);
+    const gb = gEl('div', 'ggroup'), gbw = gEl('div', 'gbtns'); gb.append(gEl('h3', null, 'Gearbox'), gbw);
+    for (const [val, label] of GEARBOXES) gbw.appendChild(gBtn('opt', label, build.gearbox === val, () => { build.gearbox = val; player.gear = 1; redo(); }));
+    gb.appendChild(gEl('p', 'gnote', GEARBOXES.find(o => o[0] === build.gearbox)[2])); grid.appendChild(gb);
+    for (const sl of SLIDERS) {
+      const row = gEl('label', 'ggroup'); row.title = sl.tip;
+      row.innerHTML = `<h3>${sl.title} <em>${Math.round(build[sl.key] * 100)}%</em></h3><div class="sl"><span>${sl.lo}</span><input type="range" min="0" max="100" value="${Math.round(build[sl.key] * 100)}"><span>${sl.hi}</span></div>${sl.key === 'gearing' ? '<div id="gearwarn" class="gwarn"></div>' : ''}`;
+      const inp = row.querySelector('input'), em = row.querySelector('em');
+      inp.addEventListener('input', () => { build[sl.key] = inp.value / 100; em.textContent = inp.value + '%'; saveBuild(); renderStats(); });
+      grid.appendChild(row);
+    }
+    grid.appendChild(gBtn('opt', 'Reset setup and paint', false, () => { const car = build.car; Object.assign(build, DEFAULT_BUILD, { car }); redo(); }));
   }
-  const crow = document.createElement('div'); crow.className = 'grow'; crow.id = 'gcars'; crow.innerHTML = '<h3>Car</h3>';
-  const cw = document.createElement('div'); cw.className = 'gbtns';
-  CARS.forEach((c, i) => { if (!models[i]) return; const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = c.name; bt.title = c.blurb; bt.className = 'opt' + (build.car === i ? ' on' : ''); bt.onclick = () => { if (build.car !== i) { build.car = i; build.cp = build.ca = false; build.livery = 0; } saveBuild(); buildGarageUI(); }; cw.appendChild(bt); });
-  crow.appendChild(cw); $gopts.insertBefore(crow, $gopts.firstChild);
-  const prow = document.createElement('div'); prow.className = 'grow'; prow.innerHTML = CARS[build.car].cal.fixed ? '<h3>Paint (this car keeps its own colours)</h3>' : '<h3>Paint</h3>';
-  const sw = document.createElement('div'); sw.className = 'gbtns';
-  PAINTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'sw' + (build.cp && build.paint === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.paint = i; build.cp = true; saveBuild(); buildGarageUI(); }; sw.appendChild(bt); });
-  const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'opt'; reset.textContent = '↺ Reset all'; reset.onclick = () => { Object.assign(build, DEFAULT_BUILD); saveBuild(); buildGarageUI(); };
-  sw.appendChild(reset); prow.appendChild(sw); $gopts.appendChild(prow);
-  // livery + accent colour
-  const lrow = document.createElement('div'); lrow.className = 'grow'; lrow.innerHTML = '<h3>Livery</h3>';
-  const lw = document.createElement('div'); lw.className = 'gbtns';
-  LIVERIES.forEach(([, label], i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = label; bt.className = 'opt' + (build.livery === i ? ' on' : ''); bt.onclick = () => { build.livery = i; saveBuild(); buildGarageUI(); }; lw.appendChild(bt); });
-  lrow.appendChild(lw);
-  const aw = document.createElement('div'); aw.className = 'gbtns'; aw.style.marginTop = '6px';
-  ACCENTS.forEach((hex, i) => { const bt = document.createElement('button'); bt.type = 'button'; bt.title = 'Accent colour'; bt.className = 'sw acc' + (build.ca && build.accent === i ? ' on' : ''); bt.style.background = '#' + hex.toString(16).padStart(6, '0'); bt.onclick = () => { build.accent = i; build.ca = true; saveBuild(); buildGarageUI(); }; aw.appendChild(bt); });
-  if ((LIVERIES[build.livery] || LIVERIES[0])[0] !== 'solid') lrow.appendChild(aw);
-  $gopts.insertBefore(lrow, prow);   // above Paint, so "Reset all" stays the last button
-  for (const h of $gopts.querySelectorAll('.grow > h3')) h.onclick = () => h.parentElement.classList.toggle('open');   // tap a title: show / hide its explanation
+  $gopts.scrollTop = keep;
   renderStats();
 }
+function carNumbers(b) {
+  const S = specOf(b), e = estimate(b);
+  return { top: e.top, t100: e.t100 == null ? 25 : e.t100, handling: S.grip * S.turn / 7.33, down: S.Cl * 100, drag: S.drag * 100 };
+}
+const STATS = [['top', 'Top speed', v => Math.round(v) + ' km/h', 1], ['t100', '0–100 km/h', v => v >= 25 ? 'never' : v.toFixed(1) + ' s', -1],
+  ['handling', 'Handling', v => Math.round(v * 70), 1], ['down', 'Downforce', v => Math.round(v), 1], ['drag', 'Drag', v => Math.round(v), 1]];
 function renderStats() {
-  const S = specOf(build), e = estimate(build), gripAt = v => S.grip * (1 + S.Cl * 0.55 * Math.min(2.2, (v / 3.6 / 56) ** 2)) / 7.33;
-  const rows = [
-    ['Top speed', `${Math.round(e.top)} km/h`], ['0–100 km/h', e.t100 == null ? 'never (too long a gearing)' : e.t100.toFixed(1) + ' s'],
-    ['Downforce', `${Math.round(S.Cl * 100)}`], ['Drag', `${Math.round(S.Cd * 100)}`],
-    ['Grip at 100 km/h', `${Math.round(gripAt(100) * 100)}%`], ['Grip at 200 km/h', `${Math.round(gripAt(200) * 100)}%`],
-  ];
-  // (preview 14) a short gearing caps the speed at 6th gear's redline, even with nitro: say so (this is the "stuck at ~150 km/h" case)
-  const cap = GEAR_TOP[6] * S.gearScale * 3.6, could = NITRO_MAX * S.top * 3.6;
-  const warn = cap < could - 8 ? `<div class="srow gwarn">⚠ Final drive is short: the car tops out at ${Math.round(cap)} km/h at the rev limit, even with nitro. Move "Final drive" toward <i>long</i> for more top speed.</div>` : '';
-  $gstats.innerHTML = rows.map(([n, v]) => `<div class="srow"><span>${n}</span><b>${v}</b></div>`).join('') + warn;
-  const gw = document.getElementById('gearwarn'); if (gw) gw.textContent = warn ? `⚠ Top speed capped at ${Math.round(cap)} km/h, even with nitro` : '';   // (next to the slider too: the stats are further down)
+  const mine = carNumbers(build), field = CARS.map((c, i) => models[i] ? carNumbers({ ...build, car: i }) : null).filter(Boolean);
+  const S = specOf(build), cap = GEAR_TOP[6] * S.gearScale * 3.6, warn = cap < NITRO_MAX * S.top * 3.6 - 8;
+  $gstats.innerHTML = STATS.map(([k, label, show, dir]) => {
+    const all = [...field.map(x => x[k]), mine[k]], lo = Math.min(...all), hi = Math.max(...all), at = v => { const f = hi > lo ? (v - lo) / (hi - lo) : 1; return Math.round(10 + 90 * (dir < 0 ? 1 - f : f)); };
+    const avg = field.reduce((a, x) => a + x[k], 0) / field.length;
+    return `<div class="gstat${k === 'drag' ? ' neg' : ''}"><span>${label}</span><i><b style="width:${at(mine[k])}%"></b><u style="left:${at(avg)}%"></u></i><em>${show(mine[k])}</em></div>`;
+  }).join('') + '<p class="gnote">White tick: average of all cars. Less drag is better.</p>';
+  const gw = document.getElementById('gearwarn'); if (gw) gw.textContent = warn ? `Top speed capped at ${Math.round(cap)} km/h, even with nitro. Move toward long.` : '';
 }
 
 function applyBuildVisuals() {
@@ -2320,12 +2370,15 @@ $pause.addEventListener('pointerdown', e => e.stopPropagation());
 const GDONE_LABEL = document.getElementById('gdone').textContent;
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
-  if (open) { if ($tracks.classList.contains('open')) setHamb(false); document.getElementById('gdone').textContent = garageFrom === 'menu' ? '✔ Save & back to settings' : GDONE_LABEL; buildGarageUI(); $garage.style.display = 'flex'; state.paused = true; document.body.classList.add('garage'); }   // (preview 115 review) the G key with the ☰ open: the ☰ closes first
+  if (open) { if ($tracks.classList.contains('open')) setHamb(false); document.getElementById('gdone').textContent = garageFrom === 'menu' ? 'Back to settings' : garageFrom === 'boot' ? 'Drive this car' : GDONE_LABEL; $garage.style.display = 'block'; state.paused = true; document.body.classList.add('garage'); garageAng = -player.h + 0.75; garageHold = 3;
+    if (state.mode === 'menu') { applyBuildVisuals(); if (player.mesh) { player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.set(0, player.h, 0); } }   // (opened before the first frame: put the car on the road)
+    buildGarageUI(); }   // (preview 115 review) the G key with the ☰ open: the ☰ closes first
   else if (state.paused) {
     $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals();
     const from = garageFrom; garageFrom = null;
     if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); paintMine(); showPanel(true); }
     else if (from === 'menu') { $menu.style.display = 'flex'; document.body.classList.add('menu'); menuPage('settings'); }   // (preview 141) back to Garage & Settings, the race has not started
+    else if (from === 'boot') { $menu.style.display = 'flex'; document.body.classList.add('menu'); menuPage('home'); }
     else if (from === 'panel' && !mp.on) showPanel(true);   // opened from the online panel before joining a room: back to it
     else if (!mp.on) resetRace(track.idx);
   }
@@ -2493,6 +2546,18 @@ else if (mobile && !installed) $m('mtip').textContent = 'Tip: browser menu ⋮ �
 else if (!mobile) $m('mtip').textContent = 'Keys: P pause · T back on track · M mute · hold R restart · F fullscreen';   // (preview 61, idea 56)
 if (REDUCED_MOTION && storageOk() && store.get('settings', null) == null) $m('mtip').textContent += ($m('mtip').textContent ? ' · ' : '') + 'Calm camera is on (your device asks for less motion)';   // (preview 103, idea 159)
 if (storageOk() && !store.get('seen', false)) $m('mtip').textContent += ($m('mtip').textContent ? ' · ' : '') + 'New here? In a race, ☰ then ❓ shows the controls';   // (preview 85, idea 84) first launch only
+// ---------- garage wiring: tabs, arrows, arrow keys, and the Garage button on the start screen ----------
+const openStartGarage = () => { if (state.mode === 'loading') return; garageFrom = 'boot'; garageTab = 'cars'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
+for (const t of $garage.querySelectorAll('[data-tab-btn]')) t.onclick = () => { garageTab = t.dataset.tabBtn; $gopts.scrollTop = 0; buildGarageUI(); };
+document.getElementById('gprev').onclick = () => { startAudio(); pickCar(-1); };
+document.getElementById('gnext').onclick = () => { startAudio(); pickCar(1); };
+addEventListener('keydown', e => {
+  if ($garage.style.display !== 'block' || (e.target && e.target.tagName === 'INPUT')) return;   // (a slider keeps its own arrow keys)
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') pickCar(-1); else if (e.code === 'ArrowRight' || e.code === 'KeyD') pickCar(1); else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+{ const b = document.createElement('button'); b.type = 'button'; b.id = 'mcar'; b.className = 'big alt'; b.innerHTML = 'Garage <small>choose, paint and tune your car</small>';
+  b.onclick = () => { startAudio(); openStartGarage(); }; $m('mlocal').after(b); }
 $m('mtilt').onclick = async () => {
   if (!mobile) return;
   if (!settings.tilt) { await setTilt(true); settings.tilt = tilt.on; } else { settings.tilt = false; await setTilt(false); }
@@ -2504,7 +2569,7 @@ $garage.addEventListener('pointerdown', e => e.stopPropagation());
 // look at your car: buttons for Front / 3/4 / Side / Rear (angle measured from the nose), and drag on the free area to turn it
 document.querySelectorAll('#gview button').forEach(b => b.addEventListener('click', () => { garageAng = -player.h + parseFloat(b.dataset.a); garageHold = 8; }));
 let gdrag = null;
-$garage.addEventListener('pointerdown', e => { if (e.target.closest('.gbox, #gview')) return; gdrag = e.clientX; garageHold = 8; try { $garage.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
+$garage.addEventListener('pointerdown', e => { if (e.target.closest('.gdock, button')) return; gdrag = e.clientX; garageHold = 8; try { $garage.setPointerCapture(e.pointerId); } catch { /* ignore */ } });
 $garage.addEventListener('pointermove', e => { if (gdrag == null) return; garageAng -= (e.clientX - gdrag) * 0.012; gdrag = e.clientX; garageHold = 8; });
 for (const ev of ['pointerup', 'pointercancel']) $garage.addEventListener(ev, () => { gdrag = null; });
 document.body.classList.toggle('manual', build.gearbox === 'manual');
@@ -2569,7 +2634,7 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   if (staticHost) $m('monline').querySelector('small').textContent = 'opens the online server';
   if (mp.wantRoom) { menuNext = 'online'; closeMenu(); applySettings(); }   // an invite link skips the Settings page: apply the saved ones (auto-accelerate, tilt) anyway
   else if (QS.get('online') === '1' && !staticHost) { menuNext = 'online'; menuPage('settings'); }   // arrived from the GitHub Pages copy
-  else menuPage('home');   // a ?room= invite link goes straight to the online panel
+  else { menuPage('home'); openStartGarage(); }   // choose your car first; a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

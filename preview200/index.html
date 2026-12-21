@@ -89,22 +89,16 @@
   body.manual #touch button.shf { display: block; }
   /* panels: centred, but never pushed above the top of a short screen (phones in landscape), and scrollable */
   #garage, #mp, #menu { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-  #garage { position: fixed; inset: 0; display: none; align-items: safe center; justify-content: center; background: rgba(6,12,24,.86); z-index: 30; }
   .gbox { width: min(640px, 94vw); max-height: 92vh; max-height: calc(var(--vh, 1vh) * 92); overflow-y: auto; box-sizing: border-box; touch-action: pan-y; -webkit-overflow-scrolling: touch; background: #151d2c; border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
   .gbox h2 { margin: 0 0 10px; font-size: 22px; } .gbox h2 small { display: block; font-size: 12px; font-weight: 400; opacity: .7; margin-top: 2px; }
-  .grow { margin-bottom: 10px; } .grow h3 { margin: 0 0 5px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; }
   .grow p { margin: 5px 0 0; font-size: 12px; line-height: 1.4; opacity: .8; min-height: 2.8em; }
   .gbtns { display: flex; flex-wrap: wrap; gap: 6px; }
   .opt { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: #26324a; border: 2px solid transparent; border-radius: 9px; padding: 7px 11px; cursor: pointer; }
   .opt.on { border-color: #ff5252; background: #3a2230; }
   .sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); cursor: pointer; } .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #ff5252; }
-  #gstats { margin: 12px 0; } .srow { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 3px 0; } .srow span { width: 170px; opacity: .85; } .srow i { flex: 1; height: 8px; background: #26324a; border-radius: 5px; overflow: hidden; } .srow b { display: block; height: 100%; background: linear-gradient(90deg, #29b6f6, #80d8ff); }
   #gdone { width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #fff; background: #e53935; border: 0; border-radius: 10px; padding: 11px; cursor: pointer; }
   @media (max-height: 520px) { #heat { top: 38px; height: 6px; } #tracks { top: 50px; } #warn { font-size: 18px; top: 21%; white-space: normal; text-align: center; max-width: calc(100vw - 290px); line-height: 1.15; }   /* (preview 76, review) long tips wrapped to two lines: before, the grid tip ran under the left panel on a 640 px phone */ .gbox { padding: 10px 14px; } .grow p { min-height: 0; } }
-  .grow h3 em { font-style: normal; color: #80d8ff; margin-left: 6px; }
   .sl { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .9; } .sl input { flex: 1; accent-color: #ff5252; height: 26px; }
-  .srow b { width: 150px; text-align: right; font-weight: 700; } .srow { border-bottom: 1px solid rgba(255,255,255,.08); padding: 2px 0; } .srow span { flex: 1; width: auto; }
-  #gstats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; } @media (max-width: 560px) { #gstats { grid-template-columns: 1fr; } .srow b { width: 120px; } }
   #mp { position: fixed; inset: 0; display: none; align-items: safe center; justify-content: center; background: rgba(6,12,24,.82); z-index: 33; }
   #mp .gbox { width: min(460px, 94vw); position: relative; } #mp input, #mp select { font: inherit; font-size: 16px; color: #fff; background: #26324a; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 8px 10px; width: 100%; box-sizing: border-box; margin: 4px 0 10px; user-select: text; -webkit-user-select: text; }
   #mp label { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; opacity: .75; } #mp .row { display: flex; gap: 8px; } #mp .row > * { flex: 1; }
@@ -203,7 +197,6 @@
     #mp label { font-size: 10px; } #mp input, #mp select { padding: 6px 8px; margin: 2px 0 6px; font-size: 15px; }
     #mp .big { font-size: 14px; padding: 7px; margin-top: 4px; } #mproomcode { font-size: 22px !important; letter-spacing: 4px; }
     #mppaint { margin: 2px 0 6px; gap: 6px; } #mppaint .sw { width: 26px; height: 26px; } #mpwait { font-size: 12px; } #mpmsg { margin: 2px 0 0; }
-    #gopts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; } .grow { margin-bottom: 6px; }
   }
   /* start menu over the key art: the car is on the left, the home menu sits on the right */
   #menu { background: linear-gradient(90deg, rgba(6,12,24,.05) 0%, rgba(6,12,24,.35) 45%, rgba(6,12,24,.8) 100%), url(assets/menu-bg.jpg) left center / cover no-repeat, #0b1020; }
@@ -216,18 +209,7 @@
   #msg.win { background: linear-gradient(90deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.3)); }
   #msg.win .card { margin-left: auto; margin-right: 4vw; }
   #garage { touch-action: none; }
-  #gview { position: absolute; right: 2vw; bottom: 12px; display: flex; align-items: center; gap: 6px; }
-  #gview span { font-size: 12px; opacity: .8; margin-right: 6px; text-shadow: 0 1px 4px #000; }
-  #gview button { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: rgba(10,16,28,.78); border: 1px solid rgba(255,255,255,.4); border-radius: 18px; padding: 7px 14px; cursor: pointer; }
-  @media (max-width: 700px) { #gview { display: none; } }
-  @media (max-width: 1000px) { #gview span { display: none; } }
   body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the 'Arrows / WASD drive ...' hint must not show through the garage) */
-  /* garage: the long explanations fold away; tap a title to read one (less scrolling, calmer panel) */
-  #gopts .grow p { display: none; margin-top: 4px; } #gopts .grow.open p { display: block; } #gopts .grow > h3 { cursor: pointer; } #gopts .grow > h3::after { content: ' ⓘ'; opacity: .45; font-size: .85em; } #gopts .grow.open > h3::after { content: ' ▾'; }
-  /* garage: the panel on the left, your real car turning on the right */
-  #garage { justify-content: flex-start; padding-left: 2vw; background: linear-gradient(90deg, rgba(6,12,24,.94) 0%, rgba(6,12,24,.82) 52%, rgba(6,12,24,.0) 88%); }
-  #garage .gbox { width: min(640px, 58vw); }
-  @media (max-width: 700px) { #garage { padding-left: 0; justify-content: center; background: rgba(6,12,24,.86); } #garage .gbox { width: 94vw; } }
   /* phones with curved / rounded screens: keep the HUD and the buttons ~3.5 % of the width away from the left and right edges (and honour the cut-out insets if the browser gives them) */
   @media (pointer: coarse) { #info { left: max(10px, 3.5vw, env(safe-area-inset-left)); } #speed { right: max(10px, 3.5vw, env(safe-area-inset-right)) !important; } #mini { right: max(8px, 3.2vw, env(safe-area-inset-right)) !important; } #touch { padding-left: max(14px, 3.5vw, env(safe-area-inset-left)); padding-right: max(14px, 3.5vw, env(safe-area-inset-right)); } #hamb { left: max(10px, 3vw, env(safe-area-inset-left)); } }
 
@@ -248,7 +230,6 @@
   #fpsbox pre { margin: 0; white-space: pre-wrap; user-select: text; pointer-events: auto; } #fpsbox button { pointer-events: auto; margin-top: 3px; font: 11px sans-serif; padding: 2px 8px; border-radius: 5px; border: 0; background: #2a6; color: #fff; cursor: pointer; }
   #poschg.on { opacity: 1; transform: scale(1); } #poschg.good { color: #4dff88; background: rgba(10,60,25,.6); } #poschg.bad { color: #ff6b6b; background: rgba(70,10,10,.6); }
   #gearwarn { color: #ffcf6b; font-size: 12px; font-weight: 700; margin: 2px 0 0; min-height: 0; } #gearwarn:empty { display: none; }
-  .srow.gwarn { grid-column: 1 / -1; color: #ffcf6b; font-size: 12px; line-height: 1.35; border-bottom: none; } .srow.gwarn i { flex: none; height: auto; background: none; font-style: italic; }
   @media (max-height: 520px) { #lights i { width: 20px; height: 20px; } #lights { gap: 7px; padding: 6px 10px; top: 10%; } #lapban { font-size: 17px; top: 21%; } #poschg { font-size: 16px; left: 140px; top: 46px; } }
   body.garage #lights, body.garage #lapban, body.garage #poschg { display: none !important; }
   /* (preview 16) podium on the results card */
@@ -320,9 +301,7 @@
   body.mpon #tracks button[data-i], body.mpon #tracks .wbtn, body.mpon #pausebtn { display: none !important; }
   /* (preview 115 review) garage on a phone: the sliders were cut off on the right in the two-column layout */
   .sl input { min-width: 0; }
-  @media (max-height: 520px) { #gopts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }   /* (the two columns are true halves: a slider's natural width pushed the right column past the panel edge) */
   /* (preview 115 review) phone garage: the car numbers at the bottom were 150 px blue blocks with the labels squeezed into 3-4 lines and the right column cut off; now one line each, the value in a small pill */
-  @media (max-height: 520px) { #gstats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; } #gstats .srow span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #gstats .srow b { width: auto; min-width: 58px; flex: none; height: auto; padding: 1px 6px; border-radius: 5px; } }
   /* (preview 115 review) bigger ✕ on the online panel for a finger */
   @media (pointer: coarse) { #mpclose { width: 44px; height: 44px; right: 4px; top: 2px; font-size: 24px; padding: 0; } #mp .gbox h2 { padding-right: 44px; } }
   /* (preview 115 review) settings page: the whole tile switches the setting (the small On / Off pill was hard to hit) */
@@ -361,6 +340,60 @@
     #touch button[data-k=left], #touch button[data-k=right], #touch button[data-k=brake], #touch button[data-k=gas] { width: 72px; height: 72px; font-size: 28px; }
     #touch button.drf, #touch button.nit { width: 58px; height: 58px; } #touch button.shf { width: 46px; height: 46px; }
   }
+  /* garage: the car on the road, tabs on top, one dock with the choices and the live numbers */
+  #garage { position: fixed; inset: 0; z-index: 30; display: none; color: #eef1f7; font-variant-numeric: tabular-nums; touch-action: none; --ink: #0d1220; --line: #242e45; --mute: #9aa6bd; --red: #e23b35; --pit: #ffd23f; }
+  .gtop { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 18px; right: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+  .gtop h2 { margin: 0; font-size: clamp(22px, 3.2vw, 36px); font-weight: 900; font-style: italic; text-shadow: 0 2px 10px rgba(0,0,0,.75); }
+  .gtabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(13,18,32,.92); pointer-events: auto; }
+  #garage button { font-family: inherit; cursor: pointer; color: #eef1f7; }
+  #garage button:focus-visible, #garage input:focus-visible { outline: 3px solid var(--pit); outline-offset: 2px; }
+  .gtabs button { border: 0; background: none; border-radius: 10px; padding: 9px 22px; font-size: 15px; font-weight: 800; }
+  #garage .gtabs button[aria-selected="true"] { background: var(--pit); color: var(--ink); }
+  .garrow { position: absolute; top: 34%; width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(13,18,32,.85); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .garrow:hover { background: var(--red); } #gprev { left: 16px; } #gnext { right: 16px; }
+  .garrow svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .gdock { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(230px, 36vh, 320px); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 30vw, 380px); gap: 24px; padding: 14px 22px max(20px, env(safe-area-inset-bottom)); background: rgba(13,18,32,.94); border-top: 3px solid var(--red); touch-action: pan-y; }
+  .gleft, .gright { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .gtitle { display: flex; align-items: baseline; gap: 12px; }
+  #gname { font-size: clamp(22px, 3.4vw, 42px); line-height: 1.05; font-weight: 900; font-style: italic; letter-spacing: -.02em; }
+  #gcount { font-size: 13px; color: var(--mute); }
+  #gopts { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; touch-action: pan-x pan-y; }
+  .gabout p { margin: 0 0 3px; font-size: 14px; } .gplus { color: #7ee2a0; } .gminus { color: #ffb4a8; } .gplus::before { content: '+ '; font-weight: 900; } .gminus::before { content: '\2212  '; font-weight: 900; }
+  .gstrip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .gcar { flex: 0 0 auto; width: 118px; padding: 10px 8px 9px; border-radius: 12px; border: 2px solid var(--line); background: #151d30; font-size: 13px; font-weight: 800; text-align: center; }
+  .gcar::before { content: ''; display: block; height: 8px; margin: 0 10px 8px; border-radius: 4px; background: var(--dot); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  .gcar.on { border-color: var(--pit); background: #25293a; }
+  .ggroup { display: block; margin: 0 0 10px; } .ggroup h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--mute); } .ggroup h3 em { font-style: normal; color: var(--pit); margin-left: 6px; }
+  #garage .opt { font-size: 13px; font-weight: 700; background: #1d2740; border: 2px solid transparent; border-radius: 10px; padding: 8px 12px; }
+  #garage .opt.on { border-color: var(--pit); }
+  #garage .sw { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); } #garage .sw.on { border-color: #fff; box-shadow: 0 0 0 3px var(--pit); }
+  #garage .gbtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 3px; }
+  .gsetup { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 20px; align-content: start; }
+  .gsetup > button { justify-self: start; align-self: center; }
+  #garage .sl input { accent-color: var(--red); min-width: 0; }
+  .gnote { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--mute); } .gwarn { font-size: 12px; color: var(--pit); }
+  #gstats { flex: 1; min-height: 0; overflow-y: auto; }
+  .gstat { display: grid; grid-template-columns: 86px 1fr 70px; gap: 10px; align-items: center; margin: 0 0 7px; font-size: 13px; }
+  .gstat span { color: var(--mute); } .gstat em { font-style: normal; font-weight: 800; text-align: right; }
+  .gstat i { position: relative; height: 9px; border-radius: 5px; background: var(--line); }
+  .gstat b { display: block; height: 100%; border-radius: 5px; background: var(--red); transition: width .35s cubic-bezier(.16,1,.3,1); } .gstat.neg b { background: #8793ad; }
+  .gstat u { position: absolute; top: -3px; width: 2px; height: 15px; background: #fff; }
+  #gdone { flex: none; margin-top: 8px; font-size: 18px; font-weight: 900; font-style: italic; border: 0; border-radius: 12px; padding: 13px; }
+  #garage #gdone { background: var(--red); color: #fff; }
+  @media (max-height: 520px), (max-width: 760px) {
+    .gtop h2 { font-size: 20px; } .gtabs button { padding: 7px 14px; font-size: 13px; }
+    .gdock { height: 56vh; grid-template-columns: minmax(0, 1fr) 232px; gap: 12px; padding: 8px 12px 16px; }
+    .gstat { grid-template-columns: 72px 1fr 58px; gap: 6px; margin-bottom: 3px; font-size: 11px; } #gstats .gnote { display: none; }
+    #gname { font-size: 20px; } .gabout p { font-size: 12px; } .gcar { width: 96px; padding: 7px 4px; font-size: 11.5px; } .gstrip { padding-top: 6px; }
+    #gdone { font-size: 15px; padding: 9px; margin-top: 4px; } .garrow { width: 44px; height: 44px; top: 22%; }
+  }
+  @media (max-width: 560px) {
+    .gtop h2 { display: none; } .gtop { justify-content: center; }
+    .gdock { height: 62vh; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+    #gstats { flex: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .gstat b { transition: none; } }
+  body.garage #buildtag { display: none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
@@ -382,7 +415,16 @@
 <div id="wheel" class="hud"></div>
 <button id="hamb" type="button" aria-label="Menu: tracks, garage, online">☰</button>
 <div id="tracks"></div>
-<div id="garage"><div class="gbox"><h2>🔧 Garage <small>design your car — every part changes the physics</small></h2><div id="gopts"></div><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div><div id="gview"><span>Drag to turn your car</span><button type="button" data-a="0">Front</button><button type="button" data-a="0.7">¾</button><button type="button" data-a="1.5708">Side</button><button type="button" data-a="3.1416">Rear</button></div></div>
+<div id="garage">
+  <div class="gtop"><h2>Garage</h2>
+    <div class="gtabs" role="tablist"><button type="button" role="tab" data-tab-btn="cars">Cars</button><button type="button" role="tab" data-tab-btn="paint">Paint</button><button type="button" role="tab" data-tab-btn="setup">Setup</button></div></div>
+  <button id="gprev" class="garrow" type="button" aria-label="Previous car"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+  <button id="gnext" class="garrow" type="button" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+  <div class="gdock">
+    <div class="gleft"><div class="gtitle"><span id="gname"></span><span id="gcount"></span></div><div id="gopts"></div></div>
+    <div class="gright"><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div>
+  </div>
+</div>
 <div id="mp"><div class="gbox"><button id="mpclose" type="button" aria-label="Close">✕</button><h2>🌐 Online race <small>race your friends live — up to 8 cars</small></h2>
   <div id="mpjoin" class="cols">
     <div><label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="e.g. Raaghav">
@@ -421,7 +463,7 @@
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
   <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=200"></script>
-<div style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW200 BUILD</div>
+<script type="module" src="./game.js?v=201"></script>
+<div id="buildtag" style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW200 BUILD</div>
 </body>
 </html>
