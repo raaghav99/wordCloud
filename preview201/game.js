@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=201';
-import { stepTrain, trainHit, resetTrain, openCockpit, seatDriver } from './scenery.js?v=201';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=202';
+import { openCockpit, seatDriver } from './scenery.js?v=202';
 import { EffectComposer } from './vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from './vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from './vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from './vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from './vendor/postprocessing/ShaderPass.js';
-import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire, horn } from './audio.js?v=201';
+import { startAudio, toggleMute, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=202';
 import { mp, initMP, mpSend, showPanel, mpLeave, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=190';
 
 // ---------- constants ----------
@@ -94,6 +94,18 @@ const CARS = [
     look: { main: 0xffac00, acc: 0x111111, str: 0x111111, dot: 0xffac00 }, tune: { top: 1.13, accel: 0.74, grip: 0.88, turn: 0.88, cl: 0.9, cd: 0.95, slide: 1.15 }, good: 'Big speed on long straights', bad: 'Heavy steering' },
   { id: 'ion', name: 'Ion X', blurb: 'fastest off the line, short on top end', file: 'car-future.glb', cal: { fixed: true }, noLod: true,
     look: { main: 0x9aa0a6, acc: 0x111111, str: 0xf4f4f4, dot: 0x9aa0a6 }, tune: { top: 0.92, accel: 1.85, grip: 0.98, turn: 1.18, cl: 0.7, cd: 1.1, slide: 1.15 }, good: 'Quickest off the line', bad: 'Short on top speed' },
+  { id: 'apex', name: 'Apex 9', blurb: 'rear engine, sharp turn-in', file: 'car-apex.glb', cal: { fixed: true }, noLod: true,
+    look: { main: 0xd5161c, acc: 0x111111, str: 0xf4f4f4, dot: 0xd5161c }, tune: { top: 1.06, accel: 1.2, grip: 1.08, turn: 1.12, cl: 1.0, cd: 0.95, slide: 1.1 }, good: 'Quick and sharp', bad: 'Tail can step out' },
+  { id: 'kaze', name: 'Kaze 86', blurb: 'light hatch, born to drift', file: 'car-kaze.glb', cal: { fixed: true }, noLod: true,
+    look: { main: 0xe8e8e4, acc: 0x111111, str: 0xf4f4f4, dot: 0xe8e8e4 }, tune: { top: 0.9, accel: 0.95, grip: 0.86, turn: 1.25, cl: 0.75, cd: 1.0, slide: 1.55 }, good: 'Longest, easiest drifts', bad: 'Low top speed' },
+  { id: 'raijin', name: 'Raijin R', blurb: 'all-round grip', file: 'car-raijin.glb', cal: { fixed: true }, noLod: true,
+    look: { main: 0x2338b8, acc: 0x111111, str: 0xf4f4f4, dot: 0x2338b8 }, tune: { top: 1.05, accel: 1.3, grip: 1.15, turn: 1.0, cl: 1.15, cd: 1.1, slide: 0.9 }, good: 'Grips out of every corner', bad: 'Draggy at speed' },
+  { id: 'royale', name: 'Royale W16', blurb: 'heavy and very fast', file: 'car-royale.glb', cal: { fixed: true }, noLod: true,
+    look: { main: 0x123a78, acc: 0x111111, str: 0xf4f4f4, dot: 0x123a78 }, tune: { top: 1.18, accel: 1.15, grip: 1.0, turn: 0.8, cl: 1.1, cd: 0.9, slide: 0.9 }, good: 'Enormous top speed', bad: 'Slow to turn' },
+  { id: 'ember', name: 'Ember S', blurb: 'light mid-engine', file: 'car-ember.glb', cal: { fixed: true }, noLod: true,
+    look: { main: 0xc9ccd0, acc: 0x111111, str: 0xf4f4f4, dot: 0xc9ccd0 }, tune: { top: 1.0, accel: 1.1, grip: 1.12, turn: 1.18, cl: 0.95, cd: 0.9, slide: 1.0 }, good: 'Nimble', bad: 'Nothing extreme' },
+  { id: 'stallion', name: 'Stallion GT', blurb: 'big engine, long slides', file: 'car-stallion.glb', cal: { fixed: true }, noLod: true,
+    look: { main: 0x17468c, acc: 0x111111, str: 0xf4f4f4, dot: 0x17468c }, tune: { top: 1.04, accel: 1.4, grip: 0.85, turn: 0.9, cl: 0.8, cd: 1.1, slide: 1.4 }, good: 'Strong launch', bad: 'Loose in corners' },
 ];
 const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0, cp: false, ca: false };   // cp / ca: the player picked a paint / accent of their own
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -141,7 +153,7 @@ const liteQ = new URLSearchParams(location.search).get('lite');
 const lite = mobile || (liteQ != null ? liteQ === '1' : igpu);
 const basePR = Math.min(devicePixelRatio, lite && !mobile ? 1.25 : 2);   // (preview 19: a laptop on built-in graphics renders at most 1.25x)   // full sharpness (max-quality build): the frame-rate governor below is off at the Ultra level
 let pr = basePR;
-const PR_FLOOR = () => GFX_LEVEL() === 'low' ? 0.6 : Math.min(1, basePR);   // medium and up never render below the screen's own pixels (it looked blurry)
+const PR_FLOOR = () => Math.min(1, basePR);   // (201) never below the screen's own pixels: it looked blurry   // medium and up never render below the screen's own pixels (it looked blurry)
 renderer.setPixelRatio(pr);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -780,8 +792,15 @@ function castRivals() {
     a.mesh = mesh; a.car = i; AI_NAMES[k] = c.name; AI_COLORS[k] = c.look.dot;
   });
 }
+// (201) loading screen: while a new track builds and its sky, trees and pictures arrive; the countdown starts afterwards
+const loader = on => { document.getElementById('loader').hidden = !on; };
+const painted = () => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+function holdForScene() {
+  loader(true);
+  whenSceneLoaded(20000).then(() => { if (state.mode === 'countdown' && !mp.inRace) { state.goClock = state.clock + 3; state.countdown = 3; } loader(false); });
+}
 function resetRace(idx = track.idx) {
-  resetTrain();
+  const newTrack = idx !== track.idx && !!track.pts.length;
   if (!mp.on && trackOk(idx)) store.set('lastTrack', idx);   // (preview 31, idea 16) the next visit starts on the track you last raced
   raceNo++;
   winStop();
@@ -801,6 +820,7 @@ function resetRace(idx = track.idx) {
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
   if ($tracks.classList.contains('open')) hambPauseSync(true);   // (preview 115 review) restarted with the ☰ still open (R / 1-4 keys): the new race waits too
+  if (newTrack && !mp.on && !document.body.classList.contains('menu')) holdForScene();
 }
 const $tracks = document.getElementById('tracks'), $hamb = document.getElementById('hamb');
 // ☰ button (top-left): tracks, garage, online and menu live in one small drop-down instead of a bar across the screen
@@ -1818,9 +1838,6 @@ function updateCamera(dt) {
   const hit = camera.userData.hit || 0; camera.userData.hit = Math.max(0, hit - dt * 2.5);
   const sh = settings.calm ? 0 : (camera.userData.shake || 0) + hit * 0.5;   // (preview 55, idea 7) Calm cam also removes the shake
   if (sh) { camera.position.x += (Math.random() - 0.5) * sh * 2; camera.position.y += (Math.random() - 0.5) * sh * 2; }
-  // (201) speed shake: a fine fast tremble that builds above ~160 km/h
-  const fast = settings.calm || state.mode !== 'racing' || player.flip ? 0 : Math.max(0, Math.min(1.4, (sp - 44) / 22));
-  if (fast) { const a = fast * fast * (bumper ? 0.012 : 0.022), q = simT * 1; camera.position.x += (Math.sin(q * 71) + Math.sin(q * 113)) * a * 0.5; camera.position.y += (Math.sin(q * 89) + Math.sin(q * 131)) * a * 0.6; }
   camera.lookAt(look);
   if (!settings.calm) camera.rotateZ((-player.steer * 0.035 * (1 - dA) + slip * 0.05) * Math.min(1, sp / 30));   // a slight tilt with the slide (no flip when you counter-steer)
   camera.fov += (((settings.calm ? (bumper ? 62 : 54) : (bumper ? 60 + sp * 0.22 : 50 + sp * 0.3) + (player.nitroOn ? 14 : 0) + kick * 16)) - camera.fov) * Math.min(1, (4 + 8 * punch) * dt);
@@ -2255,26 +2272,6 @@ function garageView(dt) {
   camera.fov = vf; camera.updateProjectionMatrix(); camera.lookAt(cx, 0.55 - f * R * th, cz);
 }
 // one physics step: countdown, race clock, your car, the AI cars
-// (201) the train: runs beside one straight and crosses the road; hitting it wrecks your speed and bodywork
-let trainCool = 0;
-function trainStep(dt) {
-  if (mp.on || mp.inRace) return;
-  const running = state.mode === 'racing' && player.started;
-  if (stepTrain(dt, player.idx, Math.hypot(player.vx, player.vz), running) === 'start') { horn(); flashWarn('🚂 Train! Beat it to the crossing, or brake', 2600, true); }
-  trainCool -= dt;
-  const hit = running && !player.flip ? trainHit(player.x, player.z) : null;
-  if (!hit) return;
-  player.x += hit.nx * hit.depth; player.z += hit.nz * hit.depth;
-  const vn = player.vx * hit.nx + player.vz * hit.nz;
-  if (vn < 0) { player.vx -= hit.nx * vn * 1.4; player.vz -= hit.nz * vn * 1.4; }
-  if (trainCool > 0) return;
-  trainCool = 1.2;
-  const power = Math.min(24, 8 + Math.hypot(player.vx - hit.vx, player.vz - hit.vz) * 0.3);
-  player.vx = player.vx * 0.3 + hit.nx * 9 + hit.vx * 0.25; player.vz = player.vz * 0.3 + hit.nz * 9 + hit.vz * 0.25;
-  player.damage = Math.min(1, player.damage + 0.3); camera.userData.hit = 1.2; crash(1.5); buzz([60, 40, 60]);
-  damageCar(player.mesh, player.x - hit.nx, player.z - hit.nz, power, hit.vx, hit.vz);
-  flashWarn('💥 Hit the train!', 1600, true);
-}
 function simulate(dt, now) {
   state.clock += dt;
   if (state.mode === 'countdown') {
@@ -2291,7 +2288,6 @@ function simulate(dt, now) {
     if (state.mode === 'racing') state.raceTime = state.raceClock;
   }
   stepPlayer(dt);
-  trainStep(dt);
   if (player.kick) { const d = player.kick * Math.min(1, 7 * dt); player.h += d; player.kick -= d; }   // yaw jolt from a crash
   if (!mp.on && !mp.inRace) stepAI(dt);
 }
@@ -2657,8 +2653,10 @@ async function applySettings() {
 }
 async function startRace(idx) {
   startAudio(); closeMenu(); menuNext = 'local';
+  loader(true);
   await applySettings();
-  resetRace(idx);
+  await painted();   // let the loading screen draw before the build freezes the page
+  resetRace(idx); holdForScene();
 }
 let ownCar = null;
 function fastPlay() {
@@ -2672,7 +2670,7 @@ async function playOnline() {
   await applySettings();
   showPanel(true);   // stays in 'menu' mode (car parked) until a room is joined
 }
-function leaveTitle() { const t = document.getElementById('title'); if (t.hidden) return; t.hidden = true; startAudio(); setMuted(settings.sound === false); }
+function leaveTitle() { const t = document.getElementById('title'); if (t.hidden || !t.classList.contains('ready')) return; t.hidden = true; startAudio(); setMuted(settings.sound === false); }
 $menu.addEventListener('pointerdown', e => e.stopPropagation());
 $m('mlocal').onclick = () => { startAudio(); menuNext = 'local'; garageFrom = 'play'; garageTab = 'cars'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
 $m('mfast').onclick = () => fastPlay();
@@ -2783,7 +2781,7 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   $m('mloading').textContent = 'Loading the track…';
   await whenSceneLoaded(20000, n => { if (n > 0) $m('mloading').textContent = `Loading the track… (${n} left)`; });   // sky, hills, grass, trees: the game starts only once they are all here
   state.mode = 'menu'; msg('');
-  $m('mlocal').disabled = $m('mfast').disabled = $m('monline').disabled = false; applyButtons(); setMuted(settings.sound === false); $m('mloading').textContent = '';
+  $m('mlocal').disabled = $m('mfast').disabled = $m('monline').disabled = false; applyButtons(); setMuted(settings.sound === false); document.getElementById('title').classList.add('ready'); document.querySelector('#title p').textContent = 'Tap to play'; $m('mloading').textContent = '';
   initMP(mpApi);
   if (staticHost) $m('monline').querySelector('small').textContent = 'opens the online server';
   if (mp.wantRoom) { menuNext = 'online'; leaveTitle(); closeMenu(); applySettings(); }   // an invite link skips the Settings page: apply the saved ones (auto-accelerate, tilt) anyway

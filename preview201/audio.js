@@ -175,14 +175,6 @@ export function backfire(power = 1) {   // (201) a hard exhaust bang followed by
   burst(t, 260, 0.7, 0.34 * power, 0.09); burst(t + 0.004, 1800, 0.8, 0.14 * power, 0.03);
   crackle(2 + Math.floor(Math.random() * 3));
 }
-export function horn() {   // (201) a two-note train horn, twice
-  if (!ac || muted) return;
-  for (const d of [0, 0.75]) for (const f of [277, 349]) {
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + d; o.type = 'sawtooth'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.06); g.gain.setValueAtTime(0.07, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.65);
-    o.connect(g).connect(master); o.start(t); o.stop(t + 0.7);
-  }
-}
 // rpmIn: engine speed 0..~1.05 from the game's gearbox model, throttle 0/1, spool: turbo spool 0..1
 export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, wind = 0, gear = 1, gearbox = 'auto') {
   if (!ac) return;

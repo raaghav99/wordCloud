@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { addSpectators, tickCrowd } from './spectators.js?v=190';
-import { plant, railGap } from './scenery.js?v=201';
+import { plant } from './scenery.js?v=202';
 
 // ---------- shared track data ----------
 export const N = 700;              // samples around the track
@@ -373,6 +373,24 @@ export function build(idx) {
     for (let k = 0; k < N / 10; k++) { const i = k * 10 % N; q.setFromAxisAngle(up, Math.atan2(-tans[i].z, tans[i].x)); m4.compose(new THREE.Vector3(pts[i].x, 0.06, pts[i].z), q, s1); dash.setMatrixAt(k, m4); }
     group.add(dash); }
 
+  // guard rails (solid walls with posts)
+  { const wp = [], wc = [], wi = [], red = new THREE.Color(th.night ? 0x8a2020 : 0xd32f2f), white = new THREE.Color(th.night ? 0x9aa0a8 : 0xeeeeee); let v = 0;
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N, col = (Math.floor(i / 6) % 2) ? red : white;
+      for (const s of [1, -1]) {
+        const a = pts[i], b = pts[j], na = nors[i], nb = nors[j];
+        const ax = a.x + na.x * s * BARRIER, az = a.z + na.z * s * BARRIER, bx = b.x + nb.x * s * BARRIER, bz = b.z + nb.z * s * BARRIER;
+        for (const [x, y, z] of [[ax, 0, az], [ax, 1.1, az], [bx, 0, bz], [bx, 1.1, bz]]) { wp.push(x, y, z); wc.push(col.r, col.g, col.b); }
+        wi.push(v, v+1, v+2, v+2, v+1, v+3); v += 4;
+      }
+    }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); wg.setIndex(wi); wg.computeVertexNormals();
+    const w = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 })); w.castShadow = true; group.add(w);
+    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x555a60 }), Math.ceil(N / 7) * 2);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1); let c = 0;
+    for (let i = 0; i < N; i += 7) for (const s of [1, -1]) { m4.compose(new THREE.Vector3(pts[i].x + nors[i].x * s * (BARRIER + 0.1), 0.75, pts[i].z + nors[i].z * s * (BARRIER + 0.1)), q, s1); posts.setMatrixAt(c++, m4); }
+    group.add(posts); }
+
   // --- start / finish gantry ---
   { const g = new THREE.Group(), tex = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#15181d'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = 'bold 56px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('START / FINISH', w / 2, h / 2 + 3); for (let i = 0; i < 32; i++) { c.fillStyle = (i % 2) ? '#fff' : '#111'; c.fillRect(i * 16, 0, 16, 8); c.fillRect(i * 16, h - 8, 16, 8); } });
     const half = BARRIER - 1; const mat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, metalness: 0.5, roughness: 0.5 });
@@ -386,26 +404,7 @@ export function build(idx) {
 
   // --- grandstands, crowd, pit building, tyres, marshals, bridge (the old single box only for the themes without) ---
   const keepOut = th.stands ? addSpectators({ group, pts, tans, nors, N, BARRIER, spacing: track.spacing, mobile, rnd: (() => { let sd = 91 + idx * 17; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })(), count: th.stands }) : [];
-  plant({ group, pts, tans, nors, N, HALF_W, BARRIER, spacing: track.spacing, mobile, theme: th }, keepOut, swayMaterial);   // (201) motel, grass tufts, railway
-  // guard rails (solid walls with posts)
-  { const wp = [], wc = [], wi = [], red = new THREE.Color(th.night ? 0x8a2020 : 0xd32f2f), white = new THREE.Color(th.night ? 0x9aa0a8 : 0xeeeeee); let v = 0;
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N, col = (Math.floor(i / 6) % 2) ? red : white;
-      for (const s of [1, -1]) {
-        if (railGap(pts[i].x + nors[i].x * s * BARRIER, pts[i].z + nors[i].z * s * BARRIER)) continue;   // the railway passes through here
-        const a = pts[i], b = pts[j], na = nors[i], nb = nors[j];
-        const ax = a.x + na.x * s * BARRIER, az = a.z + na.z * s * BARRIER, bx = b.x + nb.x * s * BARRIER, bz = b.z + nb.z * s * BARRIER;
-        for (const [x, y, z] of [[ax, 0, az], [ax, 1.1, az], [bx, 0, bz], [bx, 1.1, bz]]) { wp.push(x, y, z); wc.push(col.r, col.g, col.b); }
-        wi.push(v, v+1, v+2, v+2, v+1, v+3); v += 4;
-      }
-    }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); wg.setIndex(wi); wg.computeVertexNormals();
-    const w = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 })); w.castShadow = true; group.add(w);
-    const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x555a60 }), Math.ceil(N / 7) * 2);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1); let c = 0;
-    for (let i = 0; i < N; i += 7) for (const s of [1, -1]) { if (railGap(pts[i].x + nors[i].x * s * BARRIER, pts[i].z + nors[i].z * s * BARRIER)) continue; m4.compose(new THREE.Vector3(pts[i].x + nors[i].x * s * (BARRIER + 0.1), 0.75, pts[i].z + nors[i].z * s * (BARRIER + 0.1)), q, s1); posts.setMatrixAt(c++, m4); }
-    posts.count = c; group.add(posts); }
-
+  plant({ group, pts, nors, N, BARRIER, theme: th }, keepOut);   // (201) the motel
   if (!th.stands) { const i = 28, side = 1, off = BARRIER + 14;
     const tex = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#2b3038'; c.fillRect(0, 0, w, h); for (let y = 6; y < h; y += 9) for (let x = 4; x < w; x += 7) { c.fillStyle = `hsl(${Math.random() * 360},70%,${50 + Math.random() * 20}%)`; c.fillRect(x, y, 4, 5); } });
     const st = new THREE.Mesh(new THREE.BoxGeometry(60, 9, 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: th.night ? 0.5 : 0 }));

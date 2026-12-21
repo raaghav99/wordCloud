@@ -406,6 +406,15 @@
   @media (max-width: 520px) { #menu .gbox.setpage .sets, #mtrklist { grid-template-columns: 1fr; flex-direction: column; gap: 0; } }
   body.nobtn #touch { display: none !important; }
   body.showbtn:not(.menu):not(.garage):not(.results) #touch { display: flex !important; }
+  /* (201) loading */
+  #title:not(.ready) { cursor: progress; }
+  #title p::before { content: none; }
+  #title:not(.ready) p { animation: none; }
+  #title:not(.ready) p::before { content: ''; display: inline-block; width: .8em; height: .8em; margin-right: .5em; border: 3px solid rgba(255,210,63,.3); border-top-color: #ffd23f; border-radius: 50%; animation: spin .8s linear infinite; }
+  #loader { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #0b1020; color: #fff; font: 800 20px system-ui, sans-serif; }
+  #loader[hidden] { display: none; }
+  #loader i { width: 56px; height: 56px; border: 6px solid rgba(255,255,255,.18); border-top-color: #e23b35; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
@@ -452,9 +461,10 @@
       <div class="row"><select id="mptrack" aria-label="Track"><option value="0">☀️ Green Valley</option><option value="3">🏁 Eifel Ring</option></select><button id="mpgarage" class="big alt" type="button">🔧 Customise car</button></div>
       <button id="mpstart" class="big" type="button">🏁 Start race</button><button id="mpleave" class="big alt" type="button">Leave room</button></div></div>
   <p id="mpmsg"></p></div></div>
-<div id="title" role="button" tabindex="0" aria-label="Tap to play"><h1>Sculta <b>Racer</b></h1><p>Tap to play</p></div>
+<div id="title" role="button" tabindex="0" aria-label="Tap to play"><h1>Sculta <b>Racer</b></h1><p>Loading…</p></div>
+<div id="loader" hidden><i></i><span>Loading…</span></div>
 <div id="menu"><div class="gbox">
-  <div id="mhome"><h1>🏎️ Sculta <b>Racer</b></h1><p class="sub">drift · nitro · beat the train</p>
+  <div id="mhome"><h1>🏎️ Sculta <b>Racer</b></h1><p class="sub">drift · nitro · 16 cars</p>
     <button id="mlocal" class="big" type="button" disabled>🏁 Play <small>pick your car and track</small></button>
     <button id="mfast" class="big alt" type="button" disabled>⚡ Fast play <small>random car, random track</small></button>
     <button id="monline" class="big alt" type="button" disabled>🌐 Play online <small>with friends</small></button>
@@ -481,7 +491,7 @@
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
   <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=206"></script>
+<script type="module" src="./game.js?v=207"></script>
 <div id="buildtag" style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">PREVIEW201 BUILD</div>
 </body>
 </html>

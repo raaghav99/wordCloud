@@ -1,6 +1,6 @@
 """Shrink the downloaded scenery models for the game (preview 201).   python make-scenery.py <folder with the downloads> <out folder>
 
-Writes scn-motel.glb, scn-train.glb, scn-driver.glb and scn-grass.glb: one mesh per material, small textures, no leftovers.
+Writes scn-motel.glb and scn-driver.glb: one mesh per material, small textures, no leftovers.
 """
 import io, json, os, struct, sys
 
@@ -110,17 +110,6 @@ for m, v, uv, f in merge(g.parts()):
     meshes.append((m['name'], v, uv, f, m['factor'], texture(g, m, 512 if m['name'] == 'house' else 256), m['alpha']))
 write(os.path.join(OUT, 'scn-motel.glb'), meshes)
 
-# ---- train (engine + tender): metres, nose +x, wheels on y = 0, without the model's own rails ----
-g = Gltf(os.path.join(SRC, 'train_vapeur.glb')); meshes = []
-for m, v, uv, f in merge(g.parts()):
-    f = f[v[f][:, :, 1].max(1) > (0.07 if m['name'] == 'METAL_auv' else 0.004)]
-    if m['name'] == 'Poutre_auv' or not len(f):
-        continue
-    keep = 0.12 if m['name'] == 'Rouge_auv' else 0.45 if len(f) > 1500 else 1
-    v, uv, f = decimate(v, uv, f, keep)
-    meshes.append((m['name'], v * 2.0, uv, f, m['factor'], texture(g, m, 128), 'OPAQUE'))
-write(os.path.join(OUT, 'scn-train.glb'), meshes)
-
 # ---- driver: upper body, arms forward to the wheel; hips at the origin, facing +x ----
 g = Gltf(os.path.join(SRC, 'race_driver.glb'))
 names = {n.get('name', ''): i for i, n in enumerate(g.j['nodes'])}
@@ -149,16 +138,3 @@ for m, v, uv, f in merge(g.parts(pose)):
     v = (v - [0, 0.98, 0])[:, [2, 1, 0]] * [1, 1, -1]   # facing +z -> facing +x
     meshes.append((m['name'], v, uv, f, m['factor'], texture(g, m, 256), 'OPAQUE'))
 write(os.path.join(OUT, 'scn-driver.glb'), meshes, normals=True)
-
-# ---- grass: one tuft of 16 blades from the pack, about 1 m tall, foot at the origin ----
-g = Gltf(os.path.join(SRC, 'patch_of_grass', 'scene.gltf'))
-blades = [p for p in g.parts() if p[0]['name'] == 'grass'][:16]
-rng = np.random.default_rng(3); tuft = []
-for k, (m, v, uv, f) in enumerate(blades):
-    v, uv, f = tidy(v, uv, f)
-    v = (v - [(v[:, 0].min() + v[:, 0].max()) / 2, v[:, 1].min(), (v[:, 2].min() + v[:, 2].max()) / 2]) / 12.7
-    r, a = 0.42 * np.sqrt(rng.random()), rng.random() * 6.283
-    v = v * [1.6, 0.7 + 0.5 * rng.random(), 1.6] + [r * np.cos(a), 0, r * np.sin(a)]
-    tuft.append((m, v, uv, f))
-m, v, uv, f = merge(tuft)[0]
-write(os.path.join(OUT, 'scn-grass.glb'), [('grass', v, uv, f, m['factor'], texture(g, m, 128), 'OPAQUE')])
