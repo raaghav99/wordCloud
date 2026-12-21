@@ -76,23 +76,23 @@ const CARS = [
   { id: 'racer', name: 'Racer', blurb: 'the all-rounder', file: 'car.glb', cal: { ref: 0.40, sill: 0.085, blue: 1 },
     look: { main: 0xd91414, acc: 0x1e6bff, str: 0xf4f4f4, dot: 0xd91414 }, tune: { top: 1.0, accel: 1.0, grip: 1.0, turn: 1.0, cl: 1.0, cd: 1.0, slide: 1.0 }, good: 'Does everything well', bad: 'No single strong suit' },
   { id: 'muscle', name: 'Muscle GT', blurb: 'strong launch, loves to slide', file: 'car-muscle.glb', cal: { ref: 0.058, sill: 0.085, blue: 0 },
-    look: { main: 0xf26a0f, acc: 0x14181c, str: 0x14181c, dot: 0xf26a0f }, tune: { top: 1.02, accel: 1.12, grip: 0.82, turn: 0.92, cl: 0.75, cd: 1.15, slide: 1.35 }, good: 'Hard launch, easy drifts', bad: 'Washes wide in fast corners' },
+    look: { main: 0xf26a0f, acc: 0x14181c, str: 0x14181c, dot: 0xf26a0f }, tune: { top: 1.02, accel: 1.35, grip: 0.82, turn: 0.92, cl: 0.75, cd: 1.15, slide: 1.35 }, good: 'Hard launch, easy drifts', bad: 'Washes wide in fast corners' },
   { id: 'aurora', name: 'Aurora GT', blurb: 'highest top speed, lighter grip', file: 'car-koenigsegg.glb', cal: { ref: 0.68, sill: 0.50, blue: 1 }, noLod: true,
-    look: { main: 0x74c4e8, acc: 0x1d2b44, str: 0xff6a13, dot: 0x74c4e8 }, tune: { top: 1.16, accel: 1.05, grip: 0.82, turn: 0.9, cl: 0.8, cd: 0.85, slide: 1.05 }, good: 'Highest top speed', bad: 'Little grip: brake early' },
+    look: { main: 0x74c4e8, acc: 0x1d2b44, str: 0xff6a13, dot: 0x74c4e8 }, tune: { top: 1.16, accel: 0.78, grip: 0.82, turn: 0.9, cl: 0.8, cd: 0.85, slide: 1.05 }, good: 'Highest top speed', bad: 'Little grip: brake early' },
   { id: 'vortex', name: 'Vortex P4', blurb: 'planted in corners', file: 'car-p45.glb', cal: { ref: 0.68, sill: 0.50, blue: 1 }, noLod: true,
-    look: { main: 0xece9e2, acc: 0x2b2d33, str: 0xc1121f, dot: 0xece9e2 }, tune: { top: 0.96, accel: 0.96, grip: 1.22, turn: 1.1, cl: 1.25, cd: 1.05, slide: 0.85 }, good: 'Sharp and planted', bad: 'Runs out of speed on straights' },
+    look: { main: 0xece9e2, acc: 0x2b2d33, str: 0xc1121f, dot: 0xece9e2 }, tune: { top: 0.96, accel: 0.88, grip: 1.22, turn: 1.1, cl: 1.25, cd: 1.05, slide: 0.85 }, good: 'Sharp and planted', bad: 'Runs out of speed on straights' },
   { id: 'lemans', name: 'Le Mans 68', blurb: 'endurance grip', file: 'car-fordgt.glb', cal: { ref: 0.60, sill: 0.15, blue: 1 }, noLod: true,
-    look: { main: 0x17181d, acc: 0xd4af37, str: 0xf4f4f4, dot: 0xd4af37 }, tune: { top: 1.04, accel: 0.94, grip: 1.18, turn: 1.0, cl: 1.4, cd: 1.15, slide: 0.8 }, good: 'Huge grip at speed', bad: 'Slow to pull away, draggy' },
+    look: { main: 0x17181d, acc: 0xd4af37, str: 0xf4f4f4, dot: 0xd4af37 }, tune: { top: 1.04, accel: 0.62, grip: 1.18, turn: 1.0, cl: 1.4, cd: 1.15, slide: 0.8 }, good: 'Huge grip at speed', bad: 'Slow to pull away, draggy' },
   { id: 'rosso', name: 'Rosso 40', blurb: 'turbo punch, loose rear', file: 'car-f40.glb', cal: { ref: 0.60, sill: 0.20, blue: 0 }, noLod: true,
-    look: { main: 0x0b5c34, acc: 0xd4af37, str: 0xf0e8cd, dot: 0x1f9d55 }, tune: { top: 1.07, accel: 1.15, grip: 0.8, turn: 1.05, cl: 0.7, cd: 0.95, slide: 1.35 }, good: 'Violent turbo launch', bad: 'Rear steps out easily' },
+    look: { main: 0x0b5c34, acc: 0xd4af37, str: 0xf0e8cd, dot: 0x1f9d55 }, tune: { top: 1.07, accel: 1.5, grip: 0.8, turn: 1.05, cl: 0.7, cd: 0.95, slide: 1.35 }, good: 'Violent turbo launch', bad: 'Rear steps out easily' },
   { id: 'azure', name: 'Azure Vision', blurb: 'most grip, lower top speed', file: 'car-alpine.glb', cal: { ref: 0.60, sill: 0.12, blue: 1 }, noLod: true,
-    look: { main: 0xb8ff3d, acc: 0x5b2bb8, str: 0xf4f4f4, dot: 0x7a3ff2 }, tune: { top: 0.9, accel: 1.02, grip: 1.32, turn: 1.22, cl: 1.55, cd: 1.2, slide: 0.7 }, good: 'Takes corners flat out', bad: 'Lowest top speed, high drag' },
+    look: { main: 0xb8ff3d, acc: 0x5b2bb8, str: 0xf4f4f4, dot: 0x7a3ff2 }, tune: { top: 0.9, accel: 0.7, grip: 1.32, turn: 1.22, cl: 1.55, cd: 1.2, slide: 0.7 }, good: 'Takes corners flat out', bad: 'Lowest top speed, high drag' },
   { id: 'proto', name: 'Proto LM', blurb: 'fast and stable, slow off the line', file: 'car-mazda.glb', cal: { fixed: true }, noLod: true,
-    look: { main: 0xf2f2f2, acc: 0x111111, str: 0xf4f4f4, dot: 0xf2f2f2 }, tune: { top: 1.1, accel: 0.88, grip: 1.15, turn: 0.95, cl: 1.45, cd: 1.0, slide: 0.75 }, good: 'Fast and very stable', bad: 'Lazy off the line' },
+    look: { main: 0xf2f2f2, acc: 0x111111, str: 0xf4f4f4, dot: 0xf2f2f2 }, tune: { top: 1.1, accel: 0.48, grip: 1.15, turn: 0.95, cl: 1.45, cd: 1.0, slide: 0.75 }, good: 'Fast and very stable', bad: 'Lazy off the line' },
   { id: 'toro', name: 'Toro V12', blurb: 'big top speed', file: 'car-lambo.glb', cal: { fixed: true }, noLod: true,
-    look: { main: 0xffac00, acc: 0x111111, str: 0x111111, dot: 0xffac00 }, tune: { top: 1.13, accel: 1.0, grip: 0.88, turn: 0.88, cl: 0.9, cd: 0.95, slide: 1.15 }, good: 'Big speed on long straights', bad: 'Heavy steering' },
+    look: { main: 0xffac00, acc: 0x111111, str: 0x111111, dot: 0xffac00 }, tune: { top: 1.13, accel: 0.74, grip: 0.88, turn: 0.88, cl: 0.9, cd: 0.95, slide: 1.15 }, good: 'Big speed on long straights', bad: 'Heavy steering' },
   { id: 'ion', name: 'Ion X', blurb: 'fastest off the line, short on top end', file: 'car-future.glb', cal: { fixed: true }, noLod: true,
-    look: { main: 0x9aa0a6, acc: 0x111111, str: 0xf4f4f4, dot: 0x9aa0a6 }, tune: { top: 0.92, accel: 1.25, grip: 0.98, turn: 1.18, cl: 0.7, cd: 1.1, slide: 1.15 }, good: 'Quickest off the line', bad: 'Short on top speed' },
+    look: { main: 0x9aa0a6, acc: 0x111111, str: 0xf4f4f4, dot: 0x9aa0a6 }, tune: { top: 0.92, accel: 1.85, grip: 0.98, turn: 1.18, cl: 0.7, cd: 1.1, slide: 1.15 }, good: 'Quickest off the line', bad: 'Short on top speed' },
 ];
 const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0, cp: false, ca: false };   // cp / ca: the player picked a paint / accent of their own
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -118,9 +118,14 @@ const specOf = b => {
     driftK: (1.3 - 0.9 * b.diff) * (1.25 - 0.5 * b.tyre) / T.slide,                                  // locked diff + hard tyres = long, easy slides
     roll: 0.12 * (b.tyre - 0.5), boost: b.boost, lag: 0.6 + 1.4 * b.boost,                 // bigger turbo = more power but more lag and heat
     porp: clamp01((0.2 - b.ride) / 0.2),                                                   // very low ride: scraping + porpoising
-    accel: T.accel * (b.gearbox === 'cvt' ? 0.97 : 1) * (b.gearbox === 'manual' ? 1.04 : 1),
+    punch: T.accel,   // the car's own launch and mid-range pull (see punchAt)
+    accel: (b.gearbox === 'cvt' ? 0.97 : 1) * (b.gearbox === 'manual' ? 1.04 : 1),
   };
 };
+// a car's punch works from standstill and fades out near its top speed, so it changes how fast it gets there, not how fast it goes
+const punchAt = (S, v, maxV) => 1 + (S.punch - 1) * Math.max(0, 1 - v / (0.9 * maxV));
+// AIR UNDER THE CAR: the speed (m/s) above which a car is light enough to flip; more downforce (wing, low ride, the car itself) raises it
+const flipSpeed = S => 40 + S.Cl * 22;
 const torque = r => r >= 1 ? 0 : Math.min(1, 0.7 + r * 2.2) * (1 - 0.35 * Math.max(0, r - 0.7) / 0.3); // engine torque curve; 0 at the limiter
 
 // ---------- renderer / scene ----------
@@ -781,7 +786,7 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, topSpd: 0, dist: 0, bestDrift: 0, offT: 0, hits: 0, passes: 0, laps: [], dirty: false, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0 });
+    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0, flip: null, air: 0, light: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   if (!mp.on) castRivals();
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; applyBuildVisuals();
@@ -1012,7 +1017,7 @@ function backOnTrack() {
   if (state.mode !== 'racing' || !player.started || state.paused || performance.now() - lastBack < 2000) return false;
   lastBack = performance.now(); resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;   // (preview 115 review) the phone's ↺ Reset button goes away at once
   const { pts, tans } = track, i = player.idx, t = tans[i];
-  Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, nitroOn: false });
+  Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, flip: null, air: 0, light: 0, nitroOn: false });
   VTX.pts = [[], []]; skidLast.clear(); camInit = false; camYaw = null;
   beep(660, 0.08); flashWarn('↺ Back on track', 900, false);
   return true;
@@ -1087,6 +1092,14 @@ function moneyShift(over) {
   for (let k = 0; k < 14; k++) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3, 1.2, 1, 3);
 }
 
+const FLIP_TIME = 1.7;
+function stepFlip(dt) {
+  player.flip.t += dt / FLIP_TIME;
+  if (player.flip.t < 1) return;
+  player.flip = null; player.vx *= 0.55; player.vz *= 0.55; player.damage = Math.min(1, player.damage + 0.12);
+  for (let k = 0; k < 40; k++) emit(spark, player.x, 0.2, player.z, (Math.random() - 0.5) * 14, 1 + Math.random() * 5, (Math.random() - 0.5) * 14, 0.4 + Math.random() * 0.4, 0.26, 0);
+  buzz(80); flashWarn(`Hard landing! Engine ${Math.round((1 - player.damage) * 100)}%`, 1600, true);
+}
 function stepPlayer(dt) {
   const c = state.mode === 'racing' || state.mode === 'finished' ? inp() : {};
   const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale);
@@ -1094,6 +1107,7 @@ function stepPlayer(dt) {
   let vf = player.vx * fx + player.vz * fz, vl = player.vx * sx + player.vz * sz;
   const prevVf = vf, racing = state.mode === 'racing';
   if (state.mode === 'finished') { c.gas = false; c.brake = true; c.nitro = false; c.hand = false; }
+  if (player.flip) { for (const k of Object.keys(c)) c[k] = false; vf *= Math.exp(-0.9 * dt); vl *= Math.exp(-2 * dt); stepFlip(dt); }   // in the air: no controls
 
   // --- nitro: hold NOS, or double-tap gas for a 3 s burst (then a 3 s gap). Long use heats the engine up; an overheat locks
   // nitro out for ~2-3 s (until the heat is back under OVERHEAT_RELEASE). ---
@@ -1150,7 +1164,7 @@ function stepPlayer(dt) {
   const dr = 1 + 0.07 * player.draft;   // slipstream: less air resistance right behind another car (local races only)
   const maxV = dr * (player.off ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - 0.8 * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.86 : 1);
   const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage - 0.6 * player.damage ** 4);   // engine 0% = dead: the car crawls to a stop (damage^4 keeps small damage gentle)
-  if (thr) vf += accel * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
+  if (thr) vf += accel * punchAt(S, vf, maxV) * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // gas + brake together = handbrake-style drift (no separate button needed)
   const driftBrake = !!(keys.ArrowUp || keys.KeyW || touch.gas) && !!c.brake && sp0 > 14 && !player.off;
   if (state.mode === 'finished') vf = vf > 0 ? Math.max(0, vf - 12 * dt) : Math.min(0, vf + 20 * dt);   // after the flag: roll to a stop at the side, never reverse away
@@ -1216,6 +1230,15 @@ function stepPlayer(dt) {
       emit(spark, player.x - nfx * back + nsx * side, 0.09, player.z - nfz * back + nsz * side, player.vx * 0.55 + (Math.random() - 0.5) * 5, 0.8 + Math.random() * 2.2, player.vz * 0.55 + (Math.random() - 0.5) * 5, 0.35 + Math.random() * 0.3, 0.24, 0);
     }
   }
+  // light at speed: the nose lifts and a warning shows; a kerb, the grass or full lock while light (for a quarter second) rolls the car. A straight line never does.
+  const light = racing && !mp.inRace && !player.flip && sp > flipSpeed(S) * 0.96;
+  player.light = light ? Math.min(1, (sp - flipSpeed(S) * 0.96) / 5) : 0;
+  if (light) {
+    if (performance.now() - (player.lightT || 0) > 4000) { player.lightT = performance.now(); flashWarn('⚠ Car is getting light: keep off the kerbs', 1600, true); }
+    const upset = sp > flipSpeed(S) && (player.onKerb || player.off || Math.abs(player.steer) > 0.9);
+    player.air = Math.max(0, (player.air || 0) + (upset ? dt : -2 * dt));
+    if (player.air > 0.25) { player.air = 0; player.flip = { t: 0, dir: player.steer < 0 ? -1 : 1 }; buzz([60, 40, 90]); flashWarn('Airborne!', 1200, true); }
+  } else player.air = 0;
   // drift scoring -> fills nitro
   const sliding = sp > 14 && Math.abs(vl) > 4.5 && !player.off && state.mode === 'racing';
   if (sliding) {
@@ -1555,7 +1578,7 @@ function stepAI(dt) {
     if (a.stun > 0) want *= 0.55;
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
     if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
-    a.speed += (want * (1 + ((CARS[a.car] || CARS[0]).tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5) * dt);
+    a.speed += (want * (1 + ((CARS[a.car] || CARS[0]).tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * (CARS[a.car] || CARS[0]).tune.accel) * dt);
     if (a.finished && a.speed < 0.3) a.speed = 0;
     a.prog += a.speed * dt / spacing;
     if (!a.finished && racing && a.prog >= LAPS * N) {   // crossed the line after its 3rd lap: done, slow down at the side
@@ -1631,9 +1654,13 @@ function animatePlayer(dt) {
   const roll = Math.max(-0.12, Math.min(0.12, lat * 0.09 * (1 - dA) - slip * 0.14 * Math.min(1, sp / 25)));   // the outside of the car dips (max ~7 degrees)
   const pitch = Math.max(-0.07, Math.min(0.07, player.accel * 0.0022)) + (player.nitroOn ? 0.035 : 0);   // nose dives under braking, squats under power
   car.roll += (roll - car.roll) * Math.min(1, 7 * dt); car.pitch += (pitch - car.pitch) * Math.min(1, 7 * dt);
-  car.inner.rotation.x = car.roll; car.inner.rotation.z = car.pitch;
+  car.inner.rotation.x = car.roll; car.inner.rotation.z = car.pitch + (player.light || 0) * 0.05;   // light at speed: the nose comes up
   const rumble = (player.off ? 0.07 : 0.012) * Math.min(1, sp / 25) + specOf(build).porp * Math.min(1, Math.max(0, sp - 40) / 16) * 0.05;
   car.inner.position.y = (build.ride - 0.5) * 0.12 + Math.sin(simT * 38) * rumble + Math.sin(simT * 11) * rumble * 0.6;
+  if (player.flip) {   // one full barrel roll with a hop high enough to clear the road
+    const p = Math.min(1, player.flip.t), e = p * p * (3 - 2 * p);
+    car.inner.rotation.x = car.roll + player.flip.dir * Math.PI * 2 * e; car.inner.position.y += Math.sin(Math.PI * p) * 2.8;
+  }
   // lights: brake lights glow when braking, headlights stronger at night
   const night = track.theme.night, dim = night || track.weather === 'rain' || track.weather === 'sunset';   // dim light: lights on
   for (const m of car.tails) m.emissiveIntensity = 1 + (player.braking ? 3 : 0);
@@ -2246,7 +2273,7 @@ function estimate(b) {
     r = v / GT[gear]; sh = Math.max(0, sh - dt);
     const gf = b.gearbox === 'cvt' ? 1.12 : GEAR_MUL[gear] * S.gearTq * torque(r) * (sh > 0 ? 0 : 1);
     spool += (1 - spool) * Math.min(1, dt / S.lag);
-    v += 30 * gf * S.accel * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.drag / 1.178) + S.roll) * dt;
+    v += 30 * gf * S.accel * punchAt(S, v, maxV) * (1 + 0.45 * S.boost * spool) * Math.max(0, 1 - v / maxV) * dt - v * (0.12 * (S.drag / 1.178) + S.roll) * dt;
     t += dt; if (t100 == null && v * 3.6 >= 100) t100 = t;
   }
   return { t100, top: Math.min(v, GT[6]) * 3.6 };
@@ -2269,7 +2296,7 @@ function buildGarageUI() {
   document.getElementById('gcount').textContent = `${build.car + 1} of ${CARS.length}`;
   const group = (title, cls = 'gbtns') => { const g = gEl('div', 'ggroup'), body = gEl('div', cls); g.append(gEl('h3', null, title), body); $gopts.appendChild(g); return body; };
   if (garageTab === 'cars') {
-    const about = gEl('div', 'gabout'); about.append(gEl('p', 'gplus', c.good), gEl('p', 'gminus', c.bad)); $gopts.appendChild(about);
+    const about = gEl('div', 'gabout'); about.append(gEl('p', 'gplus', c.good), gEl('p', 'gminus', c.bad), gEl('p', 'gnote')); about.lastChild.id = 'gflip'; $gopts.appendChild(about);
     const strip = gEl('div', 'gstrip');
     CARS.forEach((car, i) => {
       if (!models[i]) return;
@@ -2321,6 +2348,7 @@ function renderStats() {
     const avg = field.reduce((a, x) => a + x[k], 0) / field.length;
     return `<div class="gstat${k === 'drag' ? ' neg' : ''}"><span>${label}</span><i><b style="width:${at(mine[k])}%"></b><u style="left:${at(avg)}%"></u></i><em>${show(mine[k])}</em></div>`;
   }).join('') + '<p class="gnote">White tick: average of all cars. Less drag is better.</p>';
+  const fl = document.getElementById('gflip'); if (fl) fl.textContent = flipSpeed(S) < NITRO_MAX * S.top ? `Can flip above ${Math.round(flipSpeed(S) * 3.6)} km/h on a kerb or a hard turn` : 'Enough downforce: it never flips';
   const gw = document.getElementById('gearwarn'); if (gw) gw.textContent = warn ? `Top speed capped at ${Math.round(cap)} km/h, even with nitro. Move toward long.` : '';
 }
 
@@ -2637,4 +2665,4 @@ Promise.all(CARS.map((c, i) => loadCar(i).catch(err => { if (i === 0) throw err;
   else { menuPage('home'); openStartGarage(); }   // choose your car first; a ?room= invite link goes straight to the online panel
 }).catch(err => { $m('mloading').textContent = 'Failed to load the car: ' + String(err && err.message || err); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), lapList, restartTap, consistency, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, nextGoal, fullscreenNote, targetLine, padResults, lapCoach, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, bestLapsLine, showProfile, gapToWinner, placeToast, slowHint, resetOptions, resultText, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, BASE_TITLE, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, optBtns, STEER_K, lapPace, recordProfile, showProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, raceGaps, stBuilt: () => stBuilt, GRID_TIPS, lapList, backOnTrack, raceDelta, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
