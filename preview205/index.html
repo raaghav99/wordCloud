@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sculta Racer (preview 205)</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" href="../preview202/assets/icon-192.png">
+<link rel="apple-touch-icon" href="../preview202/assets/icon-192.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #87b9e8; font-family: system-ui, sans-serif; color: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+  canvas#game { display: block; width: 100%; height: 100%; }
+  .hud { position: fixed; text-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; font-weight: 700; }
+  #draft { position: fixed; left: 50%; top: 58px; transform: translateX(-50%) scale(.9); padding: 3px 14px; border-radius: 14px; font: 700 13px system-ui, sans-serif; letter-spacing: .14em; color: #fff; background: linear-gradient(90deg, rgba(0,160,255,.0), rgba(0,170,255,.75), rgba(0,160,255,.0)); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; text-shadow: 0 1px 4px #000a; }
+  #draft.on { opacity: 1; transform: translateX(-50%) scale(1); }
+  #speed { right: 18px; bottom: 16px; width: 188px; height: 188px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 54px; text-align: center; line-height: 1; --p: 0; --rc: #4fc3f7; }
+  #speed::before { content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1; background: conic-gradient(from 225deg, var(--rc) 0, var(--rc) calc(var(--p) * 2.7deg), rgba(255,255,255,.16) calc(var(--p) * 2.7deg), rgba(255,255,255,.16) 270deg, transparent 270deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); mask: radial-gradient(farthest-side, transparent calc(100% - 11px), #000 calc(100% - 10px)); filter: drop-shadow(0 0 6px rgba(0,0,0,.5)); }
+  #speed::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; z-index: -2; background: radial-gradient(circle, rgba(8,14,28,.55), rgba(8,14,28,.25)); }
+  #speed::before, #speed::after { display: none; }   /* the old ring: the dial is drawn on the canvas below (rev counter with ticks and numbers, needle, blue -> red arc) */
+  #gauge { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  #spdtxt { position: relative; width: 100%; text-align: center; line-height: 1; margin-top: -6px; text-shadow: 0 0 10px rgba(80,170,255,.35), 0 2px 6px rgba(0,0,0,.7); }
+  #spdtxt small.gear { position: absolute; right: 17%; bottom: -34%; font-size: 15px; letter-spacing: .04em; opacity: .95; color: #bfe6ff; }
+  #spdtxt small.u { display: block; margin-top: 3px; font-style: italic; font-weight: 500; }
+  #speed small { font-size: 18px; opacity: .85; }
+  #speed small.flow { color: #ffb74d; opacity: 1; }
+  #info { left: 16px; top: 14px; font-size: 16px; line-height: 1.4; padding: 10px 14px 10px 12px; min-width: 150px; border-radius: 12px; border-left: 3px solid #ff5252; background: linear-gradient(135deg, rgba(8,14,28,.72), rgba(8,14,28,.38)); backdrop-filter: blur(3px); }
+  #info .hlap { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; opacity: .8; }
+  #info .hpos { font-size: 38px; font-style: italic; font-weight: 800; line-height: 1.05; letter-spacing: -.01em; }
+  #info .hpos small { font-size: 14px; font-style: normal; font-weight: 600; opacity: .75; letter-spacing: 0; }
+  #info .hst { margin: 6px 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .05em; } #info .hst div { display: flex; align-items: center; gap: 7px; padding: 1px 0; opacity: .8; } #info .hst div.me { opacity: 1; color: #ffd54f; }
+  #info .hst b { width: 14px; text-align: right; font-variant-numeric: tabular-nums; } #info .hst i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
+  #info span i, #info span em { font-style: normal; }
+  #info span { display: block; opacity: .85; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid rgba(255,255,255,.14); padding-top: 4px; }
+  #mini { position: fixed; right: 14px; top: 14px; width: 150px; height: 150px; background: rgba(0,0,0,.35); border-radius: 10px; }
+  #msg { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; text-shadow: 0 4px 12px rgba(0,0,0,.7); }
+  #msg .big { font-size: 96px; font-weight: 800; }
+  #msg .small { font-size: 20px; margin-top: 8px; line-height: 1.5; }
+  #msg button { pointer-events: auto; margin-top: 18px; font-size: 22px; padding: 10px 28px; border: 0; border-radius: 10px; background: #e53935; color: #fff; font-weight: 700; cursor: pointer; }
+  #touch { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between; padding: 14px; box-sizing: border-box; pointer-events: none; }
+  #touch .grp { display: flex; gap: 12px; pointer-events: auto; }
+  #touch button { width: 74px; height: 74px; font-size: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); background: rgba(0,0,0,.35); color: #fff; touch-action: none; }
+  #touch button { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  *:not(input):not(textarea):not(select) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } #fpsbox pre { -webkit-user-select: text; user-select: text; }
+  button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  #touch button:active, #touch button.on { background: rgba(255,255,255,.35); }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; background: rgba(10,20,40,.92); font-size: 22px; font-weight: 700; z-index: 10; padding: 30px; }
+  @media (pointer: coarse) { #touch { display: flex; } #speed { bottom: auto; top: auto; right: 16px; bottom: 100px; font-size: 38px; width: 132px; height: 132px; } }
+  @media (max-height: 520px) {
+    #info { font-size: 11px; left: 10px; top: 6px; padding: 4px 8px 4px 8px; min-width: 0; border-radius: 9px; } #info .hlap { font-size: 9px; letter-spacing: .12em; } #info .hpos { font-size: 21px; } #info .hpos small { font-size: 10px; } #info span { font-size: 10px; padding-top: 2px; } #info span em.nm { display: none; } #info .hst { font-size: 10px; margin: 2px 0 2px; line-height: 1.15; } #info .hst div { padding: 0; gap: 5px; } #info .hst i { width: 7px; height: 7px; }
+    #mini { width: 100px; height: 100px; right: 8px; top: 8px; }
+    #speed { font-size: 30px; right: 10px; bottom: 90px; width: 118px; height: 118px; } #speed small { font-size: 12px; }
+    #touch { padding: 10px 16px; } #touch button { width: 68px; height: 68px; }
+  }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  #fx { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 72% 72% at 50% 50%, rgba(60,170,255,0) 62%, rgba(60,170,255,.28) 82%, rgba(60,170,255,.75)); will-change: opacity; transition: opacity .15s; }
+  #nitro { left: 50%; transform: translateX(-50%); top: 14px; width: min(34vw, 300px); height: 14px; border-radius: 8px; background: rgba(0,0,0,.45); overflow: hidden; border: 2px solid rgba(255,255,255,.6); }
+  #nitro i { display: block; height: 100%; width: 60%; background: linear-gradient(90deg,#29b6f6,#80d8ff); }
+  #nitro.low i { background: #ef5350; }
+  #nitrolbl { left: 50%; transform: translateX(-50%); top: 32px; font-size: 12px; letter-spacing: 2px; opacity: .85; }
+  #drift { left: 50%; transform: translateX(-50%); top: 20%; font-size: 40px; font-style: italic; color: #ffd54f; opacity: 0; transition: opacity .2s; text-align: center; }
+  #drift small { display: block; font-size: 16px; color: #fff; }
+  #wheel { left: 22px; bottom: 100px; width: 70px; height: 70px; border: 8px solid rgba(255,255,255,.85); border-radius: 50%; display: none; box-sizing: border-box; }
+  #wheel::before { content: ''; position: absolute; left: 50%; top: 50%; width: 46px; height: 7px; margin: -3px 0 0 -23px; background: rgba(255,255,255,.85); }
+  #wheel::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 22px; margin: 0 0 0 -3px; background: rgba(255,255,255,.85); }
+  body.tilt #wheel { display: block; }
+  body.tilt #touch button[data-k=left], body.tilt #touch button[data-k=right] { display: none; }
+  #touch button.pill { width: auto; height: 46px; border-radius: 23px; padding: 0 14px; font-size: 15px; font-weight: 700; align-self: flex-end; }
+  #touch button.drf, #touch button.nit { font-size: 12px; font-weight: 800; padding: 0; }
+  #touch button.nit { background: rgba(30,136,229,.55); } #touch button.drf { background: rgba(255,160,0,.5); }
+  @media (max-height: 520px) { #drift { font-size: 28px; top: 16%; } #nitro { top: 10px; height: 10px; } #nitrolbl { top: 24px; font-size: 10px; } #wheel { bottom: 90px; left: 16px; width: 56px; height: 56px; } #touch button.pill { height: 40px; } }
+  #touch .col { display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; }
+  #touch .col .pill { margin: 0; white-space: nowrap; }
+  #touch button.pill { align-self: auto; }
+  #nitrolbl { white-space: nowrap; }
+  #heat { left: 50%; transform: translateX(-50%); top: 50px; width: min(34vw, 300px); height: 7px; border-radius: 6px; background: rgba(0,0,0,.45); overflow: hidden; border: 1px solid rgba(255,255,255,.5); }
+  #heat i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffca28, #ff7043 60%, #e53935); }
+  #heat.hot { box-shadow: 0 0 10px #ff5252; }
+  #warn { left: 50%; transform: translateX(-50%); top: 31%; font-size: 26px; font-weight: 800; color: #ffd54f; opacity: 0; white-space: nowrap; }
+  #warn.bad { color: #ff5252; animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  #touch button.shf { display: none; width: 54px; height: 54px; font-size: 22px; align-self: flex-end; }
+  body.manual #touch button.shf { display: block; }
+  /* panels: centred, but never pushed above the top of a short screen (phones in landscape), and scrollable */
+  #garage { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  .grow p { margin: 5px 0 0; font-size: 12px; line-height: 1.4; opacity: .8; min-height: 2.8em; }
+  .gbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opt { font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: #26324a; border: 2px solid transparent; border-radius: 9px; padding: 7px 11px; cursor: pointer; }
+  .opt.on { border-color: #ff5252; background: #3a2230; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); cursor: pointer; } .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #ff5252; }
+  #gdone { width: 100%; font: inherit; font-size: 17px; font-weight: 800; color: #fff; background: #e53935; border: 0; border-radius: 10px; padding: 11px; cursor: pointer; }
+  @media (max-height: 520px) { #heat { top: 38px; height: 6px; }  #warn { font-size: 18px; top: 21%; white-space: normal; text-align: center; max-width: calc(100vw - 290px); line-height: 1.15; }   /* (preview 76, review) long tips wrapped to two lines: before, the grid tip ran under the left panel on a 640 px phone */  .grow p { min-height: 0; } }
+  .sl { display: flex; align-items: center; gap: 8px; font-size: 12px; opacity: .9; } .sl input { flex: 1; accent-color: #ff5252; height: 26px; }
+  body.menu #tracks, body.menu #touch, body.menu .hud, body.menu #mini, body.menu #hamb { display: none !important; }
+  #hamb { position: fixed; z-index: 6; font-size: 22px; color: #fff; cursor: pointer; padding: 0; }
+  #endrace { position: fixed; top: 12px; z-index: 6; display: none; } #endrace button { font: 800 14px system-ui, sans-serif; color: #fff; padding: 0 14px; cursor: pointer; } #endrace.on { display: block; }
+  /* ☰ menu (top-left) instead of a button bar across the top; small nitro / heat gauges so the road stays clear */
+  #hamb.hint { animation: hambHint 1.2s ease-in-out 5; }
+  @keyframes hambHint { 50% { transform: scale(1.25); box-shadow: 0 0 0 6px rgba(255,255,255,.35); } }
+  body.calm #hamb.hint { animation: none; box-shadow: 0 0 0 3px rgba(255,255,255,.5); }
+      /* (preview 115 review) a computer / tablet: with ⚙ Options open the list ran off the bottom (Help, Pause, Online, Main menu out of reach); it scrolls now */
+  #info { top: 60px; }
+  #nitro { top: 10px; width: min(22vw, 170px); height: 7px; border-width: 1px; }
+  #nitrolbl { top: 19px; font-size: 9px; letter-spacing: 1px; opacity: .75; }
+  #heat { top: 31px; width: min(22vw, 170px); height: 4px; }
+  @media (max-height: 520px) {
+       /* (preview 141) the ☰ panel scrolls by touch on phones and stays inside the screen */ 
+    #info { top: 48px; }
+    #nitro { top: 6px; height: 6px; } #nitrolbl { top: 14px; font-size: 8px; } #heat { top: 25px; height: 3px; }
+  }
+   body.menu #endrace { display: none !important; }
+  /* countdown / GO / results: sized to the screen, clear of curved screen edges */
+  #msg { padding: 3vh 6vw; box-sizing: border-box; }
+  #msg .big { font-size: clamp(34px, 15vmin, 96px); line-height: 1.05; }
+  #msg .small { font-size: clamp(12px, 3.6vmin, 20px); }
+  #msg .card { pointer-events: auto; background: rgba(10,16,28,.84); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; padding: 10px 18px 12px;
+    max-width: min(520px, 84vw); max-height: calc(var(--vh, 1vh) * 84); overflow-y: auto; box-sizing: border-box; text-shadow: none; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  #msg .card .big { font-size: clamp(24px, 8.5vmin, 54px); }
+  #msg .card .small { font-size: clamp(11px, 3.1vmin, 16px); margin-top: 4px; line-height: 1.4; }
+  #msg .card button { font-size: clamp(14px, 4vmin, 22px); margin-top: 8px; padding: 7px 22px; }
+  #msg .card .rtable { font-size: clamp(11px, 3.4vmin, 18px) !important; margin: 4px auto 2px; } #msg .card .rtable td { padding: 1px 8px; }
+  body.results #touch { display: none !important; }
+  .rtable i.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid #fff; }
+  .rtable { margin: 8px auto 0; font-size: 18px; text-align: left; } .rtable td { padding: 2px 10px; } .rtable tr.me { color: #ffd54f; font-weight: 800; }
+  /* ---- panels sized for the screen WITH the browser bar showing (svh = small viewport height), so they never jump when the
+     bar comes and goes, and laid out wide so the menus fit a landscape phone without scrolling ---- */
+  html, body { overscroll-behavior: none; }
+  #garage { overscroll-behavior: contain; }
+  #msg .card { max-height: min(84svh, calc(var(--vh, 1svh) * 84)); }
+      /* (preview 14) six settings in one row */
+     /* (preview 107, manual play) on a 640x300 phone the tip + profile lines pushed the panel off the bottom of the screen; the tip hides, a saving warning (.warn) stays */
+     /* a phone in landscape does not need to show a QR code: the link button is enough */   /* very short phone screens: the one-line notes make way so all six settings fit */
+  /* start menu over the key art: the car is on the left, the home menu sits on the right */
+  /* online panel over the lobby art; a 1st-place finish over the trophy art */
+  /* (preview 23, owner) no trophy picture over the finish: the camera circling your car stays in view; only a light shade behind the card */
+  #msg.win { background: linear-gradient(90deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.3)); }
+  #msg.win .card { margin-left: auto; margin-right: 4vw; }
+  #garage { touch-action: none; }
+  body.garage #touch, body.garage .hud, body.garage #mini, body.garage #hamb, body.garage #endrace, body.garage #fx, body.garage #msg { display: none !important; }   /* (#msg: the 'Arrows / WASD drive ...' hint must not show through the garage) */
+  /* phones with curved / rounded screens: keep the HUD and the buttons ~3.5 % of the width away from the left and right edges (and honour the cut-out insets if the browser gives them) */
+  @media (pointer: coarse) { #info { left: max(10px, 3.5vw, env(safe-area-inset-left)); } #speed { right: max(10px, 3.5vw, env(safe-area-inset-right)) !important; } #mini { right: max(8px, 3.2vw, env(safe-area-inset-right)) !important; } #touch { padding-left: max(14px, 3.5vw, env(safe-area-inset-left)); padding-right: max(14px, 3.5vw, env(safe-area-inset-right)); }  }
+  /* (preview 14) race feel: start lights, lap banner, position pop-up */
+  #lights { left: 50%; top: 13%; transform: translate(-50%, -14px); display: flex; gap: 10px; padding: 9px 14px; border-radius: 14px; background: rgba(10,14,22,.82); box-shadow: 0 6px 22px rgba(0,0,0,.45); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+  #lights.on { opacity: 1; transform: translate(-50%, 0); }
+  #lights i { width: 30px; height: 30px; border-radius: 50%; background: #2a0d0d; box-shadow: inset 0 2px 5px rgba(0,0,0,.7); transition: background .08s, box-shadow .08s; }
+  #lights i.lit { background: radial-gradient(circle at 40% 35%, #ff8a8a, #ff1f1f 55%, #a00000); box-shadow: 0 0 14px #ff2a2a; }
+  #lights.green i { background: radial-gradient(circle at 40% 35%, #b9ffb0, #26e04b 55%, #0a8a22); box-shadow: 0 0 16px #2cff5a; }
+  #lapban { left: 50%; top: 24%; transform: translate(-50%, -10px); font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 6px 16px; border-radius: 10px; background: rgba(8,14,28,.72); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+  #lapban.on { opacity: 1; transform: translate(-50%, 0); }
+  body.nocur, body.nocur * { cursor: none !important; }
+  #lapban span { color: #a9e4ff; font-size: .75em; margin-right: 4px; } #lapban b { margin-left: 6px; } #lapban b.good { color: #4dff88; } #lapban b.bad { color: #ff6b6b; }
+  #lapban em { display: block; text-align: center; font-style: normal; font-size: .62em; color: #ffd54f; letter-spacing: .08em; }
+  #poschg { left: 178px; top: 58px; font-size: 22px; font-weight: 900; padding: 2px 10px; border-radius: 8px; opacity: 0; transform: scale(.7); transition: opacity .2s, transform .2s; pointer-events: none; }
+  #fpsbox { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; max-width: 96vw; background: rgba(0,0,0,.72); color: #9f9; font: 11px/1.35 monospace; padding: 4px 8px; border-radius: 6px; pointer-events: none; }   /* (preview 19) diagnostics: F3 / ` / ?diag */
+  #fpsbox pre { margin: 0; white-space: pre-wrap; user-select: text; pointer-events: auto; } #fpsbox button { pointer-events: auto; margin-top: 3px; font: 11px sans-serif; padding: 2px 8px; border-radius: 5px; border: 0; background: #2a6; color: #fff; cursor: pointer; }
+  #poschg.on { opacity: 1; transform: scale(1); } #poschg.good { color: #4dff88; background: rgba(10,60,25,.6); } #poschg.bad { color: #ff6b6b; background: rgba(70,10,10,.6); }
+  #gearwarn { color: #ffcf6b; font-size: 12px; font-weight: 700; margin: 2px 0 0; min-height: 0; } #gearwarn:empty { display: none; }
+  @media (max-height: 520px) { #lights i { width: 20px; height: 20px; } #lights { gap: 7px; padding: 6px 10px; top: 10%; } #lapban { font-size: 17px; top: 21%; } #poschg { font-size: 16px; left: 140px; top: 46px; } }
+  body.garage #lights, body.garage #lapban, body.garage #poschg { display: none !important; }
+  /* (preview 16) podium on the results card */
+  .podium { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 6px; margin: 6px auto 2px; max-width: 360px; }
+  .podium .pd { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 12px; line-height: 1.2; }
+  .podium .pd b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .podium .pd small { opacity: .8; font-variant-numeric: tabular-nums; }
+  .podium .pd i.dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; margin-bottom: 2px; }
+  .podium .blk { width: 100%; margin-top: 3px; border-radius: 6px 6px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 3px; font-weight: 900; font-size: 18px; color: rgba(0,0,0,.55);
+    background: linear-gradient(180deg, #e9eef7, #9aa6bb); box-shadow: inset 0 -6px 10px rgba(0,0,0,.2); }
+  .podium .p1 .blk { height: 54px; background: linear-gradient(180deg, #ffe58a, #d4a017); } .podium .p2 .blk { height: 38px; } .podium .p3 .blk { height: 26px; background: linear-gradient(180deg, #f3c59a, #b87333); }
+  .podium .pd.me b { color: #ffd54f; }
+  .podium.rise .pd { animation: pdrise .6s cubic-bezier(.2,.9,.3,1.2) both; } .podium.rise .p1 { animation-delay: .35s; } .podium.rise .p2 { animation-delay: .15s; } .podium.rise .p3 { animation-delay: 0s; }
+  @keyframes pdrise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+  .podium .confetti { position: absolute; inset: -40px 0 0 0; pointer-events: none; overflow: hidden; }
+  .podium .confetti i { position: absolute; top: -10px; width: 6px; height: 10px; border-radius: 1px; opacity: 0; animation: conf 1.8s ease-in .4s both; }
+  @keyframes conf { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(150px) rotate(540deg); } }
+  @media (max-height: 420px) { .podium .p1 .blk { height: 30px; } .podium .p2 .blk { height: 21px; } .podium .p3 .blk { height: 14px; } .podium .blk { font-size: 12px; padding-top: 1px; } .podium .pd { font-size: 10px; } .podium .pd b { font-size: 11px; } .podium .pd i.dot { width: 11px; height: 11px; } .podium { margin: 2px auto 0; } }
+  @media (max-height: 300px) { .podium { display: none; } }
+  /* (preview 28, owner) only the left / right steering buttons a little bigger */
+  #touch button[data-k=left], #touch button[data-k=right] { width: 92px; height: 92px; font-size: 34px; }
+  @media (max-height: 520px) { #touch button[data-k=left], #touch button[data-k=right] { width: 84px; height: 84px; } }
+  /* (preview 28, owner: "on a laptop these buttons must be hidden") a device with a mouse / touchpad (hover) never shows them, even with a touch screen;
+     and once a driving key is pressed they hide (a touch on the screen brings them back) */
+  @media (hover: hover) and (pointer: fine), (any-hover: hover) and (any-pointer: fine) { #touch { display: none !important; } }
+  body.kbd #touch { display: none !important; }
+  /* (preview 28, owner: "the Next button is cut off on the phone") results card: the Next button always in view (sticks to the
+     card's bottom), a tighter card on short screens, and the map / speedometer step aside while the results show */
+  #msg .card .btns { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: center; background: rgba(10,16,28,.92); box-shadow: 0 -6px 12px rgba(10,16,28,.9); }
+  #msg .card .btns button { margin-left: 0; margin-right: 0; } #msg .card #retry { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); }
+  @media (pointer: coarse) { body.results #mini, body.results #speed { display: none !important; } }
+  @media (max-height: 440px) {
+    #msg .hlp { display: none; }   /* (preview 87, manual-play fix) the countdown help line ran under the Tilt/Auto pills */
+    #msg { padding: 2vh 3vw; } #msg .card { max-height: 94svh; padding: 6px 14px 8px; }
+    #msg .card .big { font-size: clamp(20px, 7vmin, 34px); } #msg .card .small { margin-top: 2px; line-height: 1.25; }
+    #msg .card .rtable { margin: 2px auto 0; } #msg .card .rtable td { padding: 0 6px; } #msg .card button { margin-top: 5px; padding: 5px 20px; }
+  }
+  #msg .card .good { color: #7dff9a; font-weight: 700; }
+  #lapban em.final { display: block; color: #ffd84a; font-style: normal; letter-spacing: .12em; }
+  body.minhud #info .hst { display: none; }
+  #info i.good { color: #4dff88; } #info i.bad { color: #ff7a6b; }
+  body.bighud #info { transform: scale(1.25); transform-origin: top left; } body.bighud #speed { transform: scale(1.25); transform-origin: bottom right; } body.bighud #mini { transform: scale(1.25); transform-origin: top right; }
+  button:focus-visible, select:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }   /* (preview 57, idea 57) keyboard focus ring */
+  #info .hlap { animation: lapPulse .6s ease-out; }   /* (preview 79, idea 96) the lap / position block pulses when it is rebuilt (new lap or place change) */
+  /* (preview 105, ideas 133 + 135) the countdown number pulses once per tick; after 20 s idle the Local race button breathes. Both off in Calm mode */
+  @keyframes cdPulse { 0% { transform: scale(1.35); opacity: .6; } 100% { transform: scale(1); opacity: 1; } }
+  #msg > .big { animation: cdPulse .45s ease-out; }
+  @keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,57,53,.0); } 50% { box-shadow: 0 0 0 8px rgba(229,57,53,.35); } }
+  body.calm #msg > .big, body.calm #mlocal.nudge { animation: none; }
+  @keyframes lapPulse { 0% { transform: scale(1.18); color: #ffd54f; } 100% { transform: scale(1); } }
+  body.calm #info .hlap { animation: none; }
+  body.calm .podium.rise .pd, body.calm .podium .confetti i { animation: none !important; } body.calm .podium .confetti { display: none; }   /* (preview 104, idea 154) Calm mode: no podium rise / confetti motion */
+  @media (max-height: 320px) { #mini { width: 80px; height: 80px; } }   /* (preview 115 fix) 640x300: the minimap no longer touches the speed gauge */
+  button { -webkit-tap-highlight-color: transparent; }
+     /* (preview 141) very short phone screens: a one-line Garage button so the settings page still fits */
+  /* (preview 141, owner) on a phone the ☰ menu fills the screen and lays its buttons out HORIZONTALLY (rows that wrap), not one tall vertical list */
+  /* (preview 115 review) the "race paused" note of the ☰ menu: under the nitro bar on a computer (it covered the bar), at the top on a phone */
+  body:has(#hambnote.on) #draft { opacity: 0 !important; }   /* (the SLIPSTREAM label sits in the same place: not half under the note) */
+  @media (pointer: coarse) { .sl input { height: 32px; } }   /* garage sliders: a taller touch strip for a thumb */
+  /* (preview 115 review) online: the ☰ buttons that cannot work there (track, weather, pause) are hidden */
+  body.mpon #tracks button[data-i], body.mpon #tracks .wbtn, body.mpon #pausebtn { display: none !important; }
+  /* (preview 115 review) garage on a phone: the sliders were cut off on the right in the two-column layout */
+  .sl input { min-width: 0; }
+  /* (preview 115 review) phone garage: the car numbers at the bottom were 150 px blue blocks with the labels squeezed into 3-4 lines and the right column cut off; now one line each, the value in a small pill */
+  /* (preview 115 review) bigger ✕ on the online panel for a finger */
+  /* (preview 115 review) settings page: the whole tile switches the setting (the small On / Off pill was hard to hit) */
+  @media (pointer: coarse) { #pausebox .kbdhint { display: none; } }   /* (preview 115 review) a phone's pause card without the keyboard key list */
+  /* (preview 115 review, owner: "screen as clear as possible on a phone, buttons easy for a simple two-thumb player")
+     - the Tilt / Auto pills leave the race screen (both are on the settings page and in ☰ → Options)
+     - ↺ Reset shows only when it is needed (stuck, wrong way, long off the road), in the middle of the screen
+     - gas and brake as big as the steering buttons; every button sits on the bottom edge (thumbs rest there)
+     - manual gearbox: ⬆ above ⬇ in one narrow column, so all buttons fit a small phone (▲ was off the screen on 640-740 px)
+     - the speedometer sits above the buttons (it was half behind ■ / ▲) */
+  /* (preview 115 review, UI) gas green and brake red (as DRIFT is orange and NOS blue): told apart without looking; every button lights up while pressed (NOS and DRIFT did not) */
+  #touch button[data-k=gas] { background: rgba(67,160,71,.5); } #touch button[data-k=brake] { background: rgba(229,57,53,.42); }
+  #touch .grp button.on, #touch .grp button:active, #touch #backbtn:active { background: rgba(255,255,255,.42); border-color: #fff; }
+  #touch .shcol { display: none; } body.manual #touch .shcol { display: flex; }
+  #touch .shcol button.shf { align-self: auto; }
+  #touch #backbtn { white-space: nowrap; }
+  @media (pointer: coarse) {
+    #touch { align-items: flex-end; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+    #touch .grp { align-items: flex-end; }
+    #touch .grp > .col:not(.shcol) { display: contents; }
+    #touch button[data-k=brake], #touch button[data-k=gas] { width: 92px; height: 92px; font-size: 34px; }
+    #touch #tiltbtn, #touch #autobtn { display: none !important; }
+    #touch #backbtn { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: 4; height: 46px; padding: 0 20px; font-size: 17px; background: rgba(229,57,53,.85); border-color: #fff; }
+    #touch #backbtn:not(.need) { display: none; }
+    #speed { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (pointer: coarse) and (max-height: 520px) {
+    #touch button[data-k=brake], #touch button[data-k=gas] { width: 84px; height: 84px; }
+    #touch #backbtn { top: 36%; height: 42px; font-size: 16px; }
+    #speed { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (pointer: coarse) and (max-height: 320px) { #speed { width: 110px; height: 110px; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); } }
+  @media (pointer: coarse) and (max-width: 700px) { #touch .grp { gap: 8px; } }
+  @media (pointer: coarse) and (max-width: 600px) {
+    #touch button[data-k=left], #touch button[data-k=right], #touch button[data-k=brake], #touch button[data-k=gas] { width: 72px; height: 72px; font-size: 28px; }
+    #touch button.drf, #touch button.nit { width: 58px; height: 58px; } #touch button.shf { width: 46px; height: 46px; }
+  }
+  /* garage: the car on the road, tabs on top, one dock with the choices and the live numbers */
+  #garage { position: fixed; inset: 0; z-index: 30; display: none; color: #eef1f7; font-variant-numeric: tabular-nums; touch-action: none; --ink: #0d1220; --line: #242e45; --mute: #9aa6bd; --red: #e23b35; --pit: #ffd23f; }
+  .gtop { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 18px; right: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+  .gtop h2 { margin: 0; font-size: clamp(22px, 3.2vw, 36px); font-weight: 900; font-style: italic; text-shadow: 0 2px 10px rgba(0,0,0,.75); }
+  .gtabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(13,18,32,.92); pointer-events: auto; }
+  #garage button { font-family: inherit; cursor: pointer; color: #eef1f7; }
+  #garage button:focus-visible, #garage input:focus-visible { outline: 3px solid var(--pit); outline-offset: 2px; }
+  .gtabs button { border: 0; background: none; border-radius: 10px; padding: 9px 22px; font-size: 15px; font-weight: 800; }
+  #garage .gtabs button[aria-selected="true"] { background: var(--pit); color: var(--ink); }
+  .garrow { position: absolute; top: 34%; width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(13,18,32,.85); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+  .garrow:hover { background: var(--red); } #gprev { left: 16px; } #gnext { right: 16px; }
+  .garrow svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .gdock { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(230px, 36vh, 320px); box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 30vw, 380px); gap: 24px; padding: 14px 22px max(20px, env(safe-area-inset-bottom)); background: rgba(13,18,32,.94); border-top: 3px solid var(--red); touch-action: pan-y; }
+  .gleft, .gright { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .gtitle { display: flex; align-items: baseline; gap: 12px; }
+  #gname { font-size: clamp(22px, 3.4vw, 42px); line-height: 1.05; font-weight: 900; font-style: italic; letter-spacing: -.02em; }
+  #gcount { font-size: 13px; color: var(--mute); }
+  #gopts { flex: 1; min-height: 0; overflow-y: auto; margin-top: 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; touch-action: pan-x pan-y; }
+  .gabout p { margin: 0 0 3px; font-size: 14px; } .gplus { color: #7ee2a0; } .gminus { color: #ffb4a8; } .gplus::before { content: '+ '; font-weight: 900; } .gminus::before { content: '\2212  '; font-weight: 900; }
+  .gstrip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .gcar { flex: 0 0 auto; width: 118px; padding: 10px 8px 9px; border-radius: 12px; border: 2px solid var(--line); background: #151d30; font-size: 13px; font-weight: 800; text-align: center; }
+  .gcar::before { content: ''; display: block; height: 8px; margin: 0 10px 8px; border-radius: 4px; background: var(--dot); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+  .gcar.on { border-color: var(--pit); background: #25293a; }
+  .ggroup { display: block; margin: 0 0 10px; } .ggroup h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--mute); } .ggroup h3 em { font-style: normal; color: var(--pit); margin-left: 6px; }
+  #garage .opt { font-size: 13px; font-weight: 700; background: #1d2740; border: 2px solid transparent; border-radius: 10px; padding: 8px 12px; }
+  #garage .opt.on { border-color: var(--pit); }
+  #garage .sw { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); } #garage .sw.on { border-color: #fff; box-shadow: 0 0 0 3px var(--pit); }
+  #garage .gbtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 3px; }
+  .gsetup { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 20px; align-content: start; }
+  .gsetup > button { justify-self: start; align-self: center; }
+  #garage .sl input { accent-color: var(--red); min-width: 0; }
+  .gnote { margin: 6px 0 0; font-size: 12px; line-height: 1.4; color: var(--mute); } .gwarn { font-size: 12px; color: var(--pit); }
+  #gstats { flex: 1; min-height: 0; overflow-y: auto; }
+  .gstat { display: grid; grid-template-columns: 86px 1fr 70px; gap: 10px; align-items: center; margin: 0 0 7px; font-size: 13px; }
+  .gstat span { color: var(--mute); } .gstat em { font-style: normal; font-weight: 800; text-align: right; }
+  .gstat i { position: relative; height: 9px; border-radius: 5px; background: var(--line); }
+  .gstat b { display: block; height: 100%; border-radius: 5px; background: var(--red); transition: width .35s cubic-bezier(.16,1,.3,1); } .gstat.neg b { background: #8793ad; }
+  .gstat u { position: absolute; top: -3px; width: 2px; height: 15px; background: #fff; }
+  #gdone { flex: none; margin-top: 8px; font-size: 18px; font-weight: 900; font-style: italic; border: 0; border-radius: 12px; padding: 13px; }
+  #garage #gdone { background: var(--red); color: #fff; }
+  @media (max-height: 520px), (max-width: 760px) {
+    .gtop h2 { font-size: 20px; } .gtabs button { padding: 7px 14px; font-size: 13px; }
+    .gdock { height: 56vh; grid-template-columns: minmax(0, 1fr) 232px; gap: 12px; padding: 8px 12px 16px; }
+    .gstat { grid-template-columns: 72px 1fr 58px; gap: 6px; margin-bottom: 3px; font-size: 11px; } #gstats .gnote { display: none; }
+    #gname { font-size: 20px; } .gabout p { font-size: 12px; } .gcar { width: 96px; padding: 7px 4px; font-size: 11.5px; } .gstrip { padding-top: 6px; }
+    #gdone { font-size: 15px; padding: 9px; margin-top: 4px; } .garrow { width: 44px; height: 44px; top: 22%; }
+  }
+  @media (max-width: 560px) {
+    .gtop h2 { display: none; } .gtop { justify-content: center; }
+    .gdock { height: 62vh; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+    #gstats { flex: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .gstat b { transition: none; } }
+  body.garage #buildtag { display: none; }
+  /* (201) title screen: the key art, the name, one instruction */
+  @keyframes tap { 50% { opacity: .35; } }
+  body:not(.menu) #buildtag { display: none; }   /* (it covered the DRIFT button) */
+  body.nobtn #touch { display: none !important; }
+  body.showbtn:not(.menu):not(.garage):not(.results) #touch { display: flex !important; }
+  /* (201) loading */
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+<link rel="stylesheet" href="./ui.css?v=500">
+<script type="importmap">
+{ "imports": { "three": "../vendor/three.module.js" } }
+</script>
+</head>
+<body class="menu" data-skin="livery">
+<canvas id="game"></canvas>
+<div id="info" class="hud"></div>
+<div id="speed" class="hud"><canvas id="gauge" width="360" height="360"></canvas><div id="spdtxt">0 <small>km/h</small></div></div>
+<div id="draft" class="hud" aria-live="off">SLIPSTREAM</div>
+<canvas id="mini" width="300" height="300"></canvas>
+<div id="fx"></div>
+<div id="drift" class="hud"></div>
+<div id="nitrolbl" class="hud">NITRO</div>
+<div id="heat" class="hud"><i></i></div>
+<div id="warn" class="hud"></div>
+<div id="lights" class="hud"><i></i><i></i><i></i><i></i><i></i></div><div id="lapban" class="hud"></div><div id="poschg" class="hud"></div>
+<div id="nitro" class="hud"><i></i></div>
+<div id="wheel" class="hud"></div>
+<button id="hamb" type="button" aria-label="Menu" data-ic="menu"></button>
+<div id="tracks"></div>
+<div id="garage">
+  <div class="gtop"><h2>Garage</h2>
+    <div class="gtabs" role="tablist"><button type="button" role="tab" data-tab-btn="cars">Cars</button><button type="button" role="tab" data-tab-btn="paint">Paint</button><button type="button" role="tab" data-tab-btn="setup">Setup</button></div></div>
+  <button id="gprev" class="garrow" type="button" aria-label="Previous car"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+  <button id="gnext" class="garrow" type="button" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+  <div class="gdock">
+    <div class="gleft"><div class="gtitle"><span id="gname"></span><span id="gcount"></span></div><div id="gopts"></div></div>
+    <div class="gright"><div id="gstats"></div><button id="gdone" type="button">Save &amp; restart race</button></div>
+  </div>
+</div>
+<div id="mp"><div class="mpbox">
+  <div class="phead"><h2 id="mptitle">Race your friends</h2><button id="mpleave" class="quiet" type="button" data-ic="door">Leave room</button><button id="mpclose" class="quiet" type="button" aria-label="Close" data-ic="close"></button></div>
+  <p id="mpmsg" role="status"></p>
+  <div id="mpjoin" data-step="pick">
+    <div class="pick"><button id="mpgocreate" class="go pri" type="button" data-ic="plus"><span>Create a room<small>You get a link to send to your friends</small></span></button>
+      <button id="mpgojoin" class="go" type="button" data-ic="key"><span>Join a room<small>A friend gave you a room code</small></span></button></div>
+    <div class="form">
+      <div class="finvite"><p>You are invited to room <b id="mpinvcode"></b></p></div>
+      <label for="mpname">Your name</label><input id="mpname" maxlength="16" autocomplete="nickname" placeholder="What friends call you" enterkeyhint="go">
+      <div class="fjoin"><label for="mpcode">Room code</label><input id="mpcode" maxlength="12" placeholder="The code from your friend" autocapitalize="characters" autocomplete="off" enterkeyhint="go"></div>
+      <div class="fcreate"><label for="mpnewcode">Room name <small>optional, easy to remember</small></label><input id="mpnewcode" maxlength="12" placeholder="For example OFFICE" autocapitalize="characters" autocomplete="off" enterkeyhint="go"></div>
+      <div class="ctl" data-ctl></div>
+      <div class="fcreate"><button id="mpcreate" class="go pri" type="button">Create room</button></div>
+      <button id="mpjoinbtn" class="go pri" type="button">Join room</button>
+      <button id="mpstepback" class="quiet" type="button" data-ic="left">Back</button></div></div>
+  <div id="mproom" hidden>
+    <div><div class="invite"><canvas id="mpqr" width="132" height="132" aria-label="QR code of the invite link"></canvas><div id="mproomcode"></div><button id="mpcopy" class="chip" type="button" data-ic="link"><span>Copy invite link</span></button></div>
+      <ul id="mpplayers"></ul><p id="mpwait"></p><div id="mpresults"></div></div>
+    <div><span class="lab">Your colour</span><div id="mppaint"></div>
+      <div class="two"><select id="mptrack" aria-label="Track"></select><button id="mpgarage" class="chip" type="button" data-ic="wrench">Change car</button></div>
+      <div class="ctl" data-ctl></div>
+      <button id="mpstart" class="go pri" type="button" data-ic="flag">Start race</button><button id="mpback" class="go pri" type="button" style="display:none" data-ic="back">Back into the race</button><button id="mpend" class="go" type="button" style="display:none" data-ic="stop">End the running race</button></div></div></div></div>
+<div id="title" role="button" tabindex="0" aria-label="Tap to play"><h1 class="logo"><span>Sculta</span> Racer</h1><p class="ltxt">Loading…</p><div class="bar"><i></i></div></div>
+<div id="loader" hidden><h2 id="lname"></h2><p class="ltxt">Loading…</p><div class="bar"><i></i></div><p class="tip" id="ltip"></p></div>
+<div id="menu">
+  <div id="mhome"><h1 class="logo">Sculta Racer</h1>
+    <button id="mlocal" class="go pri" type="button" disabled data-ic="flag"><span>Race<small>Pick your car and track</small></span></button>
+    <button id="monline" class="go" type="button" disabled data-ic="users"><span>Race your friends<small>Online, up to 8 cars</small></span></button>
+    <button id="mfast" class="go" type="button" disabled data-ic="bolt"><span>Quick race<small>Random car, random track</small></span></button>
+    <div class="ctl" data-ctl></div>
+    <div class="mfoot"><button id="msetbtn" class="quiet" type="button" data-ic="gear">Settings</button><button id="mhelp" class="quiet" type="button" data-ic="help">How to play</button><button id="minstall" class="quiet" type="button" style="display:none" data-ic="down">Install</button></div>
+    <p id="mloading"></p><p id="mtip"></p></div>
+  <div id="mtracks" style="display:none"><div class="phead"><h2>Choose your track</h2><button id="mtrkback" class="quiet" type="button" data-ic="left">Back to garage</button></div>
+    <div id="mtrklist"></div><div id="mrace"></div></div>
+</div>
+<div id="settings" role="dialog" aria-modal="true" aria-labelledby="stitle" hidden><div class="sbox"><div class="phead"><h2 id="stitle">Settings</h2><button id="sclose" class="quiet" type="button" data-ic="close">Close</button></div><div id="stabs" role="tablist" aria-orientation="vertical"></div><div id="srows" role="tabpanel"></div></div></div>
+<div id="msg"></div>
+<div id="rotate">Turn your phone sideways to play</div>
+<div id="touch">
+  <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
+  <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
+</div>
+<script type="module" src="./game.js?v=500"></script>
+<div id="buildtag" style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">Preview</div><script>if (!location.pathname.includes('/preview')) document.getElementById('buildtag').remove();</script>
+</body>
+</html>
