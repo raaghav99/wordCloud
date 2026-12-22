@@ -402,7 +402,9 @@ export function setRaceMusic(on) {
 }
 export const raceMusicPlaying = () => raceOn;
 // (preview 39, idea 12) RAIN ON THE ROOF: a soft, steady hiss of filtered noise while it rains and the car is on the road (the game switches it with the weather)
-let rainOn = false, rainG = null;
+let rainOn = false, rainG = null, hissG = null, hissF = null, hissV = -1;
+/** (205) tyres on a wet road: a wide hiss that rises with the speed (m/s) */
+export function wetTyres(sp) { if (!ac || !hissG) return; const v = Math.min(1, sp / 80); if (Math.abs(v - hissV) < 0.01) return; hissV = v; hissG.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.12); hissF.frequency.setTargetAtTime(900 + v * 2600, ac.currentTime, 0.12); }
 export function setRain(on) {
   if (!ac || on === rainOn) return;
   rainOn = on;
@@ -410,7 +412,9 @@ export function setRain(on) {
     const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
     const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1400;
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
-    rainG = ac.createGain(); rainG.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(rainG); rainG.connect(master); s.start(0, Math.random() * 1.5);
+    rainG = ac.createGain(); rainG.gain.value = 0; s.connect(hp); hp.connect(lp); lp.connect(rainG); rainG.connect(master);
+    const low = ac.createBiquadFilter(); low.type = 'bandpass'; low.frequency.value = 420; low.Q.value = 0.4; const lg = ac.createGain(); lg.gain.value = 1.5; s.connect(low); low.connect(lg); lg.connect(rainG);   // (205) the body of heavy rain, not only its hiss
+    hissF = ac.createBiquadFilter(); hissF.type = 'bandpass'; hissF.Q.value = 0.5; hissF.frequency.value = 900; hissG = ac.createGain(); hissG.gain.value = 0; s.connect(hissF); hissF.connect(hissG); hissG.connect(master); s.start(0, Math.random() * 1.5);
   }
   if (rainG) { const t = ac.currentTime; rainG.gain.cancelScheduledValues(t); rainG.gain.setTargetAtTime(on ? 0.06 : 0, t, on ? 0.8 : 0.4); }
 }

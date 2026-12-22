@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=504';
-import * as PH from './physics.js?v=504';
-import { TONE, LOOK, contactShadow } from './look.js?v=504';
-import { openCockpit, seatDriver } from './scenery.js?v=504';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=505';
+import * as PH from './physics.js?v=505';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=505';
+import { openCockpit, seatDriver } from './scenery.js?v=505';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=504';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=504';
-import { logEvent, eventContext, markRace } from './events.js?v=504';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=504';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=504';
-import * as UI from './ui.js?v=504';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=504';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=504';
+import { standSpots } from './spectators.js?v=505';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, setRain, setVolume, setMuted, backfire } from './audio.js?v=505';
+import { logEvent, eventContext, markRace } from './events.js?v=505';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=505';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=505';
+import * as UI from './ui.js?v=505';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=505';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=505';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -623,8 +623,21 @@ async function warmUp() {
 }
 let primeT = null;
 const primeSoon = () => { clearTimeout(primeT); primeT = setTimeout(() => { if (!mp.inRace && state.mode === 'lobby') warmUp(); }, 250); };   // a friend's car came into the room
+// (205) GLOSS: a material listens to its own reflection strength only when it holds the reflection picture itself (three.js), so the lacquer set in makeCar never showed.
+// The cars get the picture of the sky here, stronger than the rest of the scene: about 0.15 is right for grass by day, but not for paint, glass and rims.
+const glossOf = () => { const e = scene.environmentIntensity; return e < 0.3 ? 0.5 : e * 1.1; };
+function carGloss() {
+  const env = scene.environment, k = glossOf(); if (!env) return;
+  for (const car of [player.mesh, ...ais.map(a => a.mesh), ...[...remotes.values()].map(o => o.mesh)]) {
+    if (!car || (car.glossEnv === env && car.glossK === k && car.glossLod === car.lodMat)) continue;
+    car.glossEnv = env; car.glossK = k; car.glossLod = car.lodMat;
+    const set = m => { if (m && m.isMeshStandardMaterial) { m.envMap = env; m.envMapIntensity = k * (m.isMeshPhysicalMaterial ? 1.2 : 1); } };
+    car.traverse(o => { if (o.material) [].concat(o.material).forEach(set); if (o.userData.hiMat) set(o.userData.hiMat); }); set(car.lodMat);
+  }
+}
 function renderFrame() {
   if (drawHold) return;
+  carGloss();
   const level = GFX_LEVEL();
   shadowLOD();
   if (level !== postLevel) { try { buildPost(level); } catch (e) { console.warn('could not build the effects, using the plain render:', e); gfxFailed = true; post = null; postLevel = 'low'; renderer.toneMapping = TONE; } }
@@ -892,7 +905,7 @@ function makeCar(model, color) {
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
-  addRims(root); contactShadow(root);
+  addRims(root); contactShadow(root); rearLights(root, models.indexOf(model));
   if (CARS[Math.max(0, models.indexOf(model))].id === 'ion') seatDriver(g);   // (201) the open-wheel car has a driver
   root.carIdx = Math.max(0, models.indexOf(model)); root.roll = 0; root.pitch = 0; root.spin = 0;
   setLook(root, color == null ? PAINTS[0] : color, 0, ACCENTS[0]);
@@ -1926,6 +1939,7 @@ function stepAI(dt) {
     spinCar(a.mesh, a.speed, 0, dt);
     const braking = a.speed > want + 2;
     for (const m of a.mesh.tails) m.emissiveIntensity = 1 + (braking ? 3 : 0);
+    rearStep(a.mesh, track.theme.night || track.weather !== 'clear', track.weather === 'rain', braking);
     if (track.weather === 'rain' && a.speed > 22 && Math.hypot(a.x - player.x, a.z - player.z) < 90) wheelSpray(a.x, a.z, Math.cos(a.h), -Math.sin(a.h), a.speed, 2);
     for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night || track.weather === 'rain' || track.weather === 'sunset' ? 4 : 1.2;   // lights on in the rain / at dusk
     // contact with the player: two rigid boxes, an impulse at the point of touch (both cars move, turn and take damage)
@@ -2025,6 +2039,7 @@ function animatePlayer(dt) {
   // lights: brake lights glow when braking, headlights stronger at night
   const night = track.theme.night, dim = night || track.weather === 'rain' || track.weather === 'sunset';   // dim light: lights on
   for (const m of car.tails) m.emissiveIntensity = 1 + (player.braking ? 3 : 0);
+  rearStep(car, dim, track.weather === 'rain' && !player.flip, player.braking);
   for (const m of car.heads) m.emissiveIntensity = dim ? 4 : 1.2;
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
   headSpot.intensity = night ? 140 : dim ? 60 : 0;
@@ -2357,6 +2372,7 @@ function getRemote(r) {
 // free the GPU memory of a car: its own (cloned) materials, the name tag texture and any dented copy of the bodywork
 function disposeCar(car) {
   if (car.contact) { car.remove(car.contact); car.contact = null; }   // (shared by every car)
+  rearFree(car);   // (their materials are shared)
   bodyLod(car, false);   // the light body is shared by every car: never free it with one car
   if (car.lodMat) { car.lodMat.dispose(); car.lodMat = null; }
   car.traverse(o => {
@@ -2427,6 +2443,7 @@ function stepRemotes(dt) {
     const rumble = (off ? 0.07 : 0.012) * Math.min(1, sp / 25);
     car.inner.position.y = Math.sin(simT * 38 + r.x) * rumble + Math.sin(simT * 11) * rumble * 0.6;
     for (const m of car.tails) m.emissiveIntensity = 1 + (g.moving && (s.f & 1) ? 3 : 0);
+    rearStep(car, dim, track.weather === 'rain', g.moving && !!(s.f & 1));
     for (const m of car.heads) m.emissiveIntensity = dim ? 4 : 1.2;
     const fx = Math.cos(r.h), fz = -Math.sin(r.h), sx = Math.sin(r.h), sz = Math.cos(r.h);
     { const b = nosPhase(r, !!(g.moving && s.n), dt); if (b >= 0 && car.visible && Math.random() < 0.7) nitroFlame(r.x, r.z, fx, fz, Math.sin(r.h), Math.cos(r.h), b); }
@@ -2623,7 +2640,7 @@ function simulate(dt, now) {
     if (state.countdown <= 0) {
       state.mode = 'racing'; state.raceClock = state.raceTime = Math.max(0, mp.inRace ? (now - state.goAt) / 1000 : state.clock - state.goClock);
       if (!store.get('seen', false)) store.set('seen', true); msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900);
-      setTimeout(kbdHide, 1200);
+      kbdHide();   // (owner) gone the moment the race starts
     } else msg(kbdWaiting() ? '' : String(c));   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
   } else if (state.mode === 'racing' || state.mode === 'finished') {
     state.raceClock = mp.inRace ? Math.max(state.raceClock || 0, (now - state.goAt) / 1000) : (state.raceClock || 0) + dt;
@@ -2665,6 +2682,7 @@ function frame(now) {
   const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   setRain(track.weather === 'rain' && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // (preview 39) rain on the roof
+  wetTyres(track.weather === 'rain' && state.mode === 'racing' && !state.paused && !pauseMenu && !player.off ? Math.hypot(player.vx, player.vz) : 0);
   setRaceMusic(settings.music !== false && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing. Decided HERE only: off again further down meant a new start on every paused frame (800 sounds and 20 MB a second)
   if (pauseMenu && !state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); renderFrame(); return; }   // (preview 37) pause menu: the world stands still
   if (state.mode === 'loading' || state.paused) { if (state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
@@ -2915,7 +2933,7 @@ UI.defineSettings([
   opt('laps', 'Race', 'Laps', 'Online races are always 3 laps', LAP_CHOICES.map(n => [n, String(n)]), { get: () => LAP_CHOICES.includes(settings.laps) ? settings.laps : 3, lock: racingNow }),
   opt('nolimit', '', 'No limit', 'Experimental: drive well and your top speed never stops rising. Not online', [[false, 'Off'], [true, 'On']], { lock: racingNow, set: v => { settings.nolimit = v; saveSettings(); if (document.body.classList.contains('menu') && $m('mtracks').style.display !== 'none') menuPage('tracks'); } }),
   opt('diff', 'Race', 'Rivals', 'How fast the computer drives', Object.keys(DIFFS).map(k => [k, DIFFS[k].name]), { set: v => { settings.diff = v; saveSettings(); } }),
-  opt('weather', 'Race', 'Weather', '', [['clear', 'Clear'], ['sunset', 'Sunset'], ['rain', 'Rain']], { set: setWeather, lock: racingNow }),
+  opt('weather', 'Race', 'Weather', '', [['clear', 'Clear'], ['sunset', 'Sunset'], ['rain', 'Rain']], { set: setWeather, lock: () => racingNow() || (document.body.classList.contains('menu') && THEMES[chosen] && THEMES[chosen].night ? 'Always a clear night here' : '') }),
   opt('corner', 'Race', 'Corner warning', 'A tick and a sign before a sharp corner', ONOFF),
   opt('sound', 'Sound', 'Sound', mobile ? '' : 'Key: M', ONOFF, { set: v => { settings.sound = v; saveSettings(); setMuted(!v); } }),
   opt('vol', 'Sound', 'Volume', '', [['low', 'Low'], ['mid', 'Medium'], ['full', 'Full']], { get: () => settings.vol || 'full', set: v => { settings.vol = v; saveSettings(); applyLook(); startAudio(); beep(660, 0.1); } }),
@@ -2987,7 +3005,7 @@ let menuNext = 'local';
 function buttonsOn() { return settings.buttons == null ? mobile : settings.buttons; }
 function applyButtons() { document.body.classList.toggle('nobtn', !buttonsOn()); document.body.classList.toggle('showbtn', buttonsOn()); }
 let chosen = null;   // (205, owner) choosing a track only marks it; the race starts with the Start race button
-function choose(k) { chosen = k; [...$m('mtrklist').children].forEach((b, i) => { const on = TRACKS_ON[i] === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); $m('mgo').querySelector('small').textContent = THEMES[k].name; }
+function choose(k) { chosen = k; [...$m('mtrklist').children].forEach((b, i) => { const on = TRACKS_ON[i] === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); $m('mgo').querySelector('small').textContent = THEMES[k].name; UI.refresh(); }
 function menuPage(p) {
   for (const [id, name] of [['mhome', 'home'], ['mtracks', 'tracks']]) $m(id).style.display = p === name ? '' : 'none';
   if (p === 'tracks') {

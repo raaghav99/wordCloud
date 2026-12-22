@@ -1,6 +1,6 @@
 // KEY TRACKER: what the keyboard sent, next to what the car and the picture did, and how long that took. Settings > Display > Key tracker shows it live;
 // a short summary (counts and times only) goes to the diagnostic log after a race. The raw log is window.__keys in #debug.
-import { actionOf } from './binds.js?v=504';
+import { actionOf } from './binds.js?v=505';
 const nameOf = code => { const a = actionOf(code); return a === 'back' || a === 'cam' ? null : a; };
 const down = {}, log = [], wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), mid = a => a.length ? Math.round([...a].sort((x, y) => x - y)[a.length >> 1]) : null, worst = a => a.length ? Math.round(Math.max(...a)) : null;
 let open = [], ended = null, S, last = null, box = null, shown = false;

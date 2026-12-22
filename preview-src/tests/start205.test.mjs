@@ -13,7 +13,7 @@ it('No limit on the start menu starts that mode, Race starts the normal one', as
 it('the very first race waits for a key and shows where the keys are; later only the picture; then nothing', async () => {
   await g.ev(() => localStorage.removeItem('sr:kbd')); await menu(); await click('#mlocal'); await race(); await g.sim(5); let r = await see();
   assert.ok(r.mode === 'countdown' && r.kbd && /any key/.test(r.say), JSON.stringify(r)); assert.ok(/nitro/.test(r.z) && /drift/.test(r.shift) && /gas/.test(r.up) && r.g === 'k', JSON.stringify(r));
-  await g.ev(() => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyW', key: 'w' })); }); await g.sim(1); r = await see(); assert.ok(r.kbd && !r.say && r.count < 2.5, JSON.stringify(r)); await g.sim(3); assert.equal((await see()).mode, 'racing');
+  await g.ev(() => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyW', key: 'w' })); }); await g.sim(1); r = await see(); assert.ok(r.kbd && !r.say && r.count < 2.5, JSON.stringify(r)); for (let i = 0; i < 80 && (await see()).mode !== 'racing'; i++) await g.sim(0.05); r = await see(); assert.ok(r.mode === 'racing' && !r.kbd, 'the keyboard is gone at GO ' + JSON.stringify(r));
   await menu(); assert.equal((await see()).kbd, false); await click('#mlocal'); await race(); await g.sim(1); r = await see(); assert.ok(r.kbd && !r.say && r.count < 2.9, JSON.stringify(r));
   for (let i = 0; i < 2; i++) { await menu(); await click('#mlocal'); await race(); } assert.equal((await see()).kbd, false);
 });
@@ -27,3 +27,11 @@ it('the picture follows the player\'s own keys, also in How to play', async () =
   await g.ev(sr => { sr.setBind('nitro', 0, 'KeyJ'); localStorage.removeItem('sr:kbd'); }); await menu(); await click('#mlocal'); await race(); const r = await g.ev(() => [...document.querySelectorAll('#kbd .nitro')].map(k => k.dataset.code)); assert.ok(r.includes('KeyJ') && !r.includes('KeyZ'), r.join());
   assert.ok(await g.ev(() => document.querySelectorAll('#helpbox .kb .k').length > 30)); noErrors(g, assert);
 });
+it('Start race is a normal button on every screen: it covers nothing and is never stretched (it once filled the middle of a phone)', async () => {
+  for (const [w, h, mobile] of [[792, 300, true], [844, 390, true], [780, 360, true], [800, 364, true], [915, 412, true], [667, 320, true], [640, 360, true], [1280, 600, false], [1600, 731, false]]) {
+    const p = await openGame(env, { menu: true, mobile, size: { width: w, height: h } }); await p.page.waitForSelector('#title.ready', { state: 'attached', timeout: 60000 });
+    const r = await p.ev(() => { for (const i of ['title', 'mlocal', 'gdone']) document.getElementById(i).click(); const box = e => e.getBoundingClientRect(), g = box(document.getElementById('mgo')); return { h: Math.round(g.height), low: Math.round(g.bottom - innerHeight), over: [...document.querySelectorAll('#mtracks button:not(#mgo), #mtracks h2, #mtracks .stxt span')].filter(e => e.offsetParent).filter(e => { const b = box(e); return b.width && b.left < g.right - 1 && b.right > g.left + 1 && b.top < g.bottom - 1 && b.bottom > g.top + 1; }).map(e => e.textContent.trim()) }; });
+    assert.ok(r.h >= 34 && r.h < 76 && r.low <= 0 && (innerSmall(h) ? !r.over.length : true), `${w}x${h} ${JSON.stringify(r)}`); await p.close();
+  }
+});
+const innerSmall = h => h < 460 || h > 700;   // (between those the button may float over a list that scrolls)
