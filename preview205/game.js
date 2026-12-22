@@ -1,22 +1,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=501';
-import * as PH from './physics.js?v=501';
-import { TONE, LOOK, contactShadow } from './look.js?v=501';
-import { openCockpit, seatDriver } from './scenery.js?v=501';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=502';
+import * as PH from './physics.js?v=502';
+import { TONE, LOOK, contactShadow } from './look.js?v=502';
+import { openCockpit, seatDriver } from './scenery.js?v=502';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=501';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=501';
-import { logEvent, eventContext, markRace } from './events.js?v=501';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=501';
-import * as UI from './ui.js?v=501';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=501';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=501';
+import { standSpots } from './spectators.js?v=502';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=502';
+import { logEvent, eventContext, markRace } from './events.js?v=502';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=502';
+import * as UI from './ui.js?v=502';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=502';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=502';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -75,7 +75,7 @@ if (!['clear', 'sunset', 'rain'].includes(settings.weather)) settings.weather = 
 let WEATHER_PARAM = new URLSearchParams(location.search).get('weather');   // (a button press overrides it for the rest of the visit)
 if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(settings.gfx)) settings.gfx = 'auto';
 loadBinds(settings.binds);   // the player's own keys
-const saveSettings = () => store.set('settings', { detail: settings.detail, sound: settings.sound !== false, ...(settings.buttons == null ? {} : { buttons: !!settings.buttons }), laps: settings.laps, tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx, weather: settings.weather, diff: settings.diff, haptics: settings.haptics !== false, cam: settings.cam, calm: !!settings.calm, drive: settings.drive === 'real' ? 'real' : 'normal', corner: !!settings.corner, vol: settings.vol in VOLS ? settings.vol : 'full', big: !!settings.big, steer: settings.steer in STEER_K ? settings.steer : 'normal', minhud: !!settings.minhud, unit: settings.unit === 'mph' ? 'mph' : 'kmh', keytrack: !!settings.keytrack, ...(isDefault() ? {} : { binds }) });   // (preview 17: difficulty and vibration were not saved before)
+const saveSettings = () => store.set('settings', { nolimit: !!settings.nolimit, detail: settings.detail, sound: settings.sound !== false, ...(settings.buttons == null ? {} : { buttons: !!settings.buttons }), laps: settings.laps, tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx, weather: settings.weather, diff: settings.diff, haptics: settings.haptics !== false, cam: settings.cam, calm: !!settings.calm, drive: settings.drive === 'real' ? 'real' : 'normal', corner: !!settings.corner, vol: settings.vol in VOLS ? settings.vol : 'full', big: !!settings.big, steer: settings.steer in STEER_K ? settings.steer : 'normal', minhud: !!settings.minhud, unit: settings.unit === 'mph' ? 'mph' : 'kmh', keytrack: !!settings.keytrack, ...(isDefault() ? {} : { binds }) });   // (preview 17: difficulty and vibration were not saved before)
 
 // ---------- garage: car build + physics spec ----------
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
@@ -155,6 +155,27 @@ const punchAt = (S, v, maxV) => (1 + (S.punch - 1) * Math.max(0, 1 - v / (0.9 * 
 // builds speed quickly past its top speed (FLOW); a draggy, high-downforce one builds it slowly.
 const airOf = S => (S.drag / 1.178) * Math.pow(Math.max(0.1, S.Cl) / 0.583, 0.2);
 const flowStep = (S, n) => FLOW_BASE_S * airOf(S) * Math.pow(1 + (FLOW_GROW - 1) * airOf(S) ** 2.5, n);   // seconds of flat-out driving for the next +1 km/h
+// (205) NO LIMIT (experimental, races against the computer only). player.flowTop is "your top": it rises while you drive flat out, nitro raises it for good, and after a
+// drift, a brake or a corner the car pulls straight back to it. It rises evenly for ever, and a mistake costs time, not your top.
+let NOLIM = false;   // set when a race starts (resetRace), so one race is never half and half
+const bestKey = k => (NOLIM ? 'bestx:' : 'best:') + k;   // its lap times are kept apart from the normal ones
+const NL = { rise: 2, nos: 5.3, fade: 3, keep: 0.75 };   // the owner's rules: +1 km/h every 2 s, always (a slippery car a bit sooner); nitro is as strong as in the main game (a full tank:
+// about +67 km/h for the Racer) but at ANY speed, and three quarters of what it added stay as your new top (200 -> 280 -> 260)
+function stepNoLimit(S, c, vf, prevVf, maxV, thr, wantNos, dt) {
+  const road = state.mode === 'racing' && thr && !c.brake && !player.off && !player.lockT, slide = !!c.hand;
+  if (!player.flowTop) { if (road && !slide && vf > 0.72 * maxV && (player.accel < 0.3 || wantNos)) player.flowTop = Math.min(vf, MAX_SPEED * S.top); return vf; }
+  const top = player.flowTop, health = 1 - 0.6 * player.damage;
+  if (!wantNos) player.nosBase = 0;
+  if (road && wantNos) {
+    const v = Math.max(vf, prevVf + NL.nos * S.top * health * dt), base = player.nosBase ||= top;
+    player.flowTop = Math.max(top, base + (v - base) * NL.keep); return v;
+  }
+  if (!road || slide) return vf;
+  if (prevVf > top - 0.5) player.flowTop += dt / (NL.rise * airOf(S)) / 3.6;   // at your top (or still above it after the nitro)
+  if (prevVf > top) return Math.max(top, vf, prevVf - NL.fade * dt);
+  if (prevVf > 18 && (Math.abs(player.steer) < 0.55 || prevVf > top - 8)) vf = Math.max(vf, Math.min(top, prevVf + (5 + 0.05 * (top - prevVf)) * health * dt));   // 300 -> 400 km/h in about 5 s
+  return vf;
+}
 const flowGain = (S, secs) => { let n = 0; for (let t = flowStep(S, 0); t <= secs && n < 300; t += flowStep(S, n)) n++; return n; };   // km/h earned in that time
 // AIR UNDER THE CAR: the speed (m/s) above which a car is light enough to flip; more downforce (wing, low ride, the car itself) raises it
 // (m/s; Infinity = never). Downforce holds a car down harder than the air can lift it: from NO_LIFT on it never takes off, at any speed. Below that the
@@ -930,20 +951,20 @@ const wantLaps = () => mp.on || mp.inRace ? 3 : LAP_CHOICES.includes(settings.la
 function resetRace(idx = track.idx) {
   const newTrack = idx !== track.idx && !!track.pts.length;
   if (!mp.on && trackOk(idx)) store.set('lastTrack', idx);   // (preview 31, idea 16) the next visit starts on the track you last raced
-  raceNo++; LAPS = wantLaps();
+  raceNo++; LAPS = wantLaps(); NOLIM = !!settings.nolimit && !mp.on && !mp.inRace; savedBestStale = true;
   winStop(); levelPick();
   if (idx !== track.idx || trackStale || !track.pts.length) { trackStale = false; loadTrack(idx); }
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, topSpd: 0, dist: 0, bestDrift: 0, offT: 0, hits: 0, passes: 0, laps: [], dirty: false, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, flowT: 0, flowN: 0, flip: null, air: 0, light: 0 });
+    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, nosBase: 0, flowT: 0, flowN: 0, flip: null, air: 0, light: 0 });
   ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0 }); });
   if (!mp.on) castRivals();
   repairCar(player.mesh); for (const a of ais) repairCar(a.mesh); clearDebris(); player.kick = 0; player.phys = PH.newState(); player.loose = 0; player.keyV = 0; for (const c of [player, ...ais]) if (c.mesh) c.mesh.susp = null; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
   skids.count = 0; skidHead = 0; skidLast.clear(); VTX.pts = [[], []]; skids.instanceMatrix.needsUpdate = true; shiftReq = 0;
   pauseMenu = false; hambPaused = false; helpPaused = false; $hambNote.classList.remove('on'); $pause.style.display = 'none'; resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;
-  lastCorner = -1e9; lastPlace = 0; lastNitro = 1; topToasted = false; topRec = (store.get('profile', null) || {}).top || 0; state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
+  lastCorner = -1e9; lastPlace = 0; lastNitro = 1; topToasted = false; topRec = NOLIM ? 0 : (store.get('profile', null) || {}).top || 0; state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
   if ($tracks.classList.contains('open')) hambPauseSync(true);   // (preview 115 review) restarted with the ☰ still open (R / 1-4 keys): the new race waits too
@@ -1268,7 +1289,7 @@ function startFlip(S) {
   player.tip = null; player.wobble = 0; player.flowTop = 0; player.dirty = true; buzz([60, 40, 90]); crash(0.6); flashWarn('Airborne! Steer the other way!', 1300, true);
 }
 function stepRoll(dt, S, sp, racing) {
-  if (!realDrive() || player.flip || !racing || mp.inRace || performance.now() < player.saveUntil) { player.light = 0; player.wobble = 0; player.air = 0; player.tip = null; return; }
+  if (!realDrive() || NOLIM || player.flip || !racing || mp.inRace || performance.now() < player.saveUntil) { player.light = 0; player.wobble = 0; player.air = 0; player.tip = null; return; }
   const w = clamp01((sp / flipSpeed(S) - 0.9) / 0.14), bump = (player.onKerb ? 0.25 : 0) + (player.off ? 0.3 : 0);
   player.light = w;
   const push = d => d * (0.65 + 0.55 * w) + bump * w;   // sideways force compared with what tips the car over (1 = the limit)
@@ -1292,7 +1313,7 @@ function stepRoll(dt, S, sp, racing) {
 }
 // a huge crash at speed throws the car into the air. side > 0: the thing it hit is on its right
 function bigCrash(dv, side) {
-  if (!realDrive() || flipSpeed(specOf(build)) === Infinity || dv < 13 || player.flip || mp.inRace || state.mode !== 'racing' || Math.hypot(player.vx, player.vz) < 14) return;
+  if (!realDrive() || NOLIM || flipSpeed(specOf(build)) === Infinity || dv < 13 || player.flip || mp.inRace || state.mode !== 'racing' || Math.hypot(player.vx, player.vz) < 14) return;
   player.tip = { dir: side >= 0 ? 1 : -1, phi: 0.3, om: Math.min(1.6, dv * 0.07) }; startFlip(specOf(build));
 }
 function flipImpact(F) {
@@ -1346,7 +1367,7 @@ function stepFlip(dt, held) {
 }
 function stepPlayer(dt) {
   const c = state.mode === 'racing' || state.mode === 'finished' ? inp() : {};
-  const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale);
+  const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale); if (NOLIM) GT[6] = Math.max(GT[6], player.flowTop * 1.15);   // sixth gear grows with you
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
   let vf = player.vx * fx + player.vz * fz, vl = player.vx * sx + player.vz * sz;
   const prevVf = vf, racing = state.mode === 'racing';
@@ -1426,14 +1447,16 @@ function stepPlayer(dt) {
   // road loses it. Nitro goes above it, and the extra then fades back to it (nitro speed is not earned speed).
   const flat = racing && thr && !c.brake && !player.off && !player.lockT && vf > 36 && !c.hand;
   // the earned speed holds (beats the drag); after a brake or a slow corner it comes back on the next straight, once the car is near its own top speed
-  if (flat && player.flowTop > 0 && (vf > player.flowTop - 8 || (vf > 0.72 * maxV && Math.abs(player.steer) < 0.3))) vf = Math.max(vf, Math.min(player.flowTop, prevVf + 3 / airOf(S) * dt));
+  if (NOLIM) vf = stepNoLimit(S, c, vf, prevVf, maxV, thr, wantNos, dt);
+  else if (flat && player.flowTop > 0 && (vf > player.flowTop - 8 || (vf > 0.72 * maxV && Math.abs(player.steer) < 0.3))) vf = Math.max(vf, Math.min(player.flowTop, prevVf + 3 / airOf(S) * dt));
   const atTop = !wantNos && (player.flowTop > 0 ? vf >= player.flowTop - 0.3 : vf > 0.72 * maxV && player.accel < 0.3);
-  if (flat && atTop) {
+  if (NOLIM) player.flowT = 0;
+  else if (flat && atTop) {
     player.flowT += dt;
     const need = flowStep(S, player.flowN);
     if (player.flowT >= need) { player.flowT -= need; player.flowTop = (player.flowTop > 0 ? player.flowTop : vf) + FLOW_GAIN; player.flowN++; }
   } else if (!flat) player.flowT = 0;
-  if (player.off) player.flowTop = 0;
+  if (player.off && !NOLIM) player.flowTop = 0;
   if (player.damage > 0.95) { player.flowTop = 0; player.deadT = (player.deadT || 0) + dt; if (player.deadT > 1.4 && !player.deadWarned) { player.deadWarned = true; flashWarn(mobile ? '🔧 ENGINE DEAD: 0% · ☰ to restart' : '🔧 ENGINE DEAD: 0% · hold R to restart', 3500, true); } } else player.deadT = 0;
   if (!player.flowTop) player.flowN = 0;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
@@ -1458,7 +1481,7 @@ function stepPlayer(dt) {
   player.loose = Math.max(0, (player.loose || 0) - dt); const slack = Math.min(1, player.loose * 2);
   if (!realDrive()) player.loose = 0;   // Normal: a knock never spins the car round
   ph.r *= Math.exp(-(player.loose > 0 ? 1.8 : 9) * dt);
-  let yaw = player.steer * (1 - 0.6 * slack) * S.turn * 1.9 * Math.min(1, sp / 9) / (1 + sp / ((realDrive() || tilt.on ? 70 : 109) * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (1 + 0.55 * dA);
+  let yaw = player.steer * (1 - 0.6 * slack) * S.turn * 1.9 * Math.min(1, sp / 9) / (1 + (NOLIM ? Math.min(sp, 105) : sp) / ((realDrive() || tilt.on ? 70 : 109) * (1 + 0.8 * ClEff))) * (vf >= 0 ? 1 : -1) * (1 + 0.55 * dA);
   // a steady, controllable slide: the nose is gently pulled back toward where the car is really going (like a driver's counter-steer), less so
   // while you steer into the corner. Without it a slide at the wrong angle just spins out; with it you hold an angle with the steering.
   if (dA > 0.05 && sp > 8) yaw -= 0.4 * dA * (1 - 0.7 * Math.abs(player.steer)) * Math.max(-0.7, Math.min(0.7, Math.atan2(vl, Math.abs(vf))));
@@ -1570,8 +1593,8 @@ function stepPlayer(dt) {
       const lt = state.raceTime - player.lapStart, prevBest = player.best; player.lapStart = state.raceTime;
       const clean = !player.dirty; player.dirty = false; (player.laps || (player.laps = [])).push({ t: lt, clean });   // (preview 32, ideas 9 + 11) clean lap badge, lap list
       if (player.best == null || lt < player.best) player.best = lt;
-      const saved = store.get('best:' + track.idx, null); let rec = false;
-      if (saved == null || lt < saved) { store.set('best:' + track.idx, lt); player.newRecord = true; savedBestStale = true; rec = saved != null; }
+      const saved = store.get(bestKey(track.idx), null); let rec = false;
+      if (saved == null || lt < saved) { store.set(bestKey(track.idx), lt); player.newRecord = true; savedBestStale = true; rec = saved != null; }
       player.lap++; beep(880); buzz(rec ? [30, 40, 30, 40, 80] : [30, 40, 30]);   // (preview 58, idea 46) a longer buzz for a new personal best lap   // (preview 30, idea 14) lap done
       if (player.lap < LAPS) lapBanner(player.lap, lt, prevBest == null ? null : lt - prevBest, rec, clean, player.lap === LAPS - 1);
       if (player.lap >= LAPS) finish();
@@ -1619,7 +1642,7 @@ function podiumHtml(st, race) {   // st: the drivers in order { name, color, me,
 let profileRace = -1;
 function recordProfile(place) {
   if (profileRace === raceNo) return; profileRace = raceNo;
-  const p = store.get('profile', { races: 0, wins: 0, podiums: 0 }); store.set('last', { place, t: player.finishT, track: track.theme.name }); store.set('streak', place === 1 ? (store.get('streak', 0) || 0) + 1 : 0); /* (preview 102, idea 146) wins in a row */ p.races++; if (place === 1) p.wins++; if (place <= 3) p.podiums++; { const t = Math.round(player.topSpd * 3.6); if (t > (p.top || 0)) p.top = t; }   // (preview 91, idea 108) record top speed, stored in km/h
+  const p = store.get('profile', { races: 0, wins: 0, podiums: 0 }); store.set('last', { place, t: player.finishT, track: track.theme.name }); store.set('streak', place === 1 ? (store.get('streak', 0) || 0) + 1 : 0); /* (preview 102, idea 146) wins in a row */ p.races++; if (place === 1) p.wins++; if (place <= 3) p.podiums++; if (!NOLIM) { const t = Math.round(player.topSpd * 3.6); if (t > (p.top || 0)) p.top = t; }   // (preview 91, idea 108) record top speed, stored in km/h
   store.set('profile', p);
   if (p.races === 1) $hamb.classList.add('hint');   // (preview 113, idea 176) after the very first race the ☰ button pulses until it is opened
 }
@@ -1767,7 +1790,7 @@ function carContact(ox, oz, ovx, ovz, mSelf, mOther) {
     if (realDrive()) player.kick = Math.max(-0.6, Math.min(0.6, (player.kick || 0) + lever * side * 0.03));
   }
   const power = Math.max(0, -vrel);
-  if (power > 5) player.flowTop = 0;   // a real knock costs the earned speed
+  if (power > 5) { if (!NOLIM) player.flowTop = 0; }   // a real knock costs the earned speed
   if (power > 2 && player.hitT <= 0) { player.hitT = 0.3; crash(Math.min(1, 0.25 + power / 25)); camera.userData.hit = Math.min(0.5, 0.15 + power / 60); }
   const co = -over * (1 / mOther) / inv;
   return { dvx: -nx * j / mOther, dvz: -nz * j / mOther, cx: nx * co, cz: nz * co, power, nx, nz };
@@ -2049,6 +2072,7 @@ function updateCamera(dt) {
     camSwing += (swing - camSwing) * Math.min(1, 3 * dt); want.x += -fz * camSwing * CAM_SWING_SIGN; want.z += fx * camSwing * CAM_SWING_SIGN;
   }   // close behind the car, like a TV chase shot
   if (!camInit || bumper) { cam.copy(want); camInit = true; }   // (the bumper view is fixed to the car: no lag)
+  if (NOLIM && sp > 60 && !bumperNow) { const k = (1 - 60 / sp) * 0.92 * dt; cam.x += player.vx * k; cam.z += player.vz * k; }   // (205) no limit: above 216 km/h the camera travels with the car, or it would fall 50 m behind
   cam.lerp(want, Math.min(1, 6 * dt));
   if (!bumper && state.mode !== 'finished') { const side = (want.x - cam.x) * -fz + (want.z - cam.z) * fx, k = side; cam.x += -fz * k; cam.z += fx * k; }   // (sideways it stays exactly behind: only the spring above decides how the picture turns)
   if (player.mesh && player.mesh.visible === bumper) player.mesh.visible = !bumper;   // your own car is not drawn from the bumper
@@ -2064,7 +2088,7 @@ function updateCamera(dt) {
   if (sh) { camera.position.x += (Math.random() - 0.5) * sh * 2; camera.position.y += (Math.random() - 0.5) * sh * 2; }
   camera.lookAt(look);
   camRoll += ((-player.steer * 0.035 * (1 - dA) + slip * 0.05) * Math.min(1, sp / 30) - camRoll) * (1 - Math.exp(-7 * dt)); if (!settings.calm) camera.rotateZ(camRoll);   // a slight tilt with the slide (no flip when you counter-steer)
-  camera.fov += (((settings.calm ? (bumper ? 62 : 54) : (bumper ? 60 + sp * 0.22 : 50 + sp * 0.3) + (player.nitroOn ? 14 : 0) + kick * 16)) - camera.fov) * Math.min(1, (4 + 8 * punch) * dt);
+  camera.fov += (((settings.calm ? (bumper ? 62 : 54) : (bumper ? 60 + sp * 0.22 : 50 + Math.min(sp, 140) * 0.3) + (player.nitroOn ? 14 : 0) + kick * 16)) - camera.fov) * Math.min(1, (4 + 8 * punch) * dt);
   camera.updateProjectionMatrix();
   followSun(player.x, player.z);
 }
@@ -2209,13 +2233,13 @@ function updateHud(dt) {
   const lap = Math.min(player.lap + 1, LAPS), cur = state.mode === 'racing' && player.started ? state.raceTime - player.lapStart : 0;
   const host = mp.inRace && isHost(); if (endWrap.classList.contains('on') !== host) endWrap.classList.toggle('on', host);
   if (endArmed && nowT - endArmed > 3000) { endArmed = 0; endBtn.textContent = 'End race'; }
-  if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get('best:' + track.idx, null); savedBestIdx = track.idx; savedBestStale = false; }
+  if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get(bestKey(track.idx), null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   // (preview 40, idea 36, performance) the panel text (incl. the timing tower) changes only when lap / order / drift total / best / damage change: compare a short key first, build the HTML only then (online keeps the old path)
-  const ikey = hudCache && !mp.on ? lap + '|' + rankHud() + '|' + standingsHud().map(q => q.me ? '*' : q.name).join(',') + '|' + player.driftTotal + '|' + best + '|' + (player.damage > 0 ? Math.round((1 - player.damage) * 100) : 0) + '|' + track.idx : null;
+  const ikey = hudCache && !mp.on ? lap + '|' + rankHud() + '|' + standingsHud().map(q => q.me ? '*' : q.name).join(',') + '|' + player.driftTotal + '|' + best + '|' + (player.damage > 0 ? Math.round((1 - player.damage) * 100) : 0) + '|' + track.idx + (NOLIM ? '|' + Math.round(player.flowTop * 3.6) : '') : null;
   if (ikey === null || ikey !== lastIkey || !hT) {
   lastIkey = ikey;
-  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rankHud())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}</small></div><div class="hst">${liveBoard()}</div><span>Time <i id="hT"></i>${best != null ? `<br>Best lap ${fmt(best)}` : ''}${player.damage > 0.05 ? `<br>Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
+  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rankHud())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}</small></div><div class="hst">${liveBoard()}</div><span>Time <i id="hT"></i>${best != null ? `<br>Best lap ${fmt(best)}` : ''}${NOLIM && player.flowTop ? `<br>Your top <b>${Math.round(player.flowTop * 3.6 * UNIT_K())} ${UNIT_NAME()}</b>` : ''}${player.damage > 0.05 ? `<br>Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
   if (info !== lastInfo) { lastInfo = info; $info.innerHTML = info; hT = $info.querySelector('#hT'); }
   }
   if (hT) { const a = fmt(state.raceTime); if (hT.textContent !== a) hT.textContent = a; }   // the running clock changes every frame: only its own text is rewritten
@@ -2845,7 +2869,7 @@ function applyLook() {
   document.body.classList.toggle('calm', !!settings.calm); document.body.classList.toggle('bighud', !!settings.big); document.body.classList.toggle('minhud', !!settings.minhud);
   setVolume(VOLS[settings.vol] || 1); lastSpd = ''; UI.refresh();
 }
-const OPT_DEFAULTS = { drive: 'normal', detail: 'auto', keytrack: false, calm: false, corner: false, vol: 'full', big: false, steer: 'normal', minhud: mobile, unit: 'kmh', cam: 'chase', diff: 'medium', laps: 3, sound: true, music: true, haptics: true, auto: false, tilt: false, buttons: undefined };
+const OPT_DEFAULTS = { nolimit: false, drive: 'normal', detail: 'auto', keytrack: false, calm: false, corner: false, vol: 'full', big: false, steer: 'normal', minhud: mobile, unit: 'kmh', cam: 'chase', diff: 'medium', laps: 3, sound: true, music: true, haptics: true, auto: false, tilt: false, buttons: undefined };
 const resetOptions = () => { Object.assign(settings, OPT_DEFAULTS); saveSettings(); applySettings(); applyLook(); keyShow(false); loadBinds(null); saveSettings(); newKeys(); };
 const ONOFF = [[true, 'On'], [false, 'Off']], racingNow = () => mp.on ? 'Online the room decides' : document.body.classList.contains('menu') || state.paused ? '' : 'You can change this before a race';
 const opt = (id, tab, label, note, opts, more = {}) => ({ id, tab, label, note, opts, get: () => typeof opts[0][0] === 'boolean' && id in OPT_DEFAULTS ? (settings[id] ?? OPT_DEFAULTS[id]) : settings[id], set: v => { settings[id] = v; saveSettings(); applyLook(); }, ...more });
@@ -2864,6 +2888,7 @@ UI.defineSettings([
     set: i => new Promise(done => { UI.grabKey(null); grabbing = [a, i]; UI.refresh(); UI.grabKey(code => { grabbing = null; if (!code || code === 'Escape') return done(''); const say = setBind(a, i, code); saveSettings(); newKeys(); done(say); }); }) })),
   opt('keyreset', 'Keys', 'Normal keys', 'Puts every key back', [['go', 'Reset']], { when: !mobile, get: () => '', set: () => { loadBinds(null); saveSettings(); newKeys(); return 'Done: the normal keys are back'; } }),
   opt('laps', 'Race', 'Laps', 'Online races are always 3 laps', LAP_CHOICES.map(n => [n, String(n)]), { get: () => LAP_CHOICES.includes(settings.laps) ? settings.laps : 3, lock: racingNow }),
+  opt('nolimit', 'Race', 'No limit', 'Experimental: drive well and your top speed never stops rising. Not online', [[false, 'Off'], [true, 'On']], { lock: racingNow, set: v => { settings.nolimit = v; saveSettings(); if (document.body.classList.contains('menu') && $m('mtracks').style.display !== 'none') menuPage('tracks'); } }),
   opt('diff', 'Race', 'Rivals', 'How fast the computer drives', Object.keys(DIFFS).map(k => [k, DIFFS[k].name]), { set: v => { settings.diff = v; saveSettings(); } }),
   opt('weather', 'Race', 'Weather', '', [['clear', 'Clear'], ['sunset', 'Sunset'], ['rain', 'Rain']], { set: setWeather, lock: racingNow }),
   opt('corner', 'Race', 'Corner warning', 'A tick and a sign before a sharp corner', ONOFF),
@@ -2940,10 +2965,10 @@ function menuPage(p) {
   for (const [id, name] of [['mhome', 'home'], ['mtracks', 'tracks']]) $m(id).style.display = p === name ? '' : 'none';
   if (p === 'tracks') {
     $m('mtrklist').replaceChildren(...TRACKS_ON.map(k => {
-      const best = store.get('best:' + k, null), b = gBtn('trk' + (k === track.idx ? ' last' : ''), '', false, () => startRace(k)), t = gEl('span', '', THEMES[k].name);
+      const best = store.get((settings.nolimit ? 'bestx:' : 'best:') + k, null), b = gBtn('trk' + (k === track.idx ? ' last' : ''), '', false, () => startRace(k)), t = gEl('span', '', THEMES[k].name);
       b.innerHTML = UI.outline(THEMES[k].ctrl); t.appendChild(gEl('small', '', best != null ? 'Best lap ' + fmt(best) : THEMES[k].near ? `Inspired by ${THEMES[k].near}` : 'Sculta original')); b.append(t); return b;
     }));
-    if (!$m('mrace').children.length) $m('mrace').append(UI.row('laps'), UI.row('diff'), UI.row('weather'));
+    if (!$m('mrace').children.length) $m('mrace').append(UI.row('laps'), UI.row('diff'), UI.row('weather'), UI.row('nolimit'));
   }
   UI.refresh();
 }
@@ -3104,4 +3129,4 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { levelNext, levelPick, LV, LT, get level() { return level; }, get halfShadows() { return halfShadows; }, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get halfShadows() { return halfShadows; }, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

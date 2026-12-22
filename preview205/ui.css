@@ -146,7 +146,7 @@ body.results .hud, body.results #mini { display: none !important; }   /* the fin
   #menu #mtrklist { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 2px 0 6px; }
   #menu .trk { grid-template-columns: 40px minmax(0, 1fr); gap: 9px; min-height: clamp(54px, 20svh, 78px); padding: 4px 9px; font-size: 14.5px; line-height: 1.15; }
   #menu .trk small { margin-top: 2px; font-size: 11.5px; line-height: 1.15; } #menu .trk .outline { width: 40px; height: 40px; }
-  #mrace { display: grid; grid-template-columns: 1.45fr 1fr 1fr; gap: 0 12px; } #menu #mrace .srow { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 0; align-content: start; } #mrace .stxt small { display: none; } #mrace .stxt span { font-size: 14px; }
+  #mrace { display: grid; grid-template-columns: 1.3fr 1.2fr 1.05fr .62fr; gap: 0 12px; } #menu #mrace .srow { grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 0; align-content: start; } #mrace .stxt small { display: none; } #mrace .stxt span { font-size: 14px; }
   #menu #mrace .seg button { flex: 1; min-width: 0; min-height: 36px; padding: 0 4px; }
 }
 @media (max-height: 345px) and (min-width: 560px) {
