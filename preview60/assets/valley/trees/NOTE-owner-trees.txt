@@ -1,1 +1,0 @@
-tl_i..tl_l / th_i..th_l: tree models (oak, apple, cherry blossom, palm) supplied by the project owner, simplified here (fewer triangles, 256/512 px colour textures only).

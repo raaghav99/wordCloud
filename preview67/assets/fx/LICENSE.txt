@@ -1,1 +1,0 @@
-Kenney Particle Pack (CC0 1.0): smoke_01, smoke_02, smoke_04, smoke_07, fire_01, fire_02, flame_02, circle_05, resized to 256 px and packed 2x2. https://kenney.nl/assets/particle-pack

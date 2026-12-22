@@ -1,2 +1,0 @@
-Kenney "Blocky Characters" 2.0, CC0 1.0 (public domain). https://kenney.nl/assets/blocky-characters
-Geometry baked into body.json; textures b,c,e,f,i,k resized to 512 px.
