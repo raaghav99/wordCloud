@@ -1,22 +1,23 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=503';
-import * as PH from './physics.js?v=503';
-import { TONE, LOOK, contactShadow } from './look.js?v=503';
-import { openCockpit, seatDriver } from './scenery.js?v=503';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=504';
+import * as PH from './physics.js?v=504';
+import { TONE, LOOK, contactShadow } from './look.js?v=504';
+import { openCockpit, seatDriver } from './scenery.js?v=504';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=503';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=503';
-import { logEvent, eventContext, markRace } from './events.js?v=503';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=503';
-import * as UI from './ui.js?v=503';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=503';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=503';
+import { standSpots } from './spectators.js?v=504';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=504';
+import { logEvent, eventContext, markRace } from './events.js?v=504';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=504';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=504';
+import * as UI from './ui.js?v=504';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=504';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=504';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -175,6 +176,18 @@ function stepNoLimit(S, c, vf, prevVf, maxV, thr, wantNos, dt) {
   if (prevVf > top) return Math.max(top, vf, prevVf - NL.fade * dt);
   if (prevVf > 18 && (Math.abs(player.steer) < 0.55 || prevVf > top - 8)) vf = Math.max(vf, Math.min(top, prevVf + (5 + 0.05 * (top - prevVf)) * health * dt));   // 300 -> 400 km/h in about 5 s
   return vf;
+}
+// A slide turns speed into sideways speed and the tyres scrub that off: at 400 km/h one second of drift cost 160. In no limit a drift costs 25 km/h at most
+// (all of it after about a second and a half). Only the amount of speed is held, never its direction. The brake, lifting off, the grass and any knock still slow the car.
+const DRIFT_COST = 25 / 3.6;
+function holdDrift(c, thr, dA, v0, v1, dt) {   // v0 = speed when this step began, v1 = after it. Returns what to multiply the speed with
+  const knock = (player.driftEnd || v0) - v0; player.driftEnd = v1;
+  if (!thr || c.brake || player.off || player.flip || player.loose > 0 || player.lockT > 0 || dA < 0.03) { player.driftV = 0; return 1; }
+  if (!player.driftV) { player.driftV = v0; player.driftLoss = 0; }
+  else if (knock > 0.5) player.driftV -= knock;   // a rail or another car took this: do not give it back
+  if (c.hand) player.driftLoss = Math.min(DRIFT_COST, player.driftLoss + DRIFT_COST / 1.5 * dt);
+  const want = player.driftV - player.driftLoss; if (v1 >= want || v1 < 5) return 1;
+  player.driftEnd = want; return want / v1;
 }
 const flowGain = (S, secs) => { let n = 0; for (let t = flowStep(S, 0); t <= secs && n < 300; t += flowStep(S, n)) n++; return n; };   // km/h earned in that time
 // AIR UNDER THE CAR: the speed (m/s) above which a car is light enough to flip; more downforce (wing, low ride, the car itself) raises it
@@ -946,10 +959,12 @@ async function primeHud() {
   msg(''); $drift.innerHTML = $warn.textContent = $poschg.textContent = ''; $heat.classList.remove('hot'); $warn.classList.remove('bad'); $poschg.classList.remove('on', 'good', 'bad'); q('draft').classList.remove('on'); q('lights').classList.remove('on', 'green'); $lapban.classList.remove('on'); lapBanUntil = -1;
   b.classList.remove('prehud'); if (was) b.classList.add('menu');
 }
+let holdNo = 0;   // (205) only the newest race may end the loading screen: an older one, left early, used to hide it too soon and set the countdown back to 3
 function holdForScene() {
+  const my = ++holdNo;
   loader(true, track.theme.name); scenePeak = 0;
   drawHold++;
-  whenSceneLoaded(20000, sceneBar('loader')).then(() => { UI.progress('loader', 1, 'Preparing the graphics'); return warmUp(); }).finally(() => { drawHold--; }).then(painted).then(() => { if (state.mode === 'countdown' && !mp.inRace) { state.goClock = state.clock + 3; state.countdown = 3; } loader(false); });
+  whenSceneLoaded(20000, sceneBar('loader')).then(() => { UI.progress('loader', 1, 'Preparing the graphics'); return warmUp(); }).finally(() => { drawHold--; }).then(painted).then(() => { if (my !== holdNo) return; if (state.mode === 'countdown' && !mp.inRace) { state.goClock = state.clock + 3; state.countdown = 3; } loader(false); });
 }
 let trackStale = false;   // the weather was changed in the menu: the track is built again when a race needs it
 const wantLaps = () => mp.on || mp.inRace ? 3 : LAP_CHOICES.includes(settings.laps) ? settings.laps : 3;
@@ -1500,6 +1515,8 @@ function stepPlayer(dt) {
   // sideways grip: while sliding, throttle holds the slide (the rear is pushed out), lifting off lets it straighten
   const gripDecay = (c.hand ? 3 : S.grip * (1 + ClEff * 0.55 * Math.min(2.2, (sp / 56) ** 2))) * (1 - 0.85 * slack), slideDecay = 1.6 * S.driftK * (thr ? 0.8 : 1.2);
   vl *= Math.exp(-(gripDecay + (slideDecay - gripDecay) * dA) * dt);
+  if (NOLIM && dA > 0.03 && vf > 5 && Math.abs(vl) > vf * 0.84) { const v = Math.hypot(vf, vl); vf = v * 0.766; vl = Math.sign(vl) * v * 0.643; }   // never more than 40 degrees sideways: beyond that a held drift became a spin and the speed was gone
+  if (NOLIM) { const k = holdDrift(c, thr, dA, Math.hypot(player.vx, player.vz), Math.hypot(vf, vl), dt); vf *= k; vl *= k; }
   const nfx = Math.cos(player.h), nfz = -Math.sin(player.h), nsx = Math.sin(player.h), nsz = Math.cos(player.h);
   player.vx = nfx * vf + nsx * vl; player.vz = nfz * vf + nsz * vl;
   if (player.flip) { player.vx = wreckVx; player.vz = wreckVz; ph.r = 0; }   // in a wreck only the ground and the rails slow the car
@@ -2597,7 +2614,8 @@ function garageView(dt) {
 function simulate(dt, now) {
   state.clock += dt;
   if (state.mode === 'countdown') {
-    if (!mp.inRace && !$loader.hidden) state.goClock = state.clock + 3;   // a slow computer: the countdown waits until the loading screen is gone
+    if (!$loader.hidden) kbdLoading();
+    if (!mp.inRace && (!$loader.hidden || kbdWaiting())) state.goClock = state.clock + 3;   // a slow computer: the countdown waits until the loading screen is gone
     const prev = Math.ceil(state.countdown);
     state.countdown = Math.max(0, mp.inRace ? (state.goAt - now) / 1000 : state.goClock - state.clock);   // online: real time, like the room
     const c = Math.ceil(state.countdown);
@@ -2605,7 +2623,8 @@ function simulate(dt, now) {
     if (state.countdown <= 0) {
       state.mode = 'racing'; state.raceClock = state.raceTime = Math.max(0, mp.inRace ? (now - state.goAt) / 1000 : state.clock - state.goClock);
       if (!store.get('seen', false)) store.set('seen', true); msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900);
-    } else msg(String(c), store.get('seen', false) ? '' : mobile ? '' : keysLine());   // the keys: before your very first race only
+      setTimeout(kbdHide, 1200);
+    } else msg(kbdWaiting() ? '' : String(c));   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
   } else if (state.mode === 'racing' || state.mode === 'finished') {
     state.raceClock = mp.inRace ? Math.max(state.raceClock || 0, (now - state.goAt) / 1000) : (state.raceClock || 0) + dt;
     if (state.mode === 'racing') state.raceTime = state.raceClock;
@@ -2820,7 +2839,7 @@ let picking = false;
 function pickTrack(on) {
   picking = on; $pause.style.display = on ? 'none' : 'flex'; $menu.style.display = on ? 'flex' : 'none'; document.body.classList.toggle('menu', on);
   $m('mtrkback').lastChild.textContent = on ? 'Back to race' : 'Back to garage';
-  if (on) { menuPage('tracks'); $m('mtrkback').focus({ preventScroll: true }); } else { setLaps(settings.laps); $pause.querySelector('#pinfo').innerHTML = pauseInfo(); drawLaps(); $pause.querySelector('#presume').focus({ preventScroll: true }); }
+  if (on) { chosen = null; menuPage('tracks'); $m('mtrkback').focus({ preventScroll: true }); } else { setLaps(settings.laps); $pause.querySelector('#pinfo').innerHTML = pauseInfo(); drawLaps(); $pause.querySelector('#presume').focus({ preventScroll: true }); }
 }
 function togglePause(on) {
   if (!on && picking) { pickTrack(false); return true; }   // Esc, P or Start on the track screen: one step back, to the pause menu
@@ -2894,7 +2913,7 @@ UI.defineSettings([
     set: i => new Promise(done => { UI.grabKey(null); grabbing = [a, i]; UI.refresh(); UI.grabKey(code => { grabbing = null; if (!code || code === 'Escape') return done(''); const say = setBind(a, i, code); saveSettings(); newKeys(); done(say); }); }) })),
   opt('keyreset', 'Keys', 'Normal keys', 'Puts every key back', [['go', 'Reset']], { when: !mobile, get: () => '', set: () => { loadBinds(null); saveSettings(); newKeys(); return 'Done: the normal keys are back'; } }),
   opt('laps', 'Race', 'Laps', 'Online races are always 3 laps', LAP_CHOICES.map(n => [n, String(n)]), { get: () => LAP_CHOICES.includes(settings.laps) ? settings.laps : 3, lock: racingNow }),
-  opt('nolimit', 'Race', 'No limit', 'Experimental: drive well and your top speed never stops rising. Not online', [[false, 'Off'], [true, 'On']], { lock: racingNow, set: v => { settings.nolimit = v; saveSettings(); if (document.body.classList.contains('menu') && $m('mtracks').style.display !== 'none') menuPage('tracks'); } }),
+  opt('nolimit', '', 'No limit', 'Experimental: drive well and your top speed never stops rising. Not online', [[false, 'Off'], [true, 'On']], { lock: racingNow, set: v => { settings.nolimit = v; saveSettings(); if (document.body.classList.contains('menu') && $m('mtracks').style.display !== 'none') menuPage('tracks'); } }),
   opt('diff', 'Race', 'Rivals', 'How fast the computer drives', Object.keys(DIFFS).map(k => [k, DIFFS[k].name]), { set: v => { settings.diff = v; saveSettings(); } }),
   opt('weather', 'Race', 'Weather', '', [['clear', 'Clear'], ['sunset', 'Sunset'], ['rain', 'Rain']], { set: setWeather, lock: racingNow }),
   opt('corner', 'Race', 'Corner warning', 'A tick and a sign before a sharp corner', ONOFF),
@@ -2920,8 +2939,8 @@ applyLook();
 const $help = document.createElement('div'); $help.id = 'helpbox';
 $help.style.cssText = 'position:fixed;inset:0;z-index:61;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.6);font-family:system-ui,sans-serif;color:#fff;padding:10px;box-sizing:border-box';
 const fillHelp = () => { const rows = mobile ? [['Steer', 'Left and right buttons, or tilt the phone'], ['Accelerate', 'Up button, or automatic'], ['Brake', 'Square button. Hold it to reverse'], ['Drift', 'Hold DRIFT in a bend, it fills your nitro'], ['Nitro', 'NOS button, or tap accelerate twice'], ['Stuck', 'Menu, then Back on track']]
-  : [['Steer', `${keysOf('left')} left, ${keysOf('right')} right`], ['Accelerate', keysOf('gas') + ', or automatic'], ['Brake', keysOf('brake') + '. Hold it to reverse'], ['Drift', keysOf('drift') + ', it fills your nitro'], ['Nitro', keysOf('nitro')], ['Back on track', keysOf('back')], ['Camera', keysOf('cam')], ['Pause', 'P'], ['Restart', 'Hold R'], ['Gears', 'Q and E, with a manual gearbox'], ['Controller', 'Stick steers, RT and LT, A drift, RB nitro']];
-$help.innerHTML = `<div style="padding:16px 24px;max-width:560px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.45"><h2 style="margin:0 0 6px;font-size:24px;font-weight:900;font-style:italic">How to play</h2><dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 20px;margin:0">${rows.map(([k, v]) => `<dt style="font-weight:700">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl><p style="margin:10px 0 0;color:var(--mute)">Very fast cars lift off in a hard turn: steer the other way to save it. ${mobile ? 'Tap anywhere to close.' : 'Press any key to close. Settings, Keys changes them.'}</p></div>`; };
+  : [['Brake', 'Hold it to reverse'], ['Drift', 'Hold it in a bend, it fills your nitro'], ['Pause', 'P'], ['Restart', 'Hold R'], ['Gears', 'Q and E, with a manual gearbox'], ['Controller', 'Stick steers, RT and LT, A drift, RB nitro']];
+$help.innerHTML = `<div style="padding:16px 24px;max-width:${mobile ? 560 : 900}px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.45"><h2 style="margin:0 0 6px;font-size:24px;font-weight:900;font-style:italic">How to play</h2><dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 20px;margin:0">${rows.map(([k, v]) => `<dt style="font-weight:700">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl><p style="margin:10px 0 0;color:var(--mute)">Very fast cars lift off in a hard turn: steer the other way to save it. ${mobile ? 'Tap anywhere to close.' : 'Press any key to close. Settings, Keys changes them.'}</p></div>`; if (!mobile) $help.querySelector('h2').after(keyboard()); };
 fillHelp();
 document.body.appendChild($help);
 // (preview 115 review) a race vs the AI stands still while the help card is open (before, the rivals drove on); closing the card carries on
@@ -2967,19 +2986,24 @@ let menuNext = 'local';
 // (201) screen buttons: on by default on phones, off on computers
 function buttonsOn() { return settings.buttons == null ? mobile : settings.buttons; }
 function applyButtons() { document.body.classList.toggle('nobtn', !buttonsOn()); document.body.classList.toggle('showbtn', buttonsOn()); }
+let chosen = null;   // (205, owner) choosing a track only marks it; the race starts with the Start race button
+function choose(k) { chosen = k; [...$m('mtrklist').children].forEach((b, i) => { const on = TRACKS_ON[i] === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); $m('mgo').querySelector('small').textContent = THEMES[k].name; }
 function menuPage(p) {
   for (const [id, name] of [['mhome', 'home'], ['mtracks', 'tracks']]) $m(id).style.display = p === name ? '' : 'none';
   if (p === 'tracks') {
+    $m('mtracks').querySelector('h2').textContent = settings.nolimit ? 'No limit: choose your track' : 'Choose your track';
     $m('mtrklist').replaceChildren(...TRACKS_ON.map(k => {
-      const best = store.get((settings.nolimit ? 'bestx:' : 'best:') + k, null), b = gBtn('trk' + (k === track.idx ? ' last' : ''), '', false, () => startRace(k)), t = gEl('span', '', THEMES[k].name);
+      const best = store.get((settings.nolimit ? 'bestx:' : 'best:') + k, null), b = gBtn('trk', '', false, () => choose(k)), t = gEl('span', '', THEMES[k].name);
       b.innerHTML = UI.outline(THEMES[k].ctrl); t.appendChild(gEl('small', '', best != null ? 'Best lap ' + fmt(best) : THEMES[k].near ? `Inspired by ${THEMES[k].near}` : 'Sculta original')); b.append(t); return b;
     }));
     if (!$m('mrace').children.length) $m('mrace').append(UI.row('laps'), UI.row('diff'), UI.row('weather'), UI.row('nolimit'));
+    choose(TRACKS_ON.includes(chosen) ? chosen : TRACKS_ON.includes(track.idx) ? track.idx : TRACKS_ON[0]);
   }
   UI.refresh();
 }
 function openMenu(page = 'home') {
   if (state.mode === 'loading') return;
+  kbdHide(); chosen = null;
   if (state.paused) { $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals(); }
   if (ownCar != null) { build.car = ownCar; ownCar = null; applyBuildVisuals(); }   // fast play only borrowed a car
   showPanel(false); setHamb(false); resetRace(track.idx); state.mode = 'menu'; msg('');
@@ -2998,7 +3022,8 @@ async function startRace(idx) {
   loader(true, THEMES[idx].name);
   await applySettings();
   await painted();   // let the loading screen draw before the build freezes the page
-  resetRace(idx); holdForScene();
+  resetRace(idx); if (!mobile) { const n = store.get('kbd', 0); kbdStart(n); if (n < 3) store.set('kbd', n + 1); }
+  holdForScene();
 }
 let ownCar = null;
 function fastPlay() {
@@ -3014,12 +3039,16 @@ async function playOnline() {
 }
 function leaveTitle() { const t = document.getElementById('title'); if (t.hidden || !t.classList.contains('ready')) return; t.hidden = true; startAudio(); setMuted(settings.sound === false); }
 $menu.addEventListener('pointerdown', e => e.stopPropagation());
-$m('mlocal').onclick = () => { startAudio(); menuNext = 'local'; garageFrom = 'play'; garageTab = 'cars'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
-$m('mfast').onclick = () => fastPlay();
+const setNoLimit = v => { if (settings.nolimit !== v) { settings.nolimit = v; saveSettings(); } };   // the start menu decides; the track screen can still change it
+$m('mlocal').onclick = () => { setNoLimit(false); toCars(); };
+$m('mnolimit').onclick = () => { setNoLimit(true); toCars(); };
+const toCars = () => { startAudio(); menuNext = 'local'; garageFrom = 'play'; garageTab = 'cars'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
+$m('mgo').onclick = () => startRace(chosen);
+$m('mfast').onclick = () => { setNoLimit(false); fastPlay(); };
 $m('monline').onclick = () => playOnline();
 $m('msetbtn').onclick = () => { startAudio(); UI.openSettings(); };
 $m('mhelp').onclick = () => { startAudio(); showHelp(); };
-$m('mtrkback').onclick = () => picking ? pickTrack(false) : $m('mlocal').click();
+$m('mtrkback').onclick = () => picking ? pickTrack(false) : toCars();
 // (204) phones: the first tap on the title or on any button hides the browser's address bar (full screen, sideways). Once per visit: whoever leaves full screen is left alone.
 function phoneFull(e) {
   if (e.target.closest('input, select, a')) return; removeEventListener('click', phoneFull, true);
@@ -3127,7 +3156,7 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   await whenSceneLoaded(20000, sceneBar('title', 0.7));   // sky, hills, grass, trees: the game starts only once they are all here
   UI.progress('title', 1, 'Preparing the graphics'); await early; await warmUp(); await hudDone; drawHold--; await painted();
   state.mode = 'menu'; msg('');
-  $m('mlocal').disabled = $m('mfast').disabled = $m('monline').disabled = false; applyButtons(); setMuted(settings.sound === false); document.getElementById('title').classList.add('ready'); document.querySelector('#title p').textContent = mobile ? 'Tap to play' : 'Click or press any key to play'; loadRest();
+  $m('mlocal').disabled = $m('mnolimit').disabled = $m('mfast').disabled = $m('monline').disabled = false; applyButtons(); setMuted(settings.sound === false); document.getElementById('title').classList.add('ready'); document.querySelector('#title p').textContent = mobile ? 'Tap to play' : 'Click or press any key to play'; loadRest();
   initMP(mpApi);
   if (staticHost) $m('monline').querySelector('small').textContent = 'Opens the online server';
   if (mp.wantRoom) { menuNext = 'online'; leaveTitle(); closeMenu(); applySettings(); }   // an invite link skips the Settings page: apply the saved ones (auto-accelerate, tilt) anyway

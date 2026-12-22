@@ -27,6 +27,17 @@ it('+1 km/h about every 2 s at any speed; 300 to 400 in about 5 s; nitro pushes 
     top(400); const c = T.pts[i], nn = T.nors[i]; Object.assign(p, { x: c.x + nn.x * 6, z: c.z + nn.z * 6, idx: i, h: Math.atan2(-nn.z, nn.x), vx: nn.x * 40, vz: nn.z * 40, steer: 0 }); window.__tick(30, 50); o.crash = p.flowTop * 3.6; o.hits = p.hits; key('ArrowUp', false); return o; });
   const s = JSON.stringify(r); t.diagnostic(s); assert.ok(Math.abs(r.rise300 - r.rise600) < 1.5 && r.rise300 > 6 && r.rise300 < 14, s); assert.ok(r.back > 3 && r.back < 7, s); assert.ok(r.nitro300 > 33 && r.nitro600 > 0.85 * r.nitro300, s); for (const x of [300, 600]) assert.ok(Math.abs(r['kept' + x] - 0.75 * r['nitro' + x]) < 2 && Math.abs(r['settled' + x] - r['kept' + x]) < 8, s); assert.ok(r.hits > 0 && r.crash >= 400, s);
 });
+it('a drift costs 10 to 30 km/h, not your speed; a rail or the brake still does', async t => {
+  await go(true, 6); const r = await g.ev(sr => { const { player: p, track: T } = sr, o = {}, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })), sp = () => Math.round(Math.hypot(p.vx, p.vz) * 3.6);
+    const c = T.pts[20], d = T.tans[20], hold = () => { Object.assign(p, { x: c.x, z: c.z, idx: 20 }); for (const a of sr.ais) { a.prog = p.prog + 200; a.speed = 0; } },   // (the rivals far away: one of them bumping the car is not a drift)
+      set = v => { Object.assign(p, { h: Math.atan2(-d.z, d.x), vx: d.x * v / 3.6, vz: d.z * v / 3.6, steer: 0, driftAmt: 0, nitro: 0, damage: 0, heat: 0, flowTop: v / 3.6 }); hold(); };
+    const run = s => { let low = 1e9; for (let n = 0; n < s * 20; n++) { hold(); window.__tick(1, 50); low = Math.min(low, sp()); } return low; };
+    for (const v of [250, 400, 700]) { for (const [name, s] of [['short', 1], ['long', 4]]) { set(v); key('ArrowUp', true); run(0.5); set(v); key('ShiftLeft', true); key('ArrowLeft', true); o[name + v] = v - run(s); o.slid = Math.max(o.slid || 0, p.slip); key('ShiftLeft', false); key('ArrowLeft', false); run(3); o['back' + name + v] = v - sp(); } }
+    set(400); key('ShiftLeft', true); for (let k = 0; k < 6; k++) { key(k % 2 ? 'ArrowLeft' : 'ArrowRight', true); run(0.6); key(k % 2 ? 'ArrowLeft' : 'ArrowRight', false); } o.zigzag = 400 - sp(); key('ShiftLeft', false); run(1);
+    set(400); key('ArrowLeft', true); o.corner = 400 - run(3); key('ArrowLeft', false);
+    set(400); key('ShiftLeft', true); key('ArrowLeft', true); run(0.5); p.vx *= 0.5; p.vz *= 0.5; run(0.5); o.hit = sp(); key('ArrowDown', true); run(1); o.brake = sp(); for (const k of ['ShiftLeft', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) key(k, false); return o; });
+  const s = JSON.stringify(r); t.diagnostic(s); for (const v of [250, 400, 700]) { assert.ok(r['short' + v] >= 3 && r['short' + v] <= 30 && r['long' + v] >= 10 && r['long' + v] <= 31, s); assert.ok(r['backshort' + v] < 4 && r['backlong' + v] < 4, s); } assert.ok(r.slid > 4.5 && r.zigzag <= 31 && r.corner <= 31, s); assert.ok(r.hit < 215 && r.brake < r.hit - 60, s);
+});
 it('the rivals grow with you on the straights, only in no limit', async t => {
   const fast = async on => { await go(on, 6); return g.ev(sr => { const { player: p, ais } = sr; let m = 0; for (let n = 0; n < 1200; n++) { p.flowTop = 420 / 3.6; p.prog = ais[0].prog; window.__tick(1, 50); m = Math.max(m, ...ais.map(a => a.speed * 3.6)); } return Math.round(m); }); };
   const on = await fast(true), off = await fast(false); t.diagnostic(JSON.stringify({ on, off })); assert.ok(on > 300 && on < 440 && off < 290, on + ' ' + off);

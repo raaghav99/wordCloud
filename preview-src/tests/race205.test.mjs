@@ -17,7 +17,7 @@ it('laps can go up in the middle of a race, never below what somebody has alread
 it('change track from a race: back returns to the same paused race, a track starts a new one', async () => {
   const g = await race(); await g.ev(sr => { sr.player.lap = 1; }); await pause(g); await click(g, '#ptrack'); assert.equal(await shown(g, '#mtracks'), true); assert.equal(await shown(g, '#pausebox'), false);
   await g.page.keyboard.press('Escape'); assert.equal(await shown(g, '#pausebox'), true); assert.equal(await shown(g, '#menu'), false); assert.deepEqual(await g.ev(sr => [sr.player.lap, sr.state.mode, sr.track.idx]), [1, 'racing', 0]);
-  await click(g, '#ptrack'); await click(g, '#mtrklist button:nth-child(3)'); await g.page.waitForFunction(() => __sr.track.idx === 4, null, { polling: 100, timeout: 60000 }); assert.equal(await shown(g, '#pausebox'), false); assert.equal(await shown(g, '#menu'), false); assert.equal(await g.ev(sr => sr.player.lap), 0);
+  await click(g, '#ptrack'); await click(g, '#mtrklist button:nth-child(3)'); assert.equal(await shown(g, '#menu'), true, 'choosing does not start yet'); await click(g, '#mgo'); await g.page.waitForFunction(() => __sr.track.idx === 4, null, { polling: 100, timeout: 60000 }); assert.equal(await shown(g, '#pausebox'), false); assert.equal(await shown(g, '#menu'), false); assert.equal(await g.ev(sr => sr.player.lap), 0);
   await g.ev(sr => sr.openMenu()); await click(g, '#mlocal'); await click(g, '#gdone'); assert.match(await g.ev(() => document.getElementById('mtrkback').textContent), /garage/); noErrors(g, assert); await g.close();
 });
 it('graphics level: up when there is room, down when it does not keep up, and never a level that failed again', async () => {

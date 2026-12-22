@@ -2,7 +2,7 @@
 // game.js owns the settings themselves; every row says how to read and write its own value.
 const SVG = {
   flag: '<path d="M5 21V4m0 1c5-3 9 3 14 0v9c-5 3-9-3-14 0"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-4 3-6 6.500-6s5.900 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',
-  bolt: '<path d="M13 2 5 13.500h6L10 22l9-12h-6.500z"/>', gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3m0 13v3M2.500 12h3m13 0h3M5.300 5.300l2.100 2.100m9.200 9.200 2.100 2.100m0-13.400-2.100 2.100m-9.200 9.200-2.100 2.100"/>',
+  gauge: '<path d="M4.200 18a9 9 0 1 1 15.600 0M12 14l4.500-5.500"/><circle cx="12" cy="14" r="1.600"/>', bolt: '<path d="M13 2 5 13.500h6L10 22l9-12h-6.500z"/>', gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3m0 13v3M2.500 12h3m13 0h3M5.300 5.300l2.100 2.100m9.200 9.200 2.100 2.100m0-13.400-2.100 2.100m-9.200 9.200-2.100 2.100"/>',
   help: '<circle cx="12" cy="12" r="9.500"/><path d="M9.200 9.300a2.900 2.900 0 1 1 4.300 2.500c-1 .6-1.500 1.100-1.500 2.200m0 3.200v.1"/>', wrench: '<path d="M20.500 6.500a5 5 0 0 1-6.700 6.200L7 19.500a2.100 2.100 0 0 1-3-3l6.800-6.800A5 5 0 0 1 17 3l-3 3 .7 3.300 3.300.7z"/>',
   camera: '<path d="M3 8h4l1.500-2.500h7L17 8h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>', back: '<path d="M4 5v5h5M4.500 10a8 8 0 1 1-.4 4"/>', door: '<path d="M14 4h5v16h-5M4 12h10m-3.500-3.500L14 12l-3.500 3.500"/>',
   play: '<path d="M7 4.500v15l12-7.500z"/>', link: '<path d="M10 14a4 4 0 0 0 5.700 0l3.600-3.600a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.600 3.600a4 4 0 0 0 5.700 5.700l1.600-1.600"/>',
@@ -52,7 +52,7 @@ function showTab(t) {
 }
 export function openSettings(t, closed) {
   before = document.activeElement; onClose = closed || null;
-  if (!$tabs.children.length) for (const n of [...new Set(DEFS.map(d => d.tab))]) { const b = el('button', '', n); b.type = 'button'; b.dataset.t = n; b.setAttribute('role', 'tab'); b.onclick = () => showTab(n); $tabs.append(b); }
+  if (!$tabs.children.length) for (const n of [...new Set(DEFS.map(d => d.tab).filter(Boolean))]) { const b = el('button', '', n); b.type = 'button'; b.dataset.t = n; b.setAttribute('role', 'tab'); b.onclick = () => showTab(n); $tabs.append(b); }
   $set.hidden = false; showTab(t || tab || DEFS[0].tab); $tabs.querySelector('[aria-selected=true]').focus({ preventScroll: true });
 }
 export function closeSettings() { if ($set.hidden) return; grabKey(null); $set.hidden = true; if (before && before.isConnected) before.focus({ preventScroll: true }); const f = onClose; onClose = null; if (f) f(); }

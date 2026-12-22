@@ -320,7 +320,7 @@
   /* (201) loading */
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
-<link rel="stylesheet" href="./ui.css?v=503">
+<link rel="stylesheet" href="./ui.css?v=504">
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
 </script>
@@ -379,12 +379,13 @@
   <div id="mhome"><h1 class="logo">Sculta Racer</h1>
     <button id="mlocal" class="go pri" type="button" disabled data-ic="flag"><span>Race<small>Pick your car and track</small></span></button>
     <button id="monline" class="go" type="button" disabled data-ic="users"><span>Race your friends<small>Online, up to 8 cars</small></span></button>
-    <button id="mfast" class="go" type="button" disabled data-ic="bolt"><span>Quick race<small>Random car, random track</small></span></button>
+    <div class="two"><button id="mnolimit" class="go" type="button" disabled data-ic="gauge"><span>No limit<small>There is no top speed</small></span></button>
+    <button id="mfast" class="go" type="button" disabled data-ic="bolt"><span>Quick race<small>Random car and track</small></span></button></div>
     <div class="ctl" data-ctl></div>
     <div class="mfoot"><button id="msetbtn" class="quiet" type="button" data-ic="gear">Settings</button><button id="mhelp" class="quiet" type="button" data-ic="help">How to play</button><button id="minstall" class="quiet" type="button" style="display:none" data-ic="down">Install</button></div>
     <p id="mloading"></p><p id="mtip"></p></div>
   <div id="mtracks" style="display:none"><div class="phead"><h2>Choose your track</h2><button id="mtrkback" class="quiet" type="button" data-ic="left">Back to garage</button></div>
-    <div id="mtrklist"></div><div id="mrace"></div></div>
+    <div id="mtrklist"></div><div id="mrace"></div><button id="mgo" class="go pri" type="button" data-ic="flag"><span>Start race<small></small></span></button></div>
 </div>
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="stitle" hidden><div class="sbox"><div class="phead"><h2 id="stitle">Settings</h2><button id="sclose" class="quiet" type="button" data-ic="close">Close</button></div><div id="stabs" role="tablist" aria-orientation="vertical"></div><div id="srows" role="tabpanel"></div></div></div>
 <div id="msg"></div>
@@ -393,7 +394,7 @@
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
   <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=503"></script>
+<script type="module" src="./game.js?v=504"></script>
 <div id="buildtag" style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">Preview</div><script>if (!location.pathname.includes('/preview')) document.getElementById('buildtag').remove();</script>
 </body>
 </html>

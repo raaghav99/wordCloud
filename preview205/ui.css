@@ -44,7 +44,7 @@ body[data-skin=livery] #mhome::before { content: ''; position: absolute; z-index
 .phead { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .phead h2 { margin: 0; font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: -.02em; }
 #mtrklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 10px 0; }
 #menu .trk { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 14px; min-height: 92px; padding: 8px 14px; border: 0; border-radius: var(--r); background: var(--pane); text-align: left; font-size: 18px; line-height: 1.25; font-weight: 800; } #menu .trk small { display: block; font-size: 13px; font-weight: 500; color: var(--mute); }
-#menu .trk.last { background: var(--pri); color: var(--priink); } #menu .trk.last small { color: inherit; opacity: .85; }
+#menu .trk.on { background: var(--hi); color: var(--hiink); } #menu .trk.on small { color: inherit; opacity: .85; }
 .outline { width: 72px; height: 66px; } .outline path { fill: none; stroke: currentColor; stroke-width: 6; stroke-linejoin: round; }
 
 /* settings */
@@ -159,3 +159,27 @@ body.results .hud, body.results #mini { display: none !important; }   /* the fin
 #pausebox .plaps { padding: 6px 0 2px; } #pausebox .seg button { flex: 1; min-width: 40px; padding: 0 6px; } #pausebox .seg button:disabled { opacity: .35; cursor: default; }
 @media (max-height: 460px) { #pausebox > div { width: min(560px, 94vw) !important; padding: 10px 20px !important; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; align-items: center; } #pausebox h2 { font-size: 22px !important; } #pausebox #pinfo { margin: 0 !important; text-align: right; }
   #pausebox .plaps, #pausebox > div > div:last-child { grid-column: 1 / -1; } #pausebox #presume { grid-column: 1 / -1; } #pausebox .go { min-height: 44px; margin-top: 0; } #pausebox > div > div:last-child { margin: 0 -10px !important; } }
+
+/* (205) start menu: No limit and Quick race share one line */
+#mhome .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #menu #mhome .two .go { width: auto; min-width: 0; padding-left: 16px; padding-right: 12px; gap: 10px; white-space: normal; } #mhome .two small { line-height: 1.2; }
+/* (205) the keyboard picture */
+.kbbox { --u: clamp(26px, 3.5vw, 50px); font-family: system-ui, sans-serif; } .kb { display: flex; align-items: flex-end; justify-content: center; gap: calc(var(--u) * .5); }
+.kbrow { display: flex; gap: 4px; margin-top: 4px; } .kbarr { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; } .kbarr .k:first-child { grid-column: 2; } .kbarr .k:nth-child(2) { grid-column: 1; }
+.k { width: calc(var(--u) * var(--w)); height: calc(var(--u) * .92); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 5px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.34); line-height: 1.05; text-shadow: none; overflow: hidden; }
+.k i { font: 600 13px system-ui, sans-serif; } .k b { font-size: clamp(12px, 1.25vw, 17px); font-weight: 800; } .k small { font-size: clamp(9px, .82vw, 12px); font-weight: 700; }
+.k.left, .k.right, .k.gas, .k.brake { background: var(--hi); color: var(--hiink); border-color: transparent; } .k.drift { background: #f08a24; color: #1d1000; border-color: transparent; } .k.nitro { background: #3f9bff; color: #04142c; border-color: transparent; } .k.back, .k.cam { background: #e9eefc; color: #14204a; border-color: transparent; }
+.k.down { transform: translateY(2px); filter: brightness(1.25); box-shadow: 0 0 0 3px #fff; }
+.kbrest { margin: 8px 0 0; text-align: center; font-size: 14px; white-space: pre-wrap; }
+#kbd { position: fixed; left: 50%; bottom: 3vh; transform: translateX(-50%); z-index: 32; padding: 10px 16px 14px; border-radius: 8px; background: rgba(13,24,58,.88); color: #fff; pointer-events: none; } body.menu #kbd, body.garage #kbd, body.results #kbd { display: none; }
+#kbd .kbsay { margin: 0 0 4px; text-align: center; font: 800 20px system-ui, sans-serif; } #helpbox .kbbox { --u: clamp(24px, 3.2vw, 44px); margin: 4px 0 14px; }
+@media (max-height: 560px) { #kbd .kbbox { --u: clamp(22px, 7vh, 40px); } }
+#menu #mhome .two .go { margin: 0; }
+
+/* (205) the track screen ends with one clear button. On a phone it stands in the top row, where there is room */
+#menu #mgo { position: sticky; bottom: 8px; z-index: 2; display: flex; margin: 14px 0 0 auto; width: min(330px, 100%); }
+@media (max-height: 460px) and (min-width: 640px) {
+  #menu #mtracks { position: relative; } #menu #mtrkback { margin-right: 250px; }
+  #menu #mgo { position: absolute; top: 3px; right: 76px; margin: 0; width: 168px; min-height: 36px; padding: 2px 14px; font-size: 16px; } #menu #mgo small { display: none; }
+}
+@media (max-height: 460px) and (min-width: 560px) { #menu #mhome { gap: 4px; padding-top: 4px; padding-bottom: 4px; } }
+@media (max-height: 345px) and (min-width: 560px) { #menu #mhome { gap: 3px; padding-top: 3px; padding-bottom: 3px; } }
