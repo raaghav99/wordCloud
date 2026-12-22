@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=500';
-import * as PH from './physics.js?v=500';
-import { TONE, LOOK, contactShadow } from './look.js?v=500';
-import { openCockpit, seatDriver } from './scenery.js?v=500';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=501';
+import * as PH from './physics.js?v=501';
+import { TONE, LOOK, contactShadow } from './look.js?v=501';
+import { openCockpit, seatDriver } from './scenery.js?v=501';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { startAudio, setEngine, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=500';
-import { logEvent, eventContext, markRace } from './events.js?v=500';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=500';
-import * as UI from './ui.js?v=500';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=500';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=500';
+import { standSpots } from './spectators.js?v=501';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, setRain, setVolume, setMuted, backfire } from './audio.js?v=501';
+import { logEvent, eventContext, markRace } from './events.js?v=501';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=501';
+import * as UI from './ui.js?v=501';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=501';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=501';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -2234,7 +2235,13 @@ function soundAround(dt) {
   };
   ais.forEach((a, k) => add('a' + k, a.mesh, CARS[a.car]?.id)); for (const [id, r] of remotes) add(id, r.mesh, CARS[r.mesh?.carIdx]?.id);
   _near.sort((a, b) => a.d - b.d); _near.length = Math.min(2, _near.length); updateRivals(_near, on);
+  // (205) the crowd in the nearest stands and the sea, from where they are
+  let cr = 0, cp = 0; for (const [x, z] of standSpots) { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz) + 0.01, k = 1 / (1 + (Math.max(0, d - 22) / 26) ** 2); if (k > cr) { cr = k; cp = (dx * e[0] + dz * e[2]) / d; } }
+  const S = THEMES[track.idx].sea, sd = S ? Math.max(0, (S.z - cz) * S.dir) : 1e9, all = state.mode === 'racing' || state.mode === 'countdown' || state.mode === 'finished';
+  updatePlace(all && cr > 0.03 ? cr : 0, cp, player.drifting || state.mode === 'finished' || (_near.length && _near[0].d < 12) ? 1 : 0, all && S ? 1 / (1 + (sd / 45) ** 1.5) : 0, S ? S.dir * e[2] : 0);
 }
+// silence around the car: pause, garage
+function hush() { updateRoad(0, false, false, 0, false); updateRivals([], false); updatePlace(0, 0, 0, 0, 0); }
 
 // ---------- online multiplayer: remote cars + room callbacks (lobby UI + socket live in mp.js) ----------
 // Each remote car is drawn from its newest report, PREDICTED forward along its velocity for the time since it was sent
@@ -2610,8 +2617,8 @@ function frame(now) {
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   setRain(track.weather === 'rain' && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // (preview 39) rain on the roof
   setRaceMusic(settings.music !== false && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing. Decided HERE only: off again further down meant a new start on every paused frame (800 sounds and 20 MB a second)
-  if (pauseMenu && !state.paused) { updateRoad(0, false, false, 0, false); updateRivals([], false); updateAudio(0.14, 0, 0, false, false, raw, 0); renderFrame(); return; }   // (preview 37) pause menu: the world stands still
-  if (state.mode === 'loading' || state.paused) { if (state.paused) { updateRoad(0, false, false, 0, false); updateRivals([], false); updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
+  if (pauseMenu && !state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); renderFrame(); return; }   // (preview 37) pause menu: the world stands still
+  if (state.mode === 'loading' || state.paused) { if (state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     slowHint(avg); capHint(avg); if (state.mode === 'racing') { LT.n++; if (avg > 0.0225 && !(avg > 0.032 && avg < 0.0345)) LT.slow++; }   // (exactly 30 fps = a battery saver, not a slow chip)

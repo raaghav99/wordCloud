@@ -139,11 +139,18 @@ export function startAudio() {
     kerbO = ac.createOscillator(); kerbO.type = 'sawtooth'; kerbO.frequency.value = 30; const kl = ac.createBiquadFilter(); kl.type = 'lowpass'; kl.frequency.value = 260; kerbG = ac.createGain(); kerbG.gain.value = 0; kerbO.connect(kl).connect(kerbG).connect(master); kerbO.start();
     // the two nearest rivals: an engine each, placed left / right, with the pitch drop as they go by
     riv = [0, 1].map(() => { const o = ac.createOscillator(); o.setPeriodicWave(waveOf(V6)); const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 900; const g = ac.createGain(); g.gain.value = 0; const p = ac.createStereoPanner ? ac.createStereoPanner() : null; o.connect(l).connect(g); if (p) g.connect(p).connect(fxBus); else g.connect(fxBus); o.start(); return { o, l, g, p, key: '', id: null }; });
+    // (205) a crowd (noise in the range of voices, uneven like shouting) and the sea (deep noise that swells), both placed left / right
+    { const pan = () => ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(), am = (rate, depth, to) => { const l = ac.createBiquadFilter(), d = ac.createGain(); l.type = 'lowpass'; l.frequency.value = rate; d.gain.value = depth; loop().connect(l).connect(d).connect(to.gain); };
+      crowdG = ac.createGain(); crowdG.gain.value = 0; crowdP = pan(); const body = ac.createGain(); body.gain.value = 0.7; am(5, 3.5, body);
+      for (const [f, q, k] of [[480, 1.6, 1], [980, 2.2, 0.75], [1750, 2.5, 0.3]]) { const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = k; loop().connect(b).connect(g).connect(body); if (f === 1750) crowdHi = g; }
+      body.connect(crowdG).connect(crowdP).connect(fxBus);
+      seaG = ac.createGain(); seaG.gain.value = 0; seaP = pan(); const sl = ac.createBiquadFilter(), sw = ac.createGain(), o = ac.createOscillator(), od = ac.createGain(); sl.type = 'lowpass'; sl.frequency.value = 700; sw.gain.value = 0.6; o.frequency.value = 0.13; od.gain.value = 0.38; o.connect(od).connect(sw.gain); o.start(); loop().connect(sl).connect(sw).connect(seaG).connect(seaP).connect(master); }
     const nhp = ac.createBiquadFilter(); nhp.type = 'highpass'; nhp.frequency.value = 1500;
     nosGain = ac.createGain(); nosGain.gain.value = 0; loop().connect(nhp).connect(nosGain).connect(master);
     engId = ''; if (wantId) setEngine(wantId);
   } catch { ac = null; }
 }
+let crowdG, crowdP, crowdHi, seaG, seaP;
 let fxBus, echoIn, scrG, scr = [], roadF, roadG, dirtF, dirtG, dirtAm, kerbO, kerbG, riv = [];
 /** (204) what the tyres run on. sp: m/s, off: on grass / gravel, kerb: on a kerb, slip: how much the tyres slide */
 export function updateRoad(sp, off, kerb, slip, on) {
@@ -153,6 +160,12 @@ export function updateRoad(sp, off, kerb, slip, on) {
   dirtG.gain.setTargetAtTime(off ? 0.12 + v * 0.3 : 0, t, 0.06); dirtAm.gain.setTargetAtTime(off ? v * 1.6 : 0, t, 0.06); dirtF.frequency.setTargetAtTime(240 + v * 320, t, 0.1);
   kerbG.gain.setTargetAtTime(kerb && sp > 6 ? 0.1 + v * 0.14 : 0, t, 0.025); kerbO.frequency.setTargetAtTime(Math.max(8, Math.min(75, sp * 0.95)), t, 0.04);
   scrG.gain.setTargetAtTime(k * 0.34, t, 0.05); const w = Math.sin(t * 7.3) * 30 + Math.sin(t * 17.9) * 18; scr[0].frequency.setTargetAtTime(760 + slip * 14 + w, t, 0.05); scr[1].frequency.setTargetAtTime(1180 + slip * 20 - w * 1.4, t, 0.05);
+}
+/** (205) what is around the road: crowd and sea 0..1 (how near), their side -1..1, cheer 0..1 (they shout more when somebody drifts or fights) */
+export function updatePlace(crowd, crowdPan, cheer, sea, seaPan) {
+  if (!ac || !crowdG) return; const t = ac.currentTime;
+  crowdG.gain.setTargetAtTime(crowd * (0.55 + 0.45 * cheer), t, 0.25); crowdHi.gain.setTargetAtTime(0.25 + 0.8 * cheer, t, 0.3); if (crowdP.pan) crowdP.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, crowdPan)), t, 0.15);
+  seaG.gain.setTargetAtTime(sea * 0.35, t, 0.5); if (seaP.pan) seaP.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, seaPan)), t, 0.3);
 }
 /** (204) nearest rivals, at most two: [{ id, car, d (m), pan (-1..1), sp (m/s), vr (m/s, > 0 = coming closer) }] */
 export function updateRivals(list, on) {

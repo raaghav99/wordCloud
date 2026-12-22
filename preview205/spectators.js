@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import BODY from '../preview202/assets/people/body.js';
+import { peopleMesh } from './people.js?v=501';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.
@@ -37,27 +37,18 @@ export const tickCrowd = t => { crowdTime.value = t; };
 function animate(mat, kind) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = crowdTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;' + (kind === 'person' ? '\nattribute float aPart; attribute float aTile;' : ''))
-      .replace('#include <uv_vertex>', '#include <uv_vertex>' + (kind === 'person' ? '\n#ifdef USE_MAP\n vMapUv = (vMapUv + vec2(mod(aTile, 3.0), floor(aTile / 3.0))) * vec2(0.33333334, 0.5);\n#endif' : ''))
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      ${kind === 'person' ? `{ float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
-        float cheer = step(0.45, fract(ph * 0.37 + 0.2)), up = max(0.0, sin(uTime * sp + ph));
-        transformed.y += up * 0.2 * (1.0 + cheer);
-        if (aPart > 2.5 && aPart < 4.5) {   // arms: swing about the shoulder; the cheering half throw them up
-          bool left = aPart < 3.5; vec3 piv = vec3(left ? 0.4 : -0.4, 1.1, -0.1); vec3 d = transformed - piv;
-          float ang = (left ? 1.0 : -1.0) * (0.12 + 0.1 * sin(uTime * sp * 0.7 + ph) + cheer * up * 2.5), cs = cos(ang), sn = sin(ang);
-          transformed = piv + vec3(d.x * cs - d.y * sn, d.x * sn + d.y * cs, d.z);
-        }
-        transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05;
-      }` : `{ float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
+      { float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 1.37, sp = 3.2 + fract(ph * 0.37) * 2.5;
         ${kind === 'flag' ? 'transformed.z += sin(uTime * 7.0 + ph + position.x * 5.0) * 0.14 * (position.x - 0.3); transformed.x += sin(uTime * 3.0 + ph) * 0.12 * position.y * 0.3;'
-          : 'float up = max(0.0, sin(uTime * sp + ph)); transformed.y += up * 0.14; transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05 * position.y;'} }`}`);
+          : 'float up = max(0.0, sin(uTime * sp + ph)); transformed.y += up * 0.14; transformed.x += sin(uTime * sp * 0.5 + ph) * 0.05 * position.y;'} }`);
   };
   mat.customProgramCacheKey = () => 'crowd-' + kind;
 }
+export const standSpots = [];   // (205) [x, z] of the stands of this track: their sound comes from there
 export function addSpectators(o) {
   const { group, pts, tans, nors, N, BARRIER, spacing, mobile, rnd, count, fansK = 1 } = o;
-  const keepOut = [], up = new THREE.Vector3(0, 1, 0);
+  const keepOut = [], up = new THREE.Vector3(0, 1, 0); standSpots.length = 0;
   const dens = mobile ? 0.45 : 1;
 
   // ----- where do the stands go? on the straightest stretches, with nothing else of the track close behind them -----
@@ -83,7 +74,8 @@ export function addSpectators(o) {
   const mkBox = (w, h, d, x, y, z, M, color, arr) => {
     const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); g.applyMatrix4(M); g.userData.color = new THREE.Color(color); arr.push(g);
   };
-  const person = (x, y, z, sc, rot) => people.push({ x, y, z, sc, rot, shirt: SHIRTS[Math.floor(rnd() * SHIRTS.length)], skin: SKINS[Math.floor(rnd() * SKINS.length)], flag: 0, tile: Math.floor(rnd() * 6) });
+  const person = (x, y, z, sc, rot) => people.push({ x, y, z, sc, rot, shirt: SHIRTS[Math.floor(rnd() * SHIRTS.length)], skin: SKINS[Math.floor(rnd() * SKINS.length)], flag: 0, seed: rnd() });
+  const face = (i, s) => Math.atan2(-nors[i].x * s, -nors[i].z * s);   // from side s of the road, looking at it
 
   sites.forEach(({ i, side }) => {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-tans[i].z, tans[i].x) + (side < 0 ? Math.PI : 0));
@@ -105,9 +97,9 @@ export function addSpectators(o) {
     for (let r = 0; r < ROWS; r++) for (let x = -LEN / 2 + 0.6; x < LEN / 2 - 0.4; x += 0.8) {
       if (rnd() > 0.7 * dens + (r > 6 ? -0.1 : 0)) continue;
       const w = world(x + (rnd() - 0.5) * 0.25, RISE * (r + 1), DEPTH * (r + 0.5) + (rnd() - 0.5) * 0.2);
-      person(w.x, w.y, w.z, 1, rnd() * 6.28);
+      person(w.x, w.y, w.z, 1, face(i, side) + (rnd() - 0.5) * 0.9);
     }
-    const c = world(0, 0, DEPTH * ROWS / 2); keepOut.push([c.x, c.z, LEN / 2 + 14]);
+    const c = world(0, 0, DEPTH * ROWS / 2); standSpots.push([c.x, c.z]); keepOut.push([c.x, c.z, LEN / 2 + 14]);
   });
 
   // ----- pit building opposite the main stand (long, low, with garage doors) + a control tower -----
@@ -142,7 +134,7 @@ export function addSpectators(o) {
     const s = turn > 0 ? -1 : 1, off = BARRIER + 2.2 + rnd() * 3.2;
     const x = pts[i].x + nors[i].x * s * off + (rnd() - 0.5) * 2, z = pts[i].z + nors[i].z * s * off + (rnd() - 0.5) * 2;
     if (keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue;
-    person(x, 0, z, 1.35, Math.atan2(-tans[i].z, tans[i].x) + Math.PI / 2 * s);
+    person(x, 0, z, 1.35, face(i, s) + (rnd() - 0.5) * 1.1);
     if (rnd() < 0.3) people[people.length - 1].flag = 1 + Math.floor(rnd() * SHIRTS.length);
     fans++;
   }
@@ -198,27 +190,13 @@ export function addSpectators(o) {
     im.castShadow = !mobile; group.add(im);
   }
   if (people.length) {
-    // people: Kenney "Blocky Characters" (CC0): 72 triangles each, six looks in ONE texture atlas (one draw call per 150 m cell). Their arms swing
-    // and the cheering half throw them up, all in the vertex shader (see animate()).
-    const bodyG0 = new THREE.BufferGeometry();
-    bodyG0.setAttribute('position', new THREE.Float32BufferAttribute(BODY.pos, 3)); bodyG0.setAttribute('normal', new THREE.Float32BufferAttribute(BODY.nor, 3));
-    bodyG0.setAttribute('uv', new THREE.Float32BufferAttribute(BODY.uv, 2)); bodyG0.setAttribute('aPart', new THREE.Float32BufferAttribute(BODY.part, 1)); bodyG0.setIndex(BODY.idx);
-    const atlas = new THREE.TextureLoader().load('../preview202/assets/people/atlas.png'); atlas.colorSpace = THREE.SRGBColorSpace; atlas.flipY = false; atlas.magFilter = THREE.NearestFilter; atlas.anisotropy = 4;
-    const bodyM = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.95 });
-    animate(bodyM, 'person');
     const poleG = new THREE.BoxGeometry(0.04, 2.3, 0.04).translate(0.3, 1.5, 0), clothG = new THREE.PlaneGeometry(0.8, 0.5).translate(0.7, 2.4, 0);
     const poleM = new THREE.MeshStandardMaterial({ color: 0xdddddd }), clothM = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 });
     animate(poleM, 'fan'); animate(clothM, 'flag');
     const cells = new Map(); for (const p of people) { const key = Math.floor(p.x / 150) + ',' + Math.floor(p.z / 150); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
     for (const list of cells.values()) {
-      const g = bodyG0.clone(), tiles = new Float32Array(list.length), bodies = new THREE.InstancedMesh(g, bodyM, list.length);
-      list.forEach((p, k) => {
-        const kScale = 0.5 + (p.sc - 1) * 0.857;   // stand rows ~1.0 m (seated / far), fans at the fence ~1.6 m
-        m4.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rot), new THREE.Vector3(kScale, kScale, kScale)); bodies.setMatrixAt(k, m4); tiles[k] = p.tile;
-      });
-      g.setAttribute('aTile', new THREE.InstancedBufferAttribute(tiles, 1));
-      bodies.computeBoundingSphere(); group.add(bodies);
+      for (const fine of [true, false]) { const l = list.filter(p => (p.sc > 1) === fine); if (l.length) group.add(peopleMesh(l.map(p => ({ x: p.x, y: p.y, z: p.z, rot: p.rot, sc: fine ? 1.02 : 0.9, seed: p.seed })), crowdTime, fine)); }   // by the fence / in the stands
       const flags = list.filter(p => p.flag);
       if (flags.length) {
         const poles = new THREE.InstancedMesh(poleG, poleM, flags.length), cloth = new THREE.InstancedMesh(clothG, clothM, flags.length);
