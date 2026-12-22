@@ -1,0 +1,37 @@
+// Preview 205: "No limit": the top speed you earned never stops rising, comes back quickly after a drift, and a mistake costs only a part of it.
+import { it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startEnv, openGame, noErrors } from './helpers.mjs';
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, {}); }); after(() => env.close());
+const go = async (on, k = 0, laps = 20) => { await g.ev((sr, [on, k, laps]) => { Object.assign(sr.settings, { nolimit: on, laps, auto: false }); sr.resetRace(k); }, [on, k, laps]); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); return g.ev(sr => [sr.state.mode, sr.NOLIM]); };
+// a tidy driver: looks ahead, brakes for the bends, nitro on the straights. Returns the top it earned after every lap
+const drive = (laps, secs) => g.ev((sr, [laps, secs]) => { const { player: p, track: T, N } = sr, held = {}, out = [], key = (code, on) => { if (!!held[code] !== on) { held[code] = on; dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code })); } }; let lh = p.h, lap = 0, off = 0, n = 0;
+  const head = i => { const a = T.tans[((i % N) + N) % N]; return Math.atan2(a.z, a.x); }, dif = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  for (; n < secs * 20 && lap < laps; n++) { const v = Math.hypot(p.vx, p.vz), a = T.pts[(p.idx + Math.round((6 + v * 0.42) / T.spacing)) % N]; let e = Math.atan2(-(a.z - p.z), a.x - p.x) - p.h; e = Math.atan2(Math.sin(e), Math.cos(e)) - dif(p.h, lh) * 3; lh = p.h;
+    let slow = false; for (let d = 2; d * T.spacing < 12 + v * v / 80; d += 2) { const c = Math.abs(dif(head(p.idx + d + 4), head(p.idx + d - 4))) / (8 * T.spacing), lim = c > 1e-4 ? 0.95 / c : 1e9; if (v * v > lim * lim + 2 * 36 * Math.max(0, d * T.spacing - 5)) slow = true; }
+    key('ArrowUp', !slow); key('ArrowDown', slow); key('ArrowLeft', e > 0.05); key('ArrowRight', e < -0.05); key('KeyZ', !slow && Math.abs(e) < 0.05 && p.nitro > 0.3 && p.heat < 0.7); window.__tick(1, 50); if (p.off) off++;
+    if (p.lap > lap) { lap = p.lap; out.push([Math.round(p.flowTop * 3.6), Math.round(p.topSpd * 3.6)]); } }
+  for (const c of Object.keys(held)) key(c, false); return { laps: out, off: +(off / n).toFixed(3), hits: p.hits, damage: +p.damage.toFixed(2), secs: n / 20 }; }, [laps, secs]);
+
+for (const k of [0, 6]) it(`ten tidy laps: the top rises every few laps, far over the normal top speed (track ${k})`, async t => {
+  await go(true, k); const r = await drive(10, 900); t.diagnostic(JSON.stringify(r)); const L = r.laps.map(x => x[0]);
+  assert.equal(L.length, 10, JSON.stringify(r)); assert.ok(L[9] > L[4] && L[4] > L[1] && L[9] > 280, JSON.stringify(r)); assert.ok(r.off < 0.1, JSON.stringify(r));
+});
+it('+1 km/h about every 2 s at any speed; 300 to 400 in about 5 s; nitro pushes as hard at 600 as at 300; nothing takes your top away', async t => {
+  await go(true, 6); const r = await g.ev(sr => { const { player: p, track: T } = sr, i = 20, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })), o = {};
+    const pin = v => { const c = T.pts[i], d = T.tans[i]; Object.assign(p, { x: c.x, z: c.z, h: Math.atan2(-d.z, d.x), vx: d.x * v, vz: d.z * v, idx: i, steer: 0 }); }, sp = () => Math.hypot(p.vx, p.vz) * 3.6;
+    const run = (s, from, stop = 1e9) => { let v = from / 3.6, n = 0; for (; n < s * 20 && v * 3.6 < stop; n++) { pin(v); window.__tick(1, 50); v = Math.hypot(p.vx, p.vz); } return [v * 3.6, n / 20]; }, top = x => { p.flowTop = x / 3.6; };
+    key('ArrowUp', true); for (const x of [300, 600]) { top(x); run(20, x); o['rise' + x] = p.flowTop * 3.6 - x; }
+    top(400); o.back = run(12, 300, 398)[1];
+    for (const x of [300, 600]) { top(x); p.nitro = 1; p.heat = 0; key('KeyZ', true); o['nitro' + x] = run(2, x)[0] - x; key('KeyZ', false); o['kept' + x] = p.flowTop * 3.6 - x; p.heat = 0; o['settled' + x] = run(8, x + o['nitro' + x])[0] - x; }
+    top(400); const c = T.pts[i], nn = T.nors[i]; Object.assign(p, { x: c.x + nn.x * 6, z: c.z + nn.z * 6, idx: i, h: Math.atan2(-nn.z, nn.x), vx: nn.x * 40, vz: nn.z * 40, steer: 0 }); window.__tick(30, 50); o.crash = p.flowTop * 3.6; o.hits = p.hits; key('ArrowUp', false); return o; });
+  const s = JSON.stringify(r); t.diagnostic(s); assert.ok(Math.abs(r.rise300 - r.rise600) < 1.5 && r.rise300 > 6 && r.rise300 < 14, s); assert.ok(r.back > 3 && r.back < 7, s); assert.ok(r.nitro300 > 33 && r.nitro600 > 0.85 * r.nitro300, s); for (const x of [300, 600]) assert.ok(Math.abs(r['kept' + x] - 0.75 * r['nitro' + x]) < 2 && Math.abs(r['settled' + x] - r['kept' + x]) < 8, s); assert.ok(r.hits > 0 && r.crash >= 400, s);
+});
+it('the rivals grow with you on the straights, only in no limit', async t => {
+  const fast = async on => { await go(on, 6); return g.ev(sr => { const { player: p, ais } = sr; let m = 0; for (let n = 0; n < 1200; n++) { p.flowTop = 420 / 3.6; p.prog = ais[0].prog; window.__tick(1, 50); m = Math.max(m, ...ais.map(a => a.speed * 3.6)); } return Math.round(m); }); };
+  const on = await fast(true), off = await fast(false); t.diagnostic(JSON.stringify({ on, off })); assert.ok(on > 300 && on < 440 && off < 290, on + ' ' + off);
+});
+it('switched off nothing changes: own lap times, off by default, never online', async () => {
+  assert.deepEqual(await go(false), ['racing', false]); const best = await g.ev(() => Object.keys(localStorage).filter(k => /best/.test(k)).sort().join()); assert.ok(/bestx:0/.test(best) && !/best:0/.test(best), best);
+  assert.equal(await g.ev(sr => sr.OPT_DEFAULTS.nolimit), false); assert.equal(await g.ev(sr => { sr.settings.nolimit = true; const o = sr.mp.on; sr.mp.on = true; try { sr.resetRace(0); return sr.NOLIM; } finally { sr.mp.on = o; sr.settings.nolimit = false; } }), false); noErrors(g, assert);
+});

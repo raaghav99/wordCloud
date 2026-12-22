@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=502';
-import { plant } from './scenery.js?v=502';
-import { LOOK, NOISE, grime } from './look.js?v=502';
-import { makeTrees, treeShadows } from './trees.js?v=502';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=502';
+import { addSpectators, tickCrowd } from './spectators.js?v=503';
+import { plant } from './scenery.js?v=503';
+import { LOOK, NOISE, grime } from './look.js?v=503';
+import { makeTrees, treeShadows } from './trees.js?v=503';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=503';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -119,9 +119,26 @@ mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file
 //   tint: multiplies the painted sky / clouds / hills; fog / hemi / sun: replace the theme's; wet: shiny dark road + wet ground; rain: falling rain
 export const weather = { mode: 'clear' };
 const WEATHER = {
-  sunset: { tint: [1.0, 0.8, 0.66], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd9b0, 0x9a6a46, 1.35], sun: [0xff9a50, 2.6, [150, 38, 70]], exposure: 1.25, env: 0.85 },
-  rain: { tint: [0.6, 0.64, 0.7], grey: 0.75, fog: 0x939eab, fogNear: 90, fogFar: 700, hemi: [0xc4d0e0, 0x58646f, 1.4], sun: [0xcfd9e8, 1.25, [80, 140, 60]], exposure: LOOK ? 1.6 : 1.15, env: 0.85, wet: true, rain: true, noSun: true },
+  sunset: { tint: [1.0, 0.8, 0.66], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd9b0, 0x9a6a46, 1.35], sun: [0xff9a50, 2.6, [150, 38, 70]], exposure: 1.25, env: 0.42 },
+  rain: { tint: [0.6, 0.64, 0.7], grey: 0.75, fog: 0x939eab, fogNear: 90, fogFar: 700, hemi: [0xc4d0e0, 0x58646f, 0.75], sun: [0xcfd9e8, 1.25, [80, 140, 60]], exposure: LOOK ? 1.45 : 1.15, env: 0.8, wet: true, rain: true, noSun: true },
 };
+// (205) RAIN: the painted summer day loses its colour, the clouds close to one moving grey lid, and each range of hills stands deeper in the rain than the one before it
+const RAIN_AIR = 'vec3(0.50, 0.545, 0.59)';
+function overcast(m, far, lid) {
+  m.color.setRGB(1, 1, 1);
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uWind = windU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSky = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky; uniform float uWind;\n' + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
+      { float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 c = mix(vec3(g), diffuseColor.rgb, 0.22) * vec3(0.52, 0.56, 0.60);
+        ${lid ? `vec3 d = normalize(vSky); float up = max(d.y, 0.0); vec2 q = d.xz / (up + 0.16) * 1.5 + vec2(uWind * 0.012, uWind * 0.005);
+        float n = rn(q) * 0.5 + rn(q * 2.3 + 7.0) * 0.3 + rn(q * 5.1 + 3.0) * 0.2;
+        c = mix(vec3(0.27, 0.305, 0.345), vec3(0.56, 0.595, 0.63), smoothstep(0.25, 0.78, n));
+        c = mix(${RAIN_AIR}, c, smoothstep(0.02, 0.32, up));` : `c = mix(c, ${RAIN_AIR}, ${far.toFixed(2)});`}
+        diffuseColor.rgb = c; }`);
+  };
+  m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '');
+}
 export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
   const t0 = performance.now();
@@ -229,10 +246,12 @@ export function build(idx) {
   if (useHdr && hdrRT) { hdrBuild++; envRT = hdrRT; scene.environment = hdrRT.texture; scene.environmentIntensity = 0.15; }
   else {
     const es = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material); es.add(dome);
-    const sd = th.sun[2], sl = Math.hypot(...sd), sc = new THREE.Color(th.sun[0]).multiplyScalar(th.night ? 2.5 : 14);
+    if (W && W.rain) { sky.material.uniforms.top.value.setRGB(0.30, 0.335, 0.375); sky.material.uniforms.bot.value.setRGB(0.80, 0.86, 0.93); }   // under the grey lid the horizon is the bright part: that is what a wet road mirrors
+    if (W && !W.rain) { sky.material.uniforms.top.value.setRGB(0.36, 0.40, 0.52); sky.material.uniforms.bot.value.setRGB(1.0, 0.66, 0.42); }   // dusk: a warm horizon under a cooling sky
+    const sd = th.sun[2], sl = Math.hypot(...sd), sc = new THREE.Color(th.sun[0]).multiplyScalar(th.night ? 2.5 : W && W.rain ? 0 : 14);
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
-    const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03); pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
+    const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03, 1, 3000);   /* (205) the default range is 100 m and the dome stands at 1200: rain, dusk and night had no reflections at all */ pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = W ? W.env : (th.night ? 0.55 : 0.8);
     if (useHdr) {   // clear daytime: swap the plain gradient reflections for the real sky HDRI (when it has loaded)
       const my = ++hdrBuild;
@@ -257,6 +276,7 @@ export function build(idx) {
     if (LY.near) group.add(ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
     if (th.tint && !W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...th.tint);
     if (W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
+    if (W && W.rain) { if (ringClouds) { ringClouds.material.opacity = 0; ringClouds.material.colorWrite = false; group.remove(ringClouds); ringClouds.geometry.dispose(); ringClouds.material.map.dispose(); ringClouds.material.dispose(); ringClouds = null; } overcast(painted.material, 0, true); for (const o of group.children) { const far = { '-8': 0.86, '-7': 0.66, '-6': 0.42 }[o.renderOrder]; if (far && o.material && o.material.isMeshBasicMaterial) overcast(o.material, far, false); } }
   }
 
   sunSprite = null;
@@ -348,9 +368,12 @@ export function build(idx) {
           c *= 1.0 - lines * 0.45; c = mix(c, vec3(0.62, 0.58, 0.5), dust);
           diffuseColor.rgb = c; }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        float rl = (abs(vSide) - 0.36) * 6.5; roughnessFactor = clamp(roughnessFactor - exp(-rl * rl) * 0.25, 0.3, 1.0);`);
+        float rl = (abs(vSide) - 0.36) * 6.5; roughnessFactor = clamp(roughnessFactor - exp(-rl * rl) * 0.25, 0.3, 1.0);${W && W.wet ? `
+        { float w = rn(vWp * vec2(0.09, 0.13)) * 0.65 + rn(vWp * 0.45) * 0.35, pud = smoothstep(0.50, 0.66, w + exp(-rl * rl) * 0.10);   // standing water: in the wheel tracks and in the hollows
+          roughnessFactor = mix(0.42, 0.07, pud); diffuseColor.rgb *= mix(0.62, 0.34, pud); wetness = pud; }` : ''}`);
+      if (W && W.wet) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( mix( normal, nonPerturbedNormal, wetness * 0.93 ) );').replace('void main() {', 'float wetness = 0.0;\nvoid main() {');
     };
-    road.customProgramCacheKey = () => 'worn-road';
+    road.material.customProgramCacheKey = () => 'worn-road' + (W && W.wet ? 'W' : '');
   }
   road.receiveShadow = true; group.add(road);
 
