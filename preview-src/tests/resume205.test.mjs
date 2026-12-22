@@ -18,6 +18,6 @@ it('a race waits, paused, just as it was: lap, place, time, rivals, nitro, engin
 });
 it('damaged or old notes, and a new visit, start at the title', async () => {
   for (const v of ['{broken', JSON.stringify({ v: 1, at: 5, page: 'race' }), JSON.stringify({ v: 1, at: Date.now(), page: 'race', race: { track: 99 } })]) { await g.ev(sr => sr.openMenu()); await g.page.addInitScript(v => { if (!window.__once) { window.__once = 1; sessionStorage.setItem('sr:here', v); } }, v); await reload(); const r = await at(); assert.ok(r.mode === 'menu' && !r.pause, v + JSON.stringify(r)); }
-  assert.deepEqual(g.errors.filter(e => !/^requestfailed: .*\.glb/.test(e)), []);   // (a car still on its way when the page reloads is cut off: that is no error)
+  assert.deepEqual(g.errors.filter(e => !/^requestfailed: (.*\.glb|blob:)/.test(e)), []);   // (a car or its picture still on its way when the page reloads is cut off: that is no error)
   const n = await openGame(env, { menu: true }); await n.page.waitForSelector('#title.ready', { state: 'attached', timeout: 60000 }); assert.equal(await n.ev(() => document.getElementById('title').hidden), false); await n.close();
 });

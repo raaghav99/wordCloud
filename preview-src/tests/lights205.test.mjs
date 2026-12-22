@@ -19,6 +19,13 @@ it('car paint holds the picture of the sky, also after a change of weather, and 
   for (const w of ['clear', 'rain', 'sunset']) { await start(w); await g.sim(0.2); assert.ok(await g.ev(sr => { const b = sr.player.mesh.inner.getObjectByName('body'); return [].concat(b.material).every(m => m.envMap === sr.scene.environment && m.envMapIntensity > sr.scene.environmentIntensity); }), w); }
   const round = () => g.ev(sr => { for (let i = 0; i < sr.models.length; i++) { sr.pickCar(0, i); window.__tick(2, 50); } const m = sr.renderer.info.memory; return [m.geometries, m.textures]; }); await round(); const a = await round(); await round(); const b = await round(); assert.deepEqual(b, a);
 });
+it('Riviera Bay: nothing stands between the coast road and the harbour, and boats, yachts, palms and lamps are there', async () => {
+  await g.ev(sr => sr.resetRace(4)); await g.page.waitForFunction(() => { let ok = false; __sr.scene.traverse(o => { if (o.name === 'tl_p') ok = true; }); return ok; }, null, { polling: 100, timeout: 30000 });   // the trees arrive after the houses
+  const r = await g.ev(sr => { const T = sr.track, sea = T.theme.sea, [a, b] = sea.quay, n = {}, bad = []; let grp = null; sr.scene.traverse(o => { if (o.name === 'sea') grp = o.parent; });
+    grp.traverse(o => { if (!o.isInstancedMesh) return; n[o.name] = (n[o.name] || 0) + o.count; if (!/^(tl_[^p]|houses)/.test(o.name)) return; const e = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) { const x = e[i * 16 + 12], z = e[i * 16 + 14]; const road = T.pts.filter(p => Math.abs(p.x - x) < 15).map(p => p.z); if (road.length && x > a + 20 && x < b - 20 && z > Math.max(...road)) bad.push(o.name + ' ' + Math.round(x) + ',' + Math.round(z)); } });
+    let near = 1e9; for (const p of T.pts) near = Math.min(near, (sea.z - p.z) * sea.dir); return { n, bad, near, quay: !!grp.getObjectByName('quay') }; });
+  assert.deepEqual(r.bad, []); assert.ok(r.near > 24, 'the water stays behind the guard rail: ' + r.near); assert.ok(r.quay && r.n.yachts > 50 && r.n.superyachts >= 6 && r.n.quaylamps > 15 && r.n.tl_p > 20, JSON.stringify(r.n));
+});
 it('Gulf Night: the weather cannot be chosen and the menu says why', async () => {
   await g.ev(sr => { sr.openMenu(); document.querySelector('#mlocal').click(); document.querySelector('#gdone').click(); }); const at = n => g.ev((sr, n) => { document.querySelector(`#mtrklist button:nth-child(${n})`).click(); const r = document.querySelector('#mrace [data-set=weather]'); return [r.classList.contains('locked'), r.querySelector('small').textContent]; }, n);
   assert.deepEqual(await at(8), [true, 'Always a clear night here']); assert.equal((await at(1))[0], false); noErrors(g, assert);

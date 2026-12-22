@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=506';
-import { plant } from './scenery.js?v=506';
-import { LOOK, NOISE, grime } from './look.js?v=506';
-import { makeTrees, treeShadows } from './trees.js?v=506';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=506';
+import { addSpectators, tickCrowd } from './spectators.js?v=507';
+import { plant } from './scenery.js?v=507';
+import { LOOK, NOISE, grime } from './look.js?v=507';
+import { makeTrees, treeShadows } from './trees.js?v=507';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=507';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -37,7 +37,7 @@ export const THEMES = [
     img: '../preview202/assets/valley/', pbr: true, treesNear: true, skyHorizon: 0xb9cfc0,
     trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08], ['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
   // (204) six places inspired by famous circuits. scene: what places.js builds; kinds: which trees (trees.js) and how many of each; groundTint: gravel photo tinted to sand
-  { name: 'Riviera Bay', near: 'Monaco', scene: 'riviera', scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 3, fans: 1.3, trees4: 1.2, sea: { z: 300, dir: 1 }, sandy: 'pbr/gravel_color.jpg', groundTint: [1.18, 1.12, 1.02],
+  { name: 'Riviera Bay', near: 'Monaco', scene: 'riviera', scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 3, fans: 1.3, trees4: 1.2, sea: { z: 270, dir: 1, quay: [-600, 130] }, sandy: 'pbr/gravel_color.jpg', groundTint: [1.18, 1.12, 1.02],
     ctrl: [[-268,47],[-206,43],[-144,36],[-84,18],[-29,-12],[16,-54],[56,-102],[99,-148],[144,-191],[198,-222],[258,-237],[312,-210],[333,-154],[303,-100],[338,-51],[397,-38],[457,-53],[502,-11],[494,46],[447,86],[390,112],[329,126],[267,134],[205,136],[145,150],[92,185],[33,192],[-26,171],[-84,192],[-138,222],[-199,234],[-262,237],[-324,233],[-385,221],[-445,203],[-492,165],[-502,104],[-453,70],[-393,56],[-330,50]],
     sky: [0x3f8fe0, 0xd8eeff], fog: 0xc4dbe8, fogNear: 320, fogFar: 1500, ground: '#7aa055', speck: [60, 128, 58], skyHorizon: 0xc4dbe8, layers: { clouds: 1, mountains: 1, mid: 1, near: 1 }, tint: [1.0, 1.02, 1.05],
     hemi: [0xffffff, 0x9a9a80, 1.35], sun: [0xfff2dc, 3.0, [90, 120, 90]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.2, wall: [0x2b63b8, 0xf2f2f2], kinds: { p: .5, y: .3, b: .2 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
@@ -544,6 +544,7 @@ export function build(idx) {
         for (let t = 0; t < want * 8 && put < want && gi.length; t++) { const i = Math.floor(rnd() * N), sd = rnd() < 0.5 ? -1 : 1, off = rnd() < 0.6 ? HALF_W + 3 + rnd() * Math.max(0.5, BARRIER - HALF_W - 4.2) : BARRIER + 1.4 + Math.pow(rnd(), 1.5) * 14, x = pts[i].x + nors[i].x * sd * off + (rnd() - 0.5) * 2, z = pts[i].z + nors[i].z * sd * off + (rnd() - 0.5) * 2;
           if (!far(x, z, HALF_W + 2.6) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 2) ** 2)) continue;
           for (let c = 0; c < 3 && put < want; c++) { spots[gi[mobile || rnd() < 0.7 ? 0 : gi.length - 1]].push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd(), rnd()]); put++; } } }
+      if (sea && sea.palms) { const pi = models.findIndex(m => m.name === 'tl_p'); if (pi >= 0) for (const [x, z] of sea.palms) spots[pi].push([x, z, rnd() * 0.5, rnd()]); }   // (205) the row of palms along the harbour
       const lodRec = {};
       if (NEW_TREES && mobile) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1)]); }); if (L.length) group.add(treeShadows(L, new THREE.Vector3(...sunC[2]))); }
       models.forEach((m, i) => {

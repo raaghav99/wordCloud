@@ -1,7 +1,7 @@
 // (204) What makes each place look like itself: sea, harbour town, yachts, beach, city towers, camp site, Ferris wheel, floodlights.
 // All made in code (nothing to download), merged or instanced: a place costs about 5 - 15 draw calls.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=506';
+import { NOISE } from './look.js?v=507';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 let spin = [];
 export const tickPlaces = dt => { for (const s of spin) s.rotation.z += dt * 0.12; };
@@ -22,23 +22,35 @@ function inst(group, geo, mat, list, name, shadow) {   // list: [x, y, z, turn, 
 }
 
 /** Is this point in the water (with a margin)? sea: { z, dir } = everything beyond z in direction dir (+1 / -1) */
-export const inSea = (sea, x, z, margin = 0) => !!sea && (z - sea.z) * sea.dir > -margin;
+export const inSea = (sea, x, z, margin = 0) => !!sea && ((z - sea.z) * sea.dir > -margin || !!(sea.open && sea.open(x, z)));
+// (205) a harbour: between x = quay[0] and quay[1] nothing is built or planted between the road and the water, so the boats are seen from the car
+function openView(sea, pts) {
+  const [a, b] = sea.quay, edge = new Map(), key = x => Math.round(x / 10); for (const p of pts) for (let k = -2; k <= 2; k++) { const i = key(p.x) + k, v = p.z * sea.dir; if (!(edge.get(i) > v)) edge.set(i, v); }
+  sea.open = (x, z) => x > a && x < b && z * sea.dir > (edge.get(key(x)) ?? Infinity);
+}
+// a boat hull seen from above: pointed bow at +x, straight stern, sides that lean in towards the water
+function hullGeo(L, W, H) {
+  const s = new THREE.Shape(); s.moveTo(-L / 2, -W * 0.44); s.lineTo(L * 0.05, -W / 2); s.quadraticCurveTo(L * 0.36, -W * 0.46, L / 2, 0); s.quadraticCurveTo(L * 0.36, W * 0.46, L * 0.05, W / 2); s.lineTo(-L / 2, W * 0.44); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: false, curveSegments: 5 }).rotateX(-Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), bow = Math.max(0, x / (L / 2)) ** 2; if (p.getY(i) < H / 2) { p.setX(i, x * 0.88); p.setZ(i, p.getZ(i) * 0.72); } else p.setY(i, H * (1 + 0.28 * bow)); }
+  g.computeVertexNormals(); return g;
+}
 
 function water(group, sea, windU, night) {
   const g = new THREE.PlaneGeometry(3000, 1400).rotateX(-Math.PI / 2); g.translate(0, -0.05, sea.z + sea.dir * 700);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0.0, envMapIntensity: 2.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  m.onBeforeCompile = sh => { sh.uniforms.uWind = windU; sh.uniforms.uShore = { value: new THREE.Vector2(sea.z, sea.dir) };
+  m.onBeforeCompile = sh => { sh.uniforms.uWind = windU; sh.uniforms.uShore = { value: new THREE.Vector2(sea.z, sea.dir) }; const quay = !!sea.quay;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float uWind; uniform vec2 uShore;\n' + NOISE)
-      .replace('#include <map_fragment>', `float shore = (vWp.z - uShore.x) * uShore.y + (rn(vWp.xz * 0.03) - 0.5) * 14.0;   // metres from the beach
+      .replace('#include <map_fragment>', `float shore = (vWp.z - uShore.x) * uShore.y${quay ? '' : ' + (rn(vWp.xz * 0.03) - 0.5) * 14.0'};   // metres from the beach
         if (shore < 0.0) discard;
         vec3 sea = mix(vec3(${night ? '0.01,0.03,0.05' : '0.10,0.46,0.46'}), vec3(${night ? '0.004,0.012,0.025' : '0.012,0.13,0.22'}), smoothstep(0.0, 75.0, shore));
         float swash = shore - 4.0 - 3.0 * sin(uWind * 0.55 + rn(vWp.xz * 0.02) * 6.0), foam = exp(-swash * swash * 0.35) + 0.6 * smoothstep(0.62, 0.8, rn(vec2(vWp.x * 0.09, shore * 0.22 - uWind * 0.35))) * exp(-shore * 0.035);
-        diffuseColor.rgb = mix(sea, vec3(0.86, 0.93, 0.95), clamp(foam, 0.0, 0.9));`)
+        diffuseColor.rgb = mix(sea, vec3(0.86, 0.93, 0.95), clamp(foam${quay ? ' * 0.12' : ''}, 0.0, 0.9));`)
       .replace('#include <normal_fragment_maps>', `{ vec2 w = vWp.xz; float far = 1.0 / (1.0 + length(vViewPosition) * 0.012);
         float a = rn(w * 0.35 + uWind * 0.5) + 0.5 * rn(w * 0.9 - uWind * 0.8), dx = rn((w + vec2(0.7, 0.0)) * 0.35 + uWind * 0.5) + 0.5 * rn((w + vec2(0.7, 0.0)) * 0.9 - uWind * 0.8) - a, dz = rn((w + vec2(0.0, 0.7)) * 0.35 + uWind * 0.5) + 0.5 * rn((w + vec2(0.0, 0.7)) * 0.9 - uWind * 0.8) - a;
         normal = normalize((viewMatrix * vec4(normalize(vec3(-dx * (0.10 + 0.5 * far), 1.0, -dz * (0.10 + 0.5 * far))), 0.0)).xyz); }`); };
-  m.customProgramCacheKey = () => 'sea' + (night ? 1 : 0);
+  m.customProgramCacheKey = () => 'sea' + (night ? 1 : 0) + (sea.quay ? 'q' : '');
   const w = new THREE.Mesh(g, m); w.name = 'sea'; group.add(w);
 }
 
@@ -69,6 +81,7 @@ export function dressPlace(o) {
   const free = (x, z, r) => far(x, z, BARRIER + 3 + r) && !inSea(sea, x, z, 14 + r) && !keepOut.some(([a, b, c]) => (a - x) ** 2 + (b - z) ** 2 < (c + r) ** 2);
   const rot = i => Math.atan2(-tans[i].z, tans[i].x), pick = a => a[Math.floor(rnd() * a.length)];
   const along = (tries, off0, off1, r, want, f, take = true) => { let c = 0; for (let t = 0; t < tries && c < want; t++) { const i = Math.floor(rnd() * N), s = rnd() < 0.5 ? 1 : -1, d = BARRIER + off0 + r + (off1 - off0) * rnd(), x = pts[i].x + nors[i].x * s * d, z = pts[i].z + nors[i].z * s * d; if (!free(x, z, r)) continue; f(x, z, rot(i), i, s); if (take) keepOut.push([x, z, r]); c++; } return c; };
+  if (sea && sea.quay) openView(sea, pts);
   if (sea) water(group, sea, windU, th.night);
   // something real to look at from the start: one big thing near the main straight, on the side that is free
   const landmark = (r, off) => { for (let k = 0; k < N / 2; k += 4) for (const s of [1, -1]) { const i = (12 + k) % N, x = pts[i].x + nors[i].x * s * (BARRIER + off + r), z = pts[i].z + nors[i].z * s * (BARRIER + off + r); if (free(x, z, r)) { keepOut.push([x, z, r]); return [x, z, rot(i) + (s > 0 ? 0 : Math.PI)]; } } return null; };
@@ -78,9 +91,20 @@ export function dressPlace(o) {
     along(2600, 3, 14, 10, mobile ? 60 : 90, (x, z, r) => L.push([x, 0, z, r, 14 + 4 * Math.floor(rnd() * 2), 3 + Math.floor(rnd() * 4), 13, pick(cols)]));
     along(2600, 34, 130, 11, mobile ? 70 : 140, (x, z, r) => L.push([x, 0, z, r, 14 + 4 * Math.floor(rnd() * 3), 5 + Math.floor(rnd() * 6), 15, pick(cols)]));
     houses(group, L, facade(), 'houses', 3.3, 3.6, 0xb5583a);
-    const hull = merged([[B(9, 1.5, 2.8), 0xffffff, 0, 0.7, 0], [new THREE.ConeGeometry(1.42, 3.6, 4).rotateZ(-Math.PI / 2).scale(1, 0.53, 1), 0xffffff, 6.2, 0.75, 0], [B(5, 1.1, 2.2), 0xf2f4f6, -0.6, 2, 0], [B(4.4, 0.55, 2.24), 0x16222e, -0.5, 2.05, 0], [B(3, 0.9, 1.9), 0xffffff, -1.4, 3, 0], [B(0.12, 5, 0.12), 0xc9ced4, 0.4, 5, 0], [B(8.9, 0.24, 2.84), 0x1d4e89, 0, 1.2, 0]]);
-    const Y = []; for (let k = 0; k < (mobile ? 46 : 80); k++) { const row = Math.floor(k / 16); Y.push([-300 + (k % 16) * 34 + (rnd() - 0.5) * 6, -0.2, sea.z + sea.dir * (26 + row * 42 + rnd() * 8), Math.PI / 2 + (rnd() - 0.5) * 0.25, 1 + rnd() * 0.9, 1 + rnd() * 0.7, 1 + rnd() * 0.6]); }
-    inst(group, hull, std({ vertexColors: true, roughness: 0.35 }), Y, 'yachts');
+    // the harbour: a stone quay with lamps, motor boats moored stern-on, piers, and big yachts lying behind them
+    const [qa, qb] = sea.quay, mid = (qa + qb) / 2, D = sea.dir, stone = [[B(1500, 1.5, 3.4), 0xd8cfbd, 0, 0.15, sea.z + D * 0.4], [B(1500, 0.16, 0.9), 0xf1ebdf, 0, 0.98, sea.z + D * 1.7]];
+    for (let x = qa + 40; x < qb; x += 84) stone.push([B(3, 0.7, 46), 0xb9aa90, x, 0.25, sea.z + D * 25]);
+    const q = new THREE.Mesh(merged(stone), std({ vertexColors: true, roughness: 0.9 })); q.name = 'quay'; group.add(q);
+    const boat = merged([[hullGeo(11, 3.3, 1.5), 0xffffff], [B(10, 0.2, 3.0), 0xc8a06a, -0.6, 1.46, 0], [B(4.6, 1.0, 2.3), 0xf6f8fa, -0.5, 2.0, 0], [B(3.9, 0.5, 2.36), 0x15212d, -0.2, 2.12, 0], [B(3.2, 0.14, 2.3), 0xffffff, -1.1, 3.2, 0], [B(0.1, 0.9, 1.9), 0xdfe3e7, -2.4, 2.8, 0], [B(0.1, 0.9, 1.9), 0xdfe3e7, 0.2, 2.8, 0], [B(0.07, 2.4, 0.07), 0xc9ced4, -1.2, 4.3, 0]]);
+    const big = merged([[hullGeo(46, 9.4, 4.2), 0xfafcff], [B(40, 0.35, 8.9), 0xc39a66, -2.4, 4.15, 0], [B(27, 2.5, 7.6), 0xf7f9fb, -4, 5.5, 0], [B(25.5, 1.1, 7.7), 0x101a24, -3.4, 5.7, 0], [B(18, 2.4, 6.6), 0xf7f9fb, -5, 8, 0], [B(16.6, 1.1, 6.7), 0x101a24, -4.4, 8.2, 0], [B(9.5, 1.9, 5.2), 0xf7f9fb, -6, 10.1, 0], [B(8.6, 0.8, 5.3), 0x101a24, -5.6, 10.3, 0], [B(0.7, 5, 0.7), 0xe6eaee, -7, 13, 0], [B(0.5, 0.3, 4.2), 0xe6eaee, -7, 13.6, 0], [B(47, 0.35, 0.2), 0x1d3f66, -1, 2.6, 0]]);
+    const Y = [], G = [], tint = [0xffffff, 0xffffff, 0xf4f1e8, 0xd9e6ef, 0x9fb7cc, 0xf0dfc4], white = std({ vertexColors: true, roughness: 0.3 });
+    for (let x = qa + 6; x < qb; x += mobile ? 11 : 7.4) { if (Math.abs((x - qa - 40 + 42) % 84 - 42) < 4 || rnd() < 0.12) continue; const k = 0.8 + rnd() * 0.45; Y.push([x + rnd(), -0.25, sea.z + D * (4 + 5.8 * k), -D * Math.PI / 2 + (rnd() - 0.5) * 0.06, k, k, k, pick(tint)]); }
+    for (let k = 0; k < (mobile ? 6 : 9); k++) G.push([qa + 40 + (qb - qa - 60) * (k + 0.2 + rnd() * 0.5) / (mobile ? 6 : 9), -0.4, sea.z + D * (62 + (k % 3) * 20 + rnd() * 6), (k % 2 ? Math.PI : 0) + (rnd() - 0.5) * 0.3, ...Array(3).fill(1.15 + rnd() * 0.5)]);
+    for (let k = 0; k < (mobile ? 14 : 30); k++) Y.push([mid + (rnd() - 0.5) * 1100, -0.25, sea.z + D * (170 + rnd() * 330), rnd() * 6.283, 1.2, 1.2, 1.2, pick(tint)]);
+    inst(group, boat, white, Y, 'yachts'); inst(group, big, white, G, 'superyachts');
+    sea.palms = []; for (let x = qa + 24; x < qb; x += 28) sea.palms.push([x + rnd() * 3, sea.z - D * (4.5 + rnd())]);   // (world.js plants them)
+    const lamp = []; for (let x = qa + 10; x < qb; x += 28) lamp.push([x, 0, sea.z - D * 2.6]);
+    inst(group, merged([[new THREE.CylinderGeometry(0.07, 0.12, 5, 6), 0x24313a, 0, 2.5, 0], [B(1.5, 0.08, 0.08), 0x24313a, 0, 4.8, 0], [new THREE.SphereGeometry(0.24, 8, 6), 0xfffaf0, -0.75, 4.6, 0], [new THREE.SphereGeometry(0.24, 8, 6), 0xfffaf0, 0.75, 4.6, 0]]), std({ vertexColors: true, roughness: 0.5 }), lamp, 'quaylamps');
   }
   if (S === 'beach') {
     const um = new THREE.ConeGeometry(1.7, 0.8, 8, 1, true).translate(0, 2.3, 0), pole = new THREE.CylinderGeometry(0.05, 0.05, 2.4, 5).translate(0, 1.2, 0), U = [], T = [], cols = [0xe53935, 0xfdd835, 0x1e88e5, 0xffffff, 0x00acc1, 0xff7043];
