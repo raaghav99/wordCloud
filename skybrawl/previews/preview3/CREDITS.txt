@@ -1,0 +1,7 @@
+Sky Brawl, preview 3
+
+Bodies and animations: KayKit "Adventurers" and "Skeletons" character packs by Kay Lousberg (www.kaylousberg.com), CC0 1.0. Recoloured, with hair, headwear and weapons made for this game.
+Sounds: "Digital Audio", "Impact Sounds" and "Interface Sounds" by Kenney (kenney.nl), CC0 1.0. Shortened and saved as mp3.
+Music, all CC0 1.0, from opengameart.org: "Determined Pursuit (epic orchestra loop)" by Emma_MA (fight1), "JRPG Epic Rock Battle Theme #1" by HydroGene (fight2), "Boss Battle Music" by Juhani Junkala / SubspaceAudio (fight3), "Fantasy - Battlegrounds" by Doge (menu). Made softer and saved as mp3.
+3D library: three.js, MIT (licence in lib/). Stages, fighters, rules, bots, scenery and effects were made for this game.
+Wukong, Thor, Dracula and Medusa come from old stories that belong to everybody; how they look here is our own.

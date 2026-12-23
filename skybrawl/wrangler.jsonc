@@ -1,0 +1,11 @@
+{
+  // Sky Brawl: game files and online rooms. A Worker of its own; Sculta, Brawl Arena and Dogfight are untouched. Deploy only with skybrawl/deploy.sh (it runs the tests first).
+  "name": "depth-skybrawl",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "assets": { "directory": "../depth-arcade/skybrawl/preview3", "binding": "ASSETS", "run_worker_first": ["/room/*"] },
+  "durable_objects": { "bindings": [{ "name": "SKY_ROOM", "class_name": "SkyRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SkyRoom"] }],
+  "observability": { "enabled": true },
+  "upload_source_maps": false
+}

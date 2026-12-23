@@ -1,0 +1,13 @@
+#!/bin/sh
+# Every Sky Brawl 3 test in one command. deploy.sh runs it and stops if anything fails. Add a test here for every bug that is found.
+# Needs NODE_PATH (a node_modules folder with playwright) and WRANGLER (path of wrangler.js).   Logs: $OUT
+cd "$(dirname "$0")/.."; OUT="${OUT:-$(mktemp -d)}"; mkdir -p "$OUT"; : "${NODE_PATH:?set NODE_PATH}" "${WRANGLER:?set WRANGLER}"
+sh arcade-hub/build-preview.sh skybrawl 3 >/dev/null || exit 1
+# rules, engine, room and balance only compute: together. The browser suites draw, so one after the other: together they would slow each other down.
+node --test skybrawl/tests/sim3.test.mjs skybrawl/tests/room3.test.mjs skybrawl/tests/session3.test.mjs > "$OUT/rules.txt" 2>&1 & A=$!
+node --test skybrawl/tests/balance3.test.mjs > "$OUT/balance.txt" 2>&1 & B=$!
+bad=0; wait $A || bad=1; wait $B || bad=1
+node --test arcade-hub/tests/skybrawl3.test.mjs > "$OUT/browser.txt" 2>&1 || bad=1
+node --test arcade-hub/tests/skybrawl3-online.test.mjs > "$OUT/online.txt" 2>&1 || bad=1
+for f in rules balance browser online; do echo "$f: $(grep -E '^ℹ (pass|fail) ' "$OUT/$f.txt" | tr -d 'ℹ' | tr '\n' ' ')"; grep -E '^ *✖ ' "$OUT/$f.txt" | sort -u; done
+[ $bad = 0 ] && echo "ALL PASS" || { echo "FAILED, see $OUT"; exit 1; }
