@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=513';
-import { plant } from './scenery.js?v=513';
-import { LOOK, NOISE, grime } from './look.js?v=513';
-import { makeTrees, treeShadows } from './trees.js?v=513';
-import { flashU, stormOn } from './storm.js?v=513';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=513';
+import { addSpectators, tickCrowd } from './spectators.js?v=514';
+import { plant } from './scenery.js?v=514';
+import { LOOK, NOISE, grime } from './look.js?v=514';
+import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=514';
+import { flashU, stormOn } from './storm.js?v=514';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=514';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -550,6 +550,7 @@ export function build(idx) {
           for (let c = 0; c < 3 && put < want; c++) { spots[gi[mobile || rnd() < 0.7 ? 0 : gi.length - 1]].push([x + (rnd() - 0.5) * 1.6, z + (rnd() - 0.5) * 1.6, rnd(), rnd()]); put++; } } }
       if (sea && sea.palms) { const pi = models.findIndex(m => m.name === 'tl_p'); if (pi >= 0) for (const [x, z] of sea.palms) spots[pi].push([x, z, rnd() * 0.5, rnd()]); }   // (205) the row of palms along the harbour
       const lodRec = {};
+      if (NEW_TREES && !mobile && ctx.sun) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1, r2] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1), r2, m.name[3]]); }); const soft = !!(W && W.rain); if (L.length) group.add(farTreeShadows(L, new THREE.Vector3(...sunC[2]), ctx.sun.target.position, soft, soft ? 0.5 : 0.56, scene.fog)); }
       if (NEW_TREES && mobile) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1)]); }); if (L.length) group.add(treeShadows(L, new THREE.Vector3(...sunC[2]))); }
       models.forEach((m, i) => {
         const all = spots[i]; if (m.name.startsWith('th_') || !all.length) return;
