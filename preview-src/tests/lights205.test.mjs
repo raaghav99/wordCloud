@@ -1,6 +1,7 @@
 // Preview 205: rear lights on every car (also streaks on a wet road), car paint that really reflects, an honest Weather option at night.
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
 let env, g; before(async () => { env = await startEnv(); g = await openGame(env, {}); }); after(() => env.close());
 const start = async (w, k = 0) => { await g.ev((sr, [w, k]) => { sr.setWeather(w); sr.resetRace(k); }, [w, k]); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); };
@@ -25,6 +26,10 @@ it('Riviera Bay: nothing stands between the coast road and the harbour, and boat
     grp.traverse(o => { if (!o.isInstancedMesh) return; n[o.name] = (n[o.name] || 0) + o.count; if (!/^(tl_[^p]|houses)/.test(o.name)) return; const e = o.instanceMatrix.array; for (let i = 0; i < o.count; i++) { const x = e[i * 16 + 12], z = e[i * 16 + 14]; const road = T.pts.filter(p => Math.abs(p.x - x) < 15).map(p => p.z); if (road.length && x > a + 20 && x < b - 20 && z > Math.max(...road)) bad.push(o.name + ' ' + Math.round(x) + ',' + Math.round(z)); } });
     let near = 1e9; for (const p of T.pts) near = Math.min(near, (sea.z - p.z) * sea.dir); return { n, bad, near, quay: !!grp.getObjectByName('quay') }; });
   assert.deepEqual(r.bad, []); assert.ok(r.near > 24, 'the water stays behind the guard rail: ' + r.near); assert.ok(r.quay && r.n.yachts > 50 && r.n.superyachts >= 6 && r.n.quaylamps > 15 && r.n.tl_p > 20, JSON.stringify(r.n));
+});
+it('the boats in the harbour roll with the waves; the wind keeps growing past the normal top speed only in No limit', async () => {
+  const r = await g.ev(sr => { const m = {}; sr.scene.traverse(o => { if (/yachts$/.test(o.name)) m[o.name] = o.material.customProgramCacheKey(); }); return m; }); assert.deepEqual(r, { yachts: 'boat', superyachts: 'boat' });
+  const s = readFileSync(new URL('../game.js', import.meta.url), 'utf8'); assert.match(s, /Math\.min\(NOLIM \? 9 : 1, Math\.abs\(player\.vf\) \/ NITRO_MAX\)/);
 });
 it('Gulf Night: the weather cannot be chosen and the menu says why', async () => {
   await g.ev(sr => { sr.openMenu(); document.querySelector('#mlocal').click(); document.querySelector('#gdone').click(); }); const at = n => g.ev((sr, n) => { document.querySelector(`#mtrklist button:nth-child(${n})`).click(); const r = document.querySelector('#mrace [data-set=weather]'); return [r.classList.contains('locked'), r.querySelector('small').textContent]; }, n);

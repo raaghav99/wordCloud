@@ -1,7 +1,7 @@
 // (204) What makes each place look like itself: sea, harbour town, yachts, beach, city towers, camp site, Ferris wheel, floodlights.
 // All made in code (nothing to download), merged or instanced: a place costs about 5 - 15 draw calls.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=507';
+import { NOISE } from './look.js?v=508';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 let spin = [];
 export const tickPlaces = dt => { for (const s of spin) s.rotation.z += dt * 0.12; };
@@ -97,11 +97,13 @@ export function dressPlace(o) {
     const q = new THREE.Mesh(merged(stone), std({ vertexColors: true, roughness: 0.9 })); q.name = 'quay'; group.add(q);
     const boat = merged([[hullGeo(11, 3.3, 1.5), 0xffffff], [B(10, 0.2, 3.0), 0xc8a06a, -0.6, 1.46, 0], [B(4.6, 1.0, 2.3), 0xf6f8fa, -0.5, 2.0, 0], [B(3.9, 0.5, 2.36), 0x15212d, -0.2, 2.12, 0], [B(3.2, 0.14, 2.3), 0xffffff, -1.1, 3.2, 0], [B(0.1, 0.9, 1.9), 0xdfe3e7, -2.4, 2.8, 0], [B(0.1, 0.9, 1.9), 0xdfe3e7, 0.2, 2.8, 0], [B(0.07, 2.4, 0.07), 0xc9ced4, -1.2, 4.3, 0]]);
     const big = merged([[hullGeo(46, 9.4, 4.2), 0xfafcff], [B(40, 0.35, 8.9), 0xc39a66, -2.4, 4.15, 0], [B(27, 2.5, 7.6), 0xf7f9fb, -4, 5.5, 0], [B(25.5, 1.1, 7.7), 0x101a24, -3.4, 5.7, 0], [B(18, 2.4, 6.6), 0xf7f9fb, -5, 8, 0], [B(16.6, 1.1, 6.7), 0x101a24, -4.4, 8.2, 0], [B(9.5, 1.9, 5.2), 0xf7f9fb, -6, 10.1, 0], [B(8.6, 0.8, 5.3), 0x101a24, -5.6, 10.3, 0], [B(0.7, 5, 0.7), 0xe6eaee, -7, 13, 0], [B(0.5, 0.3, 4.2), 0xe6eaee, -7, 13.6, 0], [B(47, 0.35, 0.2), 0x1d3f66, -1, 2.6, 0]]);
-    const Y = [], G = [], tint = [0xffffff, 0xffffff, 0xf4f1e8, 0xd9e6ef, 0x9fb7cc, 0xf0dfc4], white = std({ vertexColors: true, roughness: 0.3 });
+    const Y = [], G = [], tint = [0xffffff, 0xffffff, 0xf4f1e8, 0xd9e6ef, 0x9fb7cc, 0xf0dfc4], rock = a => { const m = std({ vertexColors: true, roughness: 0.3 }); m.customProgramCacheKey = () => 'boat';   // they roll and rise a little, each in its own time
+      m.onBeforeCompile = sh => { sh.uniforms.uWind = windU; sh.uniforms.uRock = { value: a }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uRock;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.21, roll = uRock * (sin(uWind * 1.25 + ph) + 0.4 * sin(uWind * 2.1 + ph * 1.7)); transformed.yz += vec2(position.z, -position.y) * roll; transformed.y += uRock * 1.6 * sin(uWind * 0.9 + ph * 1.3); }`); }; return m; };
     for (let x = qa + 6; x < qb; x += mobile ? 11 : 7.4) { if (Math.abs((x - qa - 40 + 42) % 84 - 42) < 4 || rnd() < 0.12) continue; const k = 0.8 + rnd() * 0.45; Y.push([x + rnd(), -0.25, sea.z + D * (4 + 5.8 * k), -D * Math.PI / 2 + (rnd() - 0.5) * 0.06, k, k, k, pick(tint)]); }
     for (let k = 0; k < (mobile ? 6 : 9); k++) G.push([qa + 40 + (qb - qa - 60) * (k + 0.2 + rnd() * 0.5) / (mobile ? 6 : 9), -0.4, sea.z + D * (62 + (k % 3) * 20 + rnd() * 6), (k % 2 ? Math.PI : 0) + (rnd() - 0.5) * 0.3, ...Array(3).fill(1.15 + rnd() * 0.5)]);
     for (let k = 0; k < (mobile ? 14 : 30); k++) Y.push([mid + (rnd() - 0.5) * 1100, -0.25, sea.z + D * (170 + rnd() * 330), rnd() * 6.283, 1.2, 1.2, 1.2, pick(tint)]);
-    inst(group, boat, white, Y, 'yachts'); inst(group, big, white, G, 'superyachts');
+    inst(group, boat, rock(0.05), Y, 'yachts'); inst(group, big, rock(0.008), G, 'superyachts');
     sea.palms = []; for (let x = qa + 24; x < qb; x += 28) sea.palms.push([x + rnd() * 3, sea.z - D * (4.5 + rnd())]);   // (world.js plants them)
     const lamp = []; for (let x = qa + 10; x < qb; x += 28) lamp.push([x, 0, sea.z - D * 2.6]);
     inst(group, merged([[new THREE.CylinderGeometry(0.07, 0.12, 5, 6), 0x24313a, 0, 2.5, 0], [B(1.5, 0.08, 0.08), 0x24313a, 0, 4.8, 0], [new THREE.SphereGeometry(0.24, 8, 6), 0xfffaf0, -0.75, 4.6, 0], [new THREE.SphereGeometry(0.24, 8, 6), 0xfffaf0, 0.75, 4.6, 0]]), std({ vertexColors: true, roughness: 0.5 }), lamp, 'quaylamps');

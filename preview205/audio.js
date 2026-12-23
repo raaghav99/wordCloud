@@ -13,6 +13,7 @@ let rpm = 0.2, load = 0, prevThr = 0, prevSpool = 0, flutterCool = 0, popCool = 
 const CYL = 6;
 const CFG = {"exLP": 0.75, "rasp": 3, "comb": 0.7, "bass": 7, "intake": 1.5, "whine": 0.006, "whistle": 0.016, "whoosh": 0.035, "flutter": 0.1, "brap": 0.1, "pops": 0};
 let whineO, whineG2;
+let galeG, galeF, whisG, whisF, galeV = 0;   // (205) beyond the normal top speed (No limit): air that beats on the car, and a thin whistle
 let windG, windBP;   // (201) air rushing past: louder and higher with speed
 // 'cruise' rises when the throttle is held but the revs stop climbing (top speed): the engine then sounds settled, not floored
 let cruise = 0, lastIn = 0.2, rise = 0, limNext = 0;
@@ -118,6 +119,9 @@ export function startAudio() {
     eng.start(); combMod.start();
 
     windG = ac.createGain(); windG.gain.value = 0; windBP = ac.createBiquadFilter(); windBP.type = 'bandpass'; windBP.frequency.value = 500; windBP.Q.value = 0.5; loop().connect(windBP).connect(windG).connect(master);
+    galeG = ac.createGain(); galeG.gain.value = 0; galeF = ac.createBiquadFilter(); galeF.type = 'lowpass'; galeF.frequency.value = 160; galeF.Q.value = 0.9;
+    { const beat = ac.createGain(); beat.gain.value = 0.65; for (const [f, d] of [[3.1, 0.22], [7.7, 0.13]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = d; o.connect(g).connect(beat.gain); o.start(); } loop().connect(galeF).connect(beat).connect(galeG).connect(master); }
+    whisG = ac.createGain(); whisG.gain.value = 0; whisF = ac.createBiquadFilter(); whisF.type = 'bandpass'; whisF.frequency.value = 2400; whisF.Q.value = 9; loop().connect(whisF).connect(whisG).connect(master);
     whineO = ac.createOscillator(); whineO.type = 'triangle'; whineG2 = ac.createGain(); whineG2.gain.value = 0; whineO.connect(whineG2).connect(master); whineO.start();
     // intake breath
     const ib = ac.createBiquadFilter(); ib.type = 'bandpass'; ib.frequency.value = 900; ib.Q.value = 0.7; intakeG = ac.createGain(); intakeG.gain.value = 0; loop().connect(ib).connect(intakeG).connect(master);
@@ -254,7 +258,9 @@ export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, w
   if (!ac) return;
   const t = ac.currentTime;
   rpm += (rpmIn - rpm) * Math.min(1, 10 * dt);
-  if (windG) { const w = active ? Math.max(0, (wind - 0.2) / 0.8) : 0; windG.gain.setTargetAtTime(w * w * 0.34, t, 0.15); windBP.frequency.setTargetAtTime(350 + w * 1400, t, 0.15); }
+  if (windG) { const w = active ? Math.max(0, (Math.min(1, wind) - 0.2) / 0.8) : 0; windG.gain.setTargetAtTime(w * w * 0.34, t, 0.15); windBP.frequency.setTargetAtTime(350 + w * 1400, t, 0.15);
+    const g = active && wind > 1 ? 1 - Math.exp(-(wind - 1) * 1.6) : 0;   // 0 at the normal top speed, 0.8 at twice that; never more than 1
+    if (g || galeV) { galeV = g; galeG.gain.setTargetAtTime(g * 1.5, t, 0.2); galeF.frequency.setTargetAtTime(150 + g * 260, t, 0.2); whisG.gain.setTargetAtTime(g * g * 0.7, t, 0.25); whisF.frequency.setTargetAtTime(2100 + g * 1500, t, 0.25); } }
   // --- steady top speed: the car is no longer pulling, so the engine stops sounding like it is straining ---
   rise += ((rpmIn - lastIn) / Math.max(dt, 1e-3) - rise) * Math.min(1, 3 * dt); lastIn = rpmIn;
   const steady = throttle > 0.5 && rpm > 0.45 && Math.abs(rise) < 0.03;
