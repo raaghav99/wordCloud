@@ -1,7 +1,8 @@
 // (204) What makes each place look like itself: sea, harbour town, yachts, beach, city towers, camp site, Ferris wheel, floodlights.
 // All made in code (nothing to download), merged or instanced: a place costs about 5 - 15 draw calls.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=522';
+import { NOISE } from './look.js?v=523';
+import { desert } from './desert.js?v=523';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 let spin = [];
 export const tickPlaces = dt => { for (const s of spin) s.rotation.z += dt * 0.12; };
@@ -138,6 +139,7 @@ export function dressPlace(o) {
   // something real to look at from the start: one big thing near the main straight, on the side that is free
   const landmark = (r, off) => { for (let k = 0; k < N / 2; k += 4) for (const s of [1, -1]) { const i = (12 + k) % N, x = pts[i].x + nors[i].x * s * (BARRIER + off + r), z = pts[i].z + nors[i].z * s * (BARRIER + off + r); if (free(x, z, r)) { keepOut.push([x, z, r]); return [x, z, rot(i) + (s > 0 ? 0 : Math.PI)]; } } return null; };
 
+  if (S === 'mesa') desert({ ...o, free, along, inst });
   if (S === 'riviera') {
     const cols = [0xf6d9a8, 0xf2b995, 0xefe3c8, 0xe8a487, 0xf7e7b5, 0xdfc7b0, 0xf3cfc0, 0xffffff], L = [];
     along(2600, 3, 14, 10, mobile ? 60 : 90, (x, z, r) => L.push([x, 0, z, r, 14 + 4 * Math.floor(rnd() * 2), 3 + Math.floor(rnd() * 4), 13, pick(cols)]));

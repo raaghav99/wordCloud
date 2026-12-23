@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=522';
-import { plant } from './scenery.js?v=522';
-import { LOOK, NOISE, grime } from './look.js?v=522';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=522';
-import { flashU, stormOn } from './storm.js?v=522';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=522';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=522';
-import { railReady, railGone } from './rail.js?v=522';
+import { addSpectators, tickCrowd } from './spectators.js?v=523';
+import { plant } from './scenery.js?v=523';
+import { LOOK, NOISE, grime } from './look.js?v=523';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=523';
+import { flashU, stormOn } from './storm.js?v=523';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=523';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=523';
+import { railReady, railGone } from './rail.js?v=523';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -64,6 +64,11 @@ export const THEMES = [
     ctrl: [[-155,-251],[-93,-251],[-31,-252],[31,-252],[93,-251],[155,-252],[216,-246],[263,-207],[263,-152],[217,-112],[231,-53],[274,-8],[329,19],[384,48],[436,82],[485,119],[512,173],[497,232],[441,252],[381,238],[336,196],[292,153],[234,131],[173,133],[144,186],[101,229],[43,251],[-16,238],[-56,193],[-30,137],[4,85],[36,33],[19,-26],[-33,-56],[-95,-60],[-157,-53],[-216,-36],[-273,-12],[-325,21],[-381,48],[-442,44],[-495,13],[-512,-45],[-507,-107],[-492,-167],[-459,-219],[-402,-242],[-341,-249],[-279,-253],[-217,-252]],
     sky: [0x03060f, 0x1a2338], fog: 0x141b2b, fogNear: 180, fogFar: 1100, ground: '#6b5436', speck: [100, 80, 50], skyHorizon: 0x141b2b, layers: { clouds: 0, mountains: 0, mid: 0, near: 0 }, tint: [0.05, 0.065, 0.13],
     hemi: [0xdfe8ff, 0x54432c, 1.15], sun: [0xf2f6ff, 2.5, [40, 150, 50]], mount: 0x0b1220, road: 0x45484e, rough: 0.85, exposure: 1.2, wall: [0xc62828, 0xf4f4f4], kinds: { p: .8, s: .2 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
+  // (205) index 10, not known to the online server yet (game.js ONLINE)
+  { name: 'Red Mesa', near: 'Monument Valley', scene: 'mesa', scale: 1, deco: 'forest', night: false, dusk: true, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 3, fans: 0.8, area: [1500, 1300], sandy: 'pbr/gravel_color.jpg', groundTint: [1.62, 0.80, 0.46], trees4: 0.45,
+    ctrl: [[-180,-262],[-20,-262],[140,-262],[290,-250],[400,-200],[440,-110],[395,-25],[300,10],[215,60],[225,140],[310,185],[395,235],[400,330],[310,385],[190,375],[110,310],[40,235],[-50,215],[-120,280],[-190,360],[-300,375],[-385,305],[-385,205],[-310,130],[-215,75],[-205,-10],[-290,-55],[-400,-75],[-455,-150],[-420,-225],[-330,-255]],
+    sky: [0x4a5f9a, 0xffc48a], skyStops: ['#24417a', '#2c4c88', '#365a99', '#456aa6', '#5b7cb4', '#7f92bf', '#b9a3b4', '#f0bd97', '#ffdcae'], fog: 0xe6b08a, fogNear: 260, fogFar: 1900, ground: '#c0703c', speck: [170, 100, 60], skyHorizon: 0xe6b08a, layers: { clouds: 1, mountains: 0, mid: 0, near: 0 }, tint: [1.0, 0.82, 0.70],
+    hemi: [0xe8dcea, 0x9a5a3a, 1.35], sun: [0xffc08a, 3.0, [-150, 66, -60]], mount: 0x8a4f3a, road: 0x45484e, rough: 0.95, exposure: 1.2, wall: [0xb8432a, 0xf1e4cf], kinds: { s: 1 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
 ];
 
 
@@ -218,7 +223,7 @@ function skyGradient(url) {
   }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i, b = a + W + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  const t = texLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter;
+  const t = typeof url === 'string' ? texLoader.load(url) : canvasTex(4, 128, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); url.forEach((q, i) => g.addColorStop(i / (url.length - 1), q)); c.fillStyle = g; c.fillRect(0, 0, w, h); }); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter;
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }));
   m.renderOrder = -10; return m;
 }
@@ -317,7 +322,7 @@ export function build(idx) {
   cloudGroup = null; ringClouds = null; ranges = [];
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
     group.remove(sky); sky.geometry.dispose(); sky.material.dispose();   // (the gradient dome is replaced by the painted sky: free it; the reflections were already made from it)
-    const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
+    const own = th.skyStops && !W, painted = skyGradient(own ? th.skyStops : th.img + 'skygrad.png'); group.add(painted); sky = painted;
     scene.background = new THREE.Color(W ? W.fog : th.skyHorizon); scene.fog.color.set(W ? W.fog : th.skyHorizon);   // far ground fades into the haze
     ringClouds = ringLayer(th.img + 'clouds.png', { R: 1150, copies: 4, yBase: 70, vScale: 0.55, order: -9 }); ringClouds.name = 'clouds';
     const LY = th.layers || { clouds: 1, mountains: 1, mid: 1, near: 1 };
@@ -328,7 +333,7 @@ export function build(idx) {
     ranges = group.children.filter(o => o.renderOrder >= -8 && o.renderOrder <= -6 && o.material && o.material.userData.hill);
     { let far = 0; for (const p of pts) far = Math.max(far, Math.hypot(p.x, p.z)); rangeK = Math.max(0, 1 - 260 / far); }   // (205) the hills keep at least 560 m away: Sarthe's track ran up to 25 m from them
     if (!mobile) for (const o of ranges) { o.name = 'hills'; if (o.renderOrder === -8) rockDetail(o.material); const w = { riviera: 0.4, sarthe: 0.6, ardennes: 0.92 }[th.scene] ?? (th.treesNear ? 0.7 : 0.45); if (o.renderOrder === -6) hillDetail(o.material, w, 13, 0.06); if (o.renderOrder === -7) hillDetail(o.material, Math.min(1, w + 0.3), 8, 0.20); }
-    if (th.tint && !W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...th.tint);
+    if (th.tint && !W) for (const l of [...(own ? [] : [painted]), ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...th.tint);
     if (W) for (const l of [painted, ...(W.night ? [] : group.children).filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
     if (W && W.rain) { if (ringClouds) { ringClouds.material.opacity = 0; ringClouds.material.colorWrite = false; group.remove(ringClouds); ringClouds.geometry.dispose(); ringClouds.material.map.dispose(); ringClouds.material.dispose(); ringClouds = null; } overcast(painted.material, 0, true, W.night || 1); for (const o of group.children) { const far = { '-8': 0.86, '-7': 0.66, '-6': 0.42 }[o.renderOrder]; if (far && o.material && o.material.isMeshBasicMaterial) overcast(o.material, far, false); } }
   }
@@ -580,9 +585,10 @@ export function build(idx) {
     slogans.forEach((txt, k) => {
       const i = Math.floor((k + 0.5) / slogans.length * N + 40) % N, s = k % 2 ? 1 : -1, off = BARRIER + 9;
       const tex = canvasTex(256, 96, (c, w, h) => { const hue = (k * 47) % 360; c.fillStyle = `hsl(${hue},70%,40%)`; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 36px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2); c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(4, 4, w - 8, h - 8); });
-      const bg = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: th.night ? 0.9 : 0.12 }));
-      face.position.y = 6; face.castShadow = true; bg.add(face);
-      for (const dx of [-6, 6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), new THREE.MeshStandardMaterial({ color: 0x444a52 })); p.position.set(dx, 3, 0); bg.add(p); }
+      const bg = new THREE.Group(), face = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: th.night ? 0.9 : 0.12 }));
+      face.position.y = 6; bg.add(face);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(16.3, 6.3, 0.24), new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.8 })); back.name = 'signback'; back.position.set(0, 6, -0.16); back.castShadow = true; bg.add(back);   // (205) a plain back: the writing was seen mirrored from behind
+      for (const dx of [-6, 6]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), new THREE.MeshStandardMaterial({ color: 0x444a52 })); p.position.set(dx, 3, -0.5); bg.add(p); }
       bg.position.set(pts[i].x + nors[i].x * s * off, 0, pts[i].z + nors[i].z * s * off);
       bg.rotation.y = Math.atan2(-tans[i].z, tans[i].x) + Math.PI; // face into the track
       if (s < 0) bg.rotation.y += Math.PI; group.add(bg);   // (the sign stands on the left of the road: turn it round, or its text reads mirrored from the track)

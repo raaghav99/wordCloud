@@ -16,7 +16,7 @@
 </style></head><body>
 <div id="b"></div><div id="card"><h1><b id="no"></b><span id="name"></span></h1><p id="note"></p><div id="row"><button id="prev" type="button">Back</button><a id="try">Race with it</a><button id="next" type="button">Next</button></div></div><div id="turn">Turn your phone sideways</div>
 <script type="module">
-import { LAYOUTS, place } from './layouts.js?v=522';
+import { LAYOUTS, place } from './layouts.js?v=523';
 const $ = id => document.getElementById(id), text = { left: '◀', right: '▶', gas: '▲', brake: '■', drift: 'DRIFT', nitro: 'NOS' }; let n = Math.min(LAYOUTS.length, Math.max(1, +location.hash.slice(1) || 1));
 function draw() {
   const L = LAYOUTS[n - 1]; $('no').textContent = n; $('name').textContent = L.name; $('note').textContent = L.note; $('try').href = `./?layout=${n}`; history.replaceState(null, '', '#' + n);
