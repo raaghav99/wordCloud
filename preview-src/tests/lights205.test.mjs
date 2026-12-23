@@ -1,4 +1,4 @@
-// Preview 205: rear lights on every car (also streaks on a wet road), car paint that really reflects, an honest Weather option at night.
+// Preview 205: rear lights on every car (also streaks on a wet road), car paint that really reflects, the Weather option on every track.
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,8 +31,7 @@ it('the boats in the harbour roll with the waves; the wind keeps growing past th
   const r = await g.ev(sr => { const m = {}; sr.scene.traverse(o => { if (/yachts$/.test(o.name)) m[o.name] = o.material.customProgramCacheKey(); }); return m; }); assert.deepEqual(r, { yachts: 'boat', superyachts: 'boat' });
   const s = readFileSync(new URL('../game.js', import.meta.url), 'utf8'); assert.match(s, /Math\.min\(NOLIM \? 9 : 1, Math\.abs\(player\.vf\) \/ NITRO_MAX\)/);
 });
-it('Gulf Night: the weather cannot be chosen and the menu says why', async () => {
+it('Gulf Night: rain can be chosen in the menu, as on every other track', async () => {
   await g.ev(sr => { sr.openMenu(); document.querySelector('#mlocal').click(); document.querySelector('#gdone').click(); }); const at = n => g.ev((sr, n) => { document.querySelector(`#mtrklist button:nth-child(${n})`).click(); const r = document.querySelector('#mrace [data-set=weather]'); return [r.classList.contains('locked'), r.querySelector('small').textContent]; }, n);
-  if (process.env.PREVIEW === 'preview206') assert.equal((await at(8))[0], false);   // (206) it can rain at night
-  else assert.deepEqual(await at(8), [true, 'Always a clear night here']); assert.equal((await at(1))[0], false); noErrors(g, assert);
+  assert.equal((await at(8))[0], false);
 });

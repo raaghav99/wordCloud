@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=509';
-import { plant } from './scenery.js?v=509';
-import { LOOK, NOISE, grime } from './look.js?v=509';
-import { makeTrees, treeShadows } from './trees.js?v=509';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=509';
+import { addSpectators, tickCrowd } from './spectators.js?v=510';
+import { plant } from './scenery.js?v=510';
+import { LOOK, NOISE, grime } from './look.js?v=510';
+import { makeTrees, treeShadows } from './trees.js?v=510';
+import { flashU, stormOn } from './storm.js?v=510';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=510';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -120,24 +121,26 @@ mgr.onError = () => { pending = Math.max(0, pending - 1); };   // a missing file
 export const weather = { mode: 'clear' };
 const WEATHER = {
   sunset: { tint: [1.0, 0.8, 0.66], fog: 0xeab08a, fogNear: 220, fogFar: 1150, hemi: [0xffd9b0, 0x9a6a46, 1.35], sun: [0xff9a50, 2.6, [150, 38, 70]], exposure: 1.25, env: 0.42 },
-  rain: { tint: [0.6, 0.64, 0.7], grey: 0.75, fog: 0x939eab, fogNear: 90, fogFar: 700, hemi: [0xc4d0e0, 0x58646f, 0.75], sun: [0xcfd9e8, 1.25, [80, 140, 60]], exposure: LOOK ? 1.45 : 1.15, env: 0.8, wet: true, rain: true, noSun: true },
+  rain: { tint: [0.6, 0.64, 0.7], grey: 0.75, fog: 0x77818c, fogNear: 80, fogFar: 650, hemi: [0xb9c6d8, 0x4c5761, 0.66], sun: [0xcfd9e8, 0.95, [80, 140, 60]], exposure: LOOK ? 1.45 : 1.15, env: 0.8, wet: true, rain: true, noSun: true },
+  // (205) rain at night: a black lid instead of the stars, the lamps shine on a wet road
+  nightrain: { tint: [0.10, 0.12, 0.17], ground: [0.55, 0.58, 0.66], fog: 0x10151e, fogNear: 120, fogFar: 1050, exposure: 1.25, env: 0.5, wet: true, rain: true, noSun: true, night: 0.2 },
 };
 // (205) RAIN: the painted summer day loses its colour, the clouds close to one moving grey lid, and each range of hills stands deeper in the rain than the one before it
-const RAIN_AIR = 'vec3(0.50, 0.545, 0.59)';
-function overcast(m, far, lid) {
+const RAIN_AIR = 'vec3(0.385, 0.425, 0.47)';
+function overcast(m, far, lid, k = 1) {
   m.color.setRGB(1, 1, 1);
   m.onBeforeCompile = sh => {
-    sh.uniforms.uWind = windU;
+    sh.uniforms.uWind = windU; sh.uniforms.uFlash = flashU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSky = position;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky; uniform float uWind;\n' + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSky; uniform float uWind, uFlash;\n' + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
       { float g = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 c = mix(vec3(g), diffuseColor.rgb, 0.22) * vec3(0.52, 0.56, 0.60);
         ${lid ? `vec3 d = normalize(vSky); float up = max(d.y, 0.0); vec2 q = d.xz / (up + 0.16) * 1.5 + vec2(uWind * 0.012, uWind * 0.005);
         float n = rn(q) * 0.5 + rn(q * 2.3 + 7.0) * 0.3 + rn(q * 5.1 + 3.0) * 0.2;
-        c = mix(vec3(0.27, 0.305, 0.345), vec3(0.56, 0.595, 0.63), smoothstep(0.25, 0.78, n));
+        c = mix(vec3(0.13, 0.15, 0.18), vec3(0.45, 0.49, 0.54), smoothstep(0.25, 0.80, n)); c += vec3(0.42, 0.47, 0.58) * uFlash * (0.25 + n);
         c = mix(${RAIN_AIR}, c, smoothstep(0.02, 0.32, up));` : `c = mix(c, ${RAIN_AIR}, ${far.toFixed(2)});`}
-        diffuseColor.rgb = c; }`);
+        diffuseColor.rgb = c * ${k.toFixed(2)}${lid ? '' : ' * (1.0 + 0.6 * uFlash)'}; }`);
   };
-  m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '');
+  m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '') + k;
 }
 export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
@@ -223,11 +226,11 @@ export function build(idx) {
   const { pts, tans, nors } = track;
 
   // --- atmosphere ---
-  const W = th.img && !th.night ? WEATHER[weather.mode] || null : null; track.weather = W ? weather.mode : 'clear';   // (only the tracks with painted scenery have weather)
-  const hemiC = W ? W.hemi : th.hemi, sunC = W ? W.sun : th.sun, fogC = W ? W.fog : th.fog;
+  const W = !th.img ? null : th.night ? (weather.mode === 'rain' ? WEATHER.nightrain : null) : WEATHER[weather.mode] || null; track.weather = W ? weather.mode : 'clear';   // (only the tracks with painted scenery have weather)
+  const hemiC = W && W.hemi || th.hemi, sunC = W && W.sun || th.sun, fogC = W ? W.fog : th.fog;
   scene.background = new THREE.Color(fogC);
   scene.fog = new THREE.Fog(fogC, W ? W.fogNear : th.fogNear, W ? W.fogFar : th.fogFar);
-  hemi.color.set(hemiC[0]); hemi.groundColor.set(hemiC[1]); hemi.intensity = hemiC[2];
+  stormOn(null); hemi.color.set(hemiC[0]); hemi.groundColor.set(hemiC[1]); hemi.intensity = hemiC[2];
   sun.color.set(sunC[0]); sun.intensity = sunC[1]; track.sunOffset.set(...sunC[2]);
   if (ctx.renderer) ctx.renderer.toneMappingExposure = W ? W.exposure : (th.exposure || 1.05);   // per-track overall brightness
 
@@ -246,7 +249,8 @@ export function build(idx) {
   if (useHdr && hdrRT) { hdrBuild++; envRT = hdrRT; scene.environment = hdrRT.texture; scene.environmentIntensity = 0.15; }
   else {
     const es = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material); es.add(dome);
-    if (W && W.rain) { sky.material.uniforms.top.value.setRGB(0.30, 0.335, 0.375); sky.material.uniforms.bot.value.setRGB(0.80, 0.86, 0.93); }   // under the grey lid the horizon is the bright part: that is what a wet road mirrors
+    if (W && W.night) { sky.material.uniforms.top.value.setRGB(0.02, 0.026, 0.04); sky.material.uniforms.bot.value.setRGB(0.10, 0.12, 0.16); }
+    else if (W && W.rain) { sky.material.uniforms.top.value.setRGB(0.30, 0.335, 0.375); sky.material.uniforms.bot.value.setRGB(0.80, 0.86, 0.93); }   // under the grey lid the horizon is the bright part: that is what a wet road mirrors
     if (W && !W.rain) { sky.material.uniforms.top.value.setRGB(0.36, 0.40, 0.52); sky.material.uniforms.bot.value.setRGB(1.0, 0.66, 0.42); }   // dusk: a warm horizon under a cooling sky
     const sd = th.sun[2], sl = Math.hypot(...sd), sc = new THREE.Color(th.sun[0]).multiplyScalar(th.night ? 2.5 : W && W.rain ? 0 : 14);
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
@@ -275,8 +279,8 @@ export function build(idx) {
     if (LY.mid) group.add(ringLayer(th.img + 'hills-mid.png', { R: 950, copies: 4, yBase: -4, vScale: 1.5, order: -7 }));
     if (LY.near) group.add(ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
     if (th.tint && !W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...th.tint);
-    if (W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
-    if (W && W.rain) { if (ringClouds) { ringClouds.material.opacity = 0; ringClouds.material.colorWrite = false; group.remove(ringClouds); ringClouds.geometry.dispose(); ringClouds.material.map.dispose(); ringClouds.material.dispose(); ringClouds = null; } overcast(painted.material, 0, true); for (const o of group.children) { const far = { '-8': 0.86, '-7': 0.66, '-6': 0.42 }[o.renderOrder]; if (far && o.material && o.material.isMeshBasicMaterial) overcast(o.material, far, false); } }
+    if (W) for (const l of [painted, ...(W.night ? [] : group.children).filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
+    if (W && W.rain) { if (ringClouds) { ringClouds.material.opacity = 0; ringClouds.material.colorWrite = false; group.remove(ringClouds); ringClouds.geometry.dispose(); ringClouds.material.map.dispose(); ringClouds.material.dispose(); ringClouds = null; } overcast(painted.material, 0, true, W.night || 1); for (const o of group.children) { const far = { '-8': 0.86, '-7': 0.66, '-6': 0.42 }[o.renderOrder]; if (far && o.material && o.material.isMeshBasicMaterial) overcast(o.material, far, false); } }
   }
 
   sunSprite = null;
@@ -285,7 +289,7 @@ export function build(idx) {
     sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }));
     sunSprite.scale.set(420, 420, 1); sunSprite.renderOrder = -5; sunSprite.userData.dir = new THREE.Vector3(...sunC[2]).normalize(); group.add(sunSprite);
   }
-  if (th.night) { // stars
+  if (th.night && !W) { // stars
     const n = 600, p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = Math.acos(Math.random() * 0.95), r = 1100; p[i*3] = Math.sin(e)*Math.cos(a)*r; p[i*3+1] = Math.cos(e)*r; p[i*3+2] = Math.sin(e)*Math.sin(a)*r; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -325,7 +329,7 @@ export function build(idx) {
         diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027);
         float wv = sin((vMapUv.x * 0.6 + vMapUv.y * 0.4) * 0.9 - uWind * 1.3) * 0.5 + 0.5; wv *= 0.6 + 0.4 * sin(vMapUv.x * 0.21 + vMapUv.y * 0.17 + uWind * 0.5);   // gusts of wind rolling over the lawn: soft waves of lighter / darker green
         diffuseColor.rgb *= vec3(0.955 + 0.10 * wv, 0.945 + 0.12 * wv, 0.96 + 0.06 * wv);
-        ${LOOK && th.sandy ? `vec2 wp = vMapUv * 2.727; float dune = rn(wp * 0.02) * 0.6 + rn(wp * 0.11) * 0.4; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), vec3(0.42), 0.55) * (0.72 + 0.5 * dune) * vec3(${th.groundTint.map((v, k) => (v * (W ? W.tint[k] : 1)).toFixed(3))});` : LOOK ? `vec2 wp = vMapUv * 2.727; float dry = rn(wp * 0.018) * 0.55 + rn(wp * 0.07 + 7.0) * 0.3 + rn(wp * 0.31) * 0.15, tuft = rn(wp * 1.7);   // meadow: patches of dry, yellow grass and dark lush spots, metres to tens of metres wide
+        ${LOOK && th.sandy ? `vec2 wp = vMapUv * 2.727; float dune = rn(wp * 0.02) * 0.6 + rn(wp * 0.11) * 0.4; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), vec3(0.42), 0.55) * (0.72 + 0.5 * dune) * vec3(${th.groundTint.map((v, k) => (v * (W ? (W.ground || W.tint)[k] : 1)).toFixed(3))});` : LOOK ? `vec2 wp = vMapUv * 2.727; float dry = rn(wp * 0.018) * 0.55 + rn(wp * 0.07 + 7.0) * 0.3 + rn(wp * 0.31) * 0.15, tuft = rn(wp * 1.7);   // meadow: patches of dry, yellow grass and dark lush spots, metres to tens of metres wide
         diffuseColor.rgb *= mix(vec3(0.80, 0.95, 0.66), vec3(1.62, 1.30, 0.86), smoothstep(${th.dry ? '0.0, 0.5' : '0.34, 0.68'}, dry)) * (0.84 + 0.32 * tuft);` : ''} }`); };
     if (W) gm.color.setRGB(...W.tint.map(v => Math.min(1, v + 0.15)));   // weather: wet / warm ground
     if (th.sandy) gm.color.setRGB(1, 1, 1);   // (its colour is in the shader)
@@ -606,11 +610,11 @@ export function build(idx) {
   // --- rain ---
   rain = null;
   if (th.rain || (W && W.rain)) {
-    const n = W && W.rain ? (mobile ? 900 : 2200) : (mobile ? 350 : 800), off = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
+    const n = W && W.rain ? (mobile ? 1300 : 3400) : (mobile ? 350 : 800), off = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
     for (let i = 0; i < n; i++) { off[i*3] = (Math.random() - 0.5) * 80; off[i*3+1] = Math.random() * 40; off[i*3+2] = (Math.random() - 0.5) * 80; }
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xaacbff, transparent: true, opacity: 0.4, depthWrite: false }));
-    rain.frustumCulled = false; rain.userData = { off, n }; group.add(rain);
+    rain.frustumCulled = false; rain.userData = { off, n }; group.add(rain); if (W) stormOn({ scene, group, hemi, night: !!W.night });
   }
 }
 

@@ -411,6 +411,16 @@ export const raceMusicPlaying = () => raceOn;
 let rainOn = false, rainG = null, hissG = null, hissF = null, hissV = -1;
 /** (205) tyres on a wet road: a wide hiss that rises with the speed (m/s) */
 export function wetTyres(sp) { if (!ac || !hissG) return; const v = Math.min(1, sp / 80); if (Math.abs(v - hissV) < 0.01) return; hissV = v; hissG.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.12); hissF.frequency.setTargetAtTime(900 + v * 2600, ac.currentTime, 0.12); }
+/** (205) thunder; near 0..1: a crack right above you, or a long low roll far away */
+export function thunder(near = 0.5) {
+  if (!ac || muted) return; const t = ac.currentTime + 0.01, len = 3.2 + (1 - near) * 2.2;
+  const s = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.5; lp.type = 'lowpass'; lp.Q.value = 0.8;
+  lp.frequency.setValueAtTime(240 + near * 900, t); lp.frequency.exponentialRampToValueAtTime(70, t + len);
+  g.gain.setValueAtTime(0.0001, t); let at = t; const top = 0.55 + near * 0.5; g.gain.exponentialRampToValueAtTime(top, t + 0.05 + (1 - near) * 0.35);
+  for (let k = 1; k < 6; k++) { at = t + len * k / 6; g.gain.linearRampToValueAtTime(Math.max(0.0005, top * (1 - k / 6) * (0.45 + Math.random() * 0.75)), at); }   // it rolls: louder and softer again
+  g.gain.exponentialRampToValueAtTime(0.0004, t + len); s.connect(lp).connect(g).connect(master); s.start(t, Math.random() * 1.2); s.stop(t + len + 0.05); s.onended = () => { g.disconnect(); };
+  if (near > 0.55) for (let i = 0; i < 5; i++) burst(t + Math.random() * 0.16, 900 + Math.random() * 2600, 0.8, 0.22 * near, 0.09);
+}
 export function setRain(on) {
   if (!ac || on === rainOn) return;
   rainOn = on;
