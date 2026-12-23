@@ -33,5 +33,6 @@ it('the boats in the harbour roll with the waves; the wind keeps growing past th
 });
 it('Gulf Night: the weather cannot be chosen and the menu says why', async () => {
   await g.ev(sr => { sr.openMenu(); document.querySelector('#mlocal').click(); document.querySelector('#gdone').click(); }); const at = n => g.ev((sr, n) => { document.querySelector(`#mtrklist button:nth-child(${n})`).click(); const r = document.querySelector('#mrace [data-set=weather]'); return [r.classList.contains('locked'), r.querySelector('small').textContent]; }, n);
-  assert.deepEqual(await at(8), [true, 'Always a clear night here']); assert.equal((await at(1))[0], false); noErrors(g, assert);
+  if (process.env.PREVIEW === 'preview206') assert.equal((await at(8))[0], false);   // (206) it can rain at night
+  else assert.deepEqual(await at(8), [true, 'Always a clear night here']); assert.equal((await at(1))[0], false); noErrors(g, assert);
 });
