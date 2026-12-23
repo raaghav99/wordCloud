@@ -1,7 +1,7 @@
 // (204) What makes each place look like itself: sea, harbour town, yachts, beach, city towers, camp site, Ferris wheel, floodlights.
 // All made in code (nothing to download), merged or instanced: a place costs about 5 - 15 draw calls.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=516';
+import { NOISE } from './look.js?v=517';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 let spin = [];
 export const tickPlaces = dt => { for (const s of spin) s.rotation.z += dt * 0.12; };
@@ -61,8 +61,47 @@ function facade() {   // four floors by four windows, shutters and balconies
       x.fillStyle = (i + j) % 3 ? '#6f8f86' : '#8b6f5a'; x.fillRect(X + 9, Y + 11, 9, 40); x.fillRect(X + 46, Y + 11, 9, 40); if (j % 2) { x.fillStyle = 'rgba(40,40,44,.85)'; x.fillRect(X + 6, Y + 50, 52, 2); for (let k = 0; k < 13; k++) x.fillRect(X + 7 + k * 4, Y + 40, 1, 11); } }
   });
 }
-function glass(night) {
-  return paint(128, 256, (x, w, h) => { x.fillStyle = night ? '#0b1018' : '#8fa3b3'; x.fillRect(0, 0, w, h); for (let j = 0; j < 16; j++) for (let i = 0; i < 8; i++) { const v = Math.random(); x.fillStyle = night ? (v < 0.4 ? '#ffd890' : '#141c28') : `hsl(208,${18 + v * 16}%,${30 + v * 26}%)`; x.fillRect(i * 16 + 2, j * 16 + 3, 12, 11); } });
+// (205) a skyline of real towers: slabs with plant rooms, stepped towers, lift cores, round towers. The windows are worked out in the shader, in metres, from the size and place of each block:
+// sharp from 100 m, calm from 900 m. By day glass and concrete; at night whole floors dark or lit, each window with its own light. list: [x, _, z, turn, width, floors, depth, colour]
+const FLOOR = 3.7;
+function towerMat(night, round) {
+  const m = std({ roughness: 0.7 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vT; varying vec3 vB;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec3 sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vec3 o = instanceMatrix[3].xyz; float W = ${round ? '3.1416 * sc.x' : '(abs(normal.x) > 0.5 ? sc.z : sc.x)'};
+        vT = vec4(uv.x, o.y + position.y * sc.y, W, abs(normal.y)); vB = vec3(fract(o.x * 0.0137 + o.z * 0.0291) * 50.0, o.y + sc.y, sc.y < 6.5 || sc.x < 4.0 ? 0.0 : ${round ? '1.0' : '1.0 + step(0.5, abs(normal.x)) * 2.0 + step(0.0, normal.x + normal.z)'}); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vT; varying vec3 vB; ${NOISE}
+      float bar(float v, float a, float b, float w) { float k = max(w, 0.02); return mix(clamp((v - a) / k + 0.5, 0.0, 1.0) - clamp((v - b) / k + 0.5, 0.0, 1.0), b - a, smoothstep(0.7, 1.3, w)); }
+      vec3 towerLight;`).replace('#include <color_fragment>', `#include <color_fragment>
+      towerLight = vec3(0.0);
+      if (vT.w < 0.5 && vB.z > 0.5) { float seed = floor(vB.x * 40.0), st = rh(vec2(seed, 3.0)), bay = st < 0.4 ? 4.6 : 3.4; vec2 q = vec2(vT.x * floor(vT.z / bay + 0.5), vT.y / ${FLOOR}), fw = fwidth(q), c = floor(q), f = fract(q); vec2 id = c + vec2(seed * 7.0 + vB.z * 131.0, seed);
+        float mx = st < 0.4 ? 0.20 : st < 0.75 ? 0.06 : 0.14, my = st < 0.4 ? 0.26 : st < 0.75 ? 0.20 : 0.05;   // flats with separate windows, offices with bands of glass, glass between tall fins
+        float win = bar(f.x, mx, 1.0 - mx, fw.x) * bar(f.y, my, 0.94, fw.y), near = 1.0 - smoothstep(${night ? '0.45, 1.0' : '0.22, 0.7'}, max(fw.x, fw.y)), r = rh(id), r2 = rh(id + 17.3), r3 = rh(id + 41.9);
+        float core = st < 0.4 ? step(0.78, rh(vec2(c.x, seed + 2.0))) : 0.0; win *= 1.0 - core * near * 0.9;   // stairwells without windows
+        vec3 wall = diffuseColor.rgb * (0.90 + 0.16 * rn(vec2(vT.x * 9.0, vT.y * 0.05) + seed)); wall *= 1.0 - 0.28 * bar(f.y, 0.0, 0.09, fw.y);
+        vec3 pane = mix(vec3(0.055, 0.085, 0.115), vec3(0.30, 0.42, 0.52), clamp(vT.y / 130.0, 0.0, 1.0) * 0.6 + 0.4 * mix(0.5, r, near)); if (st < 0.4) pane *= mix(1.0, 0.65 + 0.7 * r2, near);
+        ${night ? '' : 'win = mix(0.52, win, 0.45 + 0.55 * near);   // (far windows fade into the wall: no shimmer)'}
+        diffuseColor.rgb = mix(wall, pane${night ? ' * 0.35' : ''}, win);
+        ${night ? `float p = 0.05 + 0.30 * pow(rh(vec2(seed, 11.0)), 1.6), fr = rh(vec2(c.y, seed + 5.0)); float pf = fr > 0.91 ? 0.85 : fr < 0.30 ? p * 0.15 : p;
+        float on = mix(p, step(r, pf), near); vec3 lamp = mix(vec3(1.0, 0.66, 0.32), vec3(0.80, 0.90, 1.0), fr > 0.91 ? 1.0 : step(0.80, r2) * near) * (0.35 + 0.95 * mix(0.5, r3 * r3 * 1.4, near));
+        towerLight = lamp * on * win * 1.25 + vec3(0.20, 0.13, 0.07) * exp(-vT.y / 16.0);
+        float ew = max(fwidth(vT.y), 0.05), ed = vB.y - vT.y, edge = clamp((ed - 0.4) / ew + 0.5, 0.0, 1.0) - clamp((ed - 1.7) / ew + 0.5, 0.0, 1.0), rs = rh(vec2(seed, 23.0)); if (rs > 0.62) towerLight += edge * (rs > 0.88 ? vec3(0.15, 0.85, 0.95) : rs > 0.75 ? vec3(0.95, 0.95, 1.0) : vec3(1.0, 0.62, 0.25)) * 1.1;` : ''} }
+      else diffuseColor.rgb *= 0.62;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += towerLight;');
+  };
+  m.customProgramCacheKey = () => 'tower' + (night ? 'N' : 'D') + (round ? 'R' : ''); return m;
+}
+function skyline(group, list, night) {
+  const box = [], tube = [], top = []; list.forEach(([x, , z, r, w, fl, d, c], k) => { const H = fl * FLOOR, t = Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1, u = Math.abs(Math.sin(k * 78.233) * 9631.77) % 1; let hi = H;
+    const put = (a, y, sw, h, sd) => a.push([x, y, z, r, w * sw, h, a === tube ? w * sw : d * sd, c]);
+    if (t < 0.32) { put(box, 0, 1, H, 1); put(box, H, 0.45, 4, 0.5); hi += 4; }
+    else if (t < 0.62) { const a = Math.round(fl * 0.6) * FLOOR, b = Math.round(fl * 0.86) * FLOOR; put(box, 0, 1, a, 1); put(box, a, 0.78, b - a, 0.8); put(box, b, 0.52, Math.max(7, H - b), 0.55); hi = b + Math.max(7, H - b); }
+    else if (t < 0.82) { put(box, 0, 1, H, 0.72); put(box, 0, 0.36, H + 7.4, 1.05); hi = H + 7.4; }
+    else { put(tube, 0, 1, H, 1); put(tube, H, 0.7, 5, 1); hi = H + 5; }
+    if (fl > 22 && u > 0.45) { const m = 10 + u * 16; tube.push([x, hi, z, 0, 0.9, m, 0.9, 0x9aa3ad]); hi += m; } if (hi > 95) top.push(x, hi + 1, z); });
+  inst(group, B(1, 1, 1).translate(0, 0.5, 0), towerMat(night, false), box, 'towers'); inst(group, new THREE.CylinderGeometry(0.5, 0.5, 1, 20).translate(0, 0.5, 0), towerMat(night, true), tube, 'towers');
+  if (night && top.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(top, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xff2a1c, size: 3.2, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false }));
+    p.name = 'warnlights'; p.onBeforeRender = () => { p.material.opacity = 0.25 + 0.75 * Math.max(0, Math.sin(performance.now() * 0.0021)); }; group.add(p); }   // red lights for aircraft, slowly on and off
 }
 // houses with real windows whatever their size: the picture repeats per floor
 function houses(group, list, tex, name, floor, bay, roofCol, emissive) {
@@ -130,7 +169,7 @@ export function dressPlace(o) {
   }
   if (S === 'delhi') {
     const L = [], cols = [0xffffff, 0xd8e2ea, 0xe9dcc8]; for (let k = 0; k < (mobile ? 70 : 120); k++) { const a = rnd() * 6.283, d = 640 + rnd() * 330; L.push([Math.cos(a) * d, 0, Math.sin(a) * d * 0.9, rnd() * 3, 24 + 8 * Math.floor(rnd() * 2), 12 + 4 * Math.floor(rnd() * 6), 22, pick(cols)]); }
-    houses(group, L, glass(false), 'towers', 3.6, 4);
+    skyline(group, L, false);
     const lm = landmark(26, 24);
     if (lm) { const sand = 0xc9764f, white = 0xf3ebdd, arch = 0x4a2a20, p = [[B(44, 1.6, 34), sand, 0, 0.8, 0], [B(26, 11, 22), sand, 0, 7, 0], [B(27.5, 0.9, 23.5), white, 0, 12.8, 0], [new THREE.CylinderGeometry(6.6, 6.9, 3, 20), white, 0, 14.6, 0], [new THREE.SphereGeometry(7.2, 22, 14), white, 0, 19.6, 0], [new THREE.ConeGeometry(0.7, 4.4, 8), 0xd9ab3c, 0, 28.4, 0], [B(6.5, 8, 0.6), arch, 0, 5.6, -11.1], [B(6.5, 8, 0.6), arch, 0, 5.6, 11.1]];   // a red sandstone pavilion with a white dome
       for (const [x, z] of [[-9.5, -7.5], [9.5, -7.5], [-9.5, 7.5], [9.5, 7.5]]) p.push([new THREE.CylinderGeometry(1.9, 1.9, 2.2, 10), sand, x, 14.2, z], [new THREE.SphereGeometry(2.1, 12, 8), white, x, 16, z]);
@@ -146,7 +185,8 @@ export function dressPlace(o) {
     inst(group, B(4.7, 1.3, 0.1).rotateX(0.5).translate(0, 17.2, -0.62), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }), P, 'lamps');
     const glow = paint(64, 64, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 1, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(235,244,255,.9)'); g.addColorStop(0.18, 'rgba(205,225,255,.35)'); g.addColorStop(1, 'rgba(190,215,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(G, 3)); const pt = new THREE.Points(lg, new THREE.PointsMaterial({ map: glow, size: 20, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); pt.name = 'glow'; group.add(pt);
-    const L = []; for (let k = 0; k < (mobile ? 50 : 90); k++) { const a = -0.5 + rnd() * 1.5, d = 680 + rnd() * 280; L.push([Math.cos(a) * d, 0, Math.sin(a) * d, rnd() * 3, 24, 8 + 4 * Math.floor(rnd() * 9), 22]); } houses(group, L, glass(true), 'towers', 3.6, 4, 0, 1.1);
+    const L = []; for (let k = 0; k < (mobile ? 50 : 90); k++) { const a = -0.5 + rnd() * 1.5, d = 680 + rnd() * 280; L.push([Math.cos(a) * d, 0, Math.sin(a) * d, rnd() * 3, 24, 8 + 4 * Math.floor(rnd() * 9), 22]); } 
+    const cols = [0x2b333f, 0x39404a, 0x4a4540, 0x232b38]; L.forEach((t, k) => { const a = Math.atan2(t[2], t[0]); t[5] = Math.max(7, Math.round(t[5] * (0.5 + 0.95 * Math.exp(-(((a - 0.2) / 0.34) ** 2))))); t[4] += k % 3 * 5; t[7] = cols[k % 4]; }); skyline(group, L, true);   // (the city rises towards its middle)
     const D = []; for (let k = 0; k < 40; k++) { const a = rnd() * 6.283, d = 700 + rnd() * 300; D.push([Math.cos(a) * d, -6, Math.sin(a) * d, rnd() * 3, 90 + rnd() * 120, 16 + rnd() * 22, 60 + rnd() * 60]); } inst(group, new THREE.SphereGeometry(1, 14, 7), std({ color: 0x6d5138, roughness: 1 }), D, 'dunes');
   }
 }

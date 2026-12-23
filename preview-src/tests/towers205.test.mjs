@@ -1,0 +1,14 @@
+// Preview 205: the city skylines of Delhi and Gulf Night are varied towers with windows from the shader; nothing stands on the road, and building them again leaves nothing behind.
+import { it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startEnv, openGame, noErrors } from './helpers.mjs';
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=high' }); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); }); after(() => env.close());   // (the menu's own start first)
+const start = async (w, k) => { await g.ev((sr, [w, k]) => { sr.setWeather(w); sr.resetRace(k); }, [w, k]); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); await g.sim(0.2); };
+const look = () => g.ev(sr => { const T = sr.track, out = { meshes: 0, blocks: 0, near: 1e9, low: 1e9, high: 0, sizes: 0, bad: 0, lit: true, keys: [], warn: 0 }, seen = new Set(); sr.scene.traverse(o => { if (o.name === 'warnlights') out.warn = o.geometry.attributes.position.count; if (o.name !== 'towers') return; out.meshes++; out.keys.push(o.material.customProgramCacheKey()); out.lit = out.lit && !!sr.renderer.properties.get(o.material).currentProgram; const a = o.instanceMatrix.array;
+  for (let k = 0; k < o.count; k++) { const e = a.subarray(k * 16, k * 16 + 16), x = e[12], z = e[14], w = Math.hypot(e[0], e[1], e[2]), h = Math.hypot(e[4], e[5], e[6]), d = Math.hypot(e[8], e[9], e[10]); if (![...e].every(Number.isFinite) || h <= 0) out.bad++; out.blocks++; out.high = Math.max(out.high, e[13] + h); out.low = Math.min(out.low, e[13]); seen.add(Math.round(h) + '/' + Math.round(w)); for (const p of T.pts) out.near = Math.min(out.near, Math.hypot(p.x - x, p.z - z) - Math.hypot(w, d) / 2); } }); out.sizes = seen.size; return out; });
+it('towers stand well away from the road, in many sizes, on both city tracks and in every weather', async () => {
+  for (const [w, k, n] of [['clear', 9, 90], ['clear', 7, 120], ['sunset', 7, 120], ['rain', 7, 120], ['rain', 9, 90]]) { await start(w, k); const r = await look(), s = w + k + JSON.stringify(r);
+    assert.equal(r.meshes, 2, s); assert.equal(r.bad, 0, s); assert.ok(r.blocks > n * 1.5, s); assert.ok(r.near > 60, s); assert.equal(r.low, 0, s); assert.ok(r.high > 80 && r.high < 260, s); assert.ok(r.sizes > 25, s); assert.ok(r.lit, s); assert.ok(r.keys.every(x => /^tower/.test(x)), s); assert.equal(r.warn > 0, k === 9, s); }
+  noErrors(g, assert);
+});
+it('going back and forth leaves no towers behind', async () => { await start('clear', 9); const a = await look(); for (const k of [7, 0, 9]) await start('clear', k); const b = await look(); assert.deepEqual([b.meshes, b.blocks > 0], [a.meshes, true]); await start('clear', 0); assert.equal((await look()).meshes, 0); noErrors(g, assert); });

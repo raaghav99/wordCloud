@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=516';
-import { plant } from './scenery.js?v=516';
-import { LOOK, NOISE, grime } from './look.js?v=516';
-import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=516';
-import { flashU, stormOn } from './storm.js?v=516';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=516';
+import { addSpectators, tickCrowd } from './spectators.js?v=517';
+import { plant } from './scenery.js?v=517';
+import { LOOK, NOISE, grime } from './look.js?v=517';
+import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=517';
+import { flashU, stormOn } from './storm.js?v=517';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=517';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
