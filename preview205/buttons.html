@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Sculta Racer: button places</title>
+<style>
+  * { box-sizing: border-box; } html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1220; color: #fff; font: 600 15px system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body { --lu: min(calc(100vh / 390), 1.25px); background: #0d1220 url(./buttons.jpg) center / cover no-repeat; }
+  #b button, #b .pad { position: fixed; border: 2px solid rgba(255,255,255,.7); background: rgba(0,0,0,.38); color: #fff; font-size: calc(30 * var(--lu)); padding: 0; z-index: 2; }
+  #b .drift, #b .nitro { font-size: calc(13 * var(--lu)); font-weight: 800; } #b .drift { background: rgba(255,160,0,.5); } #b .nitro { background: rgba(30,136,229,.55); } #b .gas { background: rgba(67,160,71,.5); } #b .brake { background: rgba(229,57,53,.42); }
+  #b button.on, #b .pad.on { background: rgba(255,255,255,.5); }
+  #b .zone { top: 0; bottom: 0; width: 50%; height: auto; border: 0; border-radius: 0; background: none; z-index: 1; font-size: 30px; } #b .zl { left: 0; text-align: left; padding-left: 18px; } #b .zr { right: 0; text-align: right; padding-right: 18px; }
+  #b .zl.on { background: linear-gradient(90deg, rgba(255,255,255,.25), transparent 60%); } #b .zr.on { background: linear-gradient(270deg, rgba(255,255,255,.25), transparent 60%); }
+  .pad i { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: calc(56 * var(--lu)); height: calc(56 * var(--lu)); border-radius: 50%; background: rgba(255,255,255,.8); }
+  #card { position: fixed; z-index: 5; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(470px, 56vw); background: rgba(13,18,32,.93); border-radius: 12px; padding: 10px 12px; text-align: center; }
+  #card h1 { margin: 0; font-size: 20px; } #card h1 b { color: #ffd34d; font-size: 26px; margin-right: 6px; } #card p { margin: 4px 0 9px; font-weight: 500; font-size: 14px; line-height: 1.35; }
+  #row { display: flex; gap: 8px; } #row > * { flex: 1; min-height: 44px; display: grid; place-items: center; border: 0; border-radius: 9px; background: #26304d; color: #fff; font: 700 15px system-ui, sans-serif; text-decoration: none; } #row a { background: #e3322d; }
+  #turn { display: none; position: fixed; inset: 0; z-index: 9; background: #0d1220; place-items: center; font-size: 22px; text-align: center; padding: 30px; } @media (orientation: portrait) and (max-width: 700px) { #turn { display: grid; } }
+</style></head><body>
+<div id="b"></div><div id="card"><h1><b id="no"></b><span id="name"></span></h1><p id="note"></p><div id="row"><button id="prev" type="button">Back</button><a id="try">Race with it</a><button id="next" type="button">Next</button></div></div><div id="turn">Turn your phone sideways</div>
+<script type="module">
+import { LAYOUTS, place } from './layouts.js?v=521';
+const $ = id => document.getElementById(id), text = { left: '◀', right: '▶', gas: '▲', brake: '■', drift: 'DRIFT', nitro: 'NOS' }; let n = Math.min(LAYOUTS.length, Math.max(1, +location.hash.slice(1) || 1));
+function draw() {
+  const L = LAYOUTS[n - 1]; $('no').textContent = n; $('name').textContent = L.name; $('note').textContent = L.note; $('try').href = `./?layout=${n}`; history.replaceState(null, '', '#' + n);
+  $('b').replaceChildren(...Object.entries(L.b).map(([k, at]) => { const kind = k.replace('2', ''), e = document.createElement(k === 'pad' ? 'div' : 'button'); e.dataset.k = k; if (k[0] === 'z') { e.className = 'zone ' + k; e.textContent = k === 'zl' ? '◀' : '▶'; } else { e.className = kind; if (k === 'pad') e.append(document.createElement('i')); else e.textContent = text[kind]; for (const [a, v] of Object.entries(place(at))) e.style.setProperty(a, v); } return e; }));
+}
+const go = d => { n = (n - 1 + d + LAYOUTS.length) % LAYOUTS.length + 1; draw(); }; $('prev').onclick = () => go(-1); $('next').onclick = () => go(1); addEventListener('keydown', e => { if (e.code === 'ArrowRight') go(1); if (e.code === 'ArrowLeft') go(-1); });
+// press the buttons with several fingers: they light up like in the game
+const show = e => { const on = new Set(); for (const t of e.touches) { const b = t.target.closest?.('#b > *'); if (!b) continue; on.add(b); if (b.dataset.k === 'pad') { const r = b.getBoundingClientRect(), v = Math.max(-1, Math.min(1, (t.clientX - r.left - r.width / 2) / (r.width * 0.4))); b.firstChild.style.left = 50 + v * (50 - 21 * Math.min(1, r.height / r.width)) + '%'; } } for (const b of $('b').children) { b.classList.toggle('on', on.has(b)); if (b.dataset.k === 'pad' && !on.has(b)) b.firstChild.style.left = '50%'; } };
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(ev, show, { passive: true }); addEventListener('contextmenu', e => e.preventDefault()); draw();
+</script></body></html>

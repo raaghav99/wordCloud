@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=520';
-import { plant } from './scenery.js?v=520';
-import { LOOK, NOISE, grime } from './look.js?v=520';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=520';
-import { flashU, stormOn } from './storm.js?v=520';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=520';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=520';
+import { addSpectators, tickCrowd } from './spectators.js?v=521';
+import { plant } from './scenery.js?v=521';
+import { LOOK, NOISE, grime } from './look.js?v=521';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=521';
+import { flashU, stormOn } from './storm.js?v=521';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=521';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=521';
+import { railReady, railGone } from './rail.js?v=521';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -522,10 +523,10 @@ export function build(idx) {
       }
     }
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3)); wg.setIndex(wi); wg.computeVertexNormals();
-    const w = new THREE.Mesh(wg, LOOK ? grime(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.66 }), 'wall', 'float gw = rn(vec2(vGp.x + vGp.z * 1.3, vGp.y * 1.5) * 0.5) * 0.5 + rn(vec2(vGp.x - vGp.z * 0.7, vGp.y * 1.2) * 2.3) * 0.3 + rn(vec2(vGp.x + vGp.z * 0.4, vGp.y * 0.4) * 11.0) * 0.2; diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.6, vGp.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.185, 0.165), 0.42 * smoothstep(0.35, 0.95, gw));') : new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 })); w.castShadow = true; w.receiveShadow = LOOK; group.add(w);
+    const w = new THREE.Mesh(wg, LOOK ? grime(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.66 }), 'wall', 'float gw = rn(vec2(vGp.x + vGp.z * 1.3, vGp.y * 1.5) * 0.5) * 0.5 + rn(vec2(vGp.x - vGp.z * 0.7, vGp.y * 1.2) * 2.3) * 0.3 + rn(vec2(vGp.x + vGp.z * 0.4, vGp.y * 0.4) * 11.0) * 0.2; diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.6, vGp.y)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.185, 0.165), 0.42 * smoothstep(0.35, 0.95, gw));') : new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 })); w.castShadow = true; w.receiveShadow = LOOK; group.add(w); w.name = 'railwall'; if (LOOK) railReady(w, group, pts, nors, N, BARRIER); else railGone();
     const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 1.5, 0.3), new THREE.MeshStandardMaterial({ color: 0x555a60 }), Math.ceil(N / 7) * 2);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1); let c = 0;
-    for (let i = 0; i < N; i += 7) for (const s of [1, -1]) { m4.compose(new THREE.Vector3(pts[i].x + nors[i].x * s * (BARRIER + 0.1), 0.75, pts[i].z + nors[i].z * s * (BARRIER + 0.1)), q, s1); posts.setMatrixAt(c++, m4); }
+    for (let i = 0; i < N; i += 7) for (const s of [1, -1]) { m4.compose(new THREE.Vector3(pts[i].x + nors[i].x * s * (BARRIER + 0.1), 0.75, pts[i].z + nors[i].z * s * (BARRIER + 0.1)), q, s1); posts.setMatrixAt(c++, m4); } posts.name = 'railposts';
     group.add(posts); }
 
   // --- start / finish gantry ---

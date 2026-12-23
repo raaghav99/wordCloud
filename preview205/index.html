@@ -261,6 +261,7 @@
   /* garage: the car on the road, tabs on top, one dock with the choices and the live numbers */
   #garage { position: fixed; inset: 0; z-index: 30; display: none; color: #eef1f7; font-variant-numeric: tabular-nums; touch-action: none; --ink: #0d1220; --line: #242e45; --mute: #9aa6bd; --red: #e23b35; --pit: #ffd23f; }
   .gtop { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 18px; right: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+  #ghome { pointer-events: auto; background: rgba(13,18,32,.92); } body:not(.fromplay) #ghome { display: none; }
   .gtop h2 { margin: 0; font-size: clamp(22px, 3.2vw, 36px); font-weight: 900; font-style: italic; text-shadow: 0 2px 10px rgba(0,0,0,.75); }
   .gtabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(13,18,32,.92); pointer-events: auto; }
   #garage button { font-family: inherit; cursor: pointer; color: #eef1f7; }
@@ -315,12 +316,20 @@
   /* (201) title screen: the key art, the name, one instruction */
   @keyframes tap { 50% { opacity: .35; } }
   body:not(.menu) #buildtag { display: none; }   /* (it covered the DRIFT button) */
+  /* (205) other places for the buttons (layouts.js); without one of them the zones, the pad and the second buttons do not exist */
+  #zones, #pad, #touch .twin { display: none; }
+  body.laid { --lu: min(calc(100vh / 390), 1.25px); } body.laid #touch .grp, body.laid #touch .col { display: contents; } body.laid #touch button[data-k]:not(.used) { display: none !important; } body.laid #touch button.used { pointer-events: auto; padding: 0; z-index: 2; }
+  body.laid.zoned #zones { display: block; } body.laid #zones button { position: fixed; top: 0; bottom: 0; width: 50%; height: auto; border: 0; border-radius: 0; background: none; z-index: 1; } #zones button[data-b=zl] { left: 0; } #zones button[data-b=zr] { right: 0; }
+  body.laid #speed { right: calc(max(8px, 3.2vw, env(safe-area-inset-right)) + 112px) !important; top: 6px !important; bottom: auto !important; width: 104px !important; height: 104px !important; } body.laid #speed #gauge { width: 100%; height: 100%; }
+  #zones i { position: absolute; top: 50%; translate: 0 -50%; font-style: normal; font-size: 30px; opacity: .55; text-shadow: 0 1px 6px #000; } #zones [data-b=zl] i { left: max(14px, env(safe-area-inset-left)); } #zones [data-b=zr] i { right: max(14px, env(safe-area-inset-right)); }
+  #touch #zones button.on, #touch #zones button:active { background: linear-gradient(90deg, rgba(255,255,255,.20), transparent 55%); } #touch #zones button[data-b=zr].on, #touch #zones button[data-b=zr]:active { background: linear-gradient(270deg, rgba(255,255,255,.20), transparent 55%); }
+  body.laid.padded #pad { display: block !important; pointer-events: auto; z-index: 2; box-sizing: border-box; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.7); touch-action: none; } #pad i { position: absolute; left: 50%; top: 50%; width: calc(56 * var(--lu)); height: calc(56 * var(--lu)); translate: -50% -50%; border-radius: 50%; background: rgba(255,255,255,.75); pointer-events: none; }
   body.nobtn #touch { display: none !important; }
   body.showbtn:not(.menu):not(.garage):not(.results) #touch { display: flex !important; }
   /* (201) loading */
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
-<link rel="stylesheet" href="./ui.css?v=520">
+<link rel="stylesheet" href="./ui.css?v=521">
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
 </script>
@@ -342,7 +351,7 @@
 <button id="hamb" type="button" aria-label="Menu" data-ic="menu"></button>
 <div id="tracks"></div>
 <div id="garage">
-  <div class="gtop"><h2>Garage</h2>
+  <div class="gtop"><button id="ghome" class="quiet" type="button" data-ic="left">Main menu</button><h2>Garage</h2>
     <div class="gtabs" role="tablist"><button type="button" role="tab" data-tab-btn="cars">Cars</button><button type="button" role="tab" data-tab-btn="paint">Paint</button><button type="button" role="tab" data-tab-btn="setup">Setup</button></div></div>
   <button id="gprev" class="garrow" type="button" aria-label="Previous car"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
   <button id="gnext" class="garrow" type="button" aria-label="Next car"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
@@ -384,17 +393,19 @@
     <div class="ctl" data-ctl></div>
     <div class="mfoot"><button id="msetbtn" class="quiet" type="button" data-ic="gear">Settings</button><button id="mhelp" class="quiet" type="button" data-ic="help">How to play</button><button id="minstall" class="quiet" type="button" style="display:none" data-ic="down">Install</button></div>
     <p id="mloading"></p><p id="mtip"></p></div>
-  <div id="mtracks" style="display:none"><div class="phead"><h2>Choose your track</h2><button id="mtrkback" class="quiet" type="button" data-ic="left">Back to garage</button></div>
+  <div id="mtracks" style="display:none"><div class="phead"><h2>Choose your track</h2><button id="mtrkhome" class="quiet" type="button" data-ic="menu">Main menu</button><button id="mtrkback" class="quiet" type="button" data-ic="left">Back to garage</button></div>
     <div id="mtrklist"></div><div id="mrace"></div><button id="mgo" class="go pri" type="button" data-ic="flag"><span>Start race<small></small></span></button></div>
 </div>
 <div id="settings" role="dialog" aria-modal="true" aria-labelledby="stitle" hidden><div class="sbox"><div class="phead"><h2 id="stitle">Settings</h2><button id="sclose" class="quiet" type="button" data-ic="close">Close</button></div><div id="stabs" role="tablist" aria-orientation="vertical"></div><div id="srows" role="tabpanel"></div></div></div>
 <div id="msg"></div>
 <div id="rotate">Turn your phone sideways to play</div>
 <div id="touch">
+  <div id="zones"><button data-k="left" data-b="zl" type="button" aria-label="Steer left"><i>◀</i></button><button data-k="right" data-b="zr" type="button" aria-label="Steer right"><i>▶</i></button></div><div id="pad" data-b="pad" aria-label="Slide to steer"><i></i></div>
+  <button data-k="brake" data-b="brake2" class="twin" type="button" aria-label="Brake">■</button><button data-k="drift" data-b="drift2" class="drf twin" type="button" aria-label="Drift">DRIFT</button>
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
   <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=520"></script>
+<script type="module" src="./game.js?v=521"></script>
 <div id="buildtag" style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">Preview</div><script>if (!location.pathname.includes('/preview')) document.getElementById('buildtag').remove();</script>
 </body>
 </html>
