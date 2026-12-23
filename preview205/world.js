@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=519';
-import { plant } from './scenery.js?v=519';
-import { LOOK, NOISE, grime } from './look.js?v=519';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=519';
-import { flashU, stormOn } from './storm.js?v=519';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=519';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=519';
+import { addSpectators, tickCrowd } from './spectators.js?v=520';
+import { plant } from './scenery.js?v=520';
+import { LOOK, NOISE, grime } from './look.js?v=520';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=520';
+import { flashU, stormOn } from './storm.js?v=520';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=520';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=520';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -51,7 +51,7 @@ export const THEMES = [
     ctrl: [[0,230],[62,228],[124,221],[186,212],[247,201],[308,190],[368,175],[427,153],[481,123],[531,86],[570,38],[589,-21],[591,-83],[564,-138],[519,-181],[465,-211],[404,-225],[342,-228],[280,-228],[218,-229],[156,-230],[93,-230],[31,-229],[-31,-229],[-93,-230],[-156,-230],[-218,-229],[-280,-228],[-342,-228],[-404,-225],[-465,-211],[-519,-181],[-564,-138],[-591,-83],[-589,-21],[-570,38],[-531,86],[-481,123],[-427,153],[-368,175],[-308,190],[-247,201],[-186,212],[-124,221],[-62,228]],
     sky: [0x2f8fe8, 0xdff3ff], fog: 0xcfe6f0, fogNear: 340, fogFar: 1600, ground: '#d9c391', speck: [190, 160, 110], skyHorizon: 0xcfe6f0, layers: { clouds: 1, mountains: 0, mid: 0, near: 0 }, tint: [1, 1.02, 1.04],
     hemi: [0xffffff, 0xc9b48a, 1.35], sun: [0xfff6e2, 3.1, [70, 150, -60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.15, wall: [0xf4f4f4, 0xf4f4f4], kinds: { p: .85, s: .15 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
-  { name: 'Delhi Grand Prix', near: 'Buddh, India', scene: 'delhi', scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 5, fans: 2.2, dry: true,
+  { name: 'Delhi Grand Prix', near: 'Buddh, India', scene: 'delhi', belt: true, scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 5, fans: 2.2, dry: true,
     ctrl: [[-270,-246],[-208,-247],[-147,-247],[-86,-246],[-24,-245],[33,-225],[61,-171],[34,-119],[-19,-89],[-80,-84],[-122,-43],[-115,14],[-63,46],[-3,56],[58,53],[120,48],[181,43],[242,37],[303,26],[360,5],[414,-25],[473,-22],[516,21],[517,81],[485,132],[427,152],[366,155],[306,140],[246,146],[197,184],[138,188],[78,174],[22,196],[-33,223],[-92,239],[-153,246],[-214,240],[-273,221],[-326,189],[-370,148],[-399,94],[-401,34],[-350,1],[-322,-49],[-351,-101],[-411,-113],[-468,-134],[-518,-170],[-510,-228],[-455,-247],[-393,-246],[-332,-247]],
     sky: [0x7fa6c4, 0xf3e2c2], fog: 0xe6d3b2, fogNear: 180, fogFar: 1150, ground: '#a89a58', speck: [150, 130, 70], skyHorizon: 0xe6d3b2, layers: { clouds: 0, mountains: 0, mid: 0, near: 0 }, tint: [1.05, 0.96, 0.82],
     hemi: [0xfff0d6, 0xa08a5a, 1.35], sun: [0xffe2b0, 2.8, [-90, 115, 80]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.2, wall: [0xff8f1f, 0xf4f4f4], kinds: { b: .4, a: .3, s: .3 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
@@ -635,6 +635,8 @@ export function build(idx) {
           grassU.wind = windU; grassU.dry.value = th.dry ? 0.75 : 0; grassU.sand.value = th.sandy ? 1 : 0; const gc = models[gi[0]].parts[0].mat.color; gc.setRGB(1, 1, 1); if (W) gc.setRGB(...(th.sandy ? (W.ground || W.tint) : W.tint.map(v => Math.min(1, v + 0.15))));
         } }
       if (sea && sea.palms) { const pi = models.findIndex(m => m.name === 'tl_p'); if (pi >= 0) for (const [x, z] of sea.palms) spots[pi].push([x, z, rnd() * 0.5, rnd()]); }   // (205) the row of palms along the harbour
+      if (NEW_TREES && th.belt) { let bs = 313; const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647, ix = models.map((m, i) => /^tl_[bas]$/.test(m.name) ? i : -1).filter(i => i >= 0);   // (205) a belt of trees between the lawn and the town behind it
+        for (let k = 0, c = 0; k < 2000 && c < (mobile ? 90 : 330) && ix.length; k++) { const a = br() * 6.283, d = 490 + br() * 85, x = Math.cos(a) * d, z = Math.sin(a) * d * 0.92; if (!far(x, z, BARRIER + 34)) continue; spots[ix[Math.floor(br() * ix.length)]].push([x, z, br(), br()]); c++; } }
       const lodRec = {};
       if (NEW_TREES && !mobile && ctx.sun) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1, r2] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1), r2, m.name[3]]); }); const soft = !!(W && W.rain); if (L.length) group.add(farTreeShadows(L, new THREE.Vector3(...sunC[2]), ctx.sun.target.position, soft, soft ? 0.5 : 0.56, scene.fog)); }
       if (NEW_TREES && mobile) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1)]); }); if (L.length) group.add(treeShadows(L, new THREE.Vector3(...sunC[2]))); }
