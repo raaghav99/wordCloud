@@ -1,0 +1,26 @@
+// Preview 205: start line, painted grid, gantry lamps and pit building: in the right place on every track, the lamps say the same as the lights on the screen, nothing is left behind.
+import { it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startEnv, openGame, noErrors } from './helpers.mjs';
+let env, g; const ready = async p => { for (let i = 0; i < 200 && await p.ev(sr => sr.state.mode) !== 'racing'; i++) await p.sim(0.25); };
+before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=high' }); await ready(g); });
+after(() => env.close());
+const start = async (w, k, p = g) => { await p.ev((sr, [w, k]) => { sr.setWeather(w); sr.resetRace(k); }, [w, k]); await ready(p); await p.sim(0.2); };
+const NAMES = ['gridpaint', 'gantry', 'startlamps', 'startglow', 'pitbuilding', 'pitglass', 'garages', 'apron'];
+const look = (p = g) => p.ev((sr, NAMES) => { const T = sr.track, r = { n: {}, lit: true, nan: 0, pitGap: 1e9, apronGap: 1e9, grassOnApron: 0, slots: [] }; for (const k of NAMES) r.n[k] = 0; sr.scene.updateMatrixWorld(true);
+  sr.scene.traverse(o => { if (!NAMES.includes(o.name)) return; r.n[o.name]++; if (o.visible && o.name !== 'startglow') r.lit = r.lit && !!sr.renderer.properties.get(o.material).currentProgram; const a = o.geometry.attributes.position; for (const v of a.array) if (!Number.isFinite(v)) r.nan++;
+    if (/^(pit|garages|apron)/.test(o.name)) { const v = sr.camera.position.clone(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); for (let j = 0; j < T.pts.length; j++) { const key = o.name === 'apron' ? 'apronGap' : 'pitGap'; r[key] = Math.min(r[key], Math.hypot(T.pts[j].x - v.x, T.pts[j].z - v.z)); } } } });
+  const ap = sr.scene.getObjectByName('apron'); if (ap) { const inv = ap.matrixWorld.clone().invert(), v = sr.camera.position.clone(); ap.geometry.computeBoundingBox(); const b = ap.geometry.boundingBox; sr.scene.traverse(o => { if (o.isInstancedMesh && o.name.startsWith('gr_')) { const e = o.instanceMatrix.array; for (let k = 0; k < o.count; k++) { v.set(e[k * 16 + 12], 0, e[k * 16 + 14]).applyMatrix4(inv); if (v.x > b.min.x && v.x < b.max.x && v.z > b.min.z && v.z < b.max.z) r.grassOnApron++; } } }); }
+  return r; }, NAMES);
+it('everything is there once, away from the road, on every kind of track', async () => {
+  for (const [w, k] of [['clear', 0], ['rain', 3], ['clear', 9], ['sunset', 5], ['clear', 4]]) { await start(w, k); const r = await look(), s = w + k + JSON.stringify(r); assert.equal(r.nan, 0, s); assert.ok(r.lit, s); for (const n of NAMES.slice(0, 4)) assert.equal(r.n[n], 1, s); const pit = r.n.pitbuilding; assert.ok(pit <= 1, s); for (const n of NAMES.slice(4)) assert.equal(r.n[n], pit, s); if (k !== 4) assert.equal(pit, 1, s); if (pit) assert.ok(r.pitGap > 22 && r.apronGap > 16.05, s); /* the wall stands from 16 to 16.8 m: the concrete ends under it */ assert.equal(r.grassOnApron, 0, s); }
+  noErrors(g, assert);
+});
+it('each car stands in a painted box', async () => { await start('clear', 0); const r = await g.ev(sr => { sr.resetRace(0); const p = sr.scene.getObjectByName('gridpaint').geometry.attributes.position; return [sr.player, ...sr.ais].map(c => { const fx = Math.cos(c.h ?? 0), fz = -Math.sin(c.h ?? 0), at = [c.x + fx * 2.84, c.z + fz * 2.84]; let d = 1e9; for (let i = 0; i < p.count; i += 4) { let x = 0, z = 0; for (let k = 0; k < 4; k++) { x += p.getX(i + k) / 4; z += p.getZ(i + k) / 4; } d = Math.min(d, Math.hypot(x - at[0], z - at[1])); } return +d.toFixed(2); }); }); assert.ok(r[0] < 0.1, JSON.stringify(r)); });
+it('the lamps on the gantry follow the lights on the screen', async () => {
+  await g.ev(sr => { sr.resetRace(0); }); const seen = new Set(); let bad = null;
+  for (let i = 0; i < 160; i++) { await g.sim(0.05); const r = await g.ev(sr => { const m = sr.scene.getObjectByName('startlamps').instanceColor.array, red = [], green = []; for (let k = 0; k < 10; k++) { if (m[k * 3] > 0.5) red.push(k); if (m[k * 3 + 1] > 0.5) green.push(k); } const L = document.querySelector('#lights'), hud = L ? [...L.children].filter(e => e.classList.contains('lit')).length : -1; return { mode: sr.state.mode, t: sr.state.raceTime, red: red.length, green: green.length, hud }; });
+    if (r.mode === 'countdown') { seen.add(r.red); if (r.green || (r.hud >= 0 && r.red !== r.hud * 2)) bad ||= r; } else if (r.mode === 'racing') { if (r.t > 0.2 && r.t < 6 && (r.green !== 10 || r.red)) bad ||= r; if (r.t > 7.5) { assert.equal(r.green + r.red, 0); break; } } }
+  assert.equal(bad, null, JSON.stringify(bad)); assert.ok(seen.has(10) && seen.size >= 4, [...seen].join()); noErrors(g, assert);
+});
+it('coming back leaves nothing behind; low graphics has it too, lighter', async () => { await start('clear', 5); await start('clear', 0); const r = await look(); for (const n of NAMES) assert.equal(r.n[n], 1, n); const tri = p => p.ev(sr => sr.scene.getObjectByName('garages').geometry.attributes.position.count), a = await tri(g), p = await openGame(env, { query: 'detail=low' }); await ready(p); const q = await look(p); assert.equal(q.n.pitbuilding, 1); assert.ok(await tri(p) < a / 2); noErrors(p, assert); await p.close(); });

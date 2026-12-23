@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=518';
+import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=519';
+import { pitBuilding } from './paddock.js?v=519';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.
@@ -47,7 +48,7 @@ function animate(mat, kind) {
 }
 export const standSpots = [];   // (205) [x, z] of the stands of this track: their sound comes from there
 export function addSpectators(o) {
-  const { group, pts, tans, nors, N, BARRIER, spacing, mobile, rnd, count, fansK = 1 } = o;
+  const { group, pts, tans, nors, N, BARRIER, spacing, mobile, rnd, count, fansK = 1, pit = null } = o;
   const keepOut = [], up = new THREE.Vector3(0, 1, 0); standSpots.length = 0;
   const dens = mobile ? 0.45 : 1;
 
@@ -110,6 +111,9 @@ export function addSpectators(o) {
       pitSite = { i, side };
       const L = mobile ? 70 : 90, off = BARRIER + 9;
       const M = new THREE.Matrix4(); M.compose(new THREE.Vector3(pts[i].x + nors[i].x * side * off, 0, pts[i].z + nors[i].z * side * off), new THREE.Quaternion().setFromAxisAngle(up, Math.atan2(-tans[i].z, tans[i].x) + (side < 0 ? Math.PI : 0)), new THREE.Vector3(1, 1, 1));
+      if (pit) { pitBuilding({ group, M, L, z0: BARRIER + 0.85 - off, mobile, ...pit }); let q = 5; const qr = () => (q = (q * 16807) % 2147483647) / 2147483647;
+        for (let k = 0; k < 22 * dens; k++) { const w = new THREE.Vector3((qr() - 0.5) * (L - 6), 4.62, 1.0 + qr() * 1.1).applyMatrix4(M); person(w.x, w.y, w.z, 1, face(i, side) + (qr() - 0.5)); } }   // guests on the balcony
+      else {
       const tex = canvasTexture(1024, 128, (c, w, h) => {
         c.fillStyle = '#d9dde3'; c.fillRect(0, 0, w, h);
         for (let x = 10; x < w - 60; x += 96) { c.fillStyle = '#23272e'; c.fillRect(x, 34, 76, 94); c.fillStyle = '#' + ['d32f2f', '1565c0', 'f9a825', '2e7d32'][(x / 96 | 0) % 4]; c.fillRect(x, 20, 76, 12); }
@@ -119,6 +123,7 @@ export function addSpectators(o) {
       group.add(bld);
       mkBox(L + 2, 0.5, 13, 0, 5.4, 7, M, 0xc9ced6, roofs);
       mkBox(7, 14, 7, L / 2 - 6, 7, 8, M, 0xb7bdc6, boxes); mkBox(7.6, 3, 7.6, L / 2 - 6, 15.4, 8, M, 0x2a4a63, boxes); mkBox(8.2, 0.5, 8.2, L / 2 - 6, 17, 8, M, 0xe6e9ee, roofs);   // control tower
+      }
       const c = new THREE.Vector3(0, 0, 8).applyMatrix4(M); keepOut.push([c.x, c.z, L / 2 + 12]);
       // marshals / mechanics standing in front of it
       for (let k = 0; k < 14 * dens; k++) { const w = new THREE.Vector3((rnd() - 0.5) * (L - 8), 0, 0.8 + rnd() * 1.2).applyMatrix4(M); person(w.x, 0, w.z, 1.35, rnd() * 6.28); }

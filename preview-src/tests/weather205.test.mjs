@@ -11,8 +11,10 @@ it('rain: grey lid, hazy hills, wet road; clear and dusk keep their sky', async 
   for (const w of ['clear', 'sunset']) { await start(w); r = await look(); assert.ok(!r.over && !r.wet && r.dry && r.clouds, w + JSON.stringify(r)); }
 });
 it('changing the weather over and over leaves nothing behind', async t => {
-  const seen = []; for (let i = 0; i < 8; i++) { for (const w of ['rain', 'sunset', 'clear']) { await g.ev(() => { let s = 7; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; }); await start(w); } const r = await look(); seen.push([r.geo, r.tex]); }
-  // the same rivals every time (they are random otherwise, and a car met for the first time looks like a leak): after the first rounds it must be flat
-  t.diagnostic(JSON.stringify(seen)); assert.deepEqual(seen[7], seen[5], JSON.stringify(seen));
+  // A rival drawn for the first time uploads its model (13 shapes or so) and that stays loaded on purpose. So every upload is noted with its owner: the number of shapes may only grow by such new models.
+  await g.ev(sr => { let E = sr.scene.children.find(o => o.geometry).geometry; while (E && !Object.hasOwn(E, 'addEventListener')) E = Object.getPrototypeOf(E); const f = E.addEventListener; window.__up = {};
+    E.addEventListener = function (type, l) { if (type === 'dispose' && this.isBufferGeometry) for (const c of [sr.player, ...sr.ais]) c.mesh.traverse(o => { if (o.geometry === this) window.__up[c.car ?? 'me'] = (window.__up[c.car ?? 'me'] || 0) + 1; }); return f.call(this, type, l); }; });
+  const seen = []; for (let i = 0; i < 8; i++) { for (const w of ['rain', 'sunset', 'clear']) await start(w); const r = await look(), fresh = await g.ev(() => { const n = Object.values(window.__up).filter(v => v >= 10); window.__up = {}; return [n.length, n.reduce((a, b) => a + b, 0)]; }); seen.push([r.geo, r.tex, ...fresh]); }
+  t.diagnostic(JSON.stringify(seen)); for (let i = 2; i < 8; i++) { assert.ok(seen[i][0] - seen[i - 1][0] <= seen[i][3], JSON.stringify(seen)); assert.ok(seen[i][1] - seen[i - 1][1] <= seen[i][2] * 2, JSON.stringify(seen)); }
 });
 it('the reflection camera reaches the sky dome', () => { const s = readFileSync(new URL('../world.js', import.meta.url), 'utf8'), far = +/fromScene\(es, 0\.03, 1, (\d+)\)/.exec(s)?.[1], dome = +/SphereGeometry\((\d+), 24, 16\)/.exec(s)[1]; assert.ok(far > dome, far + ' ' + dome); });

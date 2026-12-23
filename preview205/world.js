@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=518';
-import { plant } from './scenery.js?v=518';
-import { LOOK, NOISE, grime } from './look.js?v=518';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=518';
-import { flashU, stormOn } from './storm.js?v=518';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=518';
+import { addSpectators, tickCrowd } from './spectators.js?v=519';
+import { plant } from './scenery.js?v=519';
+import { LOOK, NOISE, grime } from './look.js?v=519';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=519';
+import { flashU, stormOn } from './storm.js?v=519';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=519';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=519';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -500,7 +501,7 @@ export function build(idx) {
   // centre dashes
   { const dash = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 0.02, 0.5), new THREE.MeshBasicMaterial({ color: 0xdddddd }), N / 10);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
-    for (let k = 0; k < N / 10; k++) { const i = k * 10 % N; q.setFromAxisAngle(up, Math.atan2(-tans[i].z, tans[i].x)); m4.compose(new THREE.Vector3(pts[i].x, 0.06, pts[i].z), q, s1); dash.setMatrixAt(k, m4); }
+    for (let k = 0; k < N / 10; k++) { const i = k * 10 % N; q.setFromAxisAngle(up, Math.atan2(-tans[i].z, tans[i].x)); m4.compose(new THREE.Vector3(pts[i].x, LOOK && !k ? -3 : 0.06, pts[i].z), q, s1); dash.setMatrixAt(k, m4); }   // (none on the chequered line)
     group.add(dash); }
 
   // guard rails (solid walls with posts)
@@ -528,7 +529,10 @@ export function build(idx) {
     group.add(posts); }
 
   // --- start / finish gantry ---
-  { const g = new THREE.Group(), tex = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#15181d'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = 'bold 56px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('START / FINISH', w / 2, h / 2 + 3); for (let i = 0; i < 32; i++) { c.fillStyle = (i % 2) ? '#fff' : '#111'; c.fillRect(i * 16, 0, 16, 8); c.fillRect(i * 16, h - 8, 16, 8); } });
+  clearPit();
+  if (LOOK) { gridPaint({ group, pts, tans, HALF_W, wet: !!(W && W.wet), slots: Array.from({ length: 8 }, (_, k) => { const i = (N - 8 - k * 9 + N) % N, d = (k % 2 ? -1 : 1) * 4; return { x: pts[i].x + nors[i].x * d, z: pts[i].z + nors[i].z * d, h: Math.atan2(-tans[i].z, tans[i].x) }; }) });   // (the places of gridSlot in game.js)
+    gantry({ group, pts, tans, BARRIER, night: th.night || !!(W && W.night), mobile }); }
+  else { const g = new THREE.Group(), tex = canvasTex(512, 96, (c, w, h) => { c.fillStyle = '#15181d'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = 'bold 56px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('START / FINISH', w / 2, h / 2 + 3); for (let i = 0; i < 32; i++) { c.fillStyle = (i % 2) ? '#fff' : '#111'; c.fillRect(i * 16, 0, 16, 8); c.fillRect(i * 16, h - 8, 16, 8); } });
     const half = BARRIER - 1; const mat = new THREE.MeshStandardMaterial({ color: 0x2a2f36, metalness: 0.5, roughness: 0.5 });
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 8.5, 0.8), mat); p.position.set(0, 4.25, s * half); p.castShadow = true; g.add(p); }
     const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 2.4, half * 2 + 1), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: th.night ? 0.9 : 0.15 }));
@@ -539,7 +543,7 @@ export function build(idx) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(3, HALF_W * 2), new THREE.MeshBasicMaterial({ map: cv })); line.rotation.x = -Math.PI / 2; line.position.y = 0.07; g.add(line); }
 
   // --- grandstands, crowd, pit building, tyres, marshals, bridge (the old single box only for the themes without) ---
-  const keepOut = th.stands ? addSpectators({ group, pts, tans, nors, N, BARRIER, spacing: track.spacing, mobile, rnd: (() => { let sd = 91 + idx * 17; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })(), count: th.stands, fansK: th.fans || 1 }) : [];
+  const keepOut = th.stands ? addSpectators({ group, pts, tans, nors, N, BARRIER, spacing: track.spacing, mobile, rnd: (() => { let sd = 91 + idx * 17; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })(), count: th.stands, fansK: th.fans || 1, pit: LOOK ? { night: th.night || !!(W && W.night), wet: !!(W && W.wet) } : null }) : [];
   plant({ group, pts, nors, N, BARRIER, theme: th }, keepOut);   // (201) the motel
   if (!th.stands) { const i = 28, side = 1, off = BARRIER + 14;
     const tex = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#2b3038'; c.fillRect(0, 0, w, h); for (let y = 6; y < h; y += 9) for (let x = 4; x < w; x += 7) { c.fillStyle = `hsl(${Math.random() * 360},70%,${50 + Math.random() * 20}%)`; c.fillRect(x, y, 4, 5); } });
@@ -621,7 +625,7 @@ export function build(idx) {
           const short = spots[gi[0]], tall = spots[gi[1]]; let gs = 991 + idx; const gr = () => (gs = (gs * 16807) % 2147483647) / 2147483647;
           const trap = Array.from({ length: N }, (_, i) => { const a = tans[(i - 8 + N) % N], b = tans[(i + 8) % N], t = a.x * b.z - a.z * b.x; return Math.abs(t) < 0.12 ? 0 : t > 0 ? -1 : 1; });   // (the side with gravel, as built above)
           const put1 = (to, i, x, z, r) => { const o = (x - pts[i].x) * nors[i].x + (z - pts[i].z) * nors[i].z, d = Math.abs(o); if (d < HALF_W + 1.75 || (d > BARRIER - 0.1 && d < BARRIER + 0.95) || (d < BARRIER - 0.5 && (trap[i] === Math.sign(o) || trap[(i + 1) % N] === Math.sign(o) || trap[(i + N - 1) % N] === Math.sign(o)))) return;
-            if (!far(x, z, Math.min(d - 0.4, BARRIER + 0.8)) || inSea(sea, x, z, 4)) return; to.push([x, z, r, gr()]); };
+            if (!far(x, z, Math.min(d - 0.4, BARRIER + 0.8)) || inSea(sea, x, z, 4) || onApron(x, z)) return; to.push([x, z, r, gr()]); };
           const thin = th.sandy ? 0.3 : 1;
           for (const [x, z, r, , i] of first) { if (gr() > thin) continue; put1(short, i, x, z, r); for (let c = mobile ? 1 : 4; c > 0; c--) { const a = gr() * 6.283, d = 0.25 + gr() * 1.1; put1(short, i, x + Math.cos(a) * d, z + Math.sin(a) * d, gr() * 0.9 - 0.2); } }
           const step = (mobile ? 1.6 : 0.36) / track.spacing;
