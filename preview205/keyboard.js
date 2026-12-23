@@ -1,5 +1,5 @@
 // (205) A picture of the keyboard: where the keys of this game are. It follows the player's own keys (Settings > Keys) and each key lights up while it is held.
-import { ACTIONS, binds, plain, keyName } from './binds.js?v=508';
+import { ACTIONS, binds, plain, keyName } from './binds.js?v=509';
 const SHORT = { left: 'Left', right: 'Right', gas: 'Gas', brake: 'Brake', drift: 'Drift', nitro: 'Nitro', back: 'Reset', cam: 'Camera' };
 const L = s => [...s].map(c => ['Key' + c, 1]);
 const ROWS = [
