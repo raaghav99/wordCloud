@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=603';
+import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=604';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.
@@ -170,9 +170,11 @@ export function addSpectators(o) {
     mkBox(3, 0.7, half * 2 + 2, 0, 7.3, 0, M, 0xc9ced6, roofs); mkBox(0.15, 1.1, half * 2 + 2, 1.4, 8.2, 0, M, 0x4b525a, roofs); mkBox(0.15, 1.1, half * 2 + 2, -1.4, 8.2, 0, M, 0x4b525a, roofs);
     for (const s of [-1, 1]) mkBox(1.2, 7, 1.2, 0, 3.5, s * half, M, 0xb7bdc6, boxes);
     const banner = canvasTexture(512, 64, (c, w, h) => { c.fillStyle = '#c62828'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 44px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SCULTA RACER', w / 2, h / 2 + 2); });
-    const bm = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 - 2, 2.4), new THREE.MeshBasicMaterial({ map: banner, side: THREE.DoubleSide }));
-    bm.matrixAutoUpdate = false; bm.matrix.multiplyMatrices(M, new THREE.Matrix4().compose(new THREE.Vector3(1.55, 8.6, 0), new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2), new THREE.Vector3(1, 1, 1)));
-    group.add(bm);
+    for (const s of [-1, 1]) {   // (205) one sign on each side: there was only the far one, so drivers saw it from behind, mirrored
+      const bm = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 - 2, 1.7), new THREE.MeshBasicMaterial({ map: banner }));
+      bm.matrixAutoUpdate = false; bm.matrix.multiplyMatrices(M, new THREE.Matrix4().compose(new THREE.Vector3(1.55 * s, 8.2, 0), new THREE.Quaternion().setFromAxisAngle(up, s * Math.PI / 2), new THREE.Vector3(1, 1, 1))); bm.name = 'bridgesign';
+      group.add(bm);
+    }
     for (let k = 0; k < 6 * dens; k++) { const w = new THREE.Vector3((rnd() - 0.5) * 2, 7.65, (rnd() - 0.5) * (half * 2 - 4)).applyMatrix4(M); person(w.x, w.y, w.z, 1.35, rnd() * 6.28); }
   }
 

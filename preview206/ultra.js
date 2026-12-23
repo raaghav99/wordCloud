@@ -1,12 +1,12 @@
 // (206) ULTRA: photographs instead of paint. A real sky (Poly Haven, CC0) that also lights the scene, hills with real height and rock, photo ground, and standing grass.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=603';
-import { flashU } from './storm.js?v=603';
+import { NOISE } from './look.js?v=604';
+import { flashU } from './storm.js?v=604';
 const url = f => new URL('./ultra/' + f, import.meta.url).href;
 const rad = Math.PI / 180;
 // where the sun stands in each photo (measured), the light that goes with it, and the colour of the air at the horizon
 export const MOOD = {
-  day: { sky: 'day', az: 34.1, el: 48.2, sun: [0xfff0da, 4.0], hemi: 0.10, env: 0.52, exposure: 0.70, air: [0.60, 0.68, 0.84], fog: [260, 3600], haze: 0.00020 },
+  day: { sky: 'day', az: 34.1, el: 48.2, sun: [0xfff0da, 4.0], hemi: 0.10, env: 0.52, exposure: 0.64, air: [0.60, 0.68, 0.84], fog: [260, 3600], haze: 0.00020 },
   dusk: { sky: 'dusk', az: 36.2, el: 13, sun: [0xff9a4c, 5.2], hemi: 0.10, env: 0.62, exposure: 0.86, air: [0.66, 0.52, 0.50], fog: [220, 2900], haze: 0.00036 },
   rain: { sky: 'rain', az: 29.2, el: 50, sun: [0xcfd9e8, 0.5], hemi: 0.16, env: 0.62, exposure: 0.95, air: [0.27, 0.30, 0.335], fog: [70, 1300], haze: 0.0013, dim: 0.42 },
 };
@@ -22,7 +22,7 @@ export function ultraSky(m, turn, loader, windU) {
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D map; uniform float uTurn, uDim, uWind, uFlash; uniform vec3 uAir; varying vec3 vP;\n${NOISE}
       void main(){ vec3 d = normalize(vP); float el = asin(clamp(d.y, -0.06, 1.0)); vec2 uv = vec2((atan(d.z, d.x) - uTurn) / 6.2831853 + 0.5, 1.0 - (1.5707963 - el) / 1.6406095);
-        vec3 c = min(texture2D(map, uv).rgb, 0.985); c = min(c / (1.0 - c), 5.0);   // (the sun is white enough at 5; more only floods the screen with glow)
+        vec3 c = min(texture2D(map, uv).rgb, 0.985); c = min(c / (1.0 - c), 5.0); float pk = max(c.r, max(c.g, c.b)); if (pk > 0.8) c *= (0.8 + (pk - 0.8) / (1.0 + (pk - 0.8) / 0.75)) / pk;   // bright cloud is rolled off below 1.55: it keeps its shape, and the glow pass (from 1.6) no longer spreads the whole sky over the screen as a white veil
        
         ${m.dim ? `float up = max(d.y, 0.0); vec2 q = d.xz / (up + 0.16) * 1.5 + vec2(uWind * 0.02, uWind * 0.008); float n = rn(q) * 0.5 + rn(q * 2.3 + 7.0) * 0.3 + rn(q * 5.1 + 3.0) * 0.2;   // the photo's soft cloud, broken into dark moving rain clouds
         c *= uDim * mix(0.34, 1.12, smoothstep(0.22, 0.78, n)); c += vec3(0.55, 0.62, 0.78) * uFlash * (0.25 + n);` : ''}

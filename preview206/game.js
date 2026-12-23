@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=603';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=603';
-import * as PH from './physics.js?v=603';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=603';
-import { openCockpit, seatDriver } from './scenery.js?v=603';
+import { stormStep, strike } from './storm.js?v=604';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld, BRIGHT, setBright } from './world.js?v=604';
+import * as PH from './physics.js?v=604';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=604';
+import { openCockpit, seatDriver } from './scenery.js?v=604';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=603';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=603';
-import { logEvent, eventContext, markRace } from './events.js?v=603';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=603';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=603';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=603';
-import * as UI from './ui.js?v=603';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=603';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=603';
+import { standSpots } from './spectators.js?v=604';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=604';
+import { logEvent, eventContext, markRace } from './events.js?v=604';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=604';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=604';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=604';
+import * as UI from './ui.js?v=604';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=604';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=604';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -78,7 +78,7 @@ if (!['clear', 'sunset', 'rain'].includes(settings.weather)) settings.weather = 
 let WEATHER_PARAM = new URLSearchParams(location.search).get('weather');   // (a button press overrides it for the rest of the visit)
 if (!['auto', 'low', 'medium', 'high', 'ultra'].includes(settings.gfx)) settings.gfx = 'auto';
 loadBinds(settings.binds);   // the player's own keys
-const saveSettings = () => store.set('settings', { nolimit: !!settings.nolimit, detail: settings.detail, sound: settings.sound !== false, ...(settings.buttons == null ? {} : { buttons: !!settings.buttons }), laps: settings.laps, tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx, weather: settings.weather, diff: settings.diff, haptics: settings.haptics !== false, cam: settings.cam, calm: !!settings.calm, drive: settings.drive === 'real' ? 'real' : 'normal', corner: !!settings.corner, vol: settings.vol in VOLS ? settings.vol : 'full', big: !!settings.big, steer: settings.steer in STEER_K ? settings.steer : 'normal', minhud: !!settings.minhud, unit: settings.unit === 'mph' ? 'mph' : 'kmh', keytrack: !!settings.keytrack, ...(isDefault() ? {} : { binds }) });   // (preview 17: difficulty and vibration were not saved before)
+const saveSettings = () => store.set('settings', { nolimit: !!settings.nolimit, bright: settings.bright in BRIGHT ? settings.bright : 3, detail: settings.detail, sound: settings.sound !== false, ...(settings.buttons == null ? {} : { buttons: !!settings.buttons }), laps: settings.laps, tilt: !!settings.tilt, auto: !!settings.auto, music: settings.music !== false, gfx: settings.gfx, weather: settings.weather, diff: settings.diff, haptics: settings.haptics !== false, cam: settings.cam, calm: !!settings.calm, drive: settings.drive === 'real' ? 'real' : 'normal', corner: !!settings.corner, vol: settings.vol in VOLS ? settings.vol : 'full', big: !!settings.big, steer: settings.steer in STEER_K ? settings.steer : 'normal', minhud: !!settings.minhud, unit: settings.unit === 'mph' ? 'mph' : 'kmh', keytrack: !!settings.keytrack, ...(isDefault() ? {} : { binds }) });   // (preview 17: difficulty and vibration were not saved before)
 
 // ---------- garage: car build + physics spec ----------
 const GEAR_TOP = [0, 16, 28, 40, 52, 66, 92];            // speed (units/s) at the redline of gears 1..6
@@ -236,6 +236,7 @@ scene.add(hemi, sun, sun.target);
 const headSpot = new THREE.SpotLight(0xfff0d0, 0, 90, 0.5, 0.6, 1.1);
 scene.add(headSpot, headSpot.target);
 initWorld({ scene, sun, hemi, mobile: level < 2, ultra: level === 3, renderer });   // (preview 19: the scene budget follows the GPU, not the touch screen)
+setBright(BRIGHT[settings.bright]);   // (206) the brightness chosen in Settings
 
 let post = null, postLevel = 'low';
 let shed = { ao: false, fx: false, shadow: false };   // effects the frame-rate governor switched off because this GPU is too slow (ambient occlusion first: it re-draws the whole scene)   // (declared before the first resize() call)
@@ -321,7 +322,7 @@ function buildPost(level) {
   let ao = null, rays = null, blur = null;   // (206) no ambient occlusion at Ultra: it saw every leaf card as a solid plate (black blots in the trees, a dark bar behind the car)
   if (level === 'high') { ao = new GTAOPass(scene, camera, size.x * pxr, size.y * pxr); ao.output = GTAOPass.OUTPUT.Default; ao.updateGtaoMaterial({ radius: ultra ? 2.2 : 1.6, distanceExponent: 1.4, thickness: ultra ? 4 : 3, scale: 1.15, samples: ultra ? 16 : 12, distanceFallOff: 1, screenSpaceRadius: false }); ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: ultra ? 12 : 8 }); composer.addPass(ao); }
   // (206) no sun rays: they whitened the picture, and cost 1.8 ms
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), ultra ? 0.14 : (level === 'high' ? 0.16 : 0.12), ultra ? 0.45 : 0.35, ultra ? 1.25 : 1.15); if (ultra) { const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => full(Math.ceil(w / 2), Math.ceil(h / 2)); }   // (a glow is soft: half size looks the same)
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), ultra ? 0.12 : (level === 'high' ? 0.16 : 0.12), ultra ? 0.45 : 0.35, ultra ? 1.6 : 1.15); if (ultra) { const full = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => full(Math.ceil(w / 2), Math.ceil(h / 2)); }   // (a glow is soft: half size looks the same)
   composer.addPass(bloom);
   if (ultra) { blur = new ShaderPass(MOTION); composer.addPass(blur); }
   composer.addPass(new OutputPass());
@@ -2928,8 +2929,8 @@ function applyLook() {
   document.body.classList.toggle('calm', !!settings.calm); document.body.classList.toggle('bighud', !!settings.big); document.body.classList.toggle('minhud', !!settings.minhud);
   setVolume(VOLS[settings.vol] || 1); lastSpd = ''; UI.refresh();
 }
-const OPT_DEFAULTS = { nolimit: false, drive: 'normal', detail: 'auto', keytrack: false, calm: false, corner: false, vol: 'full', big: false, steer: 'normal', minhud: mobile, unit: 'kmh', cam: 'chase', diff: 'medium', laps: 3, sound: true, music: true, haptics: true, auto: false, tilt: false, buttons: undefined };
-const resetOptions = () => { Object.assign(settings, OPT_DEFAULTS); saveSettings(); applySettings(); applyLook(); keyShow(false); loadBinds(null); saveSettings(); newKeys(); };
+const OPT_DEFAULTS = { bright: 3, nolimit: false, drive: 'normal', detail: 'auto', keytrack: false, calm: false, corner: false, vol: 'full', big: false, steer: 'normal', minhud: mobile, unit: 'kmh', cam: 'chase', diff: 'medium', laps: 3, sound: true, music: true, haptics: true, auto: false, tilt: false, buttons: undefined };
+const resetOptions = () => { Object.assign(settings, OPT_DEFAULTS); setBright(1); saveSettings(); applySettings(); applyLook(); keyShow(false); loadBinds(null); saveSettings(); newKeys(); };
 const ONOFF = [[true, 'On'], [false, 'Off']], racingNow = () => mp.on ? 'Online the room decides' : document.body.classList.contains('menu') || state.paused ? '' : 'You can change this before a race';
 const opt = (id, tab, label, note, opts, more = {}) => ({ id, tab, label, note, opts, get: () => typeof opts[0][0] === 'boolean' && id in OPT_DEFAULTS ? (settings[id] ?? OPT_DEFAULTS[id]) : settings[id], set: v => { settings[id] = v; saveSettings(); applyLook(); }, ...more });
 let resetArm = 0;
@@ -2960,6 +2961,7 @@ UI.defineSettings([
   opt('big', 'Display', 'Text size', '', [[false, 'Normal'], [true, 'Large']]),
   opt('unit', 'Display', 'Speed in', '', [['kmh', 'km/h'], ['mph', 'mph']]),
   opt('keytrack', 'Display', 'Key tracker', 'Shows each key next to what the car does', ONOFF, { when: !mobile, get: () => !!settings.keytrack, set: v => { settings.keytrack = v; saveSettings(); keyShow(v); } }),
+  opt('bright', 'Display', 'Brightness', '3 is normal', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], { get: () => settings.bright || 3, set: v => { settings.bright = v; saveSettings(); setBright(BRIGHT[v]); } }),
   opt('detail', 'Display', 'Graphics', 'Auto picks the best that runs smoothly. Ultra needs a strong computer', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], { get: () => settings.detail || 'auto', set: v => { settings.detail = v; saveSettings(); return 'From the next race'; } }),
   opt('fps', 'Display', 'Frame rate', mobile ? 'Shows how smooth the game runs' : 'Shows how smooth the game runs. Key: F3', ONOFF, { get: () => DIAG.on, set: v => { if (v !== DIAG.on) diagToggle(); } }),
   opt('reset', 'Display', 'Reset all settings', 'Your car and lap times stay', [['go', 'Reset']], { get: () => '', set: () => { if (performance.now() - resetArm < 4000) { resetArm = 0; resetOptions(); return 'Done: everything is back to normal'; } resetArm = performance.now(); return 'Press Reset once more to confirm'; } }),
@@ -3224,6 +3226,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=603'.slice(2));
+keepFiles('v=604'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { get post() { return post; }, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

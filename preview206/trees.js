@@ -2,6 +2,7 @@
 // { name, h, w, parts: [{ geo, mat, matrix }], minY, sizeY }. Leaves are small cards with a painted leaf cluster; their normals point
 // away from the crown's middle, so the whole crown is lit like one soft, round shape.
 import * as THREE from 'three';
+import { NOISE } from './look.js?v=604';
 let seed = 1; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // a picture with see-through gaps; the hidden pixels get the mean colour, so edges never turn black at a distance
@@ -114,4 +115,39 @@ function cutoutShadow() {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   for (let i = 0; i < 240; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * 46, r = 7 + R() * 9, gx = 64 + Math.cos(a) * d, gy = 64 + Math.sin(a) * d, g = x.createRadialGradient(gx, gy, 0, gx, gy, r); g.addColorStop(0, 'rgba(8,14,6,.3)'); g.addColorStop(1, 'rgba(8,14,6,0)'); x.fillStyle = g; x.fillRect(gx - r, gy - r, 2 * r, 2 * r); }
   return shTex = new THREE.CanvasTexture(c);
+}
+
+// (205) Computers: the sun's shadow map only covers 70 m around the car, so every tree further away stood on the ground without a shadow. Each tree gets one flat quad that points away
+// from the sun, with trunk and crown drawn in the shader (round, fir or palm). Where the real shadow is drawn, this one fades out. One draw call for the whole track.
+const SHAPE = {   // crown: radius, middle, half height (all per metre of tree height), kind 0 round, 1 fir, 2 palm
+  a: [0.35, 0.64, 0.30, 0], b: [0.33, 0.63, 0.32, 0], c: [0.18, 0.69, 0.29, 0], d: [0.23, 0.17, 0, 1], e: [0.23, 0.17, 0, 1], p: [0.36, 0.84, 0.05, 2], y: [0.1, 0.52, 0.42, 0], s: [0.72, 0.45, 0.42, 0] };
+const farU = { uSun: { value: new THREE.Vector4() }, uAt: { value: new THREE.Vector3() }, uR: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector3() }, uFog: { value: new THREE.Vector2() } }; let farMat = null, farQuad = null;
+/** list: [x, z, height, turn 0..1, kind letter]; sun: the direction to the sun; at: the point the shadow map follows; soft: rain or night, a soft patch under the crown */
+export function farTreeShadows(list, sun, at, soft, dark, fog) {
+  const l = Math.hypot(sun.x, sun.z) / sun.y, k = Math.min(4.4, l) / l, d = sun.clone().normalize();
+  farU.uSun.value.set(-sun.x / sun.y * k, -sun.z / sun.y * k, soft ? 1 : 0, dark); farU.uAt.value = at; farU.uR.value.set(0, 1, 0).cross(d).normalize(); farU.uU.value.copy(d).cross(farU.uR.value).normalize(); farU.uFog.value.set(fog.near, fog.far);
+  farQuad ||= new Float32Array([-1, 0, 0, 1, 0, 0, -1, 0, 1, 1, 0, 1]);
+  farMat ||= new THREE.ShaderMaterial({ name: 'treefar', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: farU,
+    vertexShader: `attribute vec4 aT; attribute vec4 aC; uniform vec4 uSun; uniform vec3 uAt, uR, uU; uniform vec2 uFog; varying vec2 vP; varying vec4 vC; varying vec3 vI; varying float vA;
+      void main() { float l = length(uSun.xy), h = aT.z, r = aC.x * h; vec2 d = l > 0.001 ? uSun.xy / l : vec2(1.0, 0.0), s = vec2(-d.y, d.x); bool soft = uSun.z > 0.5;
+        float mid = aC.w == 1.0 ? 0.0 : aC.y * h * l, ext = aC.w == 1.0 ? r : length(vec2(r, aC.z * h * l)), from = soft ? -r * 1.3 : min(-0.4, mid - ext * 1.15), to = soft ? r * 1.3 : aC.w == 1.0 ? max(r, 0.98 * h * l) + 0.5 : mid + ext * 1.15;
+        vP = vec2(mix(from, to, position.z), position.x * r * 1.3); vC = vec4(r, mid, ext, aC.w); vI = vec3(h, l, aT.w);
+        vec3 w = vec3(aT.x + d.x * vP.x + s.x * vP.y, 0.02, aT.y + d.y * vP.x + s.y * vP.y), q = vec3(aT.x, 0.0, aT.y); vec4 v = viewMatrix * vec4(w, 1.0);
+        vec3 o = q - uAt; float box = max(abs(dot(o, uR)), abs(dot(o, uU))), real = (1.0 - smoothstep(60.0, 70.0, box)) * (1.0 - smoothstep(66.0, 76.0, distance(q.xz, cameraPosition.xz)));   // the tree has a real shadow here
+        vA = uSun.w * (1.0 - real) * (1.0 - smoothstep(uFog.x, uFog.y, -v.z)); gl_Position = vA < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * v; }`,
+    fragmentShader: NOISE + `
+      uniform vec4 uSun; varying vec2 vP; varying vec4 vC; varying vec3 vI; varying float vA;
+      void main() { float a, r = vC.x, h = vI.x, l = vI.y, n = rn(vP * 9.0 / h + vI.z * 40.0) * 0.6 + rn(vP * 22.0 / h + vI.z * 90.0) * 0.4;
+        if (uSun.z > 0.5) a = pow(max(0.0, 1.0 - length(vP) / (r * 1.25)), 1.2);
+        else { float e, trunk = smoothstep(0.36, 0.1, abs(vP.y)) * step(-0.3, vP.x);
+          if (vC.w == 1.0) { float b = 0.15 * h * l, t = clamp((vP.x - b) / (0.83 * h * l), 0.0, 1.0); e = vP.x < b ? length(vec2(vP.x - b * 0.5, vP.y)) / r : min(length(vP - vec2(b, 0.0)) / r, abs(vP.y) / max(0.05, r * (1.0 - t))); trunk *= step(vP.x, b);
+            a = smoothstep(1.12, 0.78, e + (n - 0.5) * 0.5) * 0.95; }
+          else if (vC.w == 2.0) { vec2 c = (vP - vec2(vC.y, 0.0)) / vec2(vC.z / r, 1.0); float R = length(c), f = abs(sin(atan(c.y, c.x) * 4.5 + vI.z * 6.283)) / 4.5 * R; e = R / r;
+            a = max(smoothstep(0.075, 0.03, f / h) * smoothstep(1.05, 0.85, e), smoothstep(0.3, 0.1, e)); trunk *= step(vP.x, vC.y); }
+          else { e = length((vP - vec2(vC.y, 0.0)) / vec2(vC.z, r)); a = smoothstep(1.1, 0.8, e + (n - 0.5) * 0.6) * (0.72 + 0.28 * smoothstep(0.3, 0.5, n)); trunk *= step(vP.x, vC.y); }
+          a = max(a, trunk); }
+        a *= vA; if (a < 0.01) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` });
+  const g = new THREE.InstancedBufferGeometry(), T = new Float32Array(list.length * 4), C = new Float32Array(list.length * 4); list.forEach(([x, z, h, turn, kind], i) => { T.set([x, z, h, turn], i * 4); C.set(SHAPE[kind] || SHAPE.a, i * 4); });
+  g.setAttribute('position', new THREE.BufferAttribute(farQuad, 3)); g.setIndex([0, 1, 2, 1, 3, 2]); g.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(C, 4)); g.instanceCount = list.length;
+  const m = new THREE.Mesh(g, farMat); m.name = 'treeshadows'; m.frustumCulled = false; m.renderOrder = 2; return m;
 }
