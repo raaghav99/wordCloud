@@ -4,9 +4,9 @@ import { GLTFLoader } from './lib/loaders/GLTFLoader.js';
 import { clone } from './lib/utils/SkeletonUtils.js';
 const loader = new GLTFLoader(), models = new Map(), clips = {}, parts = new Map(), LEGS = /^(root|hips|upperleg|lowerleg|foot|toes)/, WORN = /Hat|Cape|Hood|Helmet/;
 export const TEAM = [0x2f86ff, 0xff4a3d];
-export async function loadMoves() { if (clips.Idle) return; const g = await loader.loadAsync('chars/moves.glb?v=401'); for (const c of g.animations) clips[c.name] = c; }
+export async function loadMoves() { if (clips.Idle) return; const g = await loader.loadAsync('chars/moves.glb?v=402'); for (const c of g.animations) clips[c.name] = c; }
 export function loadModel(kit) {
-  const key = kit.model; if (!models.has(key)) models.set(key, loader.loadAsync(`chars/${key}.glb?v=401`).then(g => bake(g, kit.hold))); return models.get(key);
+  const key = kit.model; if (!models.has(key)) models.set(key, loader.loadAsync(`chars/${key}.glb?v=402`).then(g => bake(g, kit.hold))); return models.get(key);
 }
 function bake(g, hold) {
   g.scene.updateMatrixWorld(true); const list = []; g.scene.traverse(o => { if (o.isMesh) list.push(o); }); const first = list.find(o => o.isSkinnedMesh), sk = first.skeleton, P = [], N = [], U = [], J = [], W = [], G = [], I = [], v = new THREE.Vector3(), n = new THREE.Vector3(), nm = new THREE.Matrix3(); let map = null;

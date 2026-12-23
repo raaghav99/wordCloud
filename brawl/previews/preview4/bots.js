@@ -1,6 +1,6 @@
 // The computer players. Several times a second a bot picks what it wants (a gem, a fight, a place to heal), then tries nine small steps and takes the best one.
-import { TILE, W, H, cx, cz, col, row } from './maps.js?v=401';
-import { DT, HX, HZ, R, stopsFeet, clear, seen, teamGems, inGrass, GEMS } from './sim.js?v=401';
+import { TILE, W, H, cx, cz, col, row } from './maps.js?v=402';
+import { DT, HX, HZ, R, stopsFeet, clear, seen, teamGems, inGrass, GEMS } from './sim.js?v=402';
 const hyp = Math.hypot, near = (a, b) => hyp(a.x - b.x, a.z - b.z), DIRS = Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4), Math.cos(i * Math.PI / 4)]);
 /** Walking distance in tiles from every tile to the goal. */
 export function field(m, x, z) {

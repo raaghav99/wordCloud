@@ -1,7 +1,7 @@
 // Shots, blows, sparks, gems, rings on the ground and the aim guide. Everything is made once and used again; no smoke.
 import * as THREE from 'three';
 import { mergeGeometries } from './lib/utils/BufferGeometryUtils.js';
-import { TEAM } from './actors.js?v=401';
+import { TEAM } from './actors.js?v=402';
 const paint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; }, join = l => mergeGeometries(l.map(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; }));
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), M = new THREE.Matrix4(), C = new THREE.Color(), hyp = Math.hypot;
 function shapes() {
