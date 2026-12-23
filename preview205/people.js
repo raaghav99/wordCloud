@@ -79,3 +79,27 @@ export function peopleMesh(list, time, fine) {
   for (const k in at) g.setAttribute(k, new THREE.InstancedBufferAttribute(at[k], 3));
   mesh.name = 'people'; mesh.computeBoundingSphere(); return mesh;
 }
+
+// (205) Shadows of the people by the fence. The sun's shadow map only covers the ground near the car, so each person gets one flat quad on the ground that points away from the sun,
+// with legs, body and head drawn in the shader (soft towards the head). In rain and at night it is a soft patch around the feet. One draw call per group of people.
+const sunU = { uSun: { value: new THREE.Vector4(0.6, 0.4, 0, 0) } }; let shGeo = null, shMat = null;
+/** x, z: where the shadows point (metres per metre of height); soft: 1 = no direct sun; k: how dark */
+export function setPeopleSun(x, z, soft, k) { const l = Math.hypot(x, z), m = l > 2.2 ? 2.2 / l : 1; sunU.uSun.value.set(x * m, z * m, soft, k); }
+export function peopleShadows(list) {
+  if (!shGeo) {
+    shGeo = new THREE.BufferGeometry(); shGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 0, 1, 1, 0, 1], 3)); shGeo.setIndex([0, 1, 2, 1, 3, 2]);
+    shMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: sunU,
+      vertexShader: `uniform vec4 uSun; varying vec2 vP; varying float vFar;
+        void main() { float h = instanceMatrix[1].y * 1.75, l = length(uSun.xy); vec2 d = l > 0.001 ? uSun.xy / l : vec2(1.0, 0.0), s = vec2(-d.y, d.x); float len = uSun.z > 0.5 ? 1.1 : max(0.5, l * h);
+          vec2 o = s * position.x * (uSun.z > 0.5 ? 0.55 : 0.42) + d * (uSun.z > 0.5 ? (position.z - 0.5) * len : position.z * len - 0.08);
+          vP = vec2(position.x, position.z); vec4 v = viewMatrix * vec4(instanceMatrix[3].xyz + vec3(o.x, 0.02, o.y), 1.0); vFar = 1.0 - smoothstep(60.0, 110.0, -v.z); gl_Position = projectionMatrix * v; }`,
+      fragmentShader: `uniform vec4 uSun; varying vec2 vP; varying float vFar;
+        void main() { float a; if (uSun.z > 0.5) a = pow(max(0.0, 1.0 - length(vec2(vP.x, vP.y * 2.0 - 1.0))), 1.4);
+          else { float y = vP.y, x = abs(vP.x), b = 0.1 + 0.22 * y, legs = smoothstep(b, -b, abs(x - 0.26) - 0.16) * smoothstep(0.52, 0.42, y), body = smoothstep(b, -b, x - 0.52) * smoothstep(0.4, 0.5, y) * smoothstep(0.88, 0.8, y), head = smoothstep(1.0 + b, 1.0 - b, length(vec2(x / 0.27, (y - 0.9) / 0.085)));
+            a = max(max(legs, body), head) * (1.0 - 0.35 * y); }
+          a *= uSun.w * vFar; if (a < 0.01) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }` });
+  }
+  const g = new THREE.BufferGeometry(); g.setIndex(shGeo.index); g.setAttribute('position', shGeo.attributes.position);
+  const m = new THREE.InstancedMesh(g, shMat, list.length), m4 = new THREE.Matrix4(); list.forEach((p, k) => m.setMatrixAt(k, m4.makeScale(p.sc, p.sc, p.sc).setPosition(p.x, p.y, p.z)));
+  m.name = 'peopleshadow'; m.renderOrder = 2; m.computeBoundingSphere(); m.boundingSphere.radius += 4; return m;
+}
