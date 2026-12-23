@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=601';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=601';
-import * as PH from './physics.js?v=601';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=601';
-import { openCockpit, seatDriver } from './scenery.js?v=601';
+import { stormStep, strike } from './storm.js?v=602';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=602';
+import * as PH from './physics.js?v=602';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=602';
+import { openCockpit, seatDriver } from './scenery.js?v=602';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=601';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=601';
-import { logEvent, eventContext, markRace } from './events.js?v=601';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=601';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=601';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=601';
-import * as UI from './ui.js?v=601';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=601';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=601';
+import { standSpots } from './spectators.js?v=602';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=602';
+import { logEvent, eventContext, markRace } from './events.js?v=602';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=602';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=602';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=602';
+import * as UI from './ui.js?v=602';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=602';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=602';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -110,17 +110,17 @@ const CARS = [
     look: { main: 0xffac00, acc: 0x111111, str: 0x111111, dot: 0xffac00 }, tune: { top: 1.13, accel: 0.74, grip: 0.88, turn: 0.88, cl: 0.9, cd: 0.95, slide: 1.15 }, good: 'Big speed on long straights', bad: 'Heavy steering' },
   { id: 'ion', name: 'Ion X', blurb: 'fastest off the line, short on top end', file: 'car-future.glb', cal: { fixed: true }, noLod: true,
     look: { main: 0x9aa0a6, acc: 0x111111, str: 0xf4f4f4, dot: 0x9aa0a6 }, tune: { top: 0.92, accel: 1.85, grip: 0.98, turn: 1.18, cl: 0.7, cd: 1.1, slide: 1.15 }, good: 'Quickest off the line', bad: 'Short on top speed' },
-  { id: 'apex', name: 'Apex 9', blurb: 'rear engine, sharp turn-in', file: 'car-apex.glb', cal: { fixed: true }, noLod: true,
+  { id: 'apex', name: 'Apex 9', blurb: 'rear engine, sharp turn-in', file: 'car-apex.glb', cal: { fixed: true }, noLod: true, hd: true,
     look: { main: 0xd5161c, acc: 0x111111, str: 0xf4f4f4, dot: 0xd5161c }, tune: { top: 1.06, accel: 1.2, grip: 1.08, turn: 1.12, cl: 1.0, cd: 0.95, slide: 1.1 }, good: 'Quick and sharp', bad: 'Tail can step out' },
-  { id: 'kaze', name: 'Kaze 86', blurb: 'light hatch, born to drift', file: 'car-kaze.glb', cal: { fixed: true }, noLod: true,
+  { id: 'kaze', name: 'Kaze 86', blurb: 'light hatch, born to drift', file: 'car-kaze.glb', cal: { fixed: true }, noLod: true, hd: true,
     look: { main: 0xe8e8e4, acc: 0x111111, str: 0xf4f4f4, dot: 0xe8e8e4 }, tune: { top: 0.9, accel: 0.95, grip: 0.86, turn: 1.25, cl: 0.75, cd: 1.0, slide: 1.55 }, good: 'Longest, easiest drifts', bad: 'Low top speed' },
-  { id: 'raijin', name: 'Raijin R', blurb: 'all-round grip', file: 'car-raijin.glb', cal: { fixed: true }, noLod: true,
+  { id: 'raijin', name: 'Raijin R', blurb: 'all-round grip', file: 'car-raijin.glb', cal: { fixed: true }, noLod: true, hd: true,
     look: { main: 0x2338b8, acc: 0x111111, str: 0xf4f4f4, dot: 0x2338b8 }, tune: { top: 1.05, accel: 1.3, grip: 1.15, turn: 1.0, cl: 1.15, cd: 1.1, slide: 0.9 }, good: 'Grips out of every corner', bad: 'Draggy at speed' },
-  { id: 'royale', name: 'Royale W16', blurb: 'heavy and very fast', file: 'car-royale.glb', cal: { fixed: true }, noLod: true,
+  { id: 'royale', name: 'Royale W16', blurb: 'heavy and very fast', file: 'car-royale.glb', cal: { fixed: true }, noLod: true, hd: true,
     look: { main: 0x123a78, acc: 0x111111, str: 0xf4f4f4, dot: 0x123a78 }, tune: { top: 1.18, accel: 1.15, grip: 1.0, turn: 0.8, cl: 1.1, cd: 0.9, slide: 0.9 }, good: 'Enormous top speed', bad: 'Slow to turn' },
-  { id: 'ember', name: 'Ember S', blurb: 'light mid-engine', file: 'car-ember.glb', cal: { fixed: true }, noLod: true,
+  { id: 'ember', name: 'Ember S', blurb: 'light mid-engine', file: 'car-ember.glb', cal: { fixed: true }, noLod: true, hd: true,
     look: { main: 0xc9ccd0, acc: 0x111111, str: 0xf4f4f4, dot: 0xc9ccd0 }, tune: { top: 1.0, accel: 1.1, grip: 1.12, turn: 1.18, cl: 0.95, cd: 0.9, slide: 1.0 }, good: 'Nimble', bad: 'Nothing extreme' },
-  { id: 'stallion', name: 'Stallion GT', blurb: 'big engine, long slides', file: 'car-stallion.glb', cal: { fixed: true }, noLod: true,
+  { id: 'stallion', name: 'Stallion GT', blurb: 'big engine, long slides', file: 'car-stallion.glb', cal: { fixed: true }, noLod: true, hd: true,
     look: { main: 0x17468c, acc: 0x111111, str: 0xf4f4f4, dot: 0x17468c }, tune: { top: 1.04, accel: 1.4, grip: 0.85, turn: 0.9, cl: 0.8, cd: 1.1, slide: 1.4 }, good: 'Strong launch', bad: 'Loose in corners' },
 ];
 const DEFAULT_BUILD = { car: 0, gearbox: 'auto', wing: 0.3, ride: 0.5, gearing: 0.5, tyre: 0.5, diff: 0.3, boost: 0, paint: 0, livery: 0, accent: 0, cp: false, ca: false };   // cp / ca: the player picked a paint / accent of their own
@@ -909,7 +909,7 @@ function makeCar(model, color) {
   const tails = [], heads = [], paint = [];
   g.traverse(o => {
     if (!o.isMesh) return;
-    o.castShadow = true;
+    o.castShadow = !/^(gloss|lens|hl1|tl|amber|chrome|plate|d[1-4])$/.test(o.name);   // small parts lie on the body: their shadow is the body's
     o.material = o.material.clone();
     if (o.name === 'body' && !o.material.isMeshPhysicalMaterial) { const m0 = o.material, ph = new THREE.MeshPhysicalMaterial({ name: m0.name, color: m0.color.clone(), map: m0.map, metalness: m0.metalness, roughness: m0.roughness, side: m0.side, normalMap: m0.normalMap, roughnessMap: m0.roughnessMap, metalnessMap: m0.metalnessMap }); ph.userData = { ...m0.userData }; ph.clearcoat = 1; ph.clearcoatRoughness = 0.06; ph.envMapIntensity = 1.25; o.material = ph; }   // lacquered paint: a glossy clear layer that mirrors the sky
     if (o.name === 'tl') tails.push(o.material);
@@ -919,7 +919,8 @@ function makeCar(model, color) {
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
-  addRims(root); contactShadow(root); rearLights(root, models.indexOf(model));
+  if (!CARS[Math.max(0, models.indexOf(model))].hd) addRims(root);   // (206) the rebuilt cars have real rims
+  contactShadow(root); rearLights(root, models.indexOf(model));
   if (CARS[Math.max(0, models.indexOf(model))].id === 'ion') seatDriver(g);   // (201) the open-wheel car has a driver
   root.carIdx = Math.max(0, models.indexOf(model)); root.roll = 0; root.pitch = 0; root.spin = 0;
   setLook(root, color == null ? PAINTS[0] : color, 0, ACCENTS[0]);
@@ -1726,7 +1727,7 @@ function partsOf(car) {   // lazily find the detachable parts of one car
   const mid = o => inner.worldToLocal(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()));   // part origins sit at the car centre: use the shape's centre
   const one = n => { const o = named(n); return o ? [{ o, p: mid(o) }] : []; };
   car.parts = { mirrors: [...one('mir1'), ...one('mir2'), ...one('mst1'), ...one('mst2')], lip: one('lipf'), wing: [...one('wing'), ...one('wing_s1'), ...one('wing_s2')], wheels,
-    dentable: ['body', 'roof', 'lipf', 'grille'].map(named).filter(o => o && o.isMesh) };
+    dentable: ['body', 'roof', 'lipf', 'grille', 'glass', 'trim', 'gloss', 'lens', 'hl1', 'tl', 'amber', 'chrome', 'plate', 'accent'].map(named).filter(o => o && o.isMesh) };
   return car.parts;
 }
 function flyOff(car, objs, vx, vz, up, roll) {   // detach: hide the part on the car, throw a copy of it
@@ -3122,7 +3123,7 @@ document.body.classList.toggle('manual', build.gearbox === 'manual');
 // ---------- boot ----------
 const carParts = [], carJobs = [], carFailed = new Set();   // how much of each car file is here, the running downloads, the ones that did not work
 const getCar = i => carJobs[i] ??= loadCar(i).catch(err => { carFailed.add(i); carJobs[i] = null; throw err; });
-const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(`../preview202/assets/${CARS[i].file}?v=190`, gltf => {
+const loadCar = i => new Promise((ok, no) => new GLTFLoader().load(CARS[i].hd ? `./ultra/cars/${CARS[i].id}.glb?v=1` : `../preview202/assets/${CARS[i].file}?v=190`, gltf => {
   const model = gltf.scene; model.userData.cal = CARS[i].cal; prepWheels(model); if (CARS[i].id === 'ion') openCockpit(model); models[i] = model; carParts[i] = 1; carFailed.delete(i); ok();
   loadLodBody(i);   // (not awaited: until it arrives, every car keeps its full body)
 }, e => { if (e.total) carParts[i] = Math.min(0.98, e.loaded / e.total); }, no));
@@ -3223,6 +3224,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=601'.slice(2));
+keepFiles('v=602'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { get post() { return post; }, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

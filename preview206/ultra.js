@@ -1,7 +1,7 @@
 // (206) ULTRA: photographs instead of paint. A real sky (Poly Haven, CC0) that also lights the scene, hills with real height and rock, photo ground, and standing grass.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=601';
-import { flashU } from './storm.js?v=601';
+import { NOISE } from './look.js?v=602';
+import { flashU } from './storm.js?v=602';
 const url = f => new URL('./ultra/' + f, import.meta.url).href;
 const rad = Math.PI / 180;
 // where the sun stands in each photo (measured), the light that goes with it, and the colour of the air at the horizon

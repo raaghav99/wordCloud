@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sculta Racer: the six rebuilt cars</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #1b1d20; --soft: #565b62; --floor: #c9ccd0; --mark: #c8102e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--floor); color: var(--ink); font-family: system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  header { position: fixed; left: max(24px, env(safe-area-inset-left)); top: 20px; pointer-events: none; }
+  h1 { margin: 0; font-size: clamp(34px, 6.4vw, 84px); line-height: 1.08; font-weight: 800; letter-spacing: -.035em; }
+  header p { margin: 8px 0 0; font-size: 16px; color: var(--soft); }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 max(24px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; }
+  nav { display: flex; gap: 4px 22px; flex-wrap: wrap; }
+  button, a { font: inherit; font-size: 16px; color: var(--soft); background: none; border: 0; min-height: 44px; padding: 0; cursor: pointer; text-decoration: none; }
+  a { display: inline-flex; align-items: center; }
+  nav button { border-bottom: 3px solid transparent; }
+  nav button[aria-pressed=true] { color: var(--ink); font-weight: 700; border-color: var(--mark); }
+  button:hover, a:hover { color: var(--ink); }
+  :focus-visible { outline: 3px solid var(--mark); outline-offset: 3px; }
+  .side { display: flex; gap: 22px; align-items: center; }
+  #ver { display: flex; background: #fff9; border-radius: 6px; overflow: hidden; }
+  #ver button { padding: 0 18px; }
+  #ver button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  @media (max-width: 640px), (max-height: 460px) { nav { gap: 0 16px; } button, a { font-size: 15px; } header p { font-size: 14px; } }
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="c" aria-label="The chosen car in 3D. Drag to turn it."></canvas>
+<header><h1 id="name"></h1><p id="note" role="status"></p></header>
+<footer>
+  <nav id="cars" aria-label="Cars"></nav>
+  <div class="side"><div id="ver" role="group" aria-label="Version"><button data-v="old">Before</button><button data-v="new">Rebuilt</button></div><a href="./?detail=ultra">Play</a></div>
+</footer>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
+const CARS = [['apex', 'Apex 9'], ['kaze', 'Kaze 86'], ['raijin', 'Raijin R'], ['royale', 'Royale W16'], ['ember', 'Ember S'], ['stallion', 'Stallion GT']];
+const $ = id => document.getElementById(id), canvas = $('c'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80); scene.background = new THREE.Color(0xc9ccd0);
+// the studio that the paint mirrors: a grey room with long soft lamps
+{ const s = new THREE.Scene(), box = (w, h, d, x, y, z, v) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(v, v, v), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); };
+  box(30, 14, 30, 0, 6.8, 0, .34); box(30, .1, 30, 0, -.1, 0, .2); box(14, .1, 1.6, 0, 9, 3.4, 9); box(14, .1, 1.6, 0, 9, -3.4, 9); box(.1, 3, 12, 13, 4, 0, 3); box(.1, 3, 12, -13, 4, 0, 2); box(12, 1.4, .1, 0, 3.4, 13, 3);
+  const pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(s, 0.02).texture; pm.dispose(); }
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 9, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); sun.shadow.normalBias = 0.02; scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.ShadowMaterial({ opacity: 0.42 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const loader = new GLTFLoader(), cache = new Map(); let shown = null, car = 'apex', ver = 'new', ang = 0.75, tilt = 0.2, zoom = 1, hold = 0, ask = 0;
+const load = key => { if (!cache.has(key)) { const [id, v] = key.split('|'); cache.set(key, loader.loadAsync(v === 'new' ? `./ultra/cars/${id}.glb?v=1` : `../preview202/assets/car-${id}.glb?v=190`).then(g => { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'body') { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ color: m.color, map: m.map, metalness: m.metalness, roughness: m.roughness, side: m.side, clearcoat: 1, clearcoatRoughness: 0.06 }); } }); return g.scene; }).catch(e => { cache.delete(key); throw e; })); } return cache.get(key); };
+async function show() {
+  const n = ++ask, label = CARS.find(c => c[0] === car)[1]; $('name').textContent = label; document.title = `${label}, Sculta Racer`;
+  for (const b of $('cars').children) b.setAttribute('aria-pressed', b.dataset.id === car); for (const b of $('ver').children) b.setAttribute('aria-pressed', b.dataset.v === ver);
+  $('note').textContent = 'Loading the car…';
+  try { const m = await load(car + '|' + ver); if (n !== ask) return; if (shown) scene.remove(shown); scene.add(shown = m); let t = 0; m.traverse(o => { if (o.isMesh) t += o.geometry.index.count / 3; }); $('note').textContent = `${ver === 'new' ? 'Rebuilt' : 'Before'}: ${Math.round(t).toLocaleString('en')} triangles. Drag to turn it.`; document.body.dataset.ready = car + ver; }
+  catch { if (n === ask) $('note').textContent = 'This car did not load. Check the connection and pick it again.'; }
+}
+for (const [id, label] of CARS) { const b = document.createElement('button'); b.textContent = label; b.dataset.id = id; b.onclick = () => { car = id; show(); }; $('cars').append(b); }
+for (const b of $('ver').children) b.onclick = () => { ver = b.dataset.v; show(); };
+const fingers = new Map(); let gap = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); gap = 0; });
+canvas.addEventListener('pointermove', e => { const p = fingers.get(e.pointerId); if (!p) return; hold = 6; if (fingers.size === 1) { ang -= (e.clientX - p[0]) * 0.008; tilt = Math.min(1.2, Math.max(0.03, tilt + (e.clientY - p[1]) * 0.005)); } fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom = Math.min(1.5, Math.max(0.5, zoom * gap / d)); gap = d; } });
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, e => { fingers.delete(e.pointerId); gap = 0; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(1.5, Math.max(0.5, zoom * (1 + e.deltaY * 0.001))); }, { passive: false });
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') ang += 0.12; else if (e.key === 'ArrowRight') ang -= 0.12; else return; hold = 6; });
+const size = () => { r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; addEventListener('resize', size); size();
+let last = 0; r.setAnimationLoop(t => { const dt = Math.min(0.05, (t - last) / 1000); last = t; hold -= dt; if (!calm && hold <= 0) ang += dt * 0.25; const d = zoom * Math.max(8.6, 10.5 / cam.aspect); cam.position.set(Math.cos(ang) * Math.cos(tilt) * d, 0.6 + Math.sin(tilt) * d, Math.sin(ang) * Math.cos(tilt) * d); cam.lookAt(0, 0.55, 0); r.render(scene, cam); });
+window.__view = (a, t, z) => { ang = a; tilt = t; zoom = z; hold = 1e9; };
+show();
+</script>
+</body>
+</html>
