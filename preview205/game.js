@@ -1,28 +1,29 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=523';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=523';
-import * as PH from './physics.js?v=523';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=523';
-import { openCockpit, seatDriver } from './scenery.js?v=523';
+import { stormStep, strike } from './storm.js?v=524';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=524';
+import * as PH from './physics.js?v=524';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=524';
+import { openCockpit, seatDriver } from './scenery.js?v=524';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=523';
-import { startLamps } from './paddock.js?v=523';
-import { fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=523';
-import { logEvent, eventContext, markRace } from './events.js?v=523';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=523';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=523';
-import { LAYOUTS, HALVES, place } from './layouts.js?v=523';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=523';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=523';
-import * as UI from './ui.js?v=523';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=523';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=523';
+import { standSpots } from './spectators.js?v=524';
+import { startLamps } from './paddock.js?v=524';
+import { desertStep, desertState, putWeed } from './desert.js?v=524';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=524';
+import { logEvent, eventContext, markRace } from './events.js?v=524';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=524';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=524';
+import { LAYOUTS, HALVES, place } from './layouts.js?v=524';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=524';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=524';
+import * as UI from './ui.js?v=524';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=524';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=524';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -684,6 +685,14 @@ function wheelSpray(x, z, fx, fz, sp, back) {   // from both rear wheels, at spe
   const n = Math.min(2, sp / 32), v = sp * 0.35;
   for (const wx of [-1, 1]) for (let k = 0; k < n; k++) { const b = back + Math.random() * sp * 0.017, w = wx * 0.95 + (Math.random() - 0.5) * 0.5; emit(spray, x - fx * b - fz * w, 0.25, z - fz * b + fx * w, fx * v + (Math.random() - 0.5) * 3, 1 + Math.random() * 2, fz * v + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 0.35, 0.8, 3.4); }
 }
+// (205) the desert: every car pulls a trail of sand behind it. The clouds of dust take the colour of the ground
+const trail = makePool(900, 0xc98458, false, 'smoke'); trail.fade = 0.20; trail.mat.uniforms.uColor.value.setRGB(0.90, 0.64, 0.47);   // (this shader writes its colour to the screen as it is)
+function sandTrail(o, x, z, fx, fz, sp, back, dt) {
+  if (!track.theme.dust || track.weather === 'rain' || sp < 16) return;
+  o.sandAcc = (o.sandAcc || 0) + dt * 130 * Math.min(1, sp / 60); const n = Math.min(6, Math.floor(o.sandAcc)); o.sandAcc -= n;
+  for (let k = 0; k < n; k++) { const b = back + Math.random() * sp * 0.03, w = (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 0.4); emit(trail, x - fx * b - fz * w, 0.25, z - fz * b + fx * w, fx * sp * 0.10 + 1.6 + (Math.random() - 0.5) * 2, 0.5 + Math.random() * 1.1, fz * sp * 0.10 + 1 + (Math.random() - 0.5) * 2, 1.0 + Math.random() * 0.7, 1.7, 5.2); }
+}
+const weedHit = (x, y, z) => { twigs(); buzz(20); for (let k = 0; k < 26; k++) emit(k % 2 ? rubber : trail, x + (Math.random() - 0.5) * 1.4, y + Math.random() * 0.8, z + (Math.random() - 0.5) * 1.4, player.vx * (0.3 + Math.random() * 0.5) + (Math.random() - 0.5) * 9, 1.5 + Math.random() * 5, player.vz * (0.3 + Math.random() * 0.5) + (Math.random() - 0.5) * 9, 0.9 + Math.random() * 0.5, k % 2 ? 0.11 : 0.8, k % 2 ? 0 : 2.4); };
 const smoke = makePool(900, 0xe8e8e8, false, 'smoke'), dust = makePool(700, 0xb89c6c, false, 'smoke'), flame = makePool(400, 0xffa030, true, 'fire'), flameCore = makePool(300, 0xcfe6ff, true, 'fire', 3), spark = makePool(500, 0xffc35a, true, 'fire', 3);
 spark.grav = -17;   // sparks fly out and fall in an arc
 // (preview 20, owner's idea) tyre rubber: tiny dark crumbs thrown off the rear tyres in a slide; they fall, bounce on the road and roll to a stop
@@ -937,7 +946,7 @@ function gridSlot(k) { // k = 0 pole .. AI_COUNT
 function loadTrack(idx) {
   camInit = false; camSwing = 0;   // the camera starts at the car on the new track (no sweep across the map)
   weather.mode = ['clear', 'sunset', 'rain'].includes(WEATHER_PARAM) ? WEATHER_PARAM : settings.weather;   // (the visual variant is read when the track is built)
-  buildWorld(idx);
+  buildWorld(idx); if (track.theme.dust) dust.mat.uniforms.uColor.value.setRGB(...track.theme.dust); else dust.mat.uniforms.uColor.value.set(0xb89c6c);
   const { pts } = track;
   let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
   for (const p of pts) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); }
@@ -2005,6 +2014,7 @@ function stepAI(dt) {
     for (const m of a.mesh.tails) m.emissiveIntensity = 1 + (braking ? 3 : 0);
     rearStep(a.mesh, track.theme.night || track.weather !== 'clear', track.weather === 'rain', braking, poolNow());
     if (track.weather === 'rain' && a.speed > 22 && Math.hypot(a.x - player.x, a.z - player.z) < 90) wheelSpray(a.x, a.z, Math.cos(a.h), -Math.sin(a.h), a.speed, 2);
+    if (!a.fly && Math.hypot(a.x - player.x, a.z - player.z) < 130) sandTrail(a, a.x, a.z, Math.cos(a.h), -Math.sin(a.h), a.speed, 2, dt);
     for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night || track.weather === 'rain' || track.weather === 'sunset' ? 4 : 1.2;   // lights on in the rain / at dusk
     // contact with the player: two rigid boxes, an impulse at the point of touch (both cars move, turn and take damage)
     a.touch = Math.max(0, (a.touch || 0) - dt);
@@ -2116,6 +2126,7 @@ function animatePlayer(dt) {
   backfireStep(dt, fx, fz, sx, sz, sp); burnStep(dt, sp);
   // rain: a fine spray of water thrown up behind the wheels when fast
   if (track.weather === 'rain' && sp > 22 && !player.off && state.mode !== 'countdown') wheelSpray(player.x, player.z, fx, fz, sp, 1.6);
+  if (!player.off && !player.flip && state.mode !== 'countdown') sandTrail(player, player.x, player.z, fx, fz, sp, 1.6, dt);
   // tyre smoke + skid marks when sliding, dust when on the grass
   const sliding = player.drifting || (player.slip > 4.5 && sp > 14);
   if ((sliding || (player.off && sp > 8)) && state.mode !== 'countdown') {
@@ -2774,7 +2785,7 @@ function frame(now) {
   player.mesh.position.set(player.x, 0, player.z);
   player.mesh.rotation.y = player.h;
   animatePlayer(total);
-  updPool(smoke, total); updPool(spray, total); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(nosBlue, total); updPool(nosRed, total); updPool(spark, total); updPool(rubber, total); winStep(total); stepDebris(total);
+  updPool(smoke, total); updPool(spray, total); updPool(trail, total); desertStep(total, player, track.pts, track.nors, BARRIER, weedHit); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(nosBlue, total); updPool(nosRed, total); updPool(spark, total); updPool(rubber, total); winStep(total); stepDebris(total);
   updateCamera(total); stormStep(total, camera, settings.calm, thunder); keyFrame({ racing: state.mode === 'racing' && !player.finished && !state.paused, busy: !!player.flip || player.hitT > -0.5 || Math.abs(player.lat || 0) > BARRIER - 2 || (player.driftAmt || 0) > 0.02 || realDrive(), inp: inp(), steer: player.steer, h: player.h, view: camYaw ?? player.h, now, kmh: Math.hypot(player.vx, player.vz) * 3.6 }); if (state.mode === 'racing' && performance.now() - keySentAt > 30000) keySend(); updateWorld(total, camera, simT); updateHud(total); drawMini();
   const tC = performance.now();
   renderFrame();
@@ -3281,6 +3292,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=523'.slice(2));
+keepFiles('v=524'.slice(2));
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

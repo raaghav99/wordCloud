@@ -1,6 +1,6 @@
 // (205) RED MESA: a desert of red sandstone made in code. Table mountains and needles all around, a rock arch over the road, saguaro cacti, boulders, telegraph poles.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=523';
+import { NOISE } from './look.js?v=524';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), TAU = Math.PI * 2;
 const wave = (a, s) => 0.5 * Math.sin(a * 3 + s) + 0.3 * Math.sin(a * 7 + s * 2.3) + 0.2 * Math.sin(a * 13 + s * 4.1);
 
@@ -49,7 +49,55 @@ function saguaro(arms, ribs) {
 }
 const geoOf = (P, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
 
-export function desert({ group, pts, nors, tans, N, BARRIER, far, keepOut, rnd, mobile, free, along, inst }) {
+// ---------- what moves in the desert: sand blowing over the road and tumbleweeds. Only to look at: nothing here touches how the car drives
+const WIND = V(0.86, 0, 0.51), BOX = 170; let life = null;
+export const desertOff = () => { life = null; };
+export const desertState = () => life && { weeds: life.weeds.map(w => ({ x: w.x, y: w.y, z: w.z })), bursts: life.bursts, sand: life.sand.visible, shown: life.mesh.visible };
+/** for tests: puts a tumbleweed at this place */
+export const putWeed = (x, z) => { if (life) Object.assign(life.weeds[0], { x, z, y: 1, vy: 0, v: 0, age: 1, s: 1, dead: false }); };
+function weedGeo() {   // a ball of thin, bent twigs
+  const P = []; let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 34; k++) { const a = V(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), b = V(r() - 0.5, r() - 0.5, r() - 0.5).cross(a).normalize(), R = 0.55 + 0.45 * r(), arc = 1.6 + r() * 2.2, n = 7, w = 0.022; let p0 = null, q0 = null;
+    for (let i = 0; i <= n; i++) { const t = i / n * arc, d = a.clone().multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)), c = d.clone().multiplyScalar(R * (0.86 + 0.14 * Math.sin(t * 5 + k))), o = a.clone().cross(b).multiplyScalar(w), p = c.clone().add(o), q = c.clone().sub(o).addScaledVector(d, w); if (p0) P.push(...p0, ...q0, ...p, ...p, ...q0, ...q); p0 = p.toArray(); q0 = q.toArray(); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+}
+function moving(group, mobile, rain) {
+  const n = mobile ? 3 : 5, mesh = new THREE.InstancedMesh(weedGeo(), new THREE.MeshStandardMaterial({ color: 0x8f7450, roughness: 1, side: THREE.DoubleSide }), n); mesh.name = 'weeds'; mesh.castShadow = true; mesh.frustumCulled = false; mesh.visible = !rain; group.add(mesh);
+  const m = mobile ? 22 : 64, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(34, 4.2, 8, 1).rotateX(-Math.PI / 2), B = new Float32Array(m * 3); for (let k = 0; k < m; k++) B.set([Math.random() * BOX, Math.random() * BOX, Math.random()], k * 3);
+  g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('aBase', new THREE.InstancedBufferAttribute(B, 3)); g.instanceCount = m;
+  const sand = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector2() }, uW: { value: new THREE.Vector2(WIND.x, WIND.z) } },
+    vertexShader: `attribute vec3 aBase; uniform float uT; uniform vec2 uC, uW; varying vec2 vU; varying float vF, vP;
+      void main() { vec2 c = aBase.xy + uW * uT * (11.0 + 5.0 * aBase.z); c = mod(c - uC + ${(BOX / 2).toFixed(1)}, ${BOX.toFixed(1)}) - ${(BOX / 2).toFixed(1)}; vF = smoothstep(${(BOX * 0.48).toFixed(1)}, ${(BOX * 0.3).toFixed(1)}, length(c)) * (0.70 + 0.30 * sin(uT * 0.9 + aBase.z * 40.0)); vU = uv; vP = aBase.z * 57.0;
+        float bend = sin(position.x * 0.16 + uT * 1.6 + vP) * 0.9; vec2 p = c + uC + uW * position.x + vec2(-uW.y, uW.x) * (position.z + bend); gl_Position = projectionMatrix * viewMatrix * vec4(p.x, 0.12, p.y, 1.0); }`,
+    fragmentShader: `uniform float uT; varying vec2 vU; varying float vF, vP; ${NOISE}
+      void main() { float a = rn(vec2(vU.x * 9.0 - uT * 1.4, vU.y * 2.2 + vP)) * 0.6 + rn(vec2(vU.x * 26.0 - uT * 3.2, vU.y * 5.0 + vP)) * 0.4; a = smoothstep(0.34, 0.66, a) * sin(vU.y * 3.1416) * smoothstep(0.0, 0.25, vU.x) * smoothstep(1.0, 0.7, vU.x) * vF * 0.62; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.80, 0.47, 0.29), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` })); sand.name = 'blowsand'; sand.frustumCulled = false; sand.renderOrder = 2; sand.visible = !rain; group.add(sand);
+  life = { mesh, sand, weeds: Array.from({ length: n }, () => ({ x: 0, y: -50, z: 0, vy: 0, a: 0, s: 1, i: 0, age: 0, dead: true, v: 6 })), bursts: 0, rain };
+}
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _axis = V(WIND.z, 0, -WIND.x), _p = V(), _s = V();
+/** one step. car: { x, z, idx }; hit(x, y, z): a tumbleweed was run over */
+export function desertStep(dt, car, pts, nors, BARRIER, hit) {
+  const L = life; if (!L || L.rain) return; const N = pts.length; L.sand.material.uniforms.uT.value += dt; L.sand.material.uniforms.uC.value.set(car.x, car.z);
+  L.weeds.forEach((w, k) => {
+    const dx = w.x - car.x, dz = w.z - car.z, far = dx * dx + dz * dz;
+    if (w.dead || far > 200 * 200) {   // a new one, well ahead and on the side the wind comes from, so that it rolls over the road when you arrive
+      const ahead = Math.round((90 + Math.random() * 90) / Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z)), i = (car.idx + ahead) % N, up = 8 + Math.random() * 38;
+      Object.assign(w, { i, x: pts[i].x - WIND.x * up + (Math.random() - 0.5) * 14, z: pts[i].z - WIND.z * up + (Math.random() - 0.5) * 14, y: 2 + Math.random() * 2, vy: 0, s: 0.55 + Math.random() * 0.55, age: 0, v: 4.5 + Math.random() * 5, dead: false });
+    }
+    w.age += dt; w.vy -= 9 * dt; w.y += w.vy * dt; const v = w.v * (0.8 + 0.4 * Math.sin(w.age * 1.3 + k)); w.x += WIND.x * v * dt; w.z += WIND.z * v * dt; w.a -= v / w.s * dt;
+    let best = 1e9, bi = w.i; for (let j = -14; j <= 14; j += 2) { const i = (w.i + j + N) % N, d = (pts[i].x - w.x) ** 2 + (pts[i].z - w.z) ** 2; if (d < best) { best = d; bi = i; } } w.i = bi;
+    const side = (w.x - pts[bi].x) * nors[bi].x + (w.z - pts[bi].z) * nors[bi].z, to = WIND.x * nors[bi].x + WIND.z * nors[bi].z, gap = side < 0 === to > 0 ? Math.abs(side) - BARRIER : BARRIER - Math.abs(side);   // metres to the wall in front of it
+    if (w.y <= w.s) { w.y = w.s; w.vy = gap > 0 && gap < 5 ? 5.6 : Math.max(0, -w.vy * 0.45) + (Math.random() < 0.3 ? 1 + Math.random() * 2.2 : 0); }   // it hops over the wall
+    if (far < 2.3 * 2.3 && w.y < 2) { hit(w.x, w.y, w.z); L.bursts++; w.dead = true; w.y = -50; }
+    const g = w.dead ? 0 : w.s * Math.min(1, w.age * 1.6); L.mesh.setMatrixAt(k, _m.compose(_p.set(w.x, w.y, w.z), _q.setFromAxisAngle(_axis, w.a), _s.setScalar(Math.max(g, 1e-4))));
+  });
+  L.mesh.instanceMatrix.needsUpdate = true;
+}
+
+export function desert({ group, pts, nors, tans, N, BARRIER, far, keepOut, rnd, mobile, free, along, inst, wet }) {
+  moving(group, mobile, wet);
   const rock = stone('sandstone');
   // --- the arch over the road: on the straightest free piece of the second half of the lap
   { let best = -1, score = 1e9; for (let i = Math.round(N * 0.3); i < N * 0.9; i += 2) { const a = tans[(i + N - 14) % N], b = tans[(i + 14) % N], bend = 1 - (a.x * b.x + a.z * b.z), ok = [1, -1].every(s => free(pts[i].x + nors[i].x * s * 29, pts[i].z + nors[i].z * s * 29, 9)); if (ok && bend < score) { score = bend; best = i; } }

@@ -1,8 +1,8 @@
 // (204) What makes each place look like itself: sea, harbour town, yachts, beach, city towers, camp site, Ferris wheel, floodlights.
 // All made in code (nothing to download), merged or instanced: a place costs about 5 - 15 draw calls.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=523';
-import { desert } from './desert.js?v=523';
+import { NOISE } from './look.js?v=524';
+import { desert, desertOff } from './desert.js?v=524';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 let spin = [];
 export const tickPlaces = dt => { for (const s of spin) s.rotation.z += dt * 0.12; };
@@ -130,7 +130,7 @@ function houses(group, list, tex, name, floor, bay, roofCol, emissive) {
 
 /** Dress the track. o: { group, th, pts, nors, tans, N, BARRIER, far(x,z,d), keepOut, rnd, mobile, windU } */
 export function dressPlace(o) {
-  const { group, th, pts, nors, tans, N, BARRIER, far, keepOut, rnd, mobile, windU } = o, sea = th.sea, S = th.scene; spin = [];
+  const { group, th, pts, nors, tans, N, BARRIER, far, keepOut, rnd, mobile, windU } = o, sea = th.sea, S = th.scene; spin = []; desertOff();
   const free = (x, z, r) => far(x, z, BARRIER + 3 + r) && !inSea(sea, x, z, 14 + r) && !keepOut.some(([a, b, c]) => (a - x) ** 2 + (b - z) ** 2 < (c + r) ** 2);
   const rot = i => Math.atan2(-tans[i].z, tans[i].x), pick = a => a[Math.floor(rnd() * a.length)];
   const along = (tries, off0, off1, r, want, f, take = true) => { let c = 0; for (let t = 0; t < tries && c < want; t++) { const i = Math.floor(rnd() * N), s = rnd() < 0.5 ? 1 : -1, d = BARRIER + off0 + r + (off1 - off0) * rnd(), x = pts[i].x + nors[i].x * s * d, z = pts[i].z + nors[i].z * s * d; if (!free(x, z, r)) continue; f(x, z, rot(i), i, s); if (take) keepOut.push([x, z, r]); c++; } return c; };

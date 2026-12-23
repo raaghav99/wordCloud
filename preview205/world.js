@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=523';
-import { plant } from './scenery.js?v=523';
-import { LOOK, NOISE, grime } from './look.js?v=523';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=523';
-import { flashU, stormOn } from './storm.js?v=523';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=523';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=523';
-import { railReady, railGone } from './rail.js?v=523';
+import { addSpectators, tickCrowd } from './spectators.js?v=524';
+import { plant } from './scenery.js?v=524';
+import { LOOK, NOISE, grime } from './look.js?v=524';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=524';
+import { flashU, stormOn } from './storm.js?v=524';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=524';
+import { desertOff } from './desert.js?v=524';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=524';
+import { railReady, railGone } from './rail.js?v=524';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -65,7 +66,7 @@ export const THEMES = [
     sky: [0x03060f, 0x1a2338], fog: 0x141b2b, fogNear: 180, fogFar: 1100, ground: '#6b5436', speck: [100, 80, 50], skyHorizon: 0x141b2b, layers: { clouds: 0, mountains: 0, mid: 0, near: 0 }, tint: [0.05, 0.065, 0.13],
     hemi: [0xdfe8ff, 0x54432c, 1.15], sun: [0xf2f6ff, 2.5, [40, 150, 50]], mount: 0x0b1220, road: 0x45484e, rough: 0.85, exposure: 1.2, wall: [0xc62828, 0xf4f4f4], kinds: { p: .8, s: .2 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
   // (205) index 10, not known to the online server yet (game.js ONLINE)
-  { name: 'Red Mesa', near: 'Monument Valley', scene: 'mesa', scale: 1, deco: 'forest', night: false, dusk: true, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 3, fans: 0.8, area: [1500, 1300], sandy: 'pbr/gravel_color.jpg', groundTint: [1.62, 0.80, 0.46], trees4: 0.45,
+  { name: 'Red Mesa', near: 'Monument Valley', scene: 'mesa', scale: 1, deco: 'forest', night: false, dusk: true, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 3, fans: 0.8, area: [1500, 1300], sandy: 'pbr/gravel_color.jpg', dust: [0.84, 0.57, 0.40], groundTint: [1.62, 0.80, 0.46], trees4: 0.45,
     ctrl: [[-180,-262],[-20,-262],[140,-262],[290,-250],[400,-200],[440,-110],[395,-25],[300,10],[215,60],[225,140],[310,185],[395,235],[400,330],[310,385],[190,375],[110,310],[40,235],[-50,215],[-120,280],[-190,360],[-300,375],[-385,305],[-385,205],[-310,130],[-215,75],[-205,-10],[-290,-55],[-400,-75],[-455,-150],[-420,-225],[-330,-255]],
     sky: [0x4a5f9a, 0xffc48a], skyStops: ['#24417a', '#2c4c88', '#365a99', '#456aa6', '#5b7cb4', '#7f92bf', '#b9a3b4', '#f0bd97', '#ffdcae'], fog: 0xe6b08a, fogNear: 260, fogFar: 1900, ground: '#c0703c', speck: [170, 100, 60], skyHorizon: 0xe6b08a, layers: { clouds: 1, mountains: 0, mid: 0, near: 0 }, tint: [1.0, 0.82, 0.70],
     hemi: [0xe8dcea, 0x9a5a3a, 1.35], sun: [0xffc08a, 3.0, [-150, 66, -60]], mount: 0x8a4f3a, road: 0x45484e, rough: 0.95, exposure: 1.2, wall: [0xb8432a, 0xf1e4cf], kinds: { s: 1 }, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
@@ -136,23 +137,27 @@ const WEATHER = {
 const RAIN_AIR = 'vec3(0.385, 0.425, 0.47)';
 // (205) HILLS: each range is one photo strip of 900 x 104 pixels around the whole track. On computers its shader adds what the photo cannot hold: single trees (round and fir, with a lit side),
 // grain in the grass and a sharp ridge. wood: how much of it is forest 0..1; size: height of the trees in m; air: how much haze lies in front of it.
+// Two thirds of each strip is sky. A pixel is left out when the photo is empty there and everywhere a tree or a crag could reach it from: `wide` m to the sides, `down` m below (the hills are solid below their ridge).
+const skipSky = (wide, down, a) => `{ vec2 k = vMapUv - vec2(0.0, ${down}) / uHill; float dx = ${wide} / uHill.x, m0 = texture2D(map, vMapUv).a;
+          for (int i = -3; i <= 3; i++) m0 = max(m0, textureLod(map, k + vec2(float(i) / 3.0 * dx, 0.0), 0.0).a); if (m0 < ${a.toFixed(2)}) discard; }`;
 function hillDetail(m, wood, size, air) {
   const h = m.userData.hill; m.userData.air = air;
   m.onBeforeCompile = sh => {
     sh.uniforms.uHill = h;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uHill;\n' + (sh.fragmentShader.includes('float rn(') ? '' : NOISE)).replace('#include <map_fragment>', `#include <map_fragment>
-      { vec2 q = vec2(vMapUv.x * uHill.x, vMapUv.y * uHill.y); float px = max(fwidth(q.x), fwidth(q.y));
+      { vec2 q = vec2(vMapUv.x * uHill.x, vMapUv.y * uHill.y); float px = max(fwidth(q.x), fwidth(q.y)); float S = ${size.toFixed(1)};
+        ${skipSky('S * 0.56', 'S * 1.25', 0.30)}
         float g1 = rn(q * vec2(0.10, 0.30)), g2 = rn(q * vec2(0.45, 1.1) + 9.0), g3 = rn(q * vec2(1.3, 2.4) + 31.0) * smoothstep(1.2, 0.4, px) + 0.5 * smoothstep(0.4, 1.2, px);
         diffuseColor.rgb *= 0.74 + 0.22 * g1 + 0.20 * g2 + 0.10 * g3;
         diffuseColor.a = smoothstep(0.42, 0.58, diffuseColor.a + (g2 - 0.5) * 0.22);   // a sharp, grassy ridge instead of a blurred one
-        float S = ${size.toFixed(1)}; vec2 cs = vec2(uHill.x * 4.0 / floor(uHill.x * 4.0 / (S * 0.62)), S * 0.42); vec2 id0 = floor(q / cs); float cols = floor(uHill.x * 4.0 / cs.x + 0.5);
+        vec2 cs = vec2(uHill.x * 4.0 / floor(uHill.x * 4.0 / (S * 0.62)), S * 0.42); vec2 id0 = floor(q / cs); float cols = floor(uHill.x * 4.0 / cs.x + 0.5);
         for (int j = 0; j >= -3; j--) for (int i = -1; i <= 1; i++) {   // from the back row to the front row
           vec2 id = id0 + vec2(float(i), float(j)); vec2 hs = vec2(mod(id.x, cols), id.y); float r1 = rh(hs + 0.37), r2 = rh(hs + 7.13), r3 = rh(hs + 19.7);
           vec2 b = (id + vec2(0.15 + 0.7 * r1, 0.15 + 0.7 * r2)) * cs; float a1 = b.x / uHill.x * 1.5707963;
+          float hgt = S * (0.62 + 0.55 * r1); vec2 p = (q - b) / hgt; if (p.y < 0.0 || p.y > 1.02 || abs(p.x) > 0.45) continue;   // (the cheap question first: does this tree reach this pixel at all?)
           float forest = rn(vec2(cos(a1), sin(a1)) * 9.0 + vec2(b.y * 0.021, 3.0)) * 0.65 + rn(vec2(cos(a1), sin(a1)) * 31.0 + vec2(5.0, b.y * 0.05)) * 0.35;
           if (r3 > mix(0.03, 1.0, smoothstep(${(0.80 - wood * 0.62).toFixed(3)}, ${(0.88 - wood * 0.55).toFixed(3)}, forest))) continue;
           vec4 base = textureLod(map, b / uHill, 0.0); if (base.a < 0.62) continue;
-          float hgt = S * (0.62 + 0.55 * r1); vec2 p = (q - b) / hgt; if (p.y < 0.0 || p.y > 1.02 || abs(p.x) > 0.45) continue;
           float e, w = 1.2 * px / hgt + 0.03, n = rn(q * (7.0 / S) + hs * 3.1); bool fir = r2 > ${(0.62 - wood * 0.25).toFixed(2)};
           if (fir) e = abs(p.x) - 0.23 * (1.0 - p.y) * (0.72 + 0.55 * n); else e = (length((p - vec2(0.0, 0.56)) / vec2(0.40, 0.42)) - 1.0) * 0.4 + (n - 0.5) * 0.16;
           float c = smoothstep(w, -w, e); if (c < 0.01) continue;
@@ -168,6 +173,7 @@ function rockDetail(m) {
   const h = m.userData.hill; m.userData.air = 0;
   m.onBeforeCompile = sh => { sh.uniforms.uHill = h;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uHill;\n' + (sh.fragmentShader.includes('float rn(') ? '' : NOISE)).replace('#include <map_fragment>', `
+      ${skipSky('10.0', '8.0', 0.05)}
       { vec2 q = vMapUv * uHill, w = vec2(rn(q * 0.055) + 0.6 * rn(q * 0.15 + 3.0) + 0.35 * rn(q * 0.42 + 7.0), rn(q * 0.055 + 40.0) + 0.6 * rn(q * 0.15 + 50.0) + 0.35 * rn(q * 0.42 + 60.0)) - 0.975;
         vec2 uv = vMapUv + w * vec2(9.0, 7.0) / uHill; vec4 c = texture2D(map, uv); vec3 soft = texture2D(map, uv, 2.5).rgb;
         c.rgb = max(c.rgb + (c.rgb - soft) * 0.9, 0.0);   // sharper light and shade
@@ -600,7 +606,7 @@ export function build(idx) {
   const far = (x, z, d) => { let min = 1e9; for (let i = 0; i < N; i += 3) { const dx = pts[i].x - x, dz = pts[i].z - z; min = Math.min(min, dx * dx + dz * dz); } return min >= d * d; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z), up = V(0, 1, 0);
   const scatter = (count, tries, minD, area, place) => { area = th.area || area; let c = 0; for (let t = 0; t < tries && c < count; t++) { const x = (rnd() - 0.5) * area[0], z = (rnd() - 0.5) * area[1]; if (!far(x, z, minD) || inSea(sea, x, z, 12) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < kr * kr)) continue; place(c++, x, z); } return c; };
-  if (th.scene) dressPlace({ group, th, pts, nors, tans, N, BARRIER, far, keepOut, rnd, mobile, windU });
+  desertOff(); if (th.scene) dressPlace({ wet: !!(W && W.rain), group, th, pts, nors, tans, N, BARRIER, far, keepOut, rnd, mobile, windU });
   if (th.deco === 'forest') {
     nearMeshes = []; lods = []; lodT = 9; const mine = group, cones = () => {   // the original trees: a brown trunk and a green cone
       const cnt = mobile ? 130 : 260;

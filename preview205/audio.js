@@ -283,6 +283,8 @@ export function wallBreak(d = 0.4) {
   burst(t + 0.01, 330, 0.6, 0.4 * p, 0.32); for (let i = 0; i < 5; i++) burst(t + 0.03 + i * 0.045 + Math.random() * 0.02, 600 + Math.random() * 700, 1.6, 0.22 * p, 0.06);
   for (let i = 0, n = Math.round(5 + 16 * d); i < n; i++) burst(t + 0.18 + Math.pow(Math.random(), 1.3) * 0.95, 850 + Math.random() * 1500, 5, (0.07 + 0.12 * Math.random()) * p, 0.018 + Math.random() * 0.02);
 }
+// (205) a tumbleweed under the car: dry twigs snapping
+export function twigs() { if (!ac || muted) return; const t = ac.currentTime + 0.005; for (let i = 0; i < 9; i++) burst(t + Math.pow(Math.random(), 1.5) * 0.22, 1400 + Math.random() * 3000, 4, 0.06 + 0.10 * Math.random(), 0.012 + Math.random() * 0.02); burst(t, 420, 0.8, 0.10, 0.08); }
 // rpmIn: engine speed 0..~1.05 from the game's gearbox model, throttle 0/1, spool: turbo spool 0..1
 export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, wind = 0, gear = 1, gearbox = 'auto') {
   if (!ac) return;
