@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=515';
-import { plant } from './scenery.js?v=515';
-import { LOOK, NOISE, grime } from './look.js?v=515';
-import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=515';
-import { flashU, stormOn } from './storm.js?v=515';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=515';
+import { addSpectators, tickCrowd } from './spectators.js?v=516';
+import { plant } from './scenery.js?v=516';
+import { LOOK, NOISE, grime } from './look.js?v=516';
+import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=516';
+import { flashU, stormOn } from './storm.js?v=516';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=516';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -156,6 +156,19 @@ function hillDetail(m, wood, size, air) {
   };
   const key = 'hill' + wood + '_' + size + '_' + air; m.customProgramCacheKey = () => key;
 }
+/** the far mountains: the blurred photo is read through a small, craggy shift, so soft edges break up into rock; then light and dark ribs of rock and a sharp ridge */
+function rockDetail(m) {
+  const h = m.userData.hill; m.userData.air = 0;
+  m.onBeforeCompile = sh => { sh.uniforms.uHill = h;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uHill;\n' + (sh.fragmentShader.includes('float rn(') ? '' : NOISE)).replace('#include <map_fragment>', `
+      { vec2 q = vMapUv * uHill, w = vec2(rn(q * 0.055) + 0.6 * rn(q * 0.15 + 3.0) + 0.35 * rn(q * 0.42 + 7.0), rn(q * 0.055 + 40.0) + 0.6 * rn(q * 0.15 + 50.0) + 0.35 * rn(q * 0.42 + 60.0)) - 0.975;
+        vec2 uv = vMapUv + w * vec2(9.0, 7.0) / uHill; vec4 c = texture2D(map, uv); vec3 soft = texture2D(map, uv, 2.5).rgb;
+        c.rgb = max(c.rgb + (c.rgb - soft) * 0.9, 0.0);   // sharper light and shade
+        vec2 s = vec2(q.x + q.y * 0.55, q.y * 0.62); float r1 = 1.0 - abs(2.0 * rn(s * 0.036) - 1.0), r2 = 1.0 - abs(2.0 * rn(s * 0.095 + 5.0) - 1.0), r3 = rn(s * 0.31 + 9.0);
+        c.rgb *= 0.70 + 0.26 * r1 + 0.24 * r2 + 0.16 * r3;
+        c.a = smoothstep(0.40, 0.60, c.a); diffuseColor *= c; }`); };
+  m.customProgramCacheKey = () => 'rock';
+}
 function overcast(m, far, lid, k = 1) {
   const before = m.userData.air != null ? m.onBeforeCompile : null, key0 = before ? m.customProgramCacheKey() : '';
   m.color.setRGB(1, 1, 1);
@@ -170,7 +183,7 @@ function overcast(m, far, lid, k = 1) {
         c = mix(${RAIN_AIR}, c, smoothstep(0.02, 0.32, up));` : `c = mix(c, ${RAIN_AIR}, ${far.toFixed(2)});`}
         diffuseColor.rgb = c * ${k.toFixed(2)}${lid ? '' : ' * (1.0 + 0.6 * uFlash)'}; }`);
   };
-  if (before) { const rain1 = m.onBeforeCompile; m.onBeforeCompile = sh => { rain1(sh); before(sh); }; }   // (the trees on the hills first, then the rain over them)
+  if (before) { const rain1 = m.onBeforeCompile; m.onBeforeCompile = sh => { rain1(sh); before(sh); }; /* both replace the same line: the rain keeps it in place and adds its own part behind it */ }   // (the trees on the hills first, then the rain over them)
   m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '') + k + key0;
 }
 export const windU = { value: 0 };   // time for the trees' sway
@@ -312,7 +325,7 @@ export function build(idx) {
     if (LY.near) group.add(ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
     ranges = group.children.filter(o => o.renderOrder >= -8 && o.renderOrder <= -6 && o.material && o.material.userData.hill);
     { let far = 0; for (const p of pts) far = Math.max(far, Math.hypot(p.x, p.z)); rangeK = Math.max(0, 1 - 260 / far); }   // (205) the hills keep at least 560 m away: Sarthe's track ran up to 25 m from them
-    if (!mobile) for (const o of ranges) { o.name = 'hills'; const w = { riviera: 0.4, sarthe: 0.6, ardennes: 0.92 }[th.scene] ?? (th.treesNear ? 0.7 : 0.45); if (o.renderOrder === -6) hillDetail(o.material, w, 13, 0.06); if (o.renderOrder === -7) hillDetail(o.material, Math.min(1, w + 0.3), 8, 0.20); }
+    if (!mobile) for (const o of ranges) { o.name = 'hills'; if (o.renderOrder === -8) rockDetail(o.material); const w = { riviera: 0.4, sarthe: 0.6, ardennes: 0.92 }[th.scene] ?? (th.treesNear ? 0.7 : 0.45); if (o.renderOrder === -6) hillDetail(o.material, w, 13, 0.06); if (o.renderOrder === -7) hillDetail(o.material, Math.min(1, w + 0.3), 8, 0.20); }
     if (th.tint && !W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...th.tint);
     if (W) for (const l of [painted, ...(W.night ? [] : group.children).filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
     if (W && W.rain) { if (ringClouds) { ringClouds.material.opacity = 0; ringClouds.material.colorWrite = false; group.remove(ringClouds); ringClouds.geometry.dispose(); ringClouds.material.map.dispose(); ringClouds.material.dispose(); ringClouds = null; } overcast(painted.material, 0, true, W.night || 1); for (const o of group.children) { const far = { '-8': 0.86, '-7': 0.66, '-6': 0.42 }[o.renderOrder]; if (far && o.material && o.material.isMeshBasicMaterial) overcast(o.material, far, false); } }
@@ -451,8 +464,28 @@ export function build(idx) {
     gravel.receiveShadow = true; group.add(gravel);
   }
 
-  // kerbs
-  { const kp = [], kc = [], ki = [], red = new THREE.Color(0xd32f2f), white = new THREE.Color(0xf5f5f5); let v = 0;
+  // kerbs. (205) A low, rounded profile that starts on the edge of the asphalt, 3 m blocks, ribs across, worn paint with the concrete showing and dark rubber where the wheels run.
+  if (LOOK) { const PR = [[-0.06, 0.034], [0.25, 0.054], [0.95, 0.066], [1.25, 0.056], [1.42, -0.06]]   /* (stays below 0.075: tyre marks and the cars' shadows lie there) */, M = PR.length, kp = [], kk = [], kt = [], ki = [], lap = N * track.spacing, blocks = Math.max(2, Math.round(lap / 6) * 2);
+    for (const s of [1, -1]) { const v0 = kp.length / 3;
+      for (let i = 0; i <= N; i++) { const a = pts[i % N], n = nors[i % N], t = tans[i % N]; for (const [o, y] of PR) { const d = (HALF_W + o) * s; kp.push(a.x + n.x * d, y, a.z + n.z * d); kk.push(i / N * blocks, o); kt.push(t.x, t.z); } }
+      for (let i = 0; i < N; i++) for (let j = 0; j < M - 1; j++) { const q = v0 + i * M + j; if (s > 0) ki.push(q, q + 1, q + M, q + M, q + 1, q + M + 1); else ki.push(q, q + M, q + 1, q + M, q + M + 1, q + 1); } }
+    const kg = new THREE.BufferGeometry(); kg.setAttribute('position', new THREE.Float32BufferAttribute(kp, 3)); kg.setAttribute('aK', new THREE.Float32BufferAttribute(kk, 2)); kg.setAttribute('aT', new THREE.Float32BufferAttribute(kt, 2)); kg.setIndex(ki); kg.computeVertexNormals();
+    const wet = !!(W && W.wet), km = new THREE.MeshStandardMaterial({ roughness: wet ? 0.3 : 0.74, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    km.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aK, aT; varying vec2 vK, vKw; varying vec3 vKt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = aK; vKw = position.xz; vKt = normalMatrix * vec3(aT.x, 0.0, aT.y);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vK, vKw; varying vec3 vKt;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+        float kw = fwidth(vK.x), kf = fract(vK.x * 0.5) * 2.0, m = vK.x * 3.0, rf = 1.0 - smoothstep(0.10, 0.35, kw * 3.0 * 4.0), rib = 0.5 + 0.5 * cos(m * 25.1327);   // four ribs per metre, gone where they would only flicker
+        float wh = smoothstep(-kw, kw, kf - 1.0) * (1.0 - smoothstep(2.0 - kw, 2.0 + kw, kf)) + (1.0 - smoothstep(-kw, kw, kf)); wh = mix(wh, 0.5, smoothstep(0.5, 1.4, kw));
+        float a1 = rn(vKw * 0.7), a2 = rn(vKw * 3.1 + 4.0), fx = max(fwidth(vKw.x), fwidth(vKw.y)), fy = fwidth(vK.y), a3 = mix(rn(vKw * 14.0), 0.5, smoothstep(0.03, 0.09, fx)), wear = a1 * 0.45 + a2 * 0.33 + a3 * 0.22;
+        vec3 paint = mix(vec3(0.56, 0.035, 0.028), vec3(0.80, 0.79, 0.75), wh) * (0.86 + 0.22 * a2), bare = vec3(0.34, 0.325, 0.30) * (0.75 + 0.5 * a3);
+        paint = mix(paint, bare, 0.85 * smoothstep(0.56, 0.68, wear + 0.10 * rib * rf));   // the paint goes first on top of the ribs
+        float run = exp(-pow(abs(vK.y - 0.42) * 2.6, 2.0)), marks = smoothstep(0.42, 0.8, mix(rn(vec2(vK.y * 9.0, m * 0.11)), 0.5, smoothstep(0.05, 0.14, fy)) * 0.6 + mix(rn(vec2(vK.y * 31.0, m * 0.23 + 8.0)), 0.5, smoothstep(0.012, 0.04, fy)) * 0.4);
+        paint *= 1.0 - run * (0.22 + 0.62 * marks);
+        float joint = 1.0 - smoothstep(0.004, 0.010 + kw, min(fract(vK.x), 1.0 - fract(vK.x))); paint *= 1.0 - 0.55 * joint * (1.0 - smoothstep(0.02, 0.12, kw));
+        paint *= 1.0 - 0.30 * (1.0 - rib) * rf; paint = mix(paint, vec3(0.20, 0.17, 0.11), smoothstep(1.18, 1.42, vK.y) * 0.75);   // earth on the outer edge
+        diffuseColor.rgb = paint${wet ? ' * 0.62' : ''};`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + normalize(vKt) * sin(vK.x * 75.3982) * 0.38 * rf);'); };
+    km.customProgramCacheKey = () => 'kerb2' + (wet ? 'W' : ''); const k = new THREE.Mesh(kg, km); k.name = 'kerbs'; k.receiveShadow = true; group.add(k); }
+  else { const kp = [], kc = [], ki = [], red = new THREE.Color(0xd32f2f), white = new THREE.Color(0xf5f5f5); let v = 0;
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N, col = (Math.floor(i / 4) % 2) ? red : white;
       for (const s of [1, -1]) {

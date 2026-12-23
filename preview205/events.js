@@ -1,6 +1,6 @@
 // Small diagnostic events to the game's own server (POST /event -> Cloudflare Workers Logs). No names, no addresses, nothing typed by the player.
 // The server ignores them when LOG_EVENTS is not "1" (wrangler.deploy.jsonc). At most 120 per visit, so a loop can never run up a bill.
-const BUILD = 'p205-515', sid = Math.random().toString(36).slice(2, 10), last = {};
+const BUILD = 'p205-516', sid = Math.random().toString(36).slice(2, 10), last = {};
 let left = 120, extra = () => ({});
 const ON = !/^(localhost|127\.)|\.github\.io$/i.test(location.hostname) || /[?&]events=1/.test(location.search);
 export const eventContext = f => { extra = f; };
