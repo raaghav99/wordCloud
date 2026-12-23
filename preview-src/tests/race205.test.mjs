@@ -27,7 +27,7 @@ it('graphics level: up when there is room, down when it does not keep up, and ne
   await g.close();
 });
 it('graphics can be fixed in Settings and changes with the next race', async () => {
-  const g = await race(); for (const [n, lv] of [['low', 0], ['high', 2], ['medium', 1]]) { await g.ev((sr, n) => { sr.settings.detail = n; sr.resetRace(0); }, n); assert.equal(await g.ev(sr => sr.level), lv); assert.equal(await g.ev(sr => sr.halfShadows), lv === 0); await g.page.waitForTimeout(400); }
+  const g = await race(); for (const [n, lv] of [['low', 0], ['high', 2], ['medium', 1]]) { await g.ev((sr, n) => { sr.settings.detail = n; sr.resetRace(0); }, n); assert.equal(await g.ev(sr => sr.level), lv); await g.sim(0.2); assert.equal(await g.ev(sr => sr.renderer.shadowMap.autoUpdate), true, 'shadows are drawn every frame at every level (every second frame = they flicker)'); await g.page.waitForTimeout(400); }
   noErrors(g, assert); await g.close();
 });
 it('people: a full stand and fence, they look at the road, and have more than one shirt', async () => {

@@ -26,7 +26,7 @@ vec3 CustomToneMapping( vec3 color ) {
 	  vec3 haze = fogColor;
 	  #if defined( STANDARD ) && NUM_DIR_LIGHTS > 0
 	    float toSun = max( dot( normalize( vFogView ), directionalLights[ 0 ].direction ), 0.0 );
-	    haze += directionalLights[ 0 ].color * 0.10 * toSun * toSun * toSun * toSun;
+	    haze += directionalLights[ 0 ].color * ( directionalLights[ 0 ].color.r > 3.4 ? 0.03 : 0.10 ) * toSun * toSun * toSun * toSun;
 	  #endif
 	  gl_FragColor.rgb = mix( gl_FragColor.rgb, haze, fogFactor ); }
 #endif`;

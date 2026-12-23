@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=600';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=600';
-import * as PH from './physics.js?v=600';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=600';
-import { openCockpit, seatDriver } from './scenery.js?v=600';
+import { stormStep, strike } from './storm.js?v=601';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=601';
+import * as PH from './physics.js?v=601';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=601';
+import { openCockpit, seatDriver } from './scenery.js?v=601';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=600';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=600';
-import { logEvent, eventContext, markRace } from './events.js?v=600';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=600';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=600';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=600';
-import * as UI from './ui.js?v=600';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=600';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=600';
+import { standSpots } from './spectators.js?v=601';
+import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=601';
+import { logEvent, eventContext, markRace } from './events.js?v=601';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=601';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=601';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=601';
+import * as UI from './ui.js?v=601';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=601';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=601';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -214,7 +214,7 @@ const lite = mobile || (liteQ != null ? liteQ === '1' : igpu);
 // while you drive. The result is remembered on this device. Settings > Display > Graphics, or ?detail=low|medium|high, fixes it.
 const LEVELS = ['low', 'medium', 'high', 'ultra'], detailQ = LEVELS.indexOf(new URLSearchParams(location.search).get('detail'));
 const LV = Object.assign({ at: lite ? 1 : 2, top: 2 }, store.get('level', null)), wantLevel = () => detailQ >= 0 ? detailQ : liteQ != null ? (lite ? 1 : 2) : LEVELS.indexOf(settings.detail) >= 0 ? LEVELS.indexOf(settings.detail) : LV.at;
-let level = wantLevel(), halfShadows = level === 0;
+let level = wantLevel();
 const levelPR = () => Math.min(devicePixelRatio, level === 0 ? (mobile ? 1.25 : 1) : level === 1 && !mobile && lite ? 1.25 : lite && !mobile ? 1.5 : 2);
 let basePR = levelPR();
 let pr = basePR;
@@ -597,12 +597,13 @@ function levelPick() {
   if (LT.n >= 6 || LT.ms.length >= 12) { const m = [...LT.ms].sort((a, b) => a - b), gpu = LT.ms.length >= 12 ? m[Math.floor(m.length * 0.7)] : 0;
     if (level === LV.at) { const r = levelNext(LV.at, LV.top, gpu, LT.n ? LT.slow / LT.n : 0, mobile); if (r.at !== LV.at || r.top !== LV.top) { Object.assign(LV, r); store.set('level', { at: LV.at, top: LV.top }); } } }
   LT.ms.length = 0; LT.slow = LT.n = 0;
-  const w = wantLevel(); if (w === level) { if (shed.shadow) { shed.shadow = false; halfShadows = level === 0; } return; }
-  level = w; shed.shadow = false; halfShadows = level === 0; pr = basePR = levelPR(); Object.assign(gov, { good: 0, raised: false, locked: false });
+  const w = wantLevel(); if (w === level) { if (shed.shadow) { shed.shadow = false; shadowSize(sun.shadow.mapSize.x * 2); } return; }
+  level = w; shed.shadow = false; pr = basePR = levelPR(); Object.assign(gov, { good: 0, raised: false, locked: false });
   setDetail(level < 2, level === 3); sun.shadow.mapSize.setScalar(level >= 2 ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; trackStale = true; resize();
 }
+// Shadows are drawn EVERY frame. (Drawing them every second frame to save time made the shadow of every fast car jump back and forth: at 215 km/h a car moves 1 m per frame.)
+function shadowSize(n) { sun.shadow.mapSize.setScalar(n); sun.shadow.map?.dispose(); sun.shadow.map = null; }
 function shadowLOD() {
-  renderer.shadowMap.autoUpdate = !halfShadows; if (halfShadows && frameId % 2) renderer.shadowMap.needsUpdate = true;
   _shadowCars.length = 0;
   for (const a of ais) if (a.mesh && a.mesh.visible) _shadowCars.push(a.mesh);
   for (const r of remotes.values()) if (r.mesh && r.mesh.visible) _shadowCars.push(r.mesh);
@@ -2706,7 +2707,7 @@ function frame(now) {
     else if (level === 3 && avg > 0.0185 && !(avg > 0.032 && avg < 0.0345) && post && post.fxaa && !cheapAA) { cheapAA = true; setAA(); }
     else if (avg > 0.026 && post && post.ao && !shed.ao) { shed.ao = true; }          // too slow: first drop ambient occlusion (the heaviest effect),
     else if (avg > 0.026 && post && (post.rays || post.blur) && !shed.fx) { shed.fx = true; }   // then god rays + motion blur,
-    else if (avg > 0.0225 && !halfShadows) { shed.shadow = halfShadows = true; }   // (205) then draw the shadows every second frame: nobody sees it
+    else if (avg > 0.0225 && !shed.shadow) { shed.shadow = true; shadowSize(sun.shadow.mapSize.x / 2); }   // then a smaller shadow picture: softer edges, but steady
     else if (avg > 0.026 && pr > PR_FLOOR()) { pr = Math.max(PR_FLOOR(), pr - 0.2); resize(); if (gov.raised) gov.locked = true; gov.good = 0; gov.raised = false; }
     // (preview 19) going back up needs 4 good windows in a row (~6 s), and after a raise that had to be undone it stays down for good:
     // before, a 60 Hz screen could flip between two sizes every 1.5 s, and every resize is a visible hitch
@@ -3222,6 +3223,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=600'.slice(2));
+keepFiles('v=601'.slice(2));
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { get post() { return post; }, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get halfShadows() { return halfShadows; }, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { get post() { return post; }, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
