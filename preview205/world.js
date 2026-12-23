@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=514';
-import { plant } from './scenery.js?v=514';
-import { LOOK, NOISE, grime } from './look.js?v=514';
-import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=514';
-import { flashU, stormOn } from './storm.js?v=514';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=514';
+import { addSpectators, tickCrowd } from './spectators.js?v=515';
+import { plant } from './scenery.js?v=515';
+import { LOOK, NOISE, grime } from './look.js?v=515';
+import { makeTrees, treeShadows, farTreeShadows } from './trees.js?v=515';
+import { flashU, stormOn } from './storm.js?v=515';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=515';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -97,7 +97,7 @@ const TREES_MAX = new URLSearchParams(location.search).get('trees') === 'max';
 let lods = [], lodT = 9;
 const HERO_TREES = true;   // the detailed natural trees near the start (preview 9); false = only the original low-poly trees (preview 8)
 const HDR_MAX = 3;
-let waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
+let ranges = [], rangeK = 0, waveT = 0, sunSprite = null, envRT = null, ctx = null, group = null, sky = null, cloudGroup = null, ringClouds = null, rain = null;
 export function initWorld(c) { ctx = c; }
 export const setDetail = small => { ctx.mobile = small; };   // (205) used by the next track that is built
 
@@ -127,7 +127,37 @@ const WEATHER = {
 };
 // (205) RAIN: the painted summer day loses its colour, the clouds close to one moving grey lid, and each range of hills stands deeper in the rain than the one before it
 const RAIN_AIR = 'vec3(0.385, 0.425, 0.47)';
+// (205) HILLS: each range is one photo strip of 900 x 104 pixels around the whole track. On computers its shader adds what the photo cannot hold: single trees (round and fir, with a lit side),
+// grain in the grass and a sharp ridge. wood: how much of it is forest 0..1; size: height of the trees in m; air: how much haze lies in front of it.
+function hillDetail(m, wood, size, air) {
+  const h = m.userData.hill; m.userData.air = air;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uHill = h;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uHill;\n' + (sh.fragmentShader.includes('float rn(') ? '' : NOISE)).replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 q = vec2(vMapUv.x * uHill.x, vMapUv.y * uHill.y); float px = max(fwidth(q.x), fwidth(q.y));
+        float g1 = rn(q * vec2(0.10, 0.30)), g2 = rn(q * vec2(0.45, 1.1) + 9.0), g3 = rn(q * vec2(1.3, 2.4) + 31.0) * smoothstep(1.2, 0.4, px) + 0.5 * smoothstep(0.4, 1.2, px);
+        diffuseColor.rgb *= 0.74 + 0.22 * g1 + 0.20 * g2 + 0.10 * g3;
+        diffuseColor.a = smoothstep(0.42, 0.58, diffuseColor.a + (g2 - 0.5) * 0.22);   // a sharp, grassy ridge instead of a blurred one
+        float S = ${size.toFixed(1)}; vec2 cs = vec2(uHill.x * 4.0 / floor(uHill.x * 4.0 / (S * 0.62)), S * 0.42); vec2 id0 = floor(q / cs); float cols = floor(uHill.x * 4.0 / cs.x + 0.5);
+        for (int j = 0; j >= -3; j--) for (int i = -1; i <= 1; i++) {   // from the back row to the front row
+          vec2 id = id0 + vec2(float(i), float(j)); vec2 hs = vec2(mod(id.x, cols), id.y); float r1 = rh(hs + 0.37), r2 = rh(hs + 7.13), r3 = rh(hs + 19.7);
+          vec2 b = (id + vec2(0.15 + 0.7 * r1, 0.15 + 0.7 * r2)) * cs; float a1 = b.x / uHill.x * 1.5707963;
+          float forest = rn(vec2(cos(a1), sin(a1)) * 9.0 + vec2(b.y * 0.021, 3.0)) * 0.65 + rn(vec2(cos(a1), sin(a1)) * 31.0 + vec2(5.0, b.y * 0.05)) * 0.35;
+          if (r3 > mix(0.03, 1.0, smoothstep(${(0.80 - wood * 0.62).toFixed(3)}, ${(0.88 - wood * 0.55).toFixed(3)}, forest))) continue;
+          vec4 base = textureLod(map, b / uHill, 0.0); if (base.a < 0.62) continue;
+          float hgt = S * (0.62 + 0.55 * r1); vec2 p = (q - b) / hgt; if (p.y < 0.0 || p.y > 1.02 || abs(p.x) > 0.45) continue;
+          float e, w = 1.2 * px / hgt + 0.03, n = rn(q * (7.0 / S) + hs * 3.1); bool fir = r2 > ${(0.62 - wood * 0.25).toFixed(2)};
+          if (fir) e = abs(p.x) - 0.23 * (1.0 - p.y) * (0.72 + 0.55 * n); else e = (length((p - vec2(0.0, 0.56)) / vec2(0.40, 0.42)) - 1.0) * 0.4 + (n - 0.5) * 0.16;
+          float c = smoothstep(w, -w, e); if (c < 0.01) continue;
+          float lit = clamp(0.34 + 0.62 * p.y + (fir ? 0.9 : 0.55) * p.x + (n - 0.5) * 0.5, 0.12, 1.25); float lum = dot(base.rgb, vec3(0.333));
+          vec3 leaf = (fir ? vec3(0.34, 0.62, 0.30) : mix(vec3(0.52, 0.80, 0.26), vec3(0.95, 1.0, 0.34), r3 * 0.6)) * lum * diffuse * lit;
+          float oa = c + diffuseColor.a * (1.0 - c); diffuseColor = vec4((leaf * c + diffuseColor.rgb * diffuseColor.a * (1.0 - c)) / oa, oa); }
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.53, 0.62) * diffuse, ${air.toFixed(2)}); }`);
+  };
+  const key = 'hill' + wood + '_' + size + '_' + air; m.customProgramCacheKey = () => key;
+}
 function overcast(m, far, lid, k = 1) {
+  const before = m.userData.air != null ? m.onBeforeCompile : null, key0 = before ? m.customProgramCacheKey() : '';
   m.color.setRGB(1, 1, 1);
   m.onBeforeCompile = sh => {
     sh.uniforms.uWind = windU; sh.uniforms.uFlash = flashU;
@@ -140,7 +170,8 @@ function overcast(m, far, lid, k = 1) {
         c = mix(${RAIN_AIR}, c, smoothstep(0.02, 0.32, up));` : `c = mix(c, ${RAIN_AIR}, ${far.toFixed(2)});`}
         diffuseColor.rgb = c * ${k.toFixed(2)}${lid ? '' : ' * (1.0 + 0.6 * uFlash)'}; }`);
   };
-  m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '') + k;
+  if (before) { const rain1 = m.onBeforeCompile; m.onBeforeCompile = sh => { rain1(sh); before(sh); }; }   // (the trees on the hills first, then the rain over them)
+  m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '') + k + key0;
 }
 export const windU = { value: 0 };   // time for the trees' sway
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
@@ -180,14 +211,15 @@ function skyGradient(url) {
 // so the joins always match. Fixed in the world (not on the camera): near rings slide past faster than far ones = depth.
 // yBase: height of the bottom edge; vScale: stretch of its height (1 = same pixels-per-degree as across).
 function ringLayer(url, { R, copies = 4, yBase = -3, vScale = 1, order }) {
+  const hill = { value: new THREE.Vector2(1, 1) };
   const t = texLoader.load(url, tx => {   // size from the image once it has loaded
     const w = tx.image.naturalWidth, h = tx.image.naturalHeight, height = h * (2 * Math.PI * R / copies / w) * vScale;
-    m.geometry.dispose(); m.geometry = new THREE.CylinderGeometry(R, R, height, 96, 1, true); m.position.y = yBase + height / 2; m.visible = true;
+    hill.value.set(2 * Math.PI * R / copies, height); m.geometry.dispose(); m.geometry = new THREE.CylinderGeometry(R, R, height, 96, 1, true); m.position.y = yBase + height / 2; m.visible = true;
   });
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.repeat.set(copies, 1);
   t.anisotropy = ctx.renderer ? Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()) : 4;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1, 8, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
-  m.visible = false; m.renderOrder = order; m.frustumCulled = false; return m;
+  m.visible = false; m.renderOrder = order; m.frustumCulled = false; m.material.userData.hill = hill; return m;
 }
 // tree models (small GLB files), loaded once and shared: each = its parts (geometry + material + its place in the model), height and base
 let treeModels = null;
@@ -267,7 +299,7 @@ export function build(idx) {
       }).catch(() => { hdrP = null; /* keep the gradient reflections */ });
     } else hdrBuild++;
   }
-  cloudGroup = null; ringClouds = null;
+  cloudGroup = null; ringClouds = null; ranges = [];
   if (th.img) {   // painted sky instead of the gradient (the gradient above still lights the reflections)
     group.remove(sky); sky.geometry.dispose(); sky.material.dispose();   // (the gradient dome is replaced by the painted sky: free it; the reflections were already made from it)
     const painted = skyGradient(th.img + 'skygrad.png'); group.add(painted); sky = painted;
@@ -278,6 +310,9 @@ export function build(idx) {
     if (LY.mountains) group.add(ringLayer(th.img + 'mountains.png', { R: 1050, copies: 4, yBase: -4, vScale: 1.5, order: -8 }));
     if (LY.mid) group.add(ringLayer(th.img + 'hills-mid.png', { R: 950, copies: 4, yBase: -4, vScale: 1.5, order: -7 }));
     if (LY.near) group.add(ringLayer(th.img + 'hills-near.png', { R: 820, copies: 4, yBase: -4, vScale: 1.4, order: -6 }));
+    ranges = group.children.filter(o => o.renderOrder >= -8 && o.renderOrder <= -6 && o.material && o.material.userData.hill);
+    { let far = 0; for (const p of pts) far = Math.max(far, Math.hypot(p.x, p.z)); rangeK = Math.max(0, 1 - 260 / far); }   // (205) the hills keep at least 560 m away: Sarthe's track ran up to 25 m from them
+    if (!mobile) for (const o of ranges) { o.name = 'hills'; const w = { riviera: 0.4, sarthe: 0.6, ardennes: 0.92 }[th.scene] ?? (th.treesNear ? 0.7 : 0.45); if (o.renderOrder === -6) hillDetail(o.material, w, 13, 0.06); if (o.renderOrder === -7) hillDetail(o.material, Math.min(1, w + 0.3), 8, 0.20); }
     if (th.tint && !W) for (const l of [painted, ...group.children.filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...th.tint);
     if (W) for (const l of [painted, ...(W.night ? [] : group.children).filter(o => o.renderOrder <= -6 && o.renderOrder >= -10 && o.material && o.material.isMeshBasicMaterial)]) l.material.color.setRGB(...W.tint);   // weather: the painted layers take its colour
     if (W && W.rain) { if (ringClouds) { ringClouds.material.opacity = 0; ringClouds.material.colorWrite = false; group.remove(ringClouds); ringClouds.geometry.dispose(); ringClouds.material.map.dispose(); ringClouds.material.dispose(); ringClouds = null; } overcast(painted.material, 0, true, W.night || 1); for (const o of group.children) { const far = { '-8': 0.86, '-7': 0.66, '-6': 0.42 }[o.renderOrder]; if (far && o.material && o.material.isMeshBasicMaterial) overcast(o.material, far, false); } }
@@ -667,6 +702,7 @@ export function update(dt, cam, t) {
   tickPlaces(dt); waveT += dt; tickCrowd(waveT, track); windU.value = waveT;
   if ((lodT += dt) >= 0.2 && lods.length) { lodT = 0; lodUpdate(cam); }
   for (const n of nearMeshes) n.mesh.visible = (cam.position.x - n.cx) ** 2 + (cam.position.z - n.cz) ** 2 < n.r * n.r;
+  for (const o of ranges) { o.position.x = cam.position.x * rangeK; o.position.z = cam.position.z * rangeK; }
   if (sunSprite) sunSprite.position.copy(cam.position).addScaledVector(sunSprite.userData.dir, 1000);
   if (ringClouds) { ringClouds.rotation.y += dt * (0.016 + 0.007 * Math.sin(waveT * 0.25)); ringClouds.material.map.offset.y = Math.sin(waveT * 0.13) * 0.012; }   // the clouds drift in slow waves (visibly, over a lap)
   if (rain) {
