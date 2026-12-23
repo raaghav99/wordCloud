@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=517';
+import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=518';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.

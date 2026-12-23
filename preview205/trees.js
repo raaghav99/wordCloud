@@ -2,7 +2,7 @@
 // { name, h, w, parts: [{ geo, mat, matrix }], minY, sizeY }. Leaves are small cards with a painted leaf cluster; their normals point
 // away from the crown's middle, so the whole crown is lit like one soft, round shape.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=517';
+import { NOISE } from './look.js?v=518';
 let seed = 1; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // a picture with see-through gaps; the hidden pixels get the mean colour, so edges never turn black at a distance
@@ -150,4 +150,31 @@ export function farTreeShadows(list, sun, at, soft, dark, fog) {
   const g = new THREE.InstancedBufferGeometry(), T = new Float32Array(list.length * 4), C = new Float32Array(list.length * 4); list.forEach(([x, z, h, turn, kind], i) => { T.set([x, z, h, turn], i * 4); C.set(SHAPE[kind] || SHAPE.a, i * 4); });
   g.setAttribute('position', new THREE.BufferAttribute(farQuad, 3)); g.setIndex([0, 1, 2, 1, 3, 2]); g.setAttribute('aT', new THREE.InstancedBufferAttribute(T, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(C, 4)); g.instanceCount = list.length;
   const m = new THREE.Mesh(g, farMat); m.name = 'treeshadows'; m.frustumCulled = false; m.renderOrder = 2; return m;
+}
+
+// (205) GRASS. Clumps of thin, bent blades in the colour of the lawn under them (the same dry patches as the ground shader in world.js), lit like the lawn. Far blades get a little wider (never thinner
+// than the picture can show) and sink into the ground before the distance where world.js stops drawing them. short: meadow; tall: what the mower leaves at the foot of the walls.
+export const GRASS_FAR = 85, grassU = { wind: null, dry: { value: 0 }, sand: { value: 0 } };
+const blades = {};   // one set per graphics level
+export function makeGrass(mobile) {
+  const lv = mobile ? 'lo' : 'hi'; if (blades[lv]) return blades[lv];
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }); mat.userData.sway = true;
+  mat.onBeforeCompile = sh => { sh.uniforms.uWind = grassU.wind; sh.uniforms.uDry = grassU.dry; sh.uniforms.uSand = grassU.sand;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aW; attribute vec2 aB; uniform float uWind, uDry; varying vec3 vG;\n' + NOISE).replace('#include <begin_vertex>', `
+      vec3 root = instanceMatrix[3].xyz, transformed = position; float gd = distance(cameraPosition.xz, root.xz);
+      transformed += aW * clamp(gd / 13.0, 1.0, 3.6); transformed.y *= 1.0 - smoothstep(${(GRASS_FAR * 0.62).toFixed(1)}, ${GRASS_FAR.toFixed(1)}, gd);
+      { float ph = root.x * 0.35 + root.z * 0.28, gust = 0.5 + 0.5 * sin(uWind * 0.9 - root.x * 0.06 - root.z * 0.045), a = position.y * aB.x * (0.10 + 0.22 * gust); transformed.x += a * sin(uWind * 2.6 + ph + aB.y * 4.0); transformed.z += a * 0.7 * cos(uWind * 2.1 + ph + aB.y * 5.0); }
+      { vec2 wp = vec2(root.x + 1500.0, 1500.0 - root.z); float dry = rn(wp * 0.018) * 0.55 + rn(wp * 0.07 + 7.0) * 0.3 + rn(wp * 0.31) * 0.15; vG = vec3(aB.x, aB.y, max(uDry, smoothstep(0.34, 0.68, dry))); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uSand; varying vec3 vG;').replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 lawn = mix(vec3(0.078, 0.117, 0.019), vec3(0.157, 0.160, 0.026), vG.z), straw = vec3(0.30, 0.245, 0.105); lawn = mix(lawn, vec3(0.135, 0.125, 0.048), uSand);
+        vec3 g = mix(lawn * (0.80 + 0.45 * vG.y), straw, smoothstep(0.90 - 0.45 * vG.z - 0.2 * uSand, 1.0, fract(vG.y * 7.31)) * 0.75);
+        diffuseColor.rgb *= g * mix(0.42, 1.38, vG.x); }`).replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); };
+  mat.customProgramCacheKey = () => 'tree-sway9-blades';
+  const clump = (sd, n, rad, lo, hi, lean) => { seed = sd; const P = [], W = [], A = [], Nn = [], I = [];
+    for (let k = 0; k < n; k++) { const a = R() * 6.283, d = Math.sqrt(R()) * rad, x = Math.cos(a) * d, z = Math.sin(a) * d, h = lo + (hi - lo) * R() * (1 - 0.45 * d / rad), b = a + (R() - 0.5) * 2.2, l = h * lean * (0.35 + R()), f = R() * 6.283, w = 0.011 + 0.009 * R(), r = R(), v = P.length / 3;
+      for (const [t, wd] of [[0, 1], [0.55, 0.85], [1, 0]]) for (const s of wd ? [-1, 1] : [0]) { const bend = t * t * l; P.push(x + Math.cos(b) * bend, h * (t - 0.18 * t * t * lean), z + Math.sin(b) * bend); W.push(Math.cos(f) * w * wd * s, 0, Math.sin(f) * w * wd * s); A.push(t, r); const nx = Math.cos(b) * 0.25, nz = Math.sin(b) * 0.25; Nn.push(nx, 0.94, nz); }
+      I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3, v + 2, v + 3, v + 4); }
+    const g = new THREE.BufferGeometry(); for (const [k, a, c] of [['position', P, 3], ['normal', Nn, 3], ['aW', W, 3], ['aB', A, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, c)); g.setIndex(I); return g; };
+  const model = (name, geo) => ({ name, h: 1, w: 0, minY: 0, sizeY: 1, made: true, parts: [{ geo, mat, matrix: new THREE.Matrix4() }] });
+  return blades[lv] = [model('gr_short', clump(51, mobile ? 12 : 24, 0.42, 0.13, 0.34, 0.75)), model('gr_tall', clump(77, mobile ? 14 : 24, 0.32, 0.26, 0.70, 0.5))];
 }
