@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { peopleMesh } from './people.js?v=602';
+import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=603';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.
@@ -33,7 +33,7 @@ function merge(list) {
 // the crowd moves: fans bounce and wave, flags flutter. It is all in the vertex shader (one time value, a phase from each fan's place),
 // so it costs the CPU nothing however many fans there are
 const crowdTime = { value: 0 };
-export const tickCrowd = t => { crowdTime.value = t; };
+export const tickCrowd = (t, tr) => { crowdTime.value = t; if (tr) { const o = tr.sunOffset, soft = tr.theme?.night || tr.weather === 'rain'; setPeopleSun(-o.x / o.y, -o.z / o.y, soft ? 1 : 0, soft ? 0.85 : 0.55); } };
 function animate(mat, kind) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uTime = crowdTime;
@@ -197,6 +197,7 @@ export function addSpectators(o) {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
     for (const list of cells.values()) {
       for (const fine of [true, false]) { const l = list.filter(p => (p.sc > 1) === fine); if (l.length) group.add(peopleMesh(l.map(p => ({ x: p.x, y: p.y, z: p.z, rot: p.rot, sc: fine ? 1.02 : 0.9, seed: p.seed })), crowdTime, fine)); }   // by the fence / in the stands
+      const low = mobile ? [] : list.filter(p => p.sc > 1 && p.y < 0.5); if (low.length) group.add(peopleShadows(low.map(p => ({ x: p.x, y: p.y, z: p.z, sc: 1.02 }))));
       const flags = list.filter(p => p.flag);
       if (flags.length) {
         const poles = new THREE.InstancedMesh(poleG, poleM, flags.length), cloth = new THREE.InstancedMesh(clothG, clothM, flags.length);

@@ -35,7 +35,7 @@
 <header><h1 id="name"></h1><p id="note" role="status"></p></header>
 <footer>
   <nav id="cars" aria-label="Cars"></nav>
-  <div class="side"><div id="ver" role="group" aria-label="Version"><button data-v="old">Before</button><button data-v="new">Rebuilt</button></div><a href="./?detail=ultra">Play</a></div>
+  <div class="side"><div id="ver" role="group" aria-label="Version"><button data-v="old">Before</button><button data-v="new">New</button></div><a href="./?detail=ultra">Play</a></div>
 </footer>
 <script type="module">
 import * as THREE from 'three';
@@ -51,12 +51,12 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 8
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 9, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); sun.shadow.normalBias = 0.02; scene.add(sun);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.ShadowMaterial({ opacity: 0.42 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const loader = new GLTFLoader(), cache = new Map(); let shown = null, car = 'apex', ver = 'new', ang = 0.75, tilt = 0.2, zoom = 1, hold = 0, ask = 0;
-const load = key => { if (!cache.has(key)) { const [id, v] = key.split('|'); cache.set(key, loader.loadAsync(v === 'new' ? `./ultra/cars/${id}.glb?v=1` : `../preview202/assets/car-${id}.glb?v=190`).then(g => { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'body') { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ color: m.color, map: m.map, metalness: m.metalness, roughness: m.roughness, side: m.side, clearcoat: 1, clearcoatRoughness: 0.06 }); } }); return g.scene; }).catch(e => { cache.delete(key); throw e; })); } return cache.get(key); };
+const load = key => { if (!cache.has(key)) { const [id, v] = key.split('|'); cache.set(key, loader.loadAsync(v === 'new' ? `./ultra/cars/${id}.glb?v=2` : `../preview202/assets/car-${id}.glb?v=190`).then(g => { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.name === 'body') { const m = o.material; o.material = new THREE.MeshPhysicalMaterial({ color: m.color, map: m.map, metalness: m.metalness, roughness: m.roughness, side: m.side, clearcoat: 1, clearcoatRoughness: 0.06 }); } }); return g.scene; }).catch(e => { cache.delete(key); throw e; })); } return cache.get(key); };
 async function show() {
   const n = ++ask, label = CARS.find(c => c[0] === car)[1]; $('name').textContent = label; document.title = `${label}, Sculta Racer`;
   for (const b of $('cars').children) b.setAttribute('aria-pressed', b.dataset.id === car); for (const b of $('ver').children) b.setAttribute('aria-pressed', b.dataset.v === ver);
   $('note').textContent = 'Loading the car…';
-  try { const m = await load(car + '|' + ver); if (n !== ask) return; if (shown) scene.remove(shown); scene.add(shown = m); let t = 0; m.traverse(o => { if (o.isMesh) t += o.geometry.index.count / 3; }); $('note').textContent = `${ver === 'new' ? 'Rebuilt' : 'Before'}: ${Math.round(t).toLocaleString('en')} triangles. Drag to turn it.`; document.body.dataset.ready = car + ver; }
+  try { const m = await load(car + '|' + ver); if (n !== ask) return; if (shown) scene.remove(shown); scene.add(shown = m); let t = 0; m.traverse(o => { if (o.isMesh) t += o.geometry.index.count / 3; }); $('note').textContent = `${ver === 'new' ? 'New' : 'Before'}: ${Math.round(t).toLocaleString('en')} triangles. Drag to turn it.`; document.body.dataset.ready = car + ver; }
   catch { if (n === ask) $('note').textContent = 'This car did not load. Check the connection and pick it again.'; }
 }
 for (const [id, label] of CARS) { const b = document.createElement('button'); b.textContent = label; b.dataset.id = id; b.onclick = () => { car = id; show(); }; $('cars').append(b); }

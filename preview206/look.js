@@ -53,8 +53,12 @@ function lampParts() {
   const mat = (map, r, g, b, off) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(r, g, b), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: off });
   return { lamp: [mat(lamp, 0.8, 0.8, 0.8, -4), mat(lamp, 2.4, 2.2, 2.2, -4)], wet: [mat(streak, 0.55, 0.05, 0.03, -5), mat(streak, 1.5, 0.14, 0.08, -5)] };
 }
-function rearOf(body, key) {
+function rearOf(body, key, tl) {
   if (lampAt.has(key)) return lampAt.get(key);
+  if (tl) {   // (206) this model has its own tail lamps: the glow sits on them
+    const P = tl.geometry.attributes.position, v = new THREE.Vector3(), c = [[0, 0, 0, 0], [0, 0, 0, 0]]; let x = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(tl.matrixWorld); const q = c[v.z < 0 ? 0 : 1]; q[1] += v.y; q[2] += v.z; q[3]++; x += v.x / P.count; }
+    if (c[0][3] && c[1][3]) { const y = (c[0][1] + c[1][1]) / (c[0][3] + c[1][3]), z = (c[1][2] / c[1][3] - c[0][2] / c[0][3]) / 2, out = [[x, y, -z], [x, y, z]]; lampAt.set(key, out); return out; }
+  }
   const b = new THREE.Box3().setFromObject(body), w = b.max.z - b.min.z, h = b.max.y - b.min.y, ray = new THREE.Raycaster(), dir = new THREE.Vector3(1, 0, 0), out = [];
   const hit = (y, z) => { ray.set(new THREE.Vector3(b.min.x - 1, y, z), dir); const r = ray.intersectObject(body, false)[0]; return r && r.point.x < b.min.x + (b.max.x - b.min.x) * 0.3 ? r.point.x : null; };
   for (const s of [-1, 1]) { let best = null; for (const fy of [0.56, 0.62, 0.5, 0.68, 0.44]) { for (const fz of [0.36, 0.31]) { const y = b.min.y + h * fy, z = (b.max.z + b.min.z) / 2 + s * w * fz, x = hit(y, z); if (x != null) { best = [x, y, z]; break; } } if (best) break; } out.push(best || [b.min.x + 0.1, b.min.y + h * 0.55, s * w * 0.34]); }
@@ -64,7 +68,7 @@ function rearOf(body, key) {
 const quads = (list, map) => { const p = [], ix = []; const uv = []; list.forEach((q, k) => { p.push(...q.flat()); uv.push(...map); const o = k * 4; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g; };
 export function rearLights(root, key) {   // (root stands at the origin, not turned)
   const body = root.inner.getObjectByName('body'); if (!LOOK || !body) return;
-  sg ||= lampParts(); root.updateMatrixWorld(true); const at = rearOf(body, key), x0 = Math.min(at[0][0], at[1][0]);
+  sg ||= lampParts(); root.updateMatrixWorld(true); const at = rearOf(body, key, root.inner.getObjectByName('tl')), x0 = Math.min(at[0][0], at[1][0]);
   const l = new THREE.Mesh(quads(at.map(([x, y, z]) => [[x - 0.05, y + 0.17, z - 0.34], [x - 0.05, y + 0.17, z + 0.34], [x - 0.05, y - 0.17, z - 0.34], [x - 0.05, y - 0.17, z + 0.34]]), [0, 1, 1, 1, 0, 0, 1, 0]), sg.lamp[0]);
   const w = new THREE.Mesh(quads(at.map(([, , z]) => [[0, 0, z - 0.26], [0, 0, z + 0.26], [-1, 0, z - 0.36], [-1, 0, z + 0.36]]), [0, 1, 1, 1, 0, 0, 1, 0]), sg.wet[0]);
   l.name = 'rearlamps'; w.name = 'wetlights'; l.renderOrder = 4; w.renderOrder = 3; w.position.set(x0 + 0.3, 0.085, 0); l.visible = w.visible = false;

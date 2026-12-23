@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=602';
-import { plant } from './scenery.js?v=602';
-import { LOOK, NOISE, grime } from './look.js?v=602';
-import { makeTrees, treeShadows } from './trees.js?v=602';
-import { flashU, stormOn } from './storm.js?v=602';
-import { moodOf, envUrl, turnOf, sunOf, ultraSky, ultraHills, ultraGround, ultraRoad, ultraGrass } from './ultra.js?v=602';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=602';
+import { addSpectators, tickCrowd } from './spectators.js?v=603';
+import { plant } from './scenery.js?v=603';
+import { LOOK, NOISE, grime } from './look.js?v=603';
+import { makeTrees, treeShadows } from './trees.js?v=603';
+import { flashU, stormOn } from './storm.js?v=603';
+import { moodOf, envUrl, turnOf, sunOf, ultraSky, ultraHills, ultraGround, ultraRoad, ultraGrass } from './ultra.js?v=603';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=603';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -672,7 +672,7 @@ export function update(dt, cam, t) {
   if (!sky) return;
   sky.position.copy(cam.position);
   if (cloudGroup) { cloudGroup.position.set(cam.position.x, 0, cam.position.z); cloudGroup.rotation.y += dt * 0.004; }
-  tickPlaces(dt); waveT += dt; tickCrowd(waveT); windU.value = waveT;
+  tickPlaces(dt); waveT += dt; tickCrowd(waveT, track); windU.value = waveT;
   if ((lodT += dt) >= 0.2 && lods.length) { lodT = 0; lodUpdate(cam); }
   for (const n of nearMeshes) n.mesh.visible = (cam.position.x - n.cx) ** 2 + (cam.position.z - n.cz) ** 2 < n.r * n.r;
   if (sunSprite) sunSprite.position.copy(cam.position).addScaledVector(sunSprite.userData.dir, 1000);
