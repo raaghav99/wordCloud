@@ -1,0 +1,8 @@
+Carrom, preview 3
+
+Sounds: "Impact Sounds" by Kenney (kenney.nl), CC0 1.0. Taken from the public copy
+github.com/Boyquotes/kenney-impact-sounds-for-godot (LICENSE: CC0 1.0). Shortened, made quieter and saved as mp3.
+The winning sound is three pitched copies of one clip from the same pack.
+
+Wood pictures: Poly Haven (polyhaven.com), CC0: White Maple Veneer, Rosewood Veneer 1, Wood Floor.
+Everything else (board drawing, rooms, coins, code) was made for this game. 3D library: three.js, MIT.

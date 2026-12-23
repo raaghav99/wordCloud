@@ -1,0 +1,100 @@
+// Carrom, preview 3. Joins the parts: turn flow, camera, picture, sound and screens. Rules and physics live in their own files.
+import * as THREE from 'three';
+import { P, stepSim, anyMoving, predict, clonePieces, speedOf } from './physics.js?v=301';
+import { newState, settle, homeStriker, placeStriker, strikerX, strikerFree, SEAT_A, rot, coinsLeft } from './rules.js?v=301';
+import { answer } from './think.js?v=301';
+import { createBoard, createPieces, createGuide } from './board.js?v=301';
+import { createRooms } from './rooms.js?v=301';
+import { LEVEL, autoLevel, measure, judge } from './quality.js?v=301';
+import { initSound, setMute, play, played } from './sound.js?v=301';
+import { initInput } from './input.js?v=301';
+import { initUI } from './ui.js?v=301';
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (dt, k) => 1 - Math.exp(-dt * k), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const S = { control: 'pull', guide: '2', points: '0', gfx: 'auto', sound: '1', buzz: '1', room: 'veranda', level: 'normal', lang: (navigator.language || '').startsWith('hi') ? 'hi' : 'en', ...read('c3-set', {}) }, save = () => localStorage.setItem('c3-set', JSON.stringify(S));
+{ const q = new URLSearchParams(location.search); for (const k of ['gfx', 'room']) if (q.get(k)) S[k] = q.get(k); }
+
+const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(28, 1, 10, 900);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+let level = LEVEL[S.gfx] ? S.gfx : autoLevel();
+const rooms = createRooms(scene, renderer), pieces = createPieces(scene), guide = createGuide(scene);
+
+const G = { mode: 'menu', phase: 'idle', st: newState(), gen: 0, paused: false, aim: Math.PI / 2, pw: 0.55, pull: null, keys: false, fast: null, wait: 0, then: null, bot: null, log: [], acc: 0, t: 0, final: Infinity, yaw: 0, shake: 0, undo: null, undone: false };
+const human = () => G.st.mode === 'cpu' ? G.st.seat === 0 : G.st.mode === 'team' ? G.st.seat === 0 : true, myTurn = () => G.mode === 'play' && !G.paused && G.phase === 'place' && !ui.open;
+const later = (s, fn) => { G.wait = s; G.then = fn; };   // counted in the frame loop: stops with the pause and dies with the game
+const buzz = v => { if (S.buzz === '1' && navigator.vibrate) try { navigator.vibrate(v); } catch { /* not allowed */ } };
+const NAMES = { cpu: ['You', 'Computer'], two: ['Player 1', 'Player 2'], team: ['Your team', 'Other team'] };
+
+// The worker thinks; if this browser has none (or it breaks), the same code runs here.
+let worker = null, asked = 0; const waiting = new Map();
+try { worker = new Worker(new URL('./think.js?v=301', import.meta.url), { type: 'module' }); worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); w?.done(e.data.r); }; worker.onerror = e => { e.preventDefault?.(); worker = null; const all = [...waiting.values()]; waiting.clear(); for (const w of all) w.done(answer(w.q)); }; } catch { worker = null; }
+const ask = q => new Promise(done => { q = { ...structuredClone(q), id: ++asked }; if (!worker) { setTimeout(() => done(answer(q)), 30); return; } waiting.set(q.id, { q: structuredClone(q), done }); worker.postMessage(q); });
+
+function start(mode) { initSound(); G.gen++; G.st = newState({ mode, points: mode === 'team' && S.points === '1' }); Object.assign(G, { mode: 'play', phase: 'idle', paused: false, then: null, bot: null, log: [], pull: null, fast: null, undo: null, undone: false, final: Infinity, yaw: 0 }); pieces.reset(); ui.mode('play'); fit(); turn(); }
+function menu() { G.gen++; G.st = newState(); Object.assign(G, { mode: 'menu', phase: 'idle', paused: false, then: null, bot: null, pull: null, fast: null }); pieces.reset(); ui.mode('menu'); fit(); }
+function turn() {
+  homeStriker(G.st); G.aim = Math.PI / 2; G.pull = null; dirty(); const st = G.st;
+  if (human()) { G.phase = 'place'; if (st.shots[0] + st.shots[1]) { play('turn', 0.5); buzz(18); } if (st.queenPending[st.turn]) ui.say('Now pocket one of your coins'); else if (st.mode === 'two') ui.say(NAMES.two[st.turn]); }
+  else { G.phase = 'think'; const b = G.bot = { shot: null, show: 0 }; ask({ job: 'plan', st, level: S.level }).then(r => { if (G.bot === b) b.shot = r; }); }
+}
+function shoot(aim, v) {
+  const st = G.st, s = st.striker, w = rot(Math.cos(aim) * v, Math.sin(aim) * v, SEAT_A[st.seat]); if (st.mode === 'cpu' && st.turn === 0 && !G.undone) G.undo = structuredClone(st);
+  s.vx = w.x; s.vy = w.y; G.phase = 'roll'; G.log = []; G.acc = 0; G.t = 0; G.final = Infinity; const log = G.log; ask({ job: 'last', st }).then(t => { if (G.log === log) G.final = t; }); play('strike', 0.25 + v / P.MAX_V * 0.75, s.x); if (human()) localStorage.setItem('c3-lesson', '1');
+}
+const events = { hit(k, x, y, striker) { play(striker ? 'strike' : 'coin', k, x); if (k > 0.45) G.shake = Math.max(G.shake, k * 0.5); if (striker && k > 0.3 && human()) buzz(12); }, wall(k, x) { play('wall', k * 0.9, x); } };
+function stopped() {
+  const st = G.st, r = settle(st, G.log); if (r.msgs.length) ui.say(r.msgs.slice(-2).join('. '), true);
+  if (r.over) { G.phase = 'over'; const n = NAMES[st.mode], w = r.winner, me = st.mode !== 'two'; play('win', w === 0 || !me ? 0.8 : 0); later(1.1, () => ui.end(w === 2 ? 'A draw' : me && w === 0 ? 'You win!' : `${n[w]} wins`, st.points ? `${st.score[0]} to ${st.score[1]} points` : `${st.score[0]} to ${st.score[1]} coins${r.stale ? '. Nobody scored for a long time' : ''}`)); return; }
+  G.phase = 'settle'; later(r.msgs.length ? 0.75 : 0.4, turn);
+}
+function undo() { if (!G.undo || G.undone || !['think', 'slide', 'settle', 'roll'].includes(G.phase)) return; G.gen++; G.st = G.undo; G.undo = null; G.undone = true; G.then = null; G.bot = null; pieces.reset(); ui.say('Shot taken back'); turn(); }
+function pause(v) { if (G.mode !== 'play' || G.phase === 'over') return; if (ui.back()) return; G.paused = v ?? !G.paused; input.cancel(); ui.show('pause', G.paused); }
+
+const ui = initUI({ S, save, on: { play: m => start(m), again: () => start(G.st.mode), menu, undo, pause, shoot: () => input.fire(), power: v => { G.pw = clamp(v, 0.05, 1); }, setting(k, v) { initSound(); play('tap', 0.5); if (k === 'room') { rooms.set(v); dirty(); } if (k === 'sound') setMute(v === '0'); if (k === 'gfx') { localStorage.removeItem('c3-auto'); applyLevel(LEVEL[v] ? v : autoLevel()); if (v === 'auto') probe = 20; } if (k === 'control') G.keys = false; } } });
+const input = initInput({ canvas, cam, G, S, myTurn, shoot, say: t => ui.say(t), changed: () => dirty(), touched: initSound, pause: () => pause() });
+setMute(S.sound === '0');
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused && !ui.open) pause(true); });
+
+// ───────────── camera: the whole board, as large as the free part of the screen allows
+const CORNERS = []; for (const x of [-43.8, 43.8]) for (const z of [-43.8, 43.8]) for (const y of [-1, 2.4]) CORNERS.push(new THREE.Vector3(x, y, z));
+const base = { dist: 200, tilt: 1, off: 0 }, look = new THREE.Vector3(), v3 = new THREE.Vector3();
+function put(dist, tilt, off, yaw, sx = 0, sy = 0) { const c = Math.cos(yaw), s = Math.sin(yaw), z = Math.cos(tilt) * dist + off; cam.position.set(z * s + sx * c, Math.sin(tilt) * dist, z * c - sx * s); look.set(off * s, sy, off * c); cam.lookAt(look); cam.updateMatrixWorld(); }
+function fit() {
+  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); const tall = cam.aspect < 1, menuM = G.mode === 'menu';
+  if (menuM) { Object.assign(base, { dist: tall ? 400 : 240, tilt: 0.78, off: 0 }); cam.setViewOffset(innerWidth, innerHeight, tall ? 0 : -innerWidth * 0.2, tall ? innerHeight * 0.26 : 0, innerWidth, innerHeight); return; } cam.clearViewOffset();
+  const short = innerHeight < 520, top = tall ? 0.7 : short ? 0.97 : 0.93, bottom = tall ? -0.74 : short ? -0.86 : -0.88, tilt = tall ? 1.22 : 1.08; let off = 0, dist = 200;
+  for (let k = 0; k < 6; k++) { let lo = 60, hi = 900, b; for (let i = 0; i < 24; i++) { dist = (lo + hi) / 2; put(dist, tilt, off, 0); b = [9, -9, 0]; for (const c of CORNERS) { v3.copy(c).project(cam); b[0] = Math.min(b[0], v3.y); b[1] = Math.max(b[1], v3.y); b[2] = Math.max(b[2], Math.abs(v3.x)); } if (b[2] < 0.985 && b[1] - b[0] < top - bottom) hi = dist; else lo = dist; } off += ((top + bottom) / 2 - (b[0] + b[1]) / 2) * dist * Math.tan(cam.fov * Math.PI / 360) / Math.sin(tilt); }
+  Object.assign(base, { dist, tilt, off });
+}
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LEVEL[level].ratio)); renderer.setSize(innerWidth, innerHeight, false); fit(); dirty(); }
+addEventListener('resize', resize);
+let shadow = true, board = null, probe = 0; const dirty = () => { shadow = true; };
+async function applyLevel(l) { level = l; const q = LEVEL[l]; rooms.shadows(q.shadow); const old = board; board = await createBoard(scene, { size: q.board, gloss: q.gloss }); if (old) { scene.remove(old); old.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); } resize(); }
+const onScreen = (x, y) => { v3.set(x, 1, -y).project(cam); return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; };
+
+// ───────────── every frame
+function update(dt) {
+  if (G.mode !== 'play' || G.paused) return; const st = G.st; if (G.then && (G.wait -= dt) <= 0) { const f = G.then; G.then = null; f(); return; }
+  if (G.phase === 'think') { if (G.bot.shot) G.phase = 'slide'; }
+  else if (G.phase === 'slide') { const b = G.bot, k = G.fast !== null ? 3 : 1, x = strikerX(st), d = b.shot.x - x, step = dt * 62 * k; if (Math.abs(d) > step) placeStriker(st, x + Math.sign(d) * step); else { placeStriker(st, b.shot.x); b.show += dt * k; if (b.show > 0.5) { G.bot = null; shoot(b.shot.aim, b.shot.v); } } dirty(); }
+  else if (G.phase === 'roll') {
+    const slow = G.t > G.final - 0.35 && G.t < G.final + 0.1 ? 0.28 : 1; G.acc += dt * slow * (G.fast !== null && !human() ? 2.4 : 1); const n = Math.min(60, Math.floor(G.acc / P.DT)); G.acc -= n * P.DT;
+    for (const p of stepSim(st.ps, n, events)) { G.log.push(p); play('pocket', 0.9, p.x); if (human()) buzz(p.kind === 's' ? [50, 40, 50] : 28); }
+    G.t += n * P.DT; dirty(); if (!anyMoving(st.ps)) { G.phase = 'settle'; G.fast = null; later(0.35, stopped); }
+  }
+}
+function draw(now, dt) {
+  const st = G.st, mine = myTurn(), s = st.striker; if (pieces.sync(st.ps, dt)) dirty();
+  let aim = null, pw = 0, full = S.guide; if (mine) { if (G.pull) { aim = G.pull.aim; pw = G.pull.pw; } else if (S.control === 'tap' || G.keys) { aim = G.aim; pw = G.pw; } } else if (G.phase === 'slide' && G.bot.show > 0) { aim = G.bot.shot.aim; pw = 0.4; full = '1'; }
+  if (aim === null) guide.hide(); else { const w = rot(Math.cos(aim), Math.sin(aim), SEAT_A[st.seat]), len = full === '2' ? 26 + pw * 74 : full === '1' ? 17 : 6; guide.show(predict(st.ps, s.x, s.y, w.x, w.y, len), full === '2'); }
+  guide.halo(G.mode === 'play' && mine && !G.pull, s.x, s.y, strikerFree(st), now);
+  const want = G.mode === 'play' && st.mode === 'two' ? SEAT_A[st.seat] : 0; G.yaw += (want - G.yaw) * ease(dt, 5); G.shake *= Math.exp(-dt * 16); const a = G.mode === 'menu' ? Math.sin(now / 9000) * 0.35 + 0.35 : G.yaw; put(base.dist, base.tilt, base.off, a, Math.sin(now * 0.09) * G.shake, Math.cos(now * 0.11) * G.shake);
+  if (G.mode === 'play') {
+    ui.cards(st, NAMES[st.mode]); ui.tap(mine && S.control === 'tap', G.pw); ui.undo(!!G.undo && !G.undone && !human() && ['think', 'slide'].includes(G.phase)); const [x, y] = onScreen(s.x, s.y);
+    ui.power(mine && (G.pull || (G.keys && S.control !== 'tap')) ? pw : null, x, y); ui.hand(mine && !G.pull && !G.keys && S.control === 'pull' && !localStorage.getItem('c3-lesson'), x, y);
+  } else { ui.power(null); ui.hand(false); ui.tap(false, 0); ui.undo(false); }
+  if (shadow) { renderer.shadowMap.needsUpdate = true; shadow = false; } renderer.render(scene, cam);
+}
+let last = performance.now();
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(now, dt); if (probe && --probe === 0 && S.gfx === 'auto') { const ms = measure(renderer, scene, cam), l = judge(level, ms); G.ms = ms; if (l !== level) applyLevel(l).then(() => { probe = 20; }); } requestAnimationFrame(frame); }
+rooms.set(rooms && ['veranda', 'living', 'club'].includes(S.room) ? S.room : 'veranda'); menu(); await applyLevel(level); probe = 30; document.body.classList.add('ready'); requestAnimationFrame(frame);
+window.__cr = { G, S, P, cam, scene, renderer, rooms, ui, input, start, menu, shoot, turn, played, coinsLeft: t => coinsLeft(G.st, t), strikerX: () => strikerX(G.st), onScreen, get level() { return level; }, measure: () => measure(renderer, scene, cam), sim(n) { for (let i = 0; i < n; i++) update(1 / 60); }, clonePieces, speedOf };
