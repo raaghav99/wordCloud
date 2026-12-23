@@ -12,6 +12,10 @@ it('lamps: off by day until you brake, always on in the rain and at night, strea
   await start('rain'); await g.sim(0.2); r = await look(); assert.ok(r.lamps && r.wet && r.x === 5, JSON.stringify(r)); await g.place(20, { speed: 40 }); await g.down('ArrowDown'); await g.sim(0.15); assert.equal((await look()).x, 7.5); await g.releaseAll();
   await start('clear', 9); await g.sim(0.2); r = await look(); assert.deepEqual([r.lamps, r.wet], [true, false]);
 });
+it('every car lights the road ahead: strong at night, faint in the rain, not by day', async () => {
+  const pool = () => g.ev(sr => [sr.player.mesh, ...sr.ais.map(a => a.mesh)].map(m => m.beam.visible ? +m.beam.material.color.r.toFixed(2) : 0)); const all = (v, r) => assert.ok(r.length > 1 && r.every(x => x === v), v + ' expected: ' + r);
+  await start('clear'); await g.sim(0.2); all(0, await pool()); await start('rain'); await g.sim(0.2); all(0.2, await pool()); await start('clear', 9); await g.sim(0.2); all(0.4, await pool());
+});
 it('the lamps sit on the rear of every car, left and right alike', async () => {
   await g.page.waitForFunction(() => __sr.carsLeft() === 0, null, { polling: 100, timeout: 60000 });
   const bad = await g.ev(sr => { const bad = []; for (let i = 0; i < sr.models.length; i++) { sr.pickCar(0, i); const m = sr.player.mesh, p = m.lamps.geometry.attributes.position, v = [...p.array], z = v.filter((_, k) => k % 3 === 2), x = v.filter((_, k) => k % 3 === 0); if (!(Math.max(...x) < -1.2 && Math.abs(Math.min(...z) + Math.max(...z)) < 0.12 && Math.max(...z) > 0.6)) bad.push([i, Math.max(...x).toFixed(2), Math.min(...z).toFixed(2), Math.max(...z).toFixed(2)].join(':')); } return bad; }); assert.deepEqual(bad, []);

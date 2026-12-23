@@ -50,8 +50,9 @@ function lampParts() {
   const pic = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), d = x.createImageData(w, h); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const [r, g, b] = f((i / (w - 1) - 0.5) * 2, j / (h - 1)), o = (j * w + i) * 4; d.data[o] = 255 * r; d.data[o + 1] = 255 * g; d.data[o + 2] = 255 * b; d.data[o + 3] = 255; } x.putImageData(d, 0, 0); return new THREE.CanvasTexture(c); };
   const streak = pic(32, 128, (u, v) => { const side = Math.max(0, 1 - u * u), a = side * side * Math.min(1, v * 9) * (1 - v) ** 1.6 * (0.82 + 0.18 * Math.sin(v * 60 + Math.sin(v * 23) * 2)); return [a, a, a]; });
   const lamp = pic(64, 32, (u, w) => { const v = w * 2 - 1, core = Math.max(0, 1 - ((u / 0.42) ** 4 + (v / 0.3) ** 4)), halo = Math.max(0, 1 - Math.hypot(u, v)) ** 2; return [Math.min(1, core + halo * 0.6), core * 0.3 + halo * 0.05, core * 0.22 + halo * 0.03]; });
+  const beam = pic(64, 128, (u, v) => { const one = c => Math.exp(-(((u - c * 0.34) / 0.40) ** 2)), edge = Math.max(0, 1 - u * u) ** 1.2, up = Math.min(1, v * 3.2), a = (one(-1) + one(1)) * 0.66 * edge * up * up * (3 - 2 * up) * Math.max(0, 1 - v) ** 1.25; return [Math.min(1, a), Math.min(1, a) * 0.93, Math.min(1, a) * 0.78]; });
   const mat = (map, r, g, b, off) => new THREE.MeshBasicMaterial({ map, color: new THREE.Color(r, g, b), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: off });
-  return { lamp: [mat(lamp, 0.8, 0.8, 0.8, -4), mat(lamp, 2.4, 2.2, 2.2, -4)], wet: [mat(streak, 0.55, 0.05, 0.03, -5), mat(streak, 1.5, 0.14, 0.08, -5)] };
+  return { lamp: [mat(lamp, 0.8, 0.8, 0.8, -4), mat(lamp, 2.4, 2.2, 2.2, -4)], wet: [mat(streak, 0.55, 0.05, 0.03, -5), mat(streak, 1.5, 0.14, 0.08, -5)], beam: [mat(beam, 0.20, 0.20, 0.20, -5), mat(beam, 0.40, 0.40, 0.40, -5)] };
 }
 function rearOf(body, key) {
   if (lampAt.has(key)) return lampAt.get(key);
@@ -69,12 +70,16 @@ export function rearLights(root, key) {   // (root stands at the origin, not tur
   const w = new THREE.Mesh(quads(at.map(([, , z]) => [[0, 0, z - 0.26], [0, 0, z + 0.26], [-1, 0, z - 0.36], [-1, 0, z + 0.36]]), [0, 1, 1, 1, 0, 0, 1, 0]), sg.wet[0]);
   l.name = 'rearlamps'; w.name = 'wetlights'; l.renderOrder = 4; w.renderOrder = 3; w.position.set(x0 + 0.3, 0.085, 0); l.visible = w.visible = false;
   root.inner.worldToLocal(l.position.set(0, 0, 0)); root.inner.add(l); root.add(w); root.lamps = l; root.wet = w;
+  const x1 = new THREE.Box3().setFromObject(body).max.x, b = new THREE.Mesh(quads([[[0, 0, -1.7], [0, 0, 1.7], [25, 0, -4.6], [25, 0, 4.6]]], [0, 1, 1, 1, 0, 0, 1, 0]), sg.beam[0]);   // headlight pool on the road
+  b.name = 'headpool'; b.renderOrder = 3; b.position.set(x1 - 0.1, 0.085, 0); b.visible = false; root.add(b); root.beam = b;
 }
-export function rearStep(root, dim, rain, brake) {
+/** lamps, streaks and headlight pool of one car; pool: 0 = off (day), 1 = rain, 2 = night */
+export function rearStep(root, dim, rain, brake, pool = 0) {
   const l = root.lamps, w = root.wet; if (!l) return; const k = brake ? 1 : 0;
   l.visible = dim || brake; l.material = sg.lamp[k]; w.visible = rain; if (rain) { w.material = sg.wet[k]; w.scale.x = brake ? 7.5 : 5; }
+  const b = root.beam; b.visible = pool > 0; if (pool) b.material = sg.beam[pool - 1];
 }
-export function rearFree(root) { for (const m of [root.lamps, root.wet]) if (m) { m.removeFromParent(); m.geometry.dispose(); } root.lamps = root.wet = null; }
+export function rearFree(root) { for (const m of [root.lamps, root.wet, root.beam]) if (m) { m.removeFromParent(); m.geometry.dispose(); } root.lamps = root.wet = root.beam = null; }
 // A soft dark patch under each car: the light that cannot get under the body. (Real ambient occlusion redraws the scene; this is one small quad per car.)
 let cs = null;
 export function contactShadow(root) {
