@@ -1,28 +1,28 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=521';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=521';
-import * as PH from './physics.js?v=521';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=521';
-import { openCockpit, seatDriver } from './scenery.js?v=521';
+import { stormStep, strike } from './storm.js?v=522';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=522';
+import * as PH from './physics.js?v=522';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=522';
+import { openCockpit, seatDriver } from './scenery.js?v=522';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=521';
-import { startLamps } from './paddock.js?v=521';
-import { startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=521';
-import { logEvent, eventContext, markRace } from './events.js?v=521';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=521';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=521';
-import { LAYOUTS, HALVES, place } from './layouts.js?v=521';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=521';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=521';
-import * as UI from './ui.js?v=521';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=521';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=521';
+import { standSpots } from './spectators.js?v=522';
+import { startLamps } from './paddock.js?v=522';
+import { fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=522';
+import { logEvent, eventContext, markRace } from './events.js?v=522';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=522';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=522';
+import { LAYOUTS, HALVES, place } from './layouts.js?v=522';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=522';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=522';
+import * as UI from './ui.js?v=522';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=522';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=522';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -1626,7 +1626,7 @@ function stepPlayer(dt) {
       for (let n = 0; n < 12; n++) emit(flame, hitX, 0.6, hitZ, (Math.random() - 0.5) * 14 - dx * 6, Math.random() * 6, (Math.random() - 0.5) * 14 - dz * 6, 0.35, 0.5, 0.2);
       for (let n = 0; n < Math.min(70, 18 + vn * 3); n++) emit(spark, hitX, 0.4 + Math.random() * 0.5, hitZ, (Math.random() - 0.5) * 16 - dx * 5 + player.vx * 0.4, 1 + Math.random() * 5, (Math.random() - 0.5) * 16 - dz * 5 + player.vz * 0.4, 0.7, 0.26, 0.1);
       damageCar(player.mesh, hitX, hitZ, res.dvA * 2.2, player.vx, player.vz);
-      const broke = railHit(hitX, hitZ, k, out, vn);   // (205) the wall is damaged too
+      const broke = railHit(hitX, hitZ, k, out, vn);   if (broke > 0.12) wallBreak(broke);   // (205) the wall is damaged too
       if (broke > 0.2) for (let n = 0; n < 3 + broke * 9; n++) { const o = railChunk(); o.position.set(hitX, 0.5 + Math.random() * 0.6, hitZ); scene.add(o); debris.push({ obj: o, vx: -dx * (2 + Math.random() * 7) + player.vx * 0.35 + (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 7, vz: -dz * (2 + Math.random() * 7) + player.vz * 0.35 + (Math.random() - 0.5) * 6, wx: (Math.random() - 0.5) * 14, wz: (Math.random() - 0.5) * 14, roll: false, life: 4 }); }
       if (broke) for (let n = 0; n < 6 + broke * 22; n++) emit(dust, hitX, 0.5, hitZ, -dx * Math.random() * 5 + player.vx * 0.2 + (Math.random() - 0.5) * 4, 0.6 + Math.random() * 2.5, -dz * Math.random() * 5 + player.vz * 0.2 + (Math.random() - 0.5) * 4, 1.1, 0.9, 2.4);
       const d = Math.min(0.15, (realDrive() ? 0.6 : 0.3) * PH.crashDamage(res.dvA), Math.max(0, MAX_HURT - player.damage));   // (one hit never costs more than 15% of the engine)
@@ -1909,7 +1909,8 @@ function launch(a, p) {
   // a little faster than you, so that you see it go up in front of you
   a.fly = { y: 0, vy: 17 + Math.random() * 6, vx: player.vx * 1.12 + p.nx * side * (4 + Math.random() * 7), vz: player.vz * 1.12 + p.nz * side * (4 + Math.random() * 7), rx: 0, ry: a.h, rz: 0, wx: side * (5 + Math.random() * 5), wy: turn * (1 + Math.random() * 3), wz: turn * (4 + Math.random() * 5), hits: 0, rest: 0, t: 0 };
   a.touch = TOUCH_S; a.stun = 0; a.vlat = 0; a.spin = 0; a.yaw = 0; player.vx *= 0.97; player.vz *= 0.97; player.launched = (player.launched || 0) + 1;
-  damageCar(a.mesh, player.x, player.z, 24, a.fly.vx, a.fly.vz); damageCar(player.mesh, a.x, a.z, 9, player.vx, player.vz); crash(1); buzz([80, 40, 120]); camera.userData.hit = 0.9; player.dirty = true;
+  damageCar(a.mesh, player.x, player.z, 24, a.fly.vx, a.fly.vz); damageCar(player.mesh, a.x, a.z, 9, player.vx, player.vz); crash(1); buzz([80, 40, 120]); camera.userData.hit = 0.9; player.dirty = true; player.cheerT = performance.now() + 3500;
+  flyAway(side * (Math.sin(player.h) * p.nx + Math.cos(player.h) * p.nz), 2 * a.fly.vy / 13);   // heard on the side it flies to
   for (let n = 0; n < 60; n++) emit(n % 3 ? spark : flame, a.x, 0.6 + Math.random(), a.z, player.vx * 0.9 + (Math.random() - 0.5) * 26, 2 + Math.random() * 14, player.vz * 0.9 + (Math.random() - 0.5) * 26, 0.7, n % 3 ? 0.3 : 0.8, 0.2);
   flashWarn(`🚀 ${CARS[a.car].name} is flying!`, 1800, false);
 }
@@ -1939,7 +1940,7 @@ function burn(x, z, h, vx, vz, dt) {
 function burnStep(dt, sp) {
   const hot = state.mode === 'racing' && !player.flip && sp >= (player.burning ? WILD - 2 : WILD);
   if (hot && !player.burning) { backfire(1); buzz(60); if (performance.now() - (player.burnSaid || -1e9) > 20000) { player.burnSaid = performance.now(); flashWarn('🔥 So fast that you are on fire!', 1600, false); } }
-  player.burning = hot; if (hot) burn(player.x, player.z, player.h, player.vx, player.vz, dt);
+  player.burning = hot; fireSound(hot && engineOn() ? Math.max(0.15, clamp01((sp - WILD) / 60)) : 0); if (hot) burn(player.x, player.z, player.h, player.vx, player.vz, dt);
 }
 function stepAI(dt) {
   const { pts, tans, nors, spacing } = track;
@@ -2365,10 +2366,10 @@ function soundAround(dt) {
   // (205) the crowd in the nearest stands and the sea, from where they are
   let cr = 0, cp = 0; for (const [x, z] of standSpots) { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz) + 0.01, k = 1 / (1 + (Math.max(0, d - 22) / 26) ** 2); if (k > cr) { cr = k; cp = (dx * e[0] + dz * e[2]) / d; } }
   const S = THEMES[track.idx].sea, sd = S ? Math.max(0, (S.z - cz) * S.dir) : 1e9, all = state.mode === 'racing' || state.mode === 'countdown' || state.mode === 'finished';
-  updatePlace(all && cr > 0.03 ? cr : 0, cp, player.drifting || state.mode === 'finished' || (_near.length && _near[0].d < 12) ? 1 : 0, all && S ? 1 / (1 + (sd / 45) ** 1.5) : 0, S ? S.dir * e[2] : 0);
+  updatePlace(all && cr > 0.03 ? cr : 0, cp, player.drifting || performance.now() < (player.cheerT || 0) || state.mode === 'finished' || (_near.length && _near[0].d < 12) ? 1 : 0, all && S ? 1 / (1 + (sd / 45) ** 1.5) : 0, S ? S.dir * e[2] : 0);
 }
 // silence around the car: pause, garage
-function hush() { updateRoad(0, false, false, 0, false); updateRivals([], false); updatePlace(0, 0, 0, 0, 0); }
+function hush() { fireSound(0); updateRoad(0, false, false, 0, false); updateRivals([], false); updatePlace(0, 0, 0, 0, 0); }
 
 // ---------- online multiplayer: remote cars + room callbacks (lobby UI + socket live in mp.js) ----------
 // Each remote car is drawn from its newest report, PREDICTED forward along its velocity for the time since it was sent
@@ -3280,6 +3281,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=521'.slice(2));
+keepFiles('v=522'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

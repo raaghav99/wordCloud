@@ -2,7 +2,7 @@
 // { name, h, w, parts: [{ geo, mat, matrix }], minY, sizeY }. Leaves are small cards with a painted leaf cluster; their normals point
 // away from the crown's middle, so the whole crown is lit like one soft, round shape.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=521';
+import { NOISE } from './look.js?v=522';
 let seed = 1; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // a picture with see-through gaps; the hidden pixels get the mean colour, so edges never turn black at a distance

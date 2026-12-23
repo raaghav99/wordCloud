@@ -183,6 +183,8 @@ export function updateRivals(list, on) {
     v.l.frequency.setTargetAtTime(500 + 2600 * e.bright / (1 + r.d / 14), t, 0.08); v.g.gain.setTargetAtTime(0.6 / (1 + (r.d / 7) ** 1.5), t, 0.08); if (v.p) v.p.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, r.pan)), t, 0.06); }
   for (const v of riv) if (v.id === null) v.g.gain.setTargetAtTime(0, t, 0.15);
 }
+/** For tests: how hot the fire sounds (0 = silent) and whether its nodes exist */
+export const fireState = () => ({ v: fireV, made: !!fireG });
 /** For tests: loudness at the output over the last ~40 ms { rms, peak } */
 let probeN = null;
 export function probe() { if (!ac) return null; if (!probeN) { probeN = ac.createAnalyser(); probeN.fftSize = 4096; master.connect(probeN); } const b = new Float32Array(4096); probeN.getFloatTimeDomainData(b); let s = 0, p = 0; for (const x of b) { s += x * x; p = Math.max(p, Math.abs(x)); } const f = new Float32Array(2048); probeN.getFloatFrequencyData(f); return { rms: Math.sqrt(s / 4096), peak: p, f, hz: ac.sampleRate / 4096 }; }
@@ -252,6 +254,34 @@ export function backfire(power = 1) {   // (201) a hard exhaust bang followed by
   const t = ac.currentTime + 0.005;
   burst(t, 260, 0.7, 0.34 * power, 0.09); burst(t + 0.004, 1800, 0.8, 0.14 * power, 0.03);
   crackle(2 + Math.floor(Math.random() * 3));
+}
+// (205) THE CAR BURNS: a deep fluttering roar with crackling in it. v = 0 .. 1 how hot; the nodes are made when it burns for the first time and stay silent afterwards
+let fireG = null, fireF, fireV = 0, fireNext = 0;
+export function fireSound(v) {
+  if (!ac || (!fireG && !v)) return; const t = ac.currentTime;
+  if (!fireG) {
+    const src = () => { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.start(0, Math.random() * 1.5); return s; }, flick = ac.createGain(); flick.gain.value = 0.7;
+    fireG = ac.createGain(); fireG.gain.value = 0; fireF = ac.createBiquadFilter(); fireF.type = 'lowpass'; fireF.frequency.value = 420; fireF.Q.value = 0.8;
+    const slow = src(), sl = ac.createBiquadFilter(), sg = ac.createGain(); slow.playbackRate.value = 0.05; sl.type = 'lowpass'; sl.frequency.value = 11; sg.gain.value = 5; slow.connect(sl).connect(sg).connect(flick.gain);   // the flutter: very slow noise moves the loudness, so it never repeats like a beat
+    src().connect(fireF).connect(flick).connect(fireG).connect(master);
+  }
+  if (v !== fireV) { fireG.gain.setTargetAtTime(v ? 0.34 + 0.4 * v : 0, t, v ? 0.12 : 0.3); fireF.frequency.setTargetAtTime(360 + 520 * v, t, 0.2); fireV = v; }
+  if (v && !muted && t > fireNext) { fireNext = t + 0.03 + Math.random() * 0.13; burst(t + 0.01, 1500 + Math.random() * 3200, 3, (0.05 + 0.1 * Math.random()) * (0.6 + 0.4 * v), 0.012 + Math.random() * 0.02); }
+}
+// (205) A RIVAL FLIES OFF: air rushes past, and a slide whistle goes up and comes down again like in a cartoon. pan -1 .. 1, air = seconds until it lands
+export function flyAway(pan = 0, air = 3) {
+  if (!ac || muted) return; const t = ac.currentTime + 0.01, len = Math.max(1.2, Math.min(4, air)), P = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); if (P.pan) { P.pan.setValueAtTime(Math.max(-0.6, Math.min(0.6, pan * 0.4)), t); P.pan.linearRampToValueAtTime(Math.max(-0.8, Math.min(0.8, pan)), t + len); } P.connect(fxBus);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1900, t + 0.35); f.frequency.exponentialRampToValueAtTime(420, t + 1.1);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.22); g.gain.exponentialRampToValueAtTime(0.001, t + 1.15); s.connect(f).connect(g).connect(P); s.start(t); s.stop(t + 1.2);
+  const o = ac.createOscillator(), v = ac.createOscillator(), vg = ac.createGain(), og = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(1250, t + len * 0.45); o.frequency.exponentialRampToValueAtTime(330, t + len); v.frequency.value = 6.5; vg.gain.value = 16; v.connect(vg).connect(o.frequency);
+  og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.11, t + 0.25); og.gain.setValueAtTime(0.11, t + len * 0.8); og.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(og).connect(P); o.start(t); v.start(t); o.stop(t + len + 0.05); v.stop(t + len + 0.05); o.onended = () => P.disconnect();
+}
+// (205) CONCRETE BREAKS: a dull blow, grinding, then stones that patter down. d = how deep the wall went in (0.1 .. 0.8 m)
+export function wallBreak(d = 0.4) {
+  if (!ac || muted) return; const t = ac.currentTime + 0.005, p = Math.min(1, 0.35 + d);
+  const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(85, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.3); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6 * p, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); o.connect(g).connect(fxBus); o.start(t); o.stop(t + 0.42);
+  burst(t + 0.01, 330, 0.6, 0.4 * p, 0.32); for (let i = 0; i < 5; i++) burst(t + 0.03 + i * 0.045 + Math.random() * 0.02, 600 + Math.random() * 700, 1.6, 0.22 * p, 0.06);
+  for (let i = 0, n = Math.round(5 + 16 * d); i < n; i++) burst(t + 0.18 + Math.pow(Math.random(), 1.3) * 0.95, 850 + Math.random() * 1500, 5, (0.07 + 0.12 * Math.random()) * p, 0.018 + Math.random() * 0.02);
 }
 // rpmIn: engine speed 0..~1.05 from the game's gearbox model, throttle 0/1, spool: turbo spool 0..1
 export function updateAudio(rpmIn, throttle, slip, nos, active, dt, spool = 0, wind = 0, gear = 1, gearbox = 'auto') {
