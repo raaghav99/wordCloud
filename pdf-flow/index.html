@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Answers from big PDFs: flow chart</title>
+<style>
+:root{
+  --paper:#f4f6f8; --card:#fff; --ink:#18222d; --soft:#526170; --line:#7b8a99; --edge:#c9d2da;
+  --mark:#ffe873; --mark-ink:#3a3000; --ask:#1d4f7c; --ask-ink:#fff; --gap:12px; --gutter:26px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#12181e; --card:#1c252e; --ink:#e8edf2; --soft:#a5b3c0; --line:#8494a3; --edge:#36434f;
+  --mark:#e8c93a; --mark-ink:#241d00; --ask:#a9d0f2; --ask-ink:#0f2233;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:28px 16px 56px}
+h1{font-size:clamp(1.6rem,5vw,2.3rem);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
+.intro{margin:0 0 28px;color:var(--soft);max-width:62ch}
+h2{font-size:1.15rem;margin:0 0 12px;line-height:1.3}
+mark{background:var(--mark);color:var(--mark-ink);padding:1px 6px;border-radius:3px;font-weight:600}
+
+/* chart */
+.chart{padding-right:var(--gutter);max-width:600px}
+.phase{margin:0 0 10px;font-weight:600}
+.phase span{font-weight:400;color:var(--soft)}
+.step{background:var(--card);border:1.5px solid var(--edge);border-radius:8px;padding:12px 14px;position:relative}
+.step b{display:block;line-height:1.35}
+.step p{margin:3px 0 0;font-size:.92rem;color:var(--soft);line-height:1.45}
+.step .eg{margin-top:8px;padding-top:7px;border-top:1px dashed var(--edge);color:var(--ink)}
+.ask{background:var(--ask);color:var(--ask-ink);border-color:var(--ask);border-radius:26px;text-align:center;padding:12px 18px;z-index:1}
+.down{height:28px;width:2px;background:var(--line);margin:0 auto;position:relative}
+.down::after,.col.in::after,.back::after{content:"";position:absolute;border:6px solid transparent}
+.down::after{left:-5px;bottom:-1px;border-top-color:var(--line);border-bottom:0}
+.once{margin-bottom:34px}
+
+/* two-way split, then join */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--gap)}
+.col{position:relative;display:flex;flex-direction:column}
+.fork{height:66px;position:relative}
+.fork::before{content:"";position:absolute;left:calc(50% - 1px);top:16px;bottom:0;width:2px;background:var(--line)}
+.fork::after{content:"";position:absolute;left:calc(50% - 6px);bottom:-1px;border:6px solid transparent;border-top-color:var(--line);border-bottom:0}
+.fork i,.join i{position:absolute;height:2px;background:var(--line)}
+.fork i{top:16px}.join i{bottom:0}
+.col:first-child i{left:calc(50% - 1px);right:calc(var(--gap) / -2)}
+.col:last-child i{right:calc(50% - 1px);left:calc(var(--gap) / -2)}
+.fork span{position:absolute;top:27px;left:50%;transform:translateX(-50%);background:var(--paper);padding:0 6px;font-size:.88rem;font-weight:600;white-space:nowrap}
+.join{height:18px;position:relative}
+.join::before{content:"";position:absolute;left:calc(50% - 1px);top:0;bottom:0;width:2px;background:var(--line)}
+.stem{height:16px;width:2px;background:var(--line);margin:0 auto -16px}
+.col .step{flex:1}
+.readers{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
+.readers span{border:1.5px solid var(--line);border-radius:4px;text-align:center;font-size:.82rem;line-height:1.7}
+
+/* three outcomes on one trunk */
+.outs{position:relative;padding:14px 0 0 30px;display:grid;gap:12px}
+.out{position:relative}
+.out::before{content:"";position:absolute;left:-19px;width:13px;top:50%;height:2px;background:var(--line)}
+.out::after{content:"";position:absolute;left:-8px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--line);border-right:0}
+.out>i{position:absolute;left:-20px;width:2px;background:var(--line);top:-14px;bottom:-14px}
+.out:first-child>i{top:-26px}
+.out:last-child>i{bottom:calc(50% - 1px)}
+
+/* search-again arrow */
+.loop{position:relative}
+.back{position:absolute;left:100%;width:16px;border:2px dashed var(--line);border-left:0;border-radius:0 8px 8px 0}
+.back::after{left:-1px;top:-7px;border-right-color:var(--line);border-left:0}
+
+/* notes */
+.notes section{margin-top:36px}
+.notes ul{margin:0;padding:0;list-style:none}
+.notes li{padding:10px 0;border-top:1px solid var(--edge)}
+.notes li b{display:block}
+.notes li span,.notes p{color:var(--soft);font-size:.95rem}
+.notes p{margin:0 0 10px}
+@media (min-width:980px){
+  .cols{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:52px}
+  .notes section:first-child{margin-top:0}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Answers from very big PDFs</h1>
+<p class="intro">Follow the arrows from top to bottom. Plain boxes are your idea. Boxes marked <mark>added</mark> are what I would add. The example numbers are made up.</p>
+
+<div class="cols">
+<div class="chart">
+
+  <p class="phase">Once for each PDF</p>
+  <div class="once">
+    <div class="step"><b>Official PDFs</b></div>
+    <div class="down"></div>
+    <div class="step"><b><mark>added</mark> Turn every page into text</b><p>Keep the page numbers. Scanned pages need OCR, because grep cannot search a picture.</p></div>
+    <div class="down"></div>
+    <div class="step"><b>Save the index and the pages</b><p>Every later question uses these saved files.</p></div>
+  </div>
+
+  <p class="phase">For every question</p>
+  <div class="step ask"><b>“What was APAC revenue in 2024?”</b></div>
+  <div class="down"></div>
+  <div class="step"><b><mark>added</mark> 1. Work out what to look for</b><p>The number, the region, the year, and other names for each.</p><p class="eg">APAC, Asia Pacific, Asia-Pacific and Japan</p></div>
+  <div class="down"></div>
+
+  <div class="loop" id="loop">
+    <div class="step" id="find"><b>2. Find the pages</b><p>Read the index and grep all the names. Join both into one page list.</p><p class="eg">64 pages found</p></div>
+    <div class="down"></div>
+    <div class="step ask"><b>3. More than 20 pages?</b></div>
+    <div class="stem"></div>
+    <div class="split">
+      <div class="col"><div class="fork"><i></i><span>No</span></div><div class="step"><b>One reader</b><p>No split needed.</p></div><div class="join"><i></i></div></div>
+      <div class="col"><div class="fork"><i></i><span>Yes</span></div><div class="step"><b>Split by itself</b><p>One reader per 20 pages, all at once.</p><div class="readers" aria-label="Four readers"><span>1</span><span>2</span><span>3</span><span>4</span></div></div><div class="join"><i></i></div></div>
+    </div>
+    <div class="down"></div>
+    <div class="step"><b><mark>added</mark> 4. Every reader fills the same form</b><p>Value, unit, year, what the region includes, page number, exact words.</p></div>
+    <div class="down"></div>
+    <div class="step"><b><mark>added</mark> 5. A script checks each quote</b><p>Are those exact words really on that page? If not, drop it.</p></div>
+    <div class="down"></div>
+    <div class="step ask"><b>6. Integrator: do the readers agree?</b></div>
+    <div class="outs">
+      <div class="out"><i></i><div class="step"><b>Yes</b><p>Give the answer with its page number.</p></div></div>
+      <div class="out"><i></i><div class="step"><b>No, they differ</b><p>Show both, and say why.</p><p class="eg">Page 212 says 4.2 bn. Page 87 says 3.9 bn, because it leaves out Japan.</p></div></div>
+      <div class="out" id="none"><i></i><div class="step"><b><mark>added</mark> Nothing found</b><p>Go back to step 2 once with new names. Still nothing: say “not in these PDFs”.</p></div></div>
+    </div>
+    <div class="back" id="back" aria-hidden="true"></div>
+  </div>
+</div>
+
+<div class="notes">
+  <section>
+    <h2>Is the idea right?</h2>
+    <p>Yes. Finding the right pages first and reading only those is the correct way. Reading a full 1,000-page PDF for each question could cost about $9 every time. Reading 64 pages costs about $0.60.</p>
+  </section>
+  <section>
+    <h2>Where it could go wrong</h2>
+    <ul>
+      <li><b>Grep misses other names</b><span>The PDF may say “Asia Pacific” and never “APAC”. Step 1 fixes this.</span></li>
+      <li><b>Tables lose their headings</b><span>A number means nothing without its row, column and unit. For table pages, let the reader see the page itself as well as the text.</span></li>
+      <li><b>False contradictions</b><span>Two numbers often differ only by year, currency or which countries count. The form in step 4 shows this.</span></li>
+      <li><b>A confident wrong number</b><span>The script in step 5 catches invented quotes. It cannot catch a real quote that was misunderstood, so always show the page number.</span></li>
+    </ul>
+  </section>
+  <section>
+    <h2>What you need to build it</h2>
+    <ul>
+      <li><b>Claude Code</b><span>It already has grep and subagents, so the first version needs no app and no server.</span></li>
+      <li><b>pdftotext</b><span>Free. Turns PDF pages into text.</span></li>
+      <li><b>An OCR tool, such as Tesseract</b><span>Free. Only if some PDFs are scanned.</span></li>
+      <li><b>Three short instruction files</b><span>One each for the finder, the reader and the integrator.</span></li>
+      <li><b>Two small scripts</b><span>One saves the pages, one checks the quotes. Claude can write both.</span></li>
+      <li><b>About 20 questions with known answers</b><span>You write these. They are the only way to know if the system is right.</span></li>
+      <li><b>Later: a Claude API account</b><span>Only if other people will use it through a website or app.</span></li>
+    </ul>
+  </section>
+  <section>
+    <p>Costs are rough upper estimates for reading pages with Claude Sonnet 5.6 on the API, at about 4,600 tokens a page and $2 per million tokens, December 2026. Answers cost a little more. The 20-page limit is a starting point; adjust it after testing.</p>
+  </section>
+</div>
+</div>
+</main>
+<script>
+// Join "Nothing found" back to step 2, whatever height the boxes take.
+const $ = id => document.getElementById(id);
+function place(){
+  const top = $('loop').getBoundingClientRect().top, a = $('find').getBoundingClientRect(), b = $('none').getBoundingClientRect();
+  const y = a.top + a.height/2 - top;
+  $('back').style.top = y + 'px';
+  $('back').style.height = (b.top + b.height/2 - top - y) + 'px';
+}
+place(); addEventListener('resize', place); addEventListener('load', place);
+</script>
+</body>
+</html>
