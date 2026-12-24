@@ -2,7 +2,7 @@
 // { name, h, w, parts: [{ geo, mat, matrix }], minY, sizeY }. Leaves are small cards with a painted leaf cluster; their normals point
 // away from the crown's middle, so the whole crown is lit like one soft, round shape.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=528';
+import { NOISE } from './look.js?v=529';
 let seed = 1; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // a picture with see-through gaps; the hidden pixels get the mean colour, so edges never turn black at a distance
@@ -98,12 +98,30 @@ export function makeTrees(want) {
     d: far => fir(61, far, { H: 15, w: 0.24, tex: needle() }), e: far => fir(83, far, { H: 11, w: 0.14, tex: needle() }), p: far => palm(97, far, { H: 12, w: 0.5, tex: frond() }),
     y: far => broad(7, far, { H: 12, w: 0.2, trunk: 0.1, col: [0.2, 0.15, 0.1], tex: cyp(), blobs: [[0, 0.2, 0, 0.085], [0, 0.34, 0, 0.1], [0, 0.49, 0, 0.1], [0, 0.64, 0, 0.085], [0, 0.77, 0, 0.065], [0, 0.89, 0, 0.042]] }),
     s: far => broad(19, far, { H: 2.6, w: 0.2, trunk: 0.1, col: [0.25, 0.19, 0.13], tex: scrub(), blobs: [[0, 0.5, 0, 0.42], [0.42, 0.36, 0.1, 0.32], [-0.36, 0.38, -0.2, 0.34], [0.05, 0.36, 0.42, 0.3]] }),
+    u: far => broad(37, far, { H: 2.6, w: 0.2, trunk: 0.1, col: [0.2, 0.15, 0.1], tex: ash(), blobs: [[0, 0.52, 0, 0.4], [0.4, 0.34, -0.12, 0.34], [-0.38, 0.34, 0.16, 0.36], [-0.06, 0.3, -0.42, 0.3]] }),   // (undergrowth: a green bush at the edge of a forest)
   };
   const out = []; for (const [k, f] of Object.entries(kinds)) if (want[k]) for (const far of [true, false]) {
     const name = (far ? 'tl_' : 'th_') + k; if (made[name]) { out.push(made[name]); continue; } const m = f(far); m.name = name; if (!far) m.w = 0; m.minY = 0; m.sizeY = 1; m.made = true;
     for (const p of m.parts) { p.mat ||= wood; p.matrix = new THREE.Matrix4(); } out.push(made[name] = m);
   }
   return out;
+}
+/** (205) Ferns: a rosette of bent fronds, painted with the needle picture of the firs. One model { geo, mat }, made once; 1 = one metre wide */
+let fern = null;
+export function makeFern() {
+  if (fern) return fern; const needle = makeTrees({ d: 1 })[0].parts[1].mat.map; seed = 515; const M = new Mesher();
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + R() * 0.5, d = V(Math.cos(a), 0, Math.sin(a)), s = V(-d.z, 0, d.x).multiplyScalar(0.12 + 0.04 * R()), L = 0.26 + 0.07 * R(), up = 0.24 + 0.12 * R(), p1 = d.clone().multiplyScalar(L).setY(up), p2 = d.clone().multiplyScalar(L * 0.95).setY(-0.06 - 0.12 * R()), nrm = () => V(d.x * 0.4, 0.9, d.z * 0.4).normalize(), b = M.u.length;
+    M.quad(V(0, 0, 0), s, p1, nrm, t => 0.45 + 0.55 * t); M.quad(p1.clone(), s, p2, nrm, () => 1); for (let q = b; q < b + 8; q += 2) M.u[q + 1] *= 0.5; for (let q = b + 8; q < b + 16; q += 2) M.u[q + 1] = 0.5 + 0.5 * M.u[q + 1]; }
+  const mat = leafMat(needle); return fern = { geo: M.geo(), mat };
+}
+/** (205) Where the forest stands, as a picture for the ground shader: list = [x, z, radius]; returns { tex, at: [x0, z0, 1 / width, 1 / depth] } */
+export function woodMap(list, n = 512) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z, r] of list) { x0 = Math.min(x0, x - r * 2); x1 = Math.max(x1, x + r * 2); z0 = Math.min(z0, z - r * 2); z1 = Math.max(z1, z + r * 2); }
+  const w = x1 - x0, h = z1 - z0, sum = new Float32Array(n * n), out = new Uint8Array(n * n);
+  for (const [x, z, r] of list) { const u = (x - x0) / w * n, v = (z - z0) / h * n, ru = r / w * n, rv = r / h * n; for (let j = Math.max(0, Math.floor(v - rv)); j <= Math.min(n - 1, v + rv); j++) for (let i = Math.max(0, Math.floor(u - ru)); i <= Math.min(n - 1, u + ru); i++) { const d = ((i + 0.5 - u) / ru) ** 2 + ((j + 0.5 - v) / rv) ** 2; if (d < 1) sum[j * n + i] += (1 - d) * 0.75; } }
+  for (let i = 0; i < sum.length; i++) out[i] = 255 * Math.min(1, sum[i]);
+  for (let i = 0; i < n; i++) out[i] = out[(n - 1) * n + i] = out[i * n] = out[i * n + n - 1] = 0;   // (outside the picture its edge is repeated: no forest there)
+  const tex = new THREE.DataTexture(out, n, n, THREE.RedFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true; return { tex, at: [x0, z0, 1 / w, 1 / h], read: (x, z) => { const i = Math.floor((x - x0) / w * n), j = Math.floor((z - z0) / h * n); return i < 0 || j < 0 || i >= n || j >= n ? 0 : out[j * n + i] / 255; } };
 }
 /** Soft shadows on the ground for trees that cast no real shadow (built-in graphics, phones): one draw call for the whole forest. list: [x, z, height, turn] */
 export function treeShadows(list, sun) {
@@ -124,7 +142,7 @@ function cutoutShadow() {
 // (205) Computers: the sun's shadow map only covers 70 m around the car, so every tree further away stood on the ground without a shadow. Each tree gets one flat quad that points away
 // from the sun, with trunk and crown drawn in the shader (round, fir or palm). Where the real shadow is drawn, this one fades out. One draw call for the whole track.
 const SHAPE = {   // crown: radius, middle, half height (all per metre of tree height), kind 0 round, 1 fir, 2 palm
-  a: [0.35, 0.64, 0.30, 0], b: [0.33, 0.63, 0.32, 0], c: [0.18, 0.69, 0.29, 0], d: [0.23, 0.17, 0, 1], e: [0.23, 0.17, 0, 1], p: [0.36, 0.84, 0.05, 2], y: [0.1, 0.52, 0.42, 0], s: [0.72, 0.45, 0.42, 0] };
+  a: [0.35, 0.64, 0.30, 0], b: [0.33, 0.63, 0.32, 0], c: [0.18, 0.69, 0.29, 0], d: [0.23, 0.17, 0, 1], e: [0.23, 0.17, 0, 1], p: [0.36, 0.84, 0.05, 2], y: [0.1, 0.52, 0.42, 0], s: [0.72, 0.45, 0.42, 0], u: [0.72, 0.45, 0.42, 0] };
 const farU = { uSun: { value: new THREE.Vector4() }, uAt: { value: new THREE.Vector3() }, uR: { value: new THREE.Vector3() }, uU: { value: new THREE.Vector3() }, uFog: { value: new THREE.Vector2() } }; let farMat = null, farQuad = null;
 /** list: [x, z, height, turn 0..1, kind letter]; sun: the direction to the sun; at: the point the shadow map follows; soft: rain or night, a soft patch under the crown */
 export function farTreeShadows(list, sun, at, soft, dark, fog) {

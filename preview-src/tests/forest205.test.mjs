@@ -21,7 +21,8 @@ it('whichever way the camera looks, every tree and everybody in view is drawn, o
 it('no tree of the whole forest stands on the road or in the wall; the forest tracks are dense; few drawings', async () => {
   for (const k of [0, 3, 4, 5, 6, 7, 8, 9]) { await race(k);
     const r = await g.ev(sr => { const T = sr.track; let n = 0, min = 1e9; for (const l of Object.values(sr.forestSpots())) for (const [x, z] of l) { n++; for (const p of T.pts) min = Math.min(min, (p.x - x) ** 2 + (p.z - z) ** 2); } let calls = 0; sr.scene.traverse(o => { if (/^t[lh]_/.test(o.name) || o.name === 'people') calls++; }); return { n, min: Math.sqrt(min), calls }; });
-    const s = k + JSON.stringify(r); assert.ok(r.min > 17, s); assert.ok(r.calls <= 24, s); if (k === 8) assert.ok(r.n > 3000, s); if (k === 3) assert.ok(r.n > 1500, s); }
+    const s = k + JSON.stringify(r); assert.ok(r.min > 17, s); assert.ok(r.calls <= 26, s);   // six kinds (bushes too), near and far, wood and leaves, and two kinds of people
+    if (k === 8) assert.ok(r.n > 3000, s); if (k === 3) assert.ok(r.n > 1500, s); }
 });
 it('phones never get the deep forest, on low and on high graphics', async () => {
   const p = await openGame(env, { mobile: true }), count = async () => { await race(8, p); return p.ev(sr => [sr.level, Object.values(sr.forestSpots()).reduce((a, l) => a + l.length, 0)]); };

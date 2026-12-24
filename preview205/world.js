@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=528';
-import { plant } from './scenery.js?v=528';
-import { LOOK, NOISE, grime } from './look.js?v=528';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=528';
-import { flashU, stormOn } from './storm.js?v=528';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=528';
-import { cullReset, cullView } from './cull.js?v=528';
-import { desertOff } from './desert.js?v=528';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=528';
-import { railReady, railGone } from './rail.js?v=528';
+import { addSpectators, tickCrowd } from './spectators.js?v=529';
+import { plant } from './scenery.js?v=529';
+import { LOOK, NOISE, grime } from './look.js?v=529';
+import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=529';
+import { flashU, stormOn } from './storm.js?v=529';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=529';
+import { cull, cullReset, cullView } from './cull.js?v=529';
+import { desertOff } from './desert.js?v=529';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=529';
+import { railReady, railGone } from './rail.js?v=529';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -399,20 +399,25 @@ export function build(idx) {
   // --- ground ---
   const gt = canvasTex(64, 64, (c) => { c.fillStyle = th.ground; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(${th.speck[0] + Math.random()*30},${th.speck[1] + Math.random()*40},${th.speck[2] + Math.random()*20},.5)`; c.fillRect(Math.random()*64, Math.random()*64, 2, 2); } });
   gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(200, 200);
+  const floor = LOOK && th.pbr && !th.sandy && !mobile && !ctx.phone && th.woods ? { tex: { value: null }, at: { value: new THREE.Vector4() } } : null;   // (205) the forest floor: filled when the trees stand
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), th.img ? (th.pbr ? new THREE.MeshStandardMaterial({ map: imgTex(th.img + (th.sandy || 'pbr/grass_color.jpg'), 1100), normalMap: dataTex(th.img + (th.sandy ? 'pbr/gravel_normal.jpg' : 'pbr/grass_normal.jpg'), 1100), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1 }) : new THREE.MeshStandardMaterial({ map: imgTex(th.img + 'grass.jpg', 300), roughness: 1 })) : new THREE.MeshStandardMaterial({ map: gt, roughness: 1 }));
   if (th.img) {
     gt.dispose();
     const gm = ground.material; if (!th.pbr) { gm.bumpMap = gm.map; gm.bumpScale = 0.9; }   // little blades / clods catch the sun
-    gm.onBeforeCompile = sh => { sh.uniforms.uWind = windU; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWind;\n' + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
+    gm.onBeforeCompile = sh => { sh.uniforms.uWind = windU; if (floor) { sh.uniforms.uWood = floor.tex; sh.uniforms.uWoodAt = floor.at; } sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWind;\n' + (floor ? 'uniform sampler2D uWood; uniform vec4 uWoodAt;\n' : '') + NOISE).replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 g2 = texture2D(map, vMapUv * 0.043 + vec2(0.31, 0.17)).rgb; diffuseColor.rgb *= 0.70 + 0.66 * dot(g2, vec3(0.333));   // a second, much bigger copy of the grass multiplied in: no repeating pattern
         diffuseColor.rgb *= 1.0 + 0.12 * sin(vMapUv.x * 0.031) * sin(vMapUv.y * 0.027);
         float wv = sin((vMapUv.x * 0.6 + vMapUv.y * 0.4) * 0.9 - uWind * 1.3) * 0.5 + 0.5; wv *= 0.6 + 0.4 * sin(vMapUv.x * 0.21 + vMapUv.y * 0.17 + uWind * 0.5);   // gusts of wind rolling over the lawn: soft waves of lighter / darker green
         diffuseColor.rgb *= vec3(0.955 + 0.10 * wv, 0.945 + 0.12 * wv, 0.96 + 0.06 * wv);
         ${LOOK && th.sandy ? `vec2 wp = vMapUv * 2.727; float dune = rn(wp * 0.02) * 0.6 + rn(wp * 0.11) * 0.4; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.333))), vec3(0.42), 0.55) * (0.72 + 0.5 * dune) * vec3(${th.groundTint.map((v, k) => (v * (W ? (W.ground || W.tint)[k] : 1)).toFixed(3))});` : LOOK ? `vec2 wp = vMapUv * 2.727; float dry = rn(wp * 0.018) * 0.55 + rn(wp * 0.07 + 7.0) * 0.3 + rn(wp * 0.31) * 0.15, tuft = rn(wp * 1.7);   // meadow: patches of dry, yellow grass and dark lush spots, metres to tens of metres wide
-        diffuseColor.rgb *= mix(vec3(0.80, 0.95, 0.66), vec3(1.62, 1.30, 0.86), smoothstep(${th.dry ? '0.0, 0.5' : '0.34, 0.68'}, dry)) * (0.84 + 0.32 * tuft);` : ''} }`); };
+        diffuseColor.rgb *= mix(vec3(0.80, 0.95, 0.66), vec3(1.62, 1.30, 0.86), smoothstep(${th.dry ? '0.0, 0.5' : '0.34, 0.68'}, dry)) * (0.84 + 0.32 * tuft);
+        ${floor ? `float wd = texture2D(uWood, (vec2(wp.x - 1500.0, 1500.0 - wp.y) - uWoodAt.xy) * uWoodAt.zw).r;
+        if (wd > 0.02) { float n1 = rn(wp * 0.7), n2 = rn(wp * 5.3), moss = smoothstep(0.52, 0.72, rn(wp * 0.23 + 3.0)); wd = smoothstep(0.18, 0.62, wd + (n1 - 0.5) * 0.4);   // brown needles, twigs and moss under the trees
+          vec3 litter = mix(vec3(0.060, 0.041, 0.024), vec3(0.135, 0.094, 0.052), n2 * 0.7 + n1 * 0.3); litter = mix(litter, vec3(0.052, 0.074, 0.020) * (0.7 + 0.6 * n2), moss * 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, litter * diffuse * (0.55 + 0.9 * dot(g2, vec3(0.333))), wd); }` : ''}` : ''} }`); };
     if (W) gm.color.setRGB(...W.tint.map(v => Math.min(1, v + 0.15)));   // weather: wet / warm ground
     if (th.sandy) gm.color.setRGB(1, 1, 1);   // (its colour is in the shader)
-    gm.customProgramCacheKey = () => 'ground-detail-wind' + (th.sandy ? 'S' + th.scene + (W ? weather.mode : '') : th.dry ? 'D' : '');
+    gm.customProgramCacheKey = () => 'ground-detail-wind' + (th.sandy ? 'S' + th.scene + (W ? weather.mode : '') : th.dry ? 'D' : '') + (floor ? 'F' : ''); if (floor) gm.userData.floor = floor;
   }
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; ground.name = 'ground'; group.add(ground);
   ground.renderOrder = 0.9; ground.material.depthFunc = THREE.LessDepth;   // (205) drawn after everything solid: its costly shader no longer runs under the road, the walls, the cars and the trees (1.7 ms). At equal depth the road stays on top, as before
@@ -641,7 +646,7 @@ export function build(idx) {
     if (!th.trees) cones();
     else loadTrees(HERO_TREES ? th.trees.filter(t => (NEW_TREES ? /^nt_/ : /^(nt_|gr_)/).test(t[0])).concat(NEW_TREES ? [] : TREE_LITE, NEW_TREES ? [] : TREE_HI) : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(files => {
       if (group !== mine) return;
-      const kinds = th.kinds || { a: .28, b: .2, c: .14, d: .24, e: .14 }, models = NEW_TREES ? files.concat(makeGrass(mobile), makeTrees(kinds).map(m => ({ ...m, w: m.name[1] === 'l' ? kinds[m.name.slice(3)] : 0 }))) : files;   // another track was built meanwhile
+      const kinds = th.kinds || { a: .28, b: .2, c: .14, d: .24, e: .14 }, models = NEW_TREES ? files.concat(makeGrass(mobile), makeTrees(floor ? { ...kinds, u: 1 } : kinds).map(m => ({ ...m, w: m.name[1] === 'l' ? kinds[m.name.slice(3)] || 0 : 0 }))) : files;   // another track was built meanwhile
       // phones: the natural trees are ~200 triangles each, so there are fewer of them (210 / 150 instead of 380 / 260)
       const hero = m => /^(nt_|gr_|th_)/.test(m.name), cnt = th.treesNear ? (mobile ? (HERO_TREES ? 210 : 380) : 760) : (mobile ? (HERO_TREES ? 150 : 260) : 420), spots = models.map(() => []), tk = th.trees4 || 1, wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
       // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
@@ -684,6 +689,14 @@ export function build(idx) {
           const i = Math.floor(u / track.spacing) % N, off = BARRIER + 15 + 7 * Math.sin(p * 17 + sd) + row * 6.5 + wr() * 4.5, x = pts[i].x + nors[i].x * sd * off + tans[i].x * (wr() - 0.5) * 3, z = pts[i].z + nors[i].z * sd * off + tans[i].z * (wr() - 0.5) * 3;
           if (!far(x, z, BARRIER + 7) || inSea(sea, x, z, 14) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 4) ** 2) || !free(x, z)) continue;
           const from = fir.length && (!leaf.length || wr() < (row ? 0.85 : 0.65)) ? fir : leaf; if (!from.length) break; spots[from[Math.floor(wr() * from.length)]].push([x, z, Math.min(1, wr() * 0.6 + row * 0.13), wr(), row > 1]); } }   // (last: inside the forest, its shadow on the ground is seen by nobody)
+      if (NEW_TREES && floor) {   // (205) the forest floor: young firs and ferns at the edge of the forest, needles and moss on the ground under the trees
+        let ws = 913 + idx; const wr = () => (ws = (ws * 16807) % 2147483647) / 2147483647, all = []; models.forEach((m, i) => { if (/^tl_[a-e]$/.test(m.name)) for (const [x, z, r1] of spots[i]) all.push([x, z, m.h * (0.85 + 0.4 * r1) * (/[de]$/.test(m.name) ? 0.72 : 0.8)]); });
+        if (all.length) { const wood = woodMap(all); ground.material.woodPicture = floor.tex.value = wood.tex; floor.at.value.set(...wood.at);   // (as a property of the material it is freed together with it)
+          const edge = (want, near, far2, lo, put) => { for (let k = 0, c = 0; k < want * 12 && c < want; k++) { const i = Math.floor(wr() * N), sd = wr() < 0.5 ? -1 : 1, off = BARRIER + near + (far2 - near) * Math.pow(wr(), 1.3), x = pts[i].x + nors[i].x * sd * off + (wr() - 0.5) * 5, z = pts[i].z + nors[i].z * sd * off + (wr() - 0.5) * 5; if (wood.read(x, z) < lo || !far(x, z, BARRIER + 1.8) || inSea(sea, x, z, 6) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 1) ** 2)) continue; put(x, z); c++; } };
+          const young = models.map((m, i) => /^tl_[de]$/.test(m.name) ? i : -1).filter(i => i >= 0); if (young.length) edge(Math.round(th.woods * 420), 9, 26, 0.12, (x, z) => spots[young[Math.floor(wr() * young.length)]].push([x, z, -1.75 + 0.75 * wr(), wr()]));   // 15 to 45 % of a grown tree
+          const bush = models.findIndex(m => m.name === 'tl_u'); if (bush >= 0) edge(Math.round(th.woods * 900), 4, 19, 0.08, (x, z) => spots[bush].push([x, z, -1.15 + 1.1 * wr(), wr()]));   // 1 to 2.2 m: they look over the wall
+          const at = []; edge(Math.round(th.woods * 3000), 4, 20, 0.08, (x, z) => { for (let c = 1 + Math.floor(wr() * 4); c > 0; c--) at.push([x + (wr() - 0.5) * 2.6, z + (wr() - 0.5) * 2.6]); });
+          if (at.length) { const f = makeFern(), geo = f.geo.clone(), im = new THREE.InstancedMesh(geo, f.mat, at.length); if (!f.mat.userData.sway) swayMaterial(f.mat, 1.0); at.forEach(([x, z], k) => { const s = 1.3 + wr() * 1.3, v = 1.2 + wr() * 0.6; im.setMatrixAt(k, m4.compose(V(x, -0.08, z), q.setFromAxisAngle(up, wr() * 6.283), V(s, s * (0.8 + wr() * 0.4), s))); im.setColorAt(k, col.setRGB(v * 1.05, v * 1.15, v * 0.7)); }); im.name = 'ferns'; group.add(cull(im, 60)); } } }
       if (NEW_TREES && !mobile && ctx.sun) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1, r2, inside] of spots[i]) if (!inside) L.push([x, z, m.h * (0.85 + 0.4 * r1), r2, m.name[3]]); }); const soft = !!(W && W.rain); if (L.length) group.add(farTreeShadows(L, new THREE.Vector3(...sunC[2]), ctx.sun.target.position, soft, soft ? 0.5 : 0.56, scene.fog)); }
       if (NEW_TREES && mobile) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1)]); }); if (L.length) group.add(treeShadows(L, new THREE.Vector3(...sunC[2]))); }
       models.forEach((m, i) => {
@@ -760,7 +773,7 @@ const FOREST_CELL = 100;
 function forestTier(m, all, hm, group, mobile) {
   const cells = new Map(); for (const sp of all) { const key = Math.floor(sp[0] / FOREST_CELL) + ',' + Math.floor(sp[1] / FOREST_CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); }
   const list = [...cells.values()].flat(), n = list.length, hiCap = !hm ? 0 : TREES_MAX ? n : (mobile ? 8 : 40), base = new Float32Array(n * 16), cols = new Float32Array(n * 3), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  list.forEach(([x, z, r1, r2], k) => { const sc = m.h / m.sizeY * (0.85 + 0.4 * r1); m4.compose(new THREE.Vector3(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), new THREE.Vector3(sc, sc, sc)).toArray(base, k * 16); const v = 0.82 + 0.34 * ((r1 * 7.3 + r2 * 3.1) % 1), t = (r1 * 3.7 + r2 * 11.9) % 1 - 0.45; cols.set([v * (1 + 0.28 * t), v, v * (1 - 0.22 * t)], k * 3); });   // each tree a little lighter or darker, yellower or bluer
+  list.forEach(([x, z, r1, r2], k) => { const sc = m.h / m.sizeY * (0.85 + 0.4 * r1); m4.compose(new THREE.Vector3(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), new THREE.Vector3(sc, sc, sc)).toArray(base, k * 16); const one = v => v - Math.floor(v), v = 0.82 + 0.34 * one(r1 * 7.3 + r2 * 3.1), t = one(r1 * 3.7 + r2 * 11.9) - 0.45; cols.set([v * (1 + 0.28 * t), v, v * (1 - 0.22 * t)], k * 3); });   // each tree a little lighter or darker, yellower or bluer
   let start = 0; const squares = [...cells.values()].map(l => { let cx = 0, cz = 0, r = 0; for (const s of l) { cx += s[0]; cz += s[1]; } cx /= l.length; cz /= l.length; for (const s of l) r = Math.max(r, Math.hypot(s[0] - cx, s[1] - cz)); const c = { start, end: start + l.length, seen: false, sphere: new THREE.Sphere(new THREE.Vector3(cx, m.h * 0.6, cz), r + m.h * 1.3 + 4) }; start = c.end; return c; });
   const tier = (parts, name, cap, shadow) => parts.map(part => {
     const mesh = new THREE.InstancedMesh(part.geo, part.mat, cap); mesh.name = name; mesh.count = 0; mesh.visible = false; mesh.userData.picked = true; mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); group.add(mesh);
