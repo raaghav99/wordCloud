@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Carrom · Depth Arcade</title>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+<link rel="modulepreload" href="../vendor/three.module.js"><link rel="modulepreload" href="../vendor/three.core.js">
 <style>
 :root{--paper:#fbf3e2;--ink:#33201a;--red:#b8322a;--line:#33201a26;--sl:max(12px,env(safe-area-inset-left));--sr:max(12px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(12px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -33,7 +34,8 @@ h1{margin:0 0 4px;font-size:3.1rem;line-height:1;letter-spacing:-.02em;color:var
 @media(max-aspect-ratio:1/1){.screen{align-items:flex-end;padding:var(--st) var(--sr) var(--sb) var(--sl)}.col{width:100%;margin:auto 0 0}.set{flex-direction:column;align-items:stretch;gap:4px}#msg{top:14%}.card{padding:8px 11px}.pips{gap:2px}.pips i{width:10px;height:10px}}
 body>div[style*="9999"]{left:0!important;bottom:auto!important;top:42%;writing-mode:vertical-rl;font-size:9px!important;padding:6px 1px!important;border-radius:0 5px 5px 0!important}
 @media(prefers-reduced-motion:reduce){#hand.on{animation-duration:4s}}
+#boot{display:none}#ui:empty~#boot{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;font-size:1.5rem}
 </style></head><body data-mode="menu">
-<canvas id="gl"></canvas><div id="ui"></div>
+<canvas id="gl"></canvas><div id="ui"></div><div id="boot">Loading the game</div>
 <script type="module" src="game.js?v=301"></script>
 </body></html>

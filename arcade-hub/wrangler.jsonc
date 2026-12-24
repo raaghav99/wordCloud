@@ -1,8 +1,8 @@
 {
-  // Depth Arcade: the hub site for the 3D games. Separate Worker; the Sculta Racer worker is untouched.
-  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Depth Arcade: the top games under one address. Deploy with arcade-hub/deploy-site.sh (it builds .site and tests first).
   "name": "depth-arcade",
   "main": "worker.js",
   "compatibility_date": "2026-08-01",
+  "assets": { "directory": ".site", "binding": "ASSETS" },
   "observability": { "enabled": true }
 }

@@ -2,8 +2,8 @@
 import { STEPS } from './pace.js?v=302';
 export const VERSION = 302, ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(b => ALPHABET[b % ALPHABET.length]).join(''), tidy = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const LIVE = 'depth-skybrawl.temp66081.workers.dev', local = h => /^(127\.0\.0\.1|localhost)$/.test(h);
-/** the page itself when it is on Cloudflare, the live rooms otherwise; ?server= only for this computer (tests) */
-export function server(loc = location) { const q = new URLSearchParams(loc.search).get('server'); if (q && local(q.split(':')[0]) && local(loc.hostname)) return `ws://${q}`; return loc.hostname.endsWith('.workers.dev') ? `wss://${loc.host}` : `wss://${LIVE}`; }
+/** the page itself on its own Cloudflare address, the live rooms from everywhere else (Depth Arcade, GitHub Pages): all copies share the same rooms; ?server= only for this computer (tests) */
+export function server(loc = location) { const q = new URLSearchParams(loc.search).get('server'); if (q && local(q.split(':')[0]) && local(loc.hostname)) return `ws://${q}`; return loc.hostname.startsWith('depth-skybrawl.') ? `wss://${loc.host}` : `wss://${LIVE}`; }
 const keep = { get(c) { try { const k = JSON.parse(sessionStorage.getItem('s3-room')); return k?.code === c ? k : null; } catch { return null; } }, set(v) { try { v ? sessionStorage.setItem('s3-room', JSON.stringify(v)) : sessionStorage.removeItem('s3-room'); } catch { /* private window */ } } };
 export function createNet({ me, on }) {
   let ws = null, tries = 0, timer = 0, gen = 0; const N = { code: '', id: null, host: null, lobby: null, state: 'off', rtt: 80, s: null, seat: -1, roster: null, match: 0, away: false, live: false, ahead: [], checks: [], owed: new Set(), last: 0, asked: 0, sent: 0, warned: 0 };
