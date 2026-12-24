@@ -37,6 +37,14 @@ it('the boats in the harbour roll with the waves; the wind keeps growing past th
   const r = await g.ev(sr => { const m = {}; sr.scene.traverse(o => { if (/yachts$/.test(o.name)) m[o.name] = o.material.customProgramCacheKey(); }); return m; }); assert.deepEqual(r, { yachts: 'boat', superyachts: 'boat' });
   const s = readFileSync(new URL('../game.js', import.meta.url), 'utf8'); assert.match(s, /Math\.min\(NOLIM \? 9 : 1, Math\.abs\(player\.vf\) \/ NITRO_MAX\)/);
 });
+it('DR9: the rear lights are on while drifting without the brake, on both sides, and off again within half a second; friends are told too', async () => {
+  const lit = () => g.ev(sr => ({ lamps: sr.player.mesh.lamps.visible, brake: sr.player.braking }));
+  for (const side of ['ArrowLeft', 'ArrowRight']) {
+    await start('clear'); await g.place(20, { speed: 45 }); await g.down('ArrowUp'); await g.sim(0.2); let r = await lit(); assert.deepEqual(r, { lamps: false, brake: false }, side + ' before the drift');
+    await g.down(side); await g.down('Shift'); await g.sim(0.4); r = await lit(); assert.deepEqual(r, { lamps: true, brake: false }, side + ' in the drift'); await g.up('Shift'); await g.up(side); await g.sim(0.5); r = await lit(); assert.deepEqual(r, { lamps: false, brake: false }, side + ' after the drift'); await g.releaseAll();
+  }
+  assert.match(readFileSync(new URL('../game.js', import.meta.url), 'utf8'), /f = \(driftLit\(\) \? 1 : 0\) \|/, 'the state sent to friends carries the same light');
+});
 it('Gulf Night: rain can be chosen in the menu, as on every other track', async () => {
   await g.ev(sr => { sr.openMenu(); document.querySelector('#mlocal').click(); document.querySelector('#gdone').click(); }); const at = n => g.ev((sr, n) => { document.querySelector(`#mtrklist button:nth-child(${n})`).click(); const r = document.querySelector('#mrace [data-set=weather]'); return [r.classList.contains('locked'), r.querySelector('small').textContent]; }, n);
   assert.equal((await at(8))[0], false);

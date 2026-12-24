@@ -2,6 +2,11 @@
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
 export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0 };
 let lastRx = 0, checkT = null, busy = false;
+// how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count
+let pings = [], rtts = [], rttT = null;
+export const mpRtt = () => rtts.length ? Math.min(...rtts) : 0;
+const ping = ws => { if (ws.readyState === 1) { pings.push(performance.now()); ws.send('ping'); } };
+const pong = () => { const t = pings.shift(); if (t !== undefined) { rtts.push(performance.now() - t); if (rtts.length > 10) rtts.shift(); } };
 let api = null, pingT = null, wantOpen = false, retryT = null, retryN = 0;
 const RETRY_MS = [500, 1000, 2000, 3000, 4000, 5000, 5000, 5000];   // about 25 s of reconnect attempts after a drop
 const seatKey = code => 'sr:seat:' + code;
@@ -86,7 +91,7 @@ function wake() {
 }
 function check() {
   const ws = mp.ws; if (!ws || !mp.on || checkT) return;
-  const t = performance.now(); try { ws.send('ping'); } catch { /* closed */ }
+  const t = performance.now(); try { ping(ws); } catch { /* closed */ }
   checkT = setTimeout(() => { checkT = null; if (mp.ws === ws && mp.on && lastRx < t) { const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch { /* ignore */ } if (f) f({ code: 1006 }); } }, 4000);
 }
 async function join(code, resume = null, create = false) {
@@ -113,9 +118,10 @@ async function join(code, resume = null, create = false) {
     mp.on = true; if (!mp.reconnecting) setMsg('');
     ws.send(JSON.stringify({ t: 'join', v: 2, maps: 10, create, name, paint: api.paint(), look: api.look(), ...(resume ? { resume: { id: resume.id, key: resume.key } } : {}) }));
     history.replaceState(null, '', `${location.pathname}?room=${code}${location.hash}`);
+    pings = []; rtts = []; clearInterval(rttT); for (const t of [100, 400, 700, 1000]) setTimeout(() => { if (mp.ws === ws) ping(ws); }, t); rttT = setInterval(() => { if (mp.ws === ws) ping(ws); else clearInterval(rttT); }, 2000);
     clearInterval(pingT); pingT = setInterval(() => { check(); if (mp.id && mp.key) saveSeat(code, { id: mp.id, key: mp.key }); }, 8000);   // (the saved seat stays fresh: it ran out 10 minutes after joining, and a reload then made you a new player)
   };
-  ws.onmessage = ev => { lastRx = performance.now(); if (mp.ws !== ws || ev.data === 'pong') return; let m; try { m = JSON.parse(ev.data); } catch { return; } onMsg(m); };
+  ws.onmessage = ev => { lastRx = performance.now(); if (mp.ws !== ws) return; if (ev.data === 'pong') return pong(); let m; try { m = JSON.parse(ev.data); } catch { return; } onMsg(m); };
   ws.onerror = () => { if (!mp.on && !mp.reconnecting) setMsg('Could not reach the race server. Online play needs the Cloudflare server (it does not work on a plain static host).'); };
   ws.onclose = ev => {
     clearTimeout(openT);

@@ -1,0 +1,46 @@
+# Sculta Racer: how it is built, and how to work on it
+
+For the next AI session. Only AI writes this code; the owner plays it and never reads it. Read this page, then search a name in `MAP.md`, then open only that part. Do not read the whole game.
+
+## Where is what
+| Place | What |
+|---|---|
+| `preview-src/game/NN-name.js` | **The source of the game**, 35 parts. `game.js` is only these joined together |
+| `preview-src/build.mjs` | Joins the parts to `preview205/game.js`, checks every name, writes `MAP.md` |
+| `preview-src/MAP.md` | Which function is in which part (written by the build) |
+| `preview-src/ACCEPTANCE.md` | What must be true for the player: every rule with its test |
+| `preview-src/tests/`, `regress.sh` | Tests in a real browser with a clock we control |
+| `preview205/*.js` (all but `game.js`) | Modules of their own, edit them directly: `world.js` tracks, sky, scenery; `physics.js` boxes, impulses, car data; `mp.js` connection and lobby; `audio.js` sound; `ui.js`/`ui.css`/`index.html` screens |
+| `preview202/` | Cars, trees, textures and three.js for every version. **Never delete or rename** |
+| `preview204/` | Cloudflare `/preview/`. Never change |
+| `preview206`, `207`, `208` | Ultra graphics, two joysticks, smooth mode for weak computers: older copies of the game, each with its own changes |
+| `server/` | Cloudflare Worker: `worker.js`, `room.js` (one online room). `build-static.mjs` packs a folder for live |
+
+The parts, by number: 0x rules, cars, top speed · 1x picture · 2x race setup and input · 3x driving, crashes, rivals, camera · 40 HUD · 41 sounds · 50 online · 60 main loop · 7x garage, pause, settings, menu · 80 start.
+All parts share one scope (they are one file in the browser), so a name must be unique in the whole game. The order matters only for `const`/`let` that run at the start.
+
+## How to change something
+1. Rule in `ACCEPTANCE.md`, then a test that fails on the old version, then the code.
+2. Edit the part, never `game.js`. `node preview-src/build.mjs`.
+3. Tests for what you touched: `PREVIEW=preview205 bash preview-src/run-tests.sh tests/ko205.test.mjs`. Before publishing: `bash preview-src/regress.sh`.
+4. For anything you can see: take a picture and look at it.
+5. `node preview-src/build.mjs --bump` before each publish, or browsers keep the old files.
+6. GitHub Pages (preview) needs no question. **Live (Cloudflare) needs the owner's OK every time.**
+
+## One picture, step by step (`60-loop.js`)
+`frame()` → `stepTime()` runs `simulate()` in steps of about 1/60 s on every computer → `stepPlayer()` (32), `stepAI()` (37) → online cars `stepRemotes()` (50) → on fast screens `between()` moves the cars between the last two steps, only for the drawing → camera (39), effects, HUD (40) → `renderFrame()` (13) → `backToStep()`.
+So: things that change the race belong in a step (`dt`), things you only see belong after it (`total`). Never let the race read a mesh position.
+
+## State you will meet
+`player` (x, z, h heading, vf speed along the nose, vx/vz real velocity in m/s, idx nearest track point, prog points since the start, lat distance from the middle, damage 0-1, nitro 0-1, flowTop earned top speed, flip rolling over), `ais[]` (prog, lat, speed; `fly`/`out` = knocked out), `remotes` (friends), `state.mode` menu, lobby, loading, countdown, racing, finished; `NOLIM` = this race is No limit. 1 m/s = 3.6 km/h, road half width 10 m, wall at 16 m.
+
+## Things that already went wrong once
+- **One step per picture:** walls, rams and drifts came out differently on fast and slow screens. That is why there are fixed steps.
+- **Rules tested one by one:** the bug sat in the combination (crash, then turn, below the top speed). Use `hunt205`, `monkey205`, `fps205`, `ram205`.
+- **Tests that measure themselves:** a car pinned next to a wall, a rival placed inside your car, a time limit that looks like a crash. If a result is odd, first trace one case picture by picture.
+- **Version numbers:** the car files and the room protocol (`/room/…?v=2` in `mp.js`) have their own; a blind replace would cut everybody off from online play.
+- **Several copies of the source:** fixes were lost between live, 205 and the working copy. The parts are the only source now.
+- The game draws about 95 % of its processor time; its own code is about 5 %. For lag: fewer draw orders, not another language.
+
+## The owner's rules
+Only the driver's keys turn the car. The feel of a normal race does not change without asking. Graphics and comfort never get worse. Simple screens. No new features on your own. Answers in plain, short English. Copies and test files on D:, not C:.

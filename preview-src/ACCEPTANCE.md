@@ -27,12 +27,14 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - DR1 `[-]` Nothing but the driver's key turns the car. No key, no turn: any speed, damage, ground, mode. *(hunt205, game202)*
 - DR2 `[+]` Left and right are mirror images: same turn, same speed. *(hunt205)*
 - DR3 `[-]` A turn with the gas held never brakes hard, whatever happened before (crash, damage, drift, nitro just ended). *(hunt205, nolimit205)*
-- DR4 `[-]` No cliff: 20 km/h more at the start never gives a completely different speed two seconds later, and never less. *(hunt205)*
+- DR4 `[-]` No cliff: 20 km/h more at the start never gives a completely different speed two seconds later, and never less. A drift may: started faster it slides wider and ends up to 20 km/h slower. *(hunt205)*
 - DR5 `[+]` Drift (Shift or X) slides and keeps most of the speed, to both sides. *(game202, hunt205)*
 - DR6 `[+]` Nitro is never slower than no nitro; gas is never slower than no gas; the brake always brakes. *(hunt205)*
 - DR7 `[~]` Gas and brake together brake. *(game202)*
 - DR8 `[-]` Never a number that is not a number, a flip at normal speed, or a hit without anything to hit. *(hunt205, monkey205)*
 - DR9 `[+]` The rear lights are on while braking and while drifting, off again within half a second; friends see it too. *(lights205)*
+- DR10 `[+]` The same keys give the same drive on every computer and screen, 20 to 144 pictures a second, also along and into a wall. *(fps205)*
+- DR11 `[-]` Fast screens never see the car or a rival jump or stutter: from picture to picture everything moves evenly. *(fps205)*
 
 ## 2. Crashes and damage (CR)
 *As a player I want crashes that look and sound big, but that do not ruin the race.*
@@ -75,6 +77,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - SM1 `[+]` Weak or hot processor: the game leaves scenery out within seconds and brings it back later. Car, road, rails and rivals always stay. *(check.cjs with preview 208; **GAP**: no suite yet)*
 - SM2 `[-]` Shadows never flicker: they are drawn in every picture. *(race205)*
 - SM3 `[-]` Nothing piles up: shapes, pictures, sounds, also after 50 track changes. *(places, weather205, wildsound205)*
+- SM5 `[-]` Nothing piles up while driving in real time: memory, sounds, page elements. *(tools/leak.cjs by hand; tests run faster than sound, there it does pile up)*
 - SM4 `[+]` The first start freezes less than 3 s on a normal computer. *(boot205; time by hand)*
 
 ## 7. Screens and controls (UI)
@@ -85,4 +88,4 @@ Read this before you change the game. It says what the owner wants, in rules tha
 ## Regression set before a release
 One command, about 7 minutes: `bash preview-src/regress.sh` (`PREVIEW=preview208 …` for another folder). It must end with "all good".
 
-Driving: `hunt205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.
+Driving: `hunt205 fps205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.

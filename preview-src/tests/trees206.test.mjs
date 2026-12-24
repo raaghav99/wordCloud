@@ -18,5 +18,9 @@ it('the footbridge sign faces the drivers', async () => {
   assert.equal(f.length, 2); assert.ok(Math.min(...f) < -0.95 && Math.max(...f) > 0.95, JSON.stringify(f));
 });
 it('changing tracks leaves nothing behind', async () => {
-  const round = async () => { await start('clear', 6); await start('rain', 0); return start('clear', 0); }; await round(); const a = await round(); await round(); const b = await round(); assert.ok(b.geo <= a.geo + 12, `${a.geo} -> ${b.geo}`); noErrors(g, assert);
+  // a rival can be a car nobody has seen yet: its shapes stay loaded on purpose. So only rounds in which no new car model appeared are compared.
+  const seen = new Set(), log = []; let last = null, quiet = 0;
+  for (let i = 0; i < 9 && quiet < 2; i++) { const n0 = seen.size; for (const [w, k] of [['clear', 6], ['rain', 0], ['clear', 0]]) { await start(w, k); for (const c of await g.ev(sr => [sr.player, ...sr.ais].map(c => { let u = ''; c.mesh.traverse(o => { if (!u && o.geometry) u = o.geometry.uuid; }); return u; }))) seen.add(c); }
+    const geo = (await look()).geo; log.push([geo, seen.size]); if (last != null && seen.size === n0) { quiet++; assert.ok(geo <= last + 1, JSON.stringify(log)); } last = geo; }
+  console.log('[shapes, car models seen]', JSON.stringify(log)); noErrors(g, assert);
 });

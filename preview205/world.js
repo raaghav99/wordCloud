@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=533';
-import { plant } from './scenery.js?v=533';
-import { LOOK, NOISE, grime } from './look.js?v=533';
-import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=533';
-import { flashU, stormOn } from './storm.js?v=533';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=533';
-import { cull, cullReset, cullView } from './cull.js?v=533';
-import { desertOff } from './desert.js?v=533';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=533';
-import { railReady, railGone } from './rail.js?v=533';
+import { addSpectators, tickCrowd } from './spectators.js?v=534';
+import { plant } from './scenery.js?v=534';
+import { LOOK, NOISE, grime } from './look.js?v=534';
+import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=534';
+import { flashU, stormOn } from './storm.js?v=534';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=534';
+import { cull, cullReset, cullView } from './cull.js?v=534';
+import { desertOff } from './desert.js?v=534';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=534';
+import { railReady, railGone } from './rail.js?v=534';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -93,6 +93,7 @@ async function loadHDR(url) {
   const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping;
   t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
 }
+let skyPm = null;   // kept from the first clear day until the sky photo is converted
 let hdrBuild = 0, hdrRT = null, hdrP = null;
 // the grass and the detailed trees only exist along the start stretch: they are drawn only while the camera is within ~110 m of them (the instanced meshes are never frustum-culled, so without this they cost triangles all lap long)
 let nearMeshes = [];
@@ -218,6 +219,8 @@ function overcast(m, far, lid, k = 1) {
   m.customProgramCacheKey = () => 'overcast' + far + (lid ? 'L' : '') + k + key0;
 }
 export const windU = { value: 0 };   // time for the trees' sway
+/** (205) the sky photo is turned into reflections, or `ms` have passed. The graphics card answers in order: asked behind forty shaders, this small step waits for all of them with the page frozen */
+export const skyReady = ms => Promise.race([Promise.resolve(hdrP).catch(() => {}), new Promise(ok => setTimeout(ok, ms))]);
 export function whenSceneLoaded(timeoutMs = 20000, onWait) {
   const t0 = performance.now();
   return new Promise(ok => { const poll = () => { if (onWait) onWait(pending); if (pending <= 0 || performance.now() - t0 > timeoutMs) setTimeout(ok, 60); else setTimeout(poll, 80); }; setTimeout(poll, 0); });
@@ -322,6 +325,8 @@ export function build(idx) {
   // (preview 13) the sky HDRI is read and turned into reflections ONCE per visit (hdrRT is kept); before, every track / weather rebuild re-parsed the whole file
   if (envRT && envRT !== hdrRT) envRT.dispose(); envRT = null;
   const useHdr = !W && !th.night && !th.dusk && ctx.renderer;
+  if (useHdr && !hdrP && !skyPm) { skyPm = new THREE.PMREMGenerator(ctx.renderer); const r = ctx.renderer, was = r.getRenderTarget(), t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace }); r.setRenderTarget(t); skyPm.compileEquirectangularShader(); r.setRenderTarget(was); t.dispose(); }   // (for a target like the one it will draw to: for the screen it would be another shader)
+    // (205) the shader for the sky photo goes first: behind the forty others of a first visit it kept the page frozen for 3 s
   if (useHdr && hdrRT) { hdrBuild++; envRT = hdrRT; scene.environment = hdrRT.texture; scene.environmentIntensity = 0.15; }
   else {
     const es = new THREE.Scene(), dome = new THREE.Mesh(sky.geometry, sky.material); es.add(dome);
@@ -331,12 +336,12 @@ export function build(idx) {
     const sd = th.sun[2], sl = Math.hypot(...sd), sc = new THREE.Color(th.sun[0]).multiplyScalar(th.night ? 2.5 : W && W.rain ? 0 : 14);
     const sunBall = new THREE.Mesh(new THREE.SphereGeometry(70, 12, 8), new THREE.MeshBasicMaterial({ color: sc, fog: false }));
     sunBall.position.set(sd[0] / sl * 1000, sd[1] / sl * 1000, sd[2] / sl * 1000); es.add(sunBall);
-    const pm = new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03, 1, 3000);   /* (205) the default range is 100 m and the dome stands at 1200: rain, dusk and night had no reflections at all */ pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
+    const pm = useHdr && skyPm || new THREE.PMREMGenerator(ctx.renderer); envRT = pm.fromScene(es, 0.03, 1, 3000);   /* (205) the default range is 100 m and the dome stands at 1200: rain, dusk and night had no reflections at all */ if (pm !== skyPm) pm.dispose(); sunBall.geometry.dispose(); sunBall.material.dispose();
     scene.environment = envRT.texture; scene.environmentIntensity = W ? W.env : (th.night ? 0.55 : 0.8);
     if (useHdr) {   // clear daytime: swap the plain gradient reflections for the real sky HDRI (when it has loaded)
       const my = ++hdrBuild;
       (hdrP ||= loadHDR(new URL('../preview202/assets/sky/day.hdr', import.meta.url).href).then(tex => {
-        const pm = new THREE.PMREMGenerator(ctx.renderer), rt = pm.fromEquirectangular(tex); pm.dispose(); tex.dispose(); return (hdrRT = rt);
+        const pm = skyPm || new THREE.PMREMGenerator(ctx.renderer), rt = pm.fromEquirectangular(tex); pm.dispose(); skyPm = null; tex.dispose(); return (hdrRT = rt);
       })).then(rt => {
         if (my !== hdrBuild) return;   // (a newer build took over; the reflections stay cached for the next clear day)
         if (envRT && envRT !== rt) envRT.dispose(); envRT = rt; scene.environment = rt.texture; scene.environmentIntensity = 0.15;

@@ -24,7 +24,7 @@ export function FAKE_SERVER() {
       window.__sockets.push(this);
       realSetTimeout(() => { if (this.readyState === 0) { this.readyState = 1; if (this.onopen) this.onopen({}); } }, 0);
     }
-    send(data) { this.sent.push({ at: performance.now(), data }); }
+    send(data) { this.sent.push({ at: performance.now(), data }); if (data === 'ping' && this.onmessage) this.onmessage({ data: 'pong' }); }   // (the room answers pings by itself)
     close() {
       if (this.readyState === 3) return;
       this.readyState = 3;
@@ -91,9 +91,10 @@ export async function waitInPage(g, fn, arg = null, timeout = 10000) {
  */
 export async function openRoom(env, { track = 1, me = 'Tester', rival = 'Rival', myId = 'me', rivalId = 'op' } = {}) {
   const g = await openGame(env, { track, initScripts: [[FAKE_SERVER, null]] });
+  await g.race();   // the loading screen needs drawn frames to go away
   await g.page.evaluate(() => window.__fakeTimers());   // from here on the page's timers run on the fake clock
-  await g.page.click('#hamb');
-  await g.page.click('#onlinebtn');
+  if (await g.page.$('#mpgocreate')) await g.page.evaluate(async () => { window.__sr.openMenu(); document.getElementById('monline').click(); for (let i = 0; i < 20; i++) await 0; document.getElementById('mpgocreate').click(); });   // preview 202: menu, online, create a room
+  else { await g.page.click('#hamb'); await g.page.click('#onlinebtn'); }
   await g.page.fill('#mpname', me);
   await g.page.click('#mpcreate');
   if (!(await waitInPage(g, () => window.__sockets.length > 0 && window.__sockets[window.__sockets.length - 1].readyState === 1))) {

@@ -58,8 +58,12 @@ describe('effects', () => {
     await g.race(); await g.place(100, { speed: 30 }); await g.down('ArrowUp'); await g.tick(30);
     const live = pool => g.ev((sr, n) => sr[n] ? sr[n].life.filter(x => x > 0).length : -1, pool);
     assert.equal(await live('exhaust'), -1, 'no exhaust pool');
-    await g.ev(sr => { sr.player.nitro = 1; }); await g.down('ShiftLeft'); await g.tick(6);
-    assert.ok(await live('flame') > 0, 'orange flame');
+    await g.ev(sr => { sr.player.nitro = 1; }); await g.down('KeyZ'); await g.tick(3);
+    if (await live('nosRed') < 0) assert.ok(await live('flame') > 0, 'orange flame');
+    else {   // preview 202: red as it lights, blue while it burns, red again as it dies
+      assert.ok(await live('nosRed') > 0 && await live('nosBlue') === 0, 'lights up red'); await g.tick(30); const [b, r] = [await live('nosBlue'), await live('nosRed')]; assert.ok(b > r, `mostly blue: ${b} blue, ${r} red`);
+      await g.up('KeyZ'); await g.tick(8); assert.ok(await live('nosRed') > 0 && await live('nosBlue') === 0, 'dies red');
+    }
     noErrors(g, assert);
   });
   test('crash sparks glow, fly out and fall in an arc (gravity)', async () => {
@@ -94,10 +98,10 @@ describe('people (Kenney Blocky Characters, CC0)', () => {
 
 describe('drift feel', () => {
   const slipAfterRelease = async (ticks) => {
-    await g.reset(); await g.race(); await g.place(40, { speed: 30 }); await g.down('ArrowUp'); await g.down('Space');
+    await g.reset(); await g.race(); await g.place(40, { speed: 30 }); await g.down('ArrowUp'); await g.down('ShiftLeft');
     await g.ev(sr => { const p = sr.player; p.vx += Math.sin(p.h) * 12; p.vz += Math.cos(p.h) * 12; });
     await g.tick(10); const before = await g.ev(sr => sr.player.slip);
-    await g.up('Space'); await g.tick(ticks); const after = await g.ev(sr => sr.player.slip); await g.releaseAll();
+    await g.up('ShiftLeft'); await g.tick(ticks); const after = await g.ev(sr => sr.player.slip); await g.releaseAll();
     return { before, after };
   };
   test('the slide fades out gradually when you let go (grip does not snap back)', async () => {
@@ -106,8 +110,8 @@ describe('drift feel', () => {
     assert.ok(later.after < later.before * 0.35, `and it is gone after 0.7 s: ${later.after} of ${later.before}`);
   });
   test('the drift amount rises quickly and falls slowly', async () => {
-    await g.reset(); await g.race(); await g.place(40, { speed: 30 }); await g.down('ArrowUp'); await g.down('Space'); await g.tick(2);
-    const up = await g.ev(sr => sr.player.driftAmt); await g.up('Space'); await g.tick(2); const down = await g.ev(sr => sr.player.driftAmt); await g.releaseAll();
+    await g.reset(); await g.race(); await g.place(40, { speed: 30 }); await g.down('ArrowUp'); await g.down('ShiftLeft'); await g.tick(2);
+    const up = await g.ev(sr => sr.player.driftAmt); await g.up('ShiftLeft'); await g.tick(2); const down = await g.ev(sr => sr.player.driftAmt); await g.releaseAll();
     assert.ok(up > 0.8, 'builds in 0.1 s: ' + up); assert.ok(down > 0.3 && down < up, 'fades slower than it built: ' + down);
   });
 });

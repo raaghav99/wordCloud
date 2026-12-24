@@ -21,7 +21,9 @@ trap 'cd "$REPO"; [ -n "${KEEP_TMP:-}" ] || rm -rf "$BASE" 2>/dev/null || { slee
 trap 'exit 143' TERM INT
 TEMP="$(cygpath -w "$BASE/tmp" 2>/dev/null || echo "$BASE/tmp")"; export TEMP TMPDIR="$TEMP"
 cd "$REPO"
-tar --exclude=./node_modules --exclude=./.git --exclude='./preview*' --exclude=./server/static.gen.js -cf - . | tar -xf - -C "$TMP"
+# (the racing game needs none of the other projects in this repository)
+SKIP=(); if [ -n "${POOL_OUT:-}" ]; then for d in arcade-hub brawl carrom depth-arcade docs isekai skybrawl pdf-flow dogfight games isle bumpers crumble fuse hexgrab mimic rooms splat .claude; do SKIP+=("--exclude=./$d"); done; fi
+tar "${SKIP[@]+"${SKIP[@]}"}" --exclude=./node_modules --exclude=./.git --exclude='./preview*' --exclude=./server/static.gen.js -cf - . | tar -xf - -C "$TMP"
 PREVIEW="${PREVIEW:-preview205}"; export PREVIEW; cp -r "$REPO/$PREVIEW/." "$TMP/"
 # (205+) a preview without its own cars, trees and libraries uses the ones of preview 202 (../preview202/): put them in place, as here root == preview
 if [ ! -d "$REPO/$PREVIEW/assets" ]; then cp -r "$REPO/preview202/assets" "$REPO/preview202/vendor" "$TMP/"; for f in "$REPO/$PREVIEW"/*.*; do sed -i 's#\.\./preview202/#./#g' "$TMP/$(basename "$f")"; done; fi
@@ -35,4 +37,5 @@ ARGS=(); ALL=0; for a in "$@"; do if [ "$a" = all ]; then ALL=1; elif [ -n "${SC
 [ "$ALL" = 1 ] && ARGS=()
 set -- "${ARGS[@]+"${ARGS[@]}"}"
 echo "running in $TMP"; cd "$TMP"
+if [ -n "${POOL_OUT:-}" ]; then export NODE_PATH="${NODE_PATH:-$(npm root -g)}"; node "$HERE/tests-pool.mjs" "$@"; exit $?; fi
 if [ "$#" -gt 0 ]; then NODE_PATH="${NODE_PATH:-$(npm root -g)}" node --test --test-concurrency=1 "$@"; else NODE_PATH="${NODE_PATH:-$(npm root -g)}" npm test; fi

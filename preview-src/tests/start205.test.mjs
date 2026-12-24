@@ -2,7 +2,9 @@
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
-let env, g; before(async () => { env = await startEnv(); g = await openGame(env, {}); }); after(() => env.close());
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, {}); await settled(); }); after(() => env.close());
+// openGame presses Start race: on a busy computer that start is still under way behind the loading screen (a player cannot click then), and it would close a menu opened now
+const settled = async () => { for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode !== 'countdown' && sr.state.mode !== 'racing' || !document.querySelector('#loader').hidden); i++) { await g.sim(0.05); await new Promise(r => setTimeout(r, 60)); } };
 const click = s => g.ev((_, s) => document.querySelector(s).click(), s), menu = () => g.ev(sr => sr.openMenu());
 const race = async () => { await g.ev(() => { document.querySelector('#gdone').click(); document.querySelector('#mtrklist button').click(); document.querySelector('#mgo').click(); }); for (let i = 0; i < 80 && await g.ev(sr => sr.state.mode !== 'countdown' || !document.querySelector('#loader').hidden); i++) { await g.sim(0.1); await new Promise(r => setTimeout(r, 60)); } };
 const see = () => g.ev(sr => { const k = document.querySelector('#kbd'), key = c => k && k.querySelector(`[data-code=${c}]`)?.className; return { mode: sr.state.mode, count: sr.state.countdown, kbd: !!k, say: k && k.querySelector('.kbsay')?.textContent, z: key('KeyZ'), shift: key('ShiftLeft'), up: key('ArrowUp'), g: key('KeyG'), nolimit: sr.NOLIM, load: !document.querySelector('#loader').hidden, paused: sr.state.paused, pb: getComputedStyle(document.querySelector('#pausebox')).display, clock: +sr.state.clock.toFixed(2), go: +sr.state.goClock.toFixed(2) }; });

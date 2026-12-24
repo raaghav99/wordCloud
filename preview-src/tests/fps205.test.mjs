@@ -1,0 +1,29 @@
+// DR10, DR11 in ACCEPTANCE.md: the same drive at 20 to 144 pictures a second, and even movement on fast screens. (2026-12-25: a wall left 212 km/h at 144 pictures and 283 at 20.)
+import { it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startEnv, openGame, noErrors } from './helpers.mjs';
+// Fresh windows for every test: the clock here runs far faster than sound can play, unfinished sounds pile up and after some minutes the tab dies (in real time nothing piles up: leak.cjs, 2026-12-25)
+let env, G = []; before(async () => { env = await startEnv(); }); after(() => env.close());
+const fresh = async n => { for (const g of G) await g.page.context().close(); G = await Promise.all(Array.from({ length: n }, () => openGame(env, { query: 'detail=low' }))); };
+const race = async (g, on) => { await g.ev((sr, on) => { Object.assign(sr.settings, { nolimit: on, laps: 20, auto: false }); sr.resetRace(6); }, on); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); };
+const RATES = [6.94, 8.33, 16.67, 33.33, 50];
+const one = (g, o) => g.ev((sr, o) => { const res = []; for (const ms of o.rates) { const { player: p, track: T, ais } = sr, i = 20, c = T.pts[i], n = T.nors[i], d = T.tans[i], key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: k, key: k }));
+  Object.assign(p, { x: c.x, z: c.z, idx: i, prog: i, lap: 0, h: 0, vx: 0, vz: 0, steer: 0 }); window.__tick(12, 50); window.__tick(40, ms);   // (the game gets used to this screen)
+  const h = Math.atan2(-d.z, d.x) + (o.aim || 0), v = o.v / 3.6; Object.assign(p, { x: c.x + n.x * (o.lat || 0), z: c.z + n.z * (o.lat || 0), idx: i, prog: i, h, vx: Math.cos(h) * v, vz: -Math.sin(h) * v, vf: v, steer: 0, damage: 0, nitro: 1, heat: 0, lockT: 0, loose: 0, kick: 0, flip: null, flowTop: o.on ? v : 0, nosBase: 0, driftV: 0, driftAmt: 0, drifting: false, yawV: 0, hitT: 0, gear: Math.max(1, Math.min(6, Math.ceil(o.v / 45))) });
+  for (const k of o.keys) key(k, true); for (let k = 0; k < Math.round(1200 / ms); k++) { for (const a of ais) { a.prog = i + 350; a.speed = 0; } window.__tick(1, ms); } for (const k of o.keys) key(k, false); res.push([Math.round(Math.hypot(p.vx, p.vz) * 3.6), Math.round(Math.atan2(Math.sin(p.h - h), Math.cos(p.h - h)) * 57.3), +p.damage.toFixed(2)]); } return res; }, { rates: RATES, ...o });
+const K = { gas: ['ArrowUp'], left: ['ArrowUp', 'ArrowLeft'], right: ['ArrowUp', 'ArrowRight'], drift: ['ArrowUp', 'ArrowLeft', 'ShiftLeft'], nitro: ['ArrowUp', 'KeyZ'], brake: ['ArrowDown'] };
+for (const on of [false, true]) it('DR10: the same drive at 144, 120, 60, 30 and 20 pictures a second: ' + (on ? 'No limit' : 'normal race'), async t => {
+  await fresh(3); await Promise.all(G.map(g => race(g, on))); const jobs = [], odd = []; let n = 0;
+  for (const [name, keys] of Object.entries(K)) for (const v of on ? [220, 400] : [100, 220]) for (const [where, x] of [['road', {}], ['dirt', { lat: 12.5 }], ['wall at 15 degrees', { lat: 9, aim: 0.26 }], ['wall at 40 degrees', { lat: 5, aim: 0.7 }]]) jobs.push({ name, where, on, v, keys, ...x });
+  await Promise.all(G.map(async g => { for (let j; (j = jobs.shift());) { const r = await one(g, j), D = k => Math.max(...r.map(q => q[k])) - Math.min(...r.map(q => q[k])); n++; if (D(0) > 14 + 0.07 * j.v || D(2) > 0.1) odd.push(`${j.name} ${j.v} ${j.where}: speed ${r.map(q => q[0])} turn ${r.map(q => q[1])} damage ${r.map(q => q[2])}`); } }));
+  t.diagnostic(`${n} drives at 5 rates, ${odd.length} differ`); for (const o of odd) t.diagnostic(o); assert.ok(odd.length <= n * 0.05, odd.length + ' differ'); for (const g of G) noErrors(g, assert);
+});
+it('DR11: on 90, 120 and 144 Hz screens everything moves evenly, also with uneven pictures; the driving itself is not touched by the drawing', async t => {
+  await fresh(1); const g = G[0]; await race(g, false); const r = await g.ev(sr => { const out = {}; const { player: p, track: T, ais } = sr; let seen = null; const draw = sr.renderer.render; sr.renderer.render = function (...a) { const m = p.mesh.position, r = ais[0].mesh.position; seen = [m.x, m.z, r.x, r.z]; return draw.apply(this, a); };   // (what is really drawn)
+    dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', key: 'ArrowUp' }));
+    for (const [name, ms] of [['60', () => 16.67], ['90', () => 11.11], ['120', () => 8.33], ['144', () => 6.94], ['120 uneven', k => [8.33, 6, 10.6, 8.33][k % 4]]]) { const i = 20, c = T.pts[i], d = T.tans[i]; for (let k = 0; k < 90; k++) window.__tick(1, ms(k)); Object.assign(p, { x: c.x, z: c.z, idx: i, prog: i, h: Math.atan2(-d.z, d.x), vx: d.x * 60, vz: d.z * 60, steer: 0 }); Object.assign(ais[0], { prog: i + 30, speed: 55, lat: 3, side: 3 }); for (let k = 0; k < 12; k++) window.__tick(1, ms(k));
+      let bad = 0, worst = 0, n = 0; let last = null; for (let k = 0; k < 60; k++) { const dt = ms(k) / 1000; window.__tick(1, ms(k)); const q = seen; if (last) for (const [o, sp] of [[0, Math.hypot(p.vx, p.vz)], [2, 0]]) { const w = Math.hypot(q[o] - last[o], q[o + 1] - last[o + 1]) / dt; if (o === 0) { const e = Math.abs(w - sp) / sp; worst = Math.max(worst, e); if (e > 0.12) bad++; n++; } else { (out['r' + name] ||= []).push(w); } } last = q; }
+      out[name] = { n, bad, worst: +worst.toFixed(3) }; const w = out['r' + name], avg = w.reduce((a, b) => a + b) / w.length; out['r' + name] = +(Math.max(...w.map(x => Math.abs(x - avg))) / avg).toFixed(3); }
+    dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp', key: 'ArrowUp' })); sr.renderer.render = draw; return out; }); t.diagnostic(JSON.stringify(r));
+  for (const k of ['60', '90', '120', '144']) { assert.equal(r[k].bad, 0, k + ' ' + JSON.stringify(r[k])); assert.ok(r['r' + k] < 0.25, 'rival ' + k + ' ' + r['r' + k]); } assert.equal(r['120 uneven'].bad, 0); noErrors(g, assert);
+});

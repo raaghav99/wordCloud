@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The regression set before a release (see ACCEPTANCE.md): two lanes side by side, about 7 minutes.
+# The regression set before a release (see ACCEPTANCE.md): all suites side by side in one copy.
 #   bash preview-src/regress.sh                 everything, on preview205
 #   PREVIEW=preview208 bash preview-src/regress.sh ko205 ram205     only these suites, on another folder
-HERE="$(cd "$(dirname "$0")" && pwd)"; OUT="$(mktemp -d)"; export PREVIEW="${PREVIEW:-preview205}"
-A=(ko205 wild205 nolimit205 nos205 ram205 race205 resume205 wildsound205 places keylog); B=(hunt205 monkey205 start205 lights205 weather205 game202 mp-room2 events)
-if [ "$#" -gt 0 ]; then A=(); B=(); i=0; for t in "$@"; do if [ $((i++ % 2)) = 0 ]; then A+=("$t"); else B+=("$t"); fi; done; fi
-lane() { for t in "$@"; do timeout 400 bash "$HERE/run-tests.sh" "tests/$t.test.mjs" > "$OUT/$t.log" 2>&1; if grep -q '^ℹ fail 0' "$OUT/$t.log"; then echo "ok    $t ($(grep -c '^✔' "$OUT/$t.log") tests)"; else echo "FAIL  $t: $OUT/$t.log"; grep -m4 -E '^✖|rror:' "$OUT/$t.log" | cut -c1-200; touch "$OUT/failed"; fi; done; }
-lane "${A[@]}" & lane "${B[@]}" & wait
-if [ -e "$OUT/failed" ]; then echo "NOT ready for a release"; exit 1; fi; rm -r "$OUT"; echo "all good"
+#   POOL=4 …    room for 4 game windows at once (default: by free memory)     GPU=1 …    with the real graphics card
+HERE="$(cd "$(dirname "$0")" && pwd)"; export PREVIEW="${PREVIEW:-preview205}"; if [ "$PREVIEW" = preview205 ]; then node "$HERE/build.mjs" --check || exit 1; fi
+T=/tmp/sculta-tests; [ -d /d/Cache ] && T=/d/Cache/sculta-tests; mkdir -p "$T"; W() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
+export POOL_OUT="$(W "$T/last-logs")" POOL_TIMES="$(W "$T/times.json")"
+[ "$#" -gt 0 ] || set -- ko205 wild205 nolimit205 nos205 ram205 race205 resume205 wildsound205 places keylog boot205 fps205 hunt205 monkey205 start205 lights205 weather205 game202 mp-room2 events
+F=(); for t in "$@"; do F+=("tests/$t.test.mjs"); done; exec bash "$HERE/run-tests.sh" "${F[@]}"
