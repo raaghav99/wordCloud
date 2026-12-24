@@ -4,172 +4,247 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d4a52">
 <title>Answers from big PDFs: flow chart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600&family=Zilla+Slab:wght@600;700&display=swap">
 <style>
 :root{
-  --paper:#f4f6f8; --card:#fff; --ink:#18222d; --soft:#526170; --line:#7b8a99; --edge:#c9d2da;
-  --mark:#ffe873; --mark-ink:#3a3000; --ask:#1d4f7c; --ask-ink:#fff; --gap:12px; --gutter:26px;
+  --desk:#0d4a52; --desk-deep:#083840; --sheet:#fbfdfc; --fold:#b9d3d0; --ink:#10302f; --soft:#486461;
+  --aqua:#bdeee5; --line:#79b9b4; --mark:#ffdf45; --on-desk:#eaf6f4; --on-desk-soft:#b4d5d1; --gutter:28px;
 }
-@media (prefers-color-scheme:dark){:root{
-  --paper:#12181e; --card:#1c252e; --ink:#e8edf2; --soft:#a5b3c0; --line:#8494a3; --edge:#36434f;
-  --mark:#e8c93a; --mark-ink:#241d00; --ask:#a9d0f2; --ask-ink:#0f2233;
-}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-main{max-width:1120px;margin:0 auto;padding:28px 16px 56px}
-h1{font-size:clamp(1.6rem,5vw,2.3rem);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
-.intro{margin:0 0 28px;color:var(--soft);max-width:62ch}
-h2{font-size:1.15rem;margin:0 0 12px;line-height:1.3}
-mark{background:var(--mark);color:var(--mark-ink);padding:1px 6px;border-radius:3px;font-weight:600}
+body{margin:0;background:var(--desk);color:var(--on-desk);font:16px/1.55 "Public Sans","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1140px;margin:0 auto;padding:0 16px}
+h1,h2,.t{font-family:"Zilla Slab",Rockwell,Georgia,serif}
+h1{font-size:clamp(2.3rem,8vw,4rem);line-height:1;font-weight:700;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
+h2{font-size:1.6rem;line-height:1.15;font-weight:700;margin:0 0 10px}
+a{color:inherit;text-underline-offset:3px}
+mark{background:linear-gradient(100deg,transparent 0,var(--mark) 5px,var(--mark) calc(100% - 4px),transparent 100%);color:var(--ink);padding:1px 7px;margin-left:-7px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+/* top: every small rectangle is one page */
+header{padding:44px 0 40px}
+header p{margin:0;max-width:44ch;color:var(--on-desk-soft)}
+header mark{margin-left:0}
+figure{margin:28px 0 0}
+canvas{display:block;width:100%}
+figcaption{margin-top:10px;font-size:.92rem;color:var(--on-desk-soft)}
 
 /* chart */
-.chart{padding-right:var(--gutter);max-width:600px}
-.phase{margin:0 0 10px;font-weight:600}
-.phase span{font-weight:400;color:var(--soft)}
-.step{background:var(--card);border:1.5px solid var(--edge);border-radius:8px;padding:12px 14px;position:relative}
-.step b{display:block;line-height:1.35}
-.step p{margin:3px 0 0;font-size:.92rem;color:var(--soft);line-height:1.45}
-.step .eg{margin-top:8px;padding-top:7px;border-top:1px dashed var(--edge);color:var(--ink)}
-.ask{background:var(--ask);color:var(--ask-ink);border-color:var(--ask);border-radius:26px;text-align:center;padding:12px 18px;z-index:1}
-.down{height:28px;width:2px;background:var(--line);margin:0 auto;position:relative}
-.down::after,.col.in::after,.back::after{content:"";position:absolute;border:6px solid transparent}
-.down::after{left:-5px;bottom:-1px;border-top-color:var(--line);border-bottom:0}
-.once{margin-bottom:34px}
+.flow{position:relative;max-width:600px;padding-right:var(--gutter)}
+.flow>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.phase{position:relative;font-size:1rem;font-weight:600;margin:0 0 12px;color:var(--on-desk)}
+.gap{height:36px}
+.gap.wide{height:52px}
+.sheet,.ask,.if{position:relative;z-index:1;color:var(--ink)}
+.sheet{background:var(--sheet);padding:14px 18px 15px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+.sheet::after{content:"";position:absolute;right:0;top:0;border:9px solid var(--fold);border-top-color:transparent;border-right-color:transparent}
+.t{display:block;font-size:1.22rem;font-weight:600;line-height:1.3;padding-right:12px}
+.sheet p{margin:4px 0 0;font-size:.95rem;line-height:1.5;color:var(--soft)}
+.sheet .eg{margin:11px -18px -15px;padding:8px 18px 9px;background:#e3f3f0;color:var(--ink)}
+.ask,.if{background:var(--aqua);text-align:center;padding:14px 30px}
+.ask{border-radius:30px}
+.if{clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%,0 50%)}
+.ask .t,.if .t{padding:0}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;padding-top:70px}
+.split>div{position:relative;display:flex}
+.split .sheet{flex:1}
+.lab{position:absolute;z-index:1;top:-42px;left:50%;transform:translateX(-50%);background:var(--desk);padding:0 8px;font-weight:600;font-size:.95rem}
+.readers{display:flex;gap:5px;margin-top:10px}
+.readers i{flex:1;max-width:30px;height:30px;background:var(--aqua);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);font:600 .85rem/30px "Public Sans",sans-serif;text-align:center}
+.outs{display:grid;gap:14px;padding:22px 0 0 46px}
+.pause{position:absolute;z-index:2;right:var(--gutter);top:-7px;font:600 .88rem/1 "Public Sans",sans-serif;color:var(--on-desk);background:none;border:1.5px solid var(--line);border-radius:20px;padding:9px 14px;cursor:pointer}
+.pause:hover{background:var(--desk-deep)}
+:focus-visible{outline:3px solid var(--mark);outline-offset:3px}
+.march{animation:march 1s linear infinite}
+.still .march{animation-play-state:paused}
+@keyframes march{to{stroke-dashoffset:-14}}
 
-/* two-way split, then join */
-.split{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--gap)}
-.col{position:relative;display:flex;flex-direction:column}
-.fork{height:66px;position:relative}
-.fork::before{content:"";position:absolute;left:calc(50% - 1px);top:16px;bottom:0;width:2px;background:var(--line)}
-.fork::after{content:"";position:absolute;left:calc(50% - 6px);bottom:-1px;border:6px solid transparent;border-top-color:var(--line);border-bottom:0}
-.fork i,.join i{position:absolute;height:2px;background:var(--line)}
-.fork i{top:16px}.join i{bottom:0}
-.col:first-child i{left:calc(50% - 1px);right:calc(var(--gap) / -2)}
-.col:last-child i{right:calc(50% - 1px);left:calc(var(--gap) / -2)}
-.fork span{position:absolute;top:27px;left:50%;transform:translateX(-50%);background:var(--paper);padding:0 6px;font-size:.88rem;font-weight:600;white-space:nowrap}
-.join{height:18px;position:relative}
-.join::before{content:"";position:absolute;left:calc(50% - 1px);top:0;bottom:0;width:2px;background:var(--line)}
-.stem{height:16px;width:2px;background:var(--line);margin:0 auto -16px}
-.col .step{flex:1}
-.readers{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
-.readers span{border:1.5px solid var(--line);border-radius:4px;text-align:center;font-size:.82rem;line-height:1.7}
-
-/* three outcomes on one trunk */
-.outs{position:relative;padding:14px 0 0 30px;display:grid;gap:12px}
-.out{position:relative}
-.out::before{content:"";position:absolute;left:-19px;width:13px;top:50%;height:2px;background:var(--line)}
-.out::after{content:"";position:absolute;left:-8px;top:calc(50% - 5px);border:6px solid transparent;border-left-color:var(--line);border-right:0}
-.out>i{position:absolute;left:-20px;width:2px;background:var(--line);top:-14px;bottom:-14px}
-.out:first-child>i{top:-26px}
-.out:last-child>i{bottom:calc(50% - 1px)}
-
-/* search-again arrow */
-.loop{position:relative}
-.back{position:absolute;left:100%;width:16px;border:2px dashed var(--line);border-left:0;border-radius:0 8px 8px 0}
-.back::after{left:-1px;top:-7px;border-right-color:var(--line);border-left:0}
-
-/* notes */
-.notes section{margin-top:36px}
-.notes ul{margin:0;padding:0;list-style:none}
-.notes li{padding:10px 0;border-top:1px solid var(--edge)}
-.notes li b{display:block}
-.notes li span,.notes p{color:var(--soft);font-size:.95rem}
-.notes p{margin:0 0 10px}
+/* text beside and below */
+.side section{margin-top:44px}
+.side p{margin:0 0 12px;color:var(--on-desk-soft);max-width:60ch}
+.side p strong,.list strong{color:var(--on-desk);font-weight:600}
+.list{margin:0;padding:0;list-style:none}
+.list li{margin:0 0 16px;color:var(--on-desk-soft);max-width:60ch}
+.list strong{display:block}
+.lower{background:var(--desk-deep);margin-top:60px;padding:52px 0 60px}
+.lower h2{margin-bottom:20px}
+ol.list{counter-reset:n}
+ol.list li{counter-increment:n;position:relative;padding-left:40px}
+ol.list li::before{content:counter(n);position:absolute;left:0;top:-2px;font:700 1.5rem/1.2 "Zilla Slab",serif;color:var(--mark)}
+.small{font-size:.88rem;color:var(--on-desk-soft);margin:36px 0 0;max-width:80ch}
 @media (min-width:980px){
-  .cols{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:52px}
-  .notes section:first-child{margin-top:0}
+  header{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:center;padding:64px 0 60px}
+  figure{margin:0}
+  .cols{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:56px}
+  .side section:first-child{margin-top:0}
+  ol.list{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 48px}
+  ol.list li{margin:0}
 }
+@media (max-width:420px){.sheet{padding-left:14px;padding-right:14px}.sheet .eg{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}.t{font-size:1.13rem}}
 </style>
 </head>
 <body>
-<main>
-<h1>Answers from very big PDFs</h1>
-<p class="intro">Follow the arrows from top to bottom. Plain boxes are your idea. Boxes marked <mark>added</mark> are what I would add. The example numbers are made up.</p>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Answers from very big PDFs</h1>
+    <p>Follow the moving pages from top to bottom. Titles <mark>marked in yellow</mark> are what I would add to your idea. The example numbers are made up.</p>
+  </div>
+  <figure>
+    <canvas id="pages" role="img" aria-label="A grid of 1,000 small pages. 64 of them light up in yellow."></canvas>
+    <figcaption>One PDF, 1,000 pages. Only the 64 yellow ones need reading.</figcaption>
+  </figure>
+</header>
 
 <div class="cols">
-<div class="chart">
-
+<div class="flow" id="flow">
+  <button class="pause" id="pause" type="button">Pause motion</button>
   <p class="phase">Once for each PDF</p>
-  <div class="once">
-    <div class="step"><b>Official PDFs</b></div>
-    <div class="down"></div>
-    <div class="step"><b><mark>added</mark> Turn every page into text</b><p>Keep the page numbers. Scanned pages need OCR, because grep cannot search a picture.</p></div>
-    <div class="down"></div>
-    <div class="step"><b>Save the index and the pages</b><p>Every later question uses these saved files.</p></div>
-  </div>
+  <div class="sheet" id="a1"><span class="t">Official PDFs</span></div>
+  <div class="gap"></div>
+  <div class="sheet" id="a2"><span class="t"><mark>Turn every page into text</mark></span><p>Keep the page numbers. Scanned pages need OCR, because grep cannot search a picture.</p></div>
+  <div class="gap"></div>
+  <div class="sheet" id="a3"><span class="t">Save the index and the pages</span><p>Every later question uses these saved files.</p></div>
+  <div class="gap wide"></div>
 
   <p class="phase">For every question</p>
-  <div class="step ask"><b>“What was APAC revenue in 2024?”</b></div>
-  <div class="down"></div>
-  <div class="step"><b><mark>added</mark> 1. Work out what to look for</b><p>The number, the region, the year, and other names for each.</p><p class="eg">APAC, Asia Pacific, Asia-Pacific and Japan</p></div>
-  <div class="down"></div>
-
-  <div class="loop" id="loop">
-    <div class="step" id="find"><b>2. Find the pages</b><p>Read the index and grep all the names. Join both into one page list.</p><p class="eg">64 pages found</p></div>
-    <div class="down"></div>
-    <div class="step ask"><b>3. More than 20 pages?</b></div>
-    <div class="stem"></div>
-    <div class="split">
-      <div class="col"><div class="fork"><i></i><span>No</span></div><div class="step"><b>One reader</b><p>No split needed.</p></div><div class="join"><i></i></div></div>
-      <div class="col"><div class="fork"><i></i><span>Yes</span></div><div class="step"><b>Split by itself</b><p>One reader per 20 pages, all at once.</p><div class="readers" aria-label="Four readers"><span>1</span><span>2</span><span>3</span><span>4</span></div></div><div class="join"><i></i></div></div>
-    </div>
-    <div class="down"></div>
-    <div class="step"><b><mark>added</mark> 4. Every reader fills the same form</b><p>Value, unit, year, what the region includes, page number, exact words.</p></div>
-    <div class="down"></div>
-    <div class="step"><b><mark>added</mark> 5. A script checks each quote</b><p>Are those exact words really on that page? If not, drop it.</p></div>
-    <div class="down"></div>
-    <div class="step ask"><b>6. Integrator: do the readers agree?</b></div>
-    <div class="outs">
-      <div class="out"><i></i><div class="step"><b>Yes</b><p>Give the answer with its page number.</p></div></div>
-      <div class="out"><i></i><div class="step"><b>No, they differ</b><p>Show both, and say why.</p><p class="eg">Page 212 says 4.2 bn. Page 87 says 3.9 bn, because it leaves out Japan.</p></div></div>
-      <div class="out" id="none"><i></i><div class="step"><b><mark>added</mark> Nothing found</b><p>Go back to step 2 once with new names. Still nothing: say “not in these PDFs”.</p></div></div>
-    </div>
-    <div class="back" id="back" aria-hidden="true"></div>
+  <div class="ask" id="q"><span class="t">“What was APAC revenue in 2024?”</span></div>
+  <div class="gap"></div>
+  <div class="sheet" id="s1"><span class="t"><mark>1. Work out what to look for</mark></span><p>The number, the region, the year, and other names for each.</p><p class="eg">APAC, Asia Pacific, Asia-Pacific and Japan</p></div>
+  <div class="gap"></div>
+  <div class="sheet" id="s2"><span class="t">2. Find the pages</span><p>Read the index and grep all the names. Join both into one page list.</p><p class="eg">64 pages found</p></div>
+  <div class="gap"></div>
+  <div class="if" id="s3"><span class="t">3. More than 20 pages?</span></div>
+  <div class="split">
+    <div><span class="lab">No</span><div class="sheet" id="no"><span class="t">One reader</span><p>No split needed.</p></div></div>
+    <div><span class="lab">Yes</span><div class="sheet" id="yes"><span class="t">Split by itself</span><p>One reader per 20 pages, all at once.</p><div class="readers" aria-label="Four readers"><i>1</i><i>2</i><i>3</i><i>4</i></div></div></div>
+  </div>
+  <div class="gap wide"></div>
+  <div class="sheet" id="s4"><span class="t"><mark>4. Every reader fills the same form</mark></span><p>Value, unit, year, what the region includes, page number, exact words.</p></div>
+  <div class="gap"></div>
+  <div class="sheet" id="s5"><span class="t"><mark>5. A script checks each quote</mark></span><p>Are those exact words really on that page? If not, drop it.</p></div>
+  <div class="gap"></div>
+  <div class="if" id="s6"><span class="t">6. Integrator: do the readers agree?</span></div>
+  <div class="outs">
+    <div class="sheet" id="o1"><span class="t">Yes</span><p>Give the answer with its page number.</p></div>
+    <div class="sheet" id="o2"><span class="t">No, they differ</span><p>Show both, and say why.</p><p class="eg">Page 212 says 4.2 bn. Page 87 says 3.9 bn, because it leaves out Japan.</p></div>
+    <div class="sheet" id="o3"><span class="t"><mark>Nothing found</mark></span><p>Go back to step 2 once with new names. Still nothing: say “not in these PDFs”.</p></div>
   </div>
 </div>
 
-<div class="notes">
+<div class="side">
   <section>
     <h2>Is the idea right?</h2>
-    <p>Yes. Finding the right pages first and reading only those is the correct way. Reading a full 1,000-page PDF for each question could cost about $9 every time. Reading 64 pages costs about $0.60.</p>
+    <p>Yes. Find the right pages first, then read only those. Reading all 1,000 pages for each question could cost about $9 every time. Reading 64 costs about $0.60.</p>
+  </section>
+  <section>
+    <h2>How long does Claude stay sharp?</h2>
+    <p>There is no fixed limit where it is 100% before and worse after. It gets less exact <strong>little by little</strong> as the text grows.</p>
+    <p>In one hard memory test, Claude Opus 4.6 scored about <strong>93% at 256,000 tokens</strong> and <strong>76 to 78% at 1 million</strong>. I found no published figures like these for the newest models.</p>
+    <p>That is why each reader gets only 20 pages, at most about 92,000 tokens, and starts fresh. The integrator reads only the filled forms, never all the pages.</p>
+    <p>Sources: <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Claude docs</a>, <a href="https://claude.com/blog/1m-context-ga">Anthropic’s 1M post</a>, <a href="https://yage.ai/share/long-context-benchmark-en-20260315.html">a survey of test scores</a>.</p>
   </section>
   <section>
     <h2>Where it could go wrong</h2>
-    <ul>
-      <li><b>Grep misses other names</b><span>The PDF may say “Asia Pacific” and never “APAC”. Step 1 fixes this.</span></li>
-      <li><b>Tables lose their headings</b><span>A number means nothing without its row, column and unit. For table pages, let the reader see the page itself as well as the text.</span></li>
-      <li><b>False contradictions</b><span>Two numbers often differ only by year, currency or which countries count. The form in step 4 shows this.</span></li>
-      <li><b>A confident wrong number</b><span>The script in step 5 catches invented quotes. It cannot catch a real quote that was misunderstood, so always show the page number.</span></li>
+    <ul class="list">
+      <li><strong>Grep misses other names</strong>The PDF may say “Asia Pacific” and never “APAC”. Step 1 fixes this.</li>
+      <li><strong>Tables lose their headings</strong>A number means nothing without its row, column and unit. For table pages, let the reader see the page itself as well as the text.</li>
+      <li><strong>False contradictions</strong>Two numbers often differ only by year, currency or which countries count. The form in step 4 shows this.</li>
+      <li><strong>A confident wrong number</strong>Step 5 catches invented quotes, not misunderstood ones. So always show the page number.</li>
     </ul>
   </section>
   <section>
     <h2>What you need to build it</h2>
-    <ul>
-      <li><b>Claude Code</b><span>It already has grep and subagents, so the first version needs no app and no server.</span></li>
-      <li><b>pdftotext</b><span>Free. Turns PDF pages into text.</span></li>
-      <li><b>An OCR tool, such as Tesseract</b><span>Free. Only if some PDFs are scanned.</span></li>
-      <li><b>Three short instruction files</b><span>One each for the finder, the reader and the integrator.</span></li>
-      <li><b>Two small scripts</b><span>One saves the pages, one checks the quotes. Claude can write both.</span></li>
-      <li><b>About 20 questions with known answers</b><span>You write these. They are the only way to know if the system is right.</span></li>
-      <li><b>Later: a Claude API account</b><span>Only if other people will use it through a website or app.</span></li>
+    <ul class="list">
+      <li><strong>Claude Code</strong>It already has grep and subagents, so the first version needs no app and no server.</li>
+      <li><strong>pdftotext</strong>Free. Turns PDF pages into text.</li>
+      <li><strong>An OCR tool, such as Tesseract</strong>Free. Only if some PDFs are scanned.</li>
+      <li><strong>Three short instruction files</strong>For the finder, the reader and the integrator.</li>
+      <li><strong>Two small scripts</strong>One saves the pages, one checks the quotes. Claude can write both.</li>
+      <li><strong>About 20 questions with known answers</strong>You write these. They show whether the system is right.</li>
+      <li><strong>Later: a Claude API account</strong>Only if other people will use it through a website or app.</li>
     </ul>
   </section>
+</div>
+</div>
+</div>
+
+<div class="lower"><div class="wrap">
   <section>
-    <p>Costs are rough upper estimates for reading pages with Claude Sonnet 5.6 on the API, at about 4,600 tokens a page and $2 per million tokens, December 2026. Answers cost a little more. The 20-page limit is a starting point; adjust it after testing.</p>
+    <h2>My suggestions, in this order</h2>
+    <ol class="list">
+      <li><strong>Open the page from the answer</strong>Click the page number and see that page with the line marked. This builds the most trust.</li>
+      <li><strong>Ask back when the question is unclear</strong>“Calendar year 2024 or financial year 2024?”</li>
+      <li><strong>Save checked answers</strong>The same question again is then instant and free.</li>
+      <li><strong>Know which PDF is newest</strong>When a new edition arrives, use it first and check the saved answers again.</li>
+      <li><strong>A “this is wrong” button</strong>Each report becomes a new test question.</li>
+      <li><strong>User IDs</strong>Add sign-in only when several people use it. Then each person has their own history and sees only the PDFs they are allowed to.</li>
+    </ol>
   </section>
-</div>
-</div>
-</main>
+  <p class="small">Costs are rough upper estimates for reading pages with Claude Sonnet 5.6 on the API, at about 4,600 tokens a page and $2 per million tokens, December 2026. Answers cost a little more. The 20-page limit is a starting point; adjust it after testing.</p>
+</div></div>
+
 <script>
-// Join "Nothing found" back to step 2, whatever height the boxes take.
-const $ = id => document.getElementById(id);
-function place(){
-  const top = $('loop').getBoundingClientRect().top, a = $('find').getBoundingClientRect(), b = $('none').getBoundingClientRect();
-  const y = a.top + a.height/2 - top;
-  $('back').style.top = y + 'px';
-  $('back').style.height = (b.top + b.height/2 - top - y) + 'px';
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let paused = false;
+
+// ---- the 1,000 pages: a sweep goes across once and the 64 useful ones light up
+const cv = $('pages'), hit = new Set();
+let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+while (hit.size < 64) { let p = Math.floor(rnd() * 1000); for (let n = 1 + Math.floor(rnd() * 5); n-- && hit.size < 64 && p < 1000;) hit.add(p++); }
+function pages(k) {
+  const w = cv.clientWidth, cols = w > 440 ? 50 : 40, rows = 1000 / cols, cw = w / cols, ch = cw * 1.32, d = devicePixelRatio || 1;
+  cv.style.height = ch * rows + 'px'; cv.width = w * d; cv.height = ch * rows * d;
+  const c = cv.getContext('2d'); c.scale(d, d);
+  for (let i = 0; i < 1000; i++) {
+    const x = i % cols, y = Math.floor(i / cols), t = k * 1.25 - x / cols, on = hit.has(i) && t > 0, near = t > 0 && t < .06 && k < 1;
+    c.fillStyle = on ? '#ffdf45' : near ? '#bdeee5' : '#2c6f75';
+    const g = on ? cw * .06 : cw * .16; c.fillRect(x * cw + g, y * ch + g, cw - 2 * g, ch - 2 * g);
+  }
 }
-place(); addEventListener('resize', place); addEventListener('load', place);
+let k = calm ? 1 : 0, t0;
+function sweep(t) { t0 ??= t; k = Math.min(1, (t - t0 - 400) / 2200); pages(Math.max(0, k)); if (k < 1) requestAnimationFrame(sweep); }
+calm ? pages(1) : requestAnimationFrame(sweep);
+
+// ---- the arrows, drawn from where the boxes really are
+function draw() {
+  const flow = $('flow'), o = flow.getBoundingClientRect();
+  const b = id => { const q = $(id).getBoundingClientRect(), l = q.left - o.left, t = q.top - o.top; return { l, t, r: l + q.width, b: t + q.height, x: l + q.width / 2, y: t + q.height / 2 }; };
+  const lines = [], runs = [], down = (p, q) => lines.push(`M${b(p).x} ${b(p).b}V${b(q).t - 3}`);
+  [['a1','a2'],['a2','a3'],['q','s1'],['s1','s2'],['s2','s3'],['s4','s5'],['s5','s6']].forEach(p => down(...p));
+  const f = b('s3'), j = b('s4');
+  runs.push([`M${b('a1').x} ${b('a1').y}V${b('a3').y}`, 3]);
+  for (const side of ['no', 'yes']) {
+    const c = b(side), s = side === 'no' ? 1 : -1, h = f.b + 14, m = c.b + 20;
+    const fork = `V${h - 8}q0 8 ${-8 * s} 8H${c.x + 8 * s}q${-8 * s} 0 ${-8 * s} 8V`, join = `V${m - 8}q0 8 ${8 * s} 8H${f.x - 8 * s}q${8 * s} 0 ${8 * s} 8V`;
+    lines.push(`M${f.x} ${f.b}${fork}${c.t - 3}`, `M${c.x} ${c.b}${join}${j.t - 3}`);
+    runs.push([`M${b('q').x} ${b('q').y}${fork}${c.y}${join}${b('s6').y}`, 5]);
+  }
+  const e = b('s6'), tx = 24;
+  for (const id of ['o1', 'o2', 'o3']) { const c = b(id), p = `V${c.y - 8}q0 8 8 8H`; lines.push(`M${tx} ${e.b}${p}${c.l - 3}`); runs.push([`M${tx} ${e.y}${p}${c.l + 20}`, 2]); }
+  const n = b('o3'), s2 = b('s2'), gx = n.r + 17, back = `M${n.r} ${n.y}H${gx - 9}q9 0 9 -9V${s2.y + 9}q0 -9 -9 -9H${s2.r + 4}`;
+
+  const len = d => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); return p.getTotalLength(); };
+  const ride = (d, count, speed, shape, turn) => { const T = len(d) / speed; return Array.from({ length: count }, (_, i) =>
+    `<g>${shape}<animateMotion path="${d}" dur="${T.toFixed(2)}s" begin="${(-T * i / count).toFixed(2)}s" repeatCount="indefinite"${turn ? ' rotate="auto"' : ''}/></g>`).join(''); };
+  const page = '<path d="M-6 -8H2L6 -4V8H-6Z" fill="#ffdf45"/><path d="M-3 -2H3M-3 1H3M-3 4H1" stroke="#0d4a52" stroke-width="1.2"/>';
+  const chev = '<path d="M-5 -6L4 0L-5 6" fill="none" stroke="#ffdf45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+  flow.querySelector('svg')?.remove();
+  flow.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true"><defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#79b9b4"/></marker></defs>
+    <g fill="none" stroke="#79b9b4" stroke-width="2.5">${lines.map(d => `<path d="${d}" marker-end="url(#tip)"/>`).join('')}<path class="march" d="${back}" stroke-dasharray="8 6" marker-end="url(#tip)"/></g>
+    ${calm ? '' : runs.map(([d, c]) => ride(d, c, 75, page)).join('') + ride(back, 5, 110, chev, true)}</svg>`);
+  if (paused) flow.querySelector('svg').pauseAnimations();
+}
+draw();
+let w0 = innerWidth; addEventListener('resize', () => { if (innerWidth !== w0) { w0 = innerWidth; pages(Math.max(0, k)); draw(); } });
+document.fonts?.ready.then(draw);
+
+const btn = $('pause');
+const setPause = p => { paused = p; $('flow').classList.toggle('still', p); btn.textContent = p ? 'Play motion' : 'Pause motion'; const s = $('flow').querySelector('svg'); p ? s.pauseAnimations() : s.unpauseAnimations(); };
+btn.onclick = () => setPause(!paused);
+if (calm) { btn.hidden = true; $('flow').classList.add('still'); }
 </script>
 </body>
 </html>
