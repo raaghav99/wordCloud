@@ -1,0 +1,28 @@
+// The computer players. They see what a person sees and play with the same energy; a lower skill thinks later, wastes more and answers less cleverly.
+import { atan2, hypot, sin, cos } from './exact.js?v=1'; import { CARDS } from './cards.js?v=1'; import { DT, LAND, RULE, costOf, may, neighbour, spotOf, wayOf } from './sim.js?v=1';
+const value = u => CARDS[u.card] ? CARDS[u.card].c / (CARDS[u.card].n || 1) * (0.35 + 0.65 * u.hp / u.max) : 0.3, dps = k => (k.dmg || 0) / k.hit * (k.n || 1), far = k => k.r >= 3;
+/** the best place for an area blow of others' troops: [worth in energy, x, z] */
+function cluster(m, me, k, near) { let b = [0, 0, 0]; for (const u of m.units) { if (u.own === me || u.born > 0.5 || !near(u)) continue; const lead = k.wait * u.mv * 0.7, x = u.x + sin(u.face) * lead, z = u.z + cos(u.face) * lead; let w = 0; for (const v of m.units) if (v.own !== me && hypot(v.x - u.x, v.z - u.z) < k.area * 0.85) w += value(v) * Math.min(1, k.dmg / Math.max(1, v.hp + v.shield)); if (w > b[0]) b = [w, x, z]; } return b; }
+/** what player c does now: { p, slot, x, z } or null. Uses the dice of the match, so every side gets the same answer */
+export function think(m, c) {
+  const s = c.bot, ai = c.ai ||= { wait: 1 + m.rnd() * 2, save: 0 }; if (m.over || !c.alive || m.t < 0 || (ai.wait -= DT) > 0) return null; ai.wait = 0.35 + (1 - s) * (1.5 + 5 * m.rnd()) + 0.25 * m.rnd(); const dull = (1 - s) * 5;
+  const hand = c.hand.map((id, slot) => ({ id, slot, k: CARDS[id === 'twin' ? c.last : id], cost: costOf(c, id) })).filter(q => q.k && q.cost <= c.energy); if (!hand.length) return null;
+  const T = m.units.filter(u => u.own !== c.id && hypot(u.x - c.x, u.z - c.z) < 9.5 && (u.tgt === c || u.dir !== 0 || hypot(u.x - c.x, u.z - c.z) < 6)), mine = m.units.filter(u => u.own === c.id && hypot(u.x - c.x, u.z - c.z) < 8), P = (q, x, z) => may(m, c.id, q.id, x, z) ? { p: c.id, slot: q.slot, x, z } : null;
+  // ── spells, when they pay
+  for (const q of hand) if (q.k.area && q.k.spell && m.rnd() < s + 0.15) { const w = cluster(m, c.id, q.k, u => hypot(u.x - c.x, u.z - c.z) < 11 || mine.some(v => hypot(u.x - v.x, u.z - v.z) < 6) || hypot(u.x, u.z) < 6); if (w[0] > q.cost * (0.85 + (1 - s) * 0.5 * m.rnd())) return P(q, w[1], w[2]); if (q.k.dmg > 400) for (const o of m.castles) if (o.alive && o.id !== c.id && o.hp < q.k.dmg * 0.35) return P(q, o.x, o.z); }
+  // ── answer those who come
+  if (T.length) {
+    let danger = 0, t = T[0], td = 1e9, small = 0, air = 0, big = 0, build = 0; for (const u of T) { const v = value(u), d = hypot(u.x - c.x, u.z - c.z); danger += v; if (d < td) { td = d; t = u; } if (u.max < 200) small++; if (u.air) air += v; if (u.max > 1200) big++; if (u.k.b) build++; }
+    const help = mine.reduce((a, u) => a + (u.k.dmg ? value(u) : 0.5), 0); if (help < danger * (0.75 + 0.35 * s) && m.rnd() < 0.5 + 0.5 * s) {
+      let best = null, bs = 0.4; for (const q of hand) { const k = q.k; if (k.spell) continue; let v = 1.2 + m.rnd() * (0.6 + dull); if (k.b) v -= 6; if (air > danger * 0.4) v += k.up ? 1.5 : -3; if (small >= 3) v += k.area ? 2.4 : k.n > 2 ? 0.2 : -0.8; if (big) v += Math.min(2.4, dps(k) / 260); if (build && !k.sp) v += 2; if (k.id === 'hut' || q.id === 'greatbow') v -= 2.5; v -= Math.max(0, q.cost - danger - 1) * 0.6; if (v > bs) { bs = v; best = q; } }
+      if (best) { const a = atan2(t.x - c.x, t.z - c.z), d = far(best.k) ? 2.6 : !best.k.sp ? 3.2 : Math.max(2.7, Math.min(5.5, td - 1.2)); for (const da of [0, 0.35, -0.35, 0.8, -0.8]) { const r = P(best, c.x + sin(a + da) * d, c.z + cos(a + da) * d); if (r) return r; } } }
+    if (c.energy < 9) return null;
+  }
+  // ── attack
+  const rush = RULE.time - m.t < RULE.fast, full = c.hand.includes('gunners') && m.rnd() < 0.8 ? 9.4 : rush ? 7 : 7.6 + (1 - s) * 2 * m.rnd() + ai.save; if (c.energy < full) return null; const L = neighbour(m, c.id, -1), Rn = neighbour(m, c.id, 1), lead = m.castles.reduce((a, o) => o.alive && o.id !== c.id ? Math.max(a, o.gold) : a, 0);
+  const push = d => m.units.filter(u => u.own === c.id && u.dir === d && u.k.dmg && u.k.sp && hypot(u.x - c.x, u.z - c.z) < 12), way = [[0, RULE.wGold + (lead > c.gold ? 0.6 : 0)], [-1, L], [1, Rn]].map(([d, o]) => [d, (d === 0 ? o : o ? 0.9 + (1 - o.hp / o.max) * 2.6 + Math.min(1.5, o.gold / m.gold.max * m.n * 1.2) : -9) + Math.min(1.2, push(d).length * 0.5) + m.rnd() * (1.2 + dull)]).sort((a, b) => b[1] - a[1])[0][0], P0 = push(way), tank = P0.some(u => u.max > 900);
+  const foe = way < 0 ? L : way > 0 ? Rn : null; let best = null, bs = -9; for (const q of hand) { const k = q.k; let v = m.rnd() * (1.2 + dull); if (k.drops) v += foe ? 1.4 : -9; else if (k.spell) v -= 9; else { if (tank) v += far(k) || k.area ? 1.6 : 0.4; else v += k.hp > 900 && k.sp ? 1.8 : 0; if (!k.sp) v -= q.id === 'greatbow' ? foe ? 0 : 9 : 1.2; if (k.b && way === 0) v += 0.3; if (q.cost > 7 && c.energy < 9.5) v -= 5; } if (v > bs) { bs = v; best = q; } }
+  if (!best || bs < -2) { ai.save = 0.8; return null; } ai.save = 0; if (best.k.drops) { const a = m.rnd() * 6.28; return P(best, foe.x + sin(a) * 2.2, foe.z + cos(a) * 2.2); }
+  const side = way * (best.id === 'greatbow' ? 6.4 : 3.6 + m.rnd() * 1.5), front = way ? 2.5 + m.rnd() * 1.5 : best.k.sp ? tank && far(best.k) ? 2.6 : 4 + m.rnd() * 2.5 : 3; for (const [ds, df] of [[0, 0], [0, 1], [-way, 0], [0, -1.5], [-way * 1.2, 1.5]]) { const q = spotOf(c, side + ds, front + df), r = P(best, q.x, q.z); if (r && (!best.k.sp || wayOf(c, q.x, q.z) === way)) return r; } return null;
+}
+export const decide = m => m.castles.map(c => c.bot === null ? null : think(m, c)).filter(Boolean);
