@@ -1,20 +1,22 @@
 // The rules of Brawl Arena and nothing else: no screen, no sound, no clock. The same start and the same inputs always give the same match.
-import { TILE, W, H, readMap, cx, cz, col, row } from './maps.js?v=402';
-import { KITS, MINION } from './kits.js?v=402';
+import { TILE, W, H, readMap, cx, cz, col, row } from './maps.js?v=403';
+import { KITS, MINION } from './kits.js?v=403'; import { sin, cos, atan2, hypot, exp } from './exact.js?v=403';
 export const DT = 1 / 60, R = 0.72, GEMS = { need: 10, hold: 15, every: 6, max: 8, time: 210, respawn: 4 }, LAST = { calm: 18, end: 105, rest: 3.5 };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, turn = a => Math.atan2(Math.sin(a), Math.cos(a)), COUNTDOWN = 3;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = hypot, turn = a => atan2(sin(a), cos(a)), COUNTDOWN = 3;
 export const HX = W * TILE / 2, HZ = H * TILE / 2;
 /** players: [{ kit, team, name, bot: skill 0..1 or null }]. In mode 'last' everybody is their own team. */
 export function createMatch({ mode = 'gems', map = 'garden', seed = 1, players }) {
-  let s = seed >>> 0 || 1; const m = { mode, map, ...readMap(map), t: -COUNTDOWN, ids: 0, units: [], shots: [], areas: [], gems: [], cubes: [], ev: [], over: null, hold: null, mineT: 1, crates: new Map(), hx: HX, hz: HZ,
-    rnd: () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; } };
+  const m = { s: seed >>> 0 || 1, pool: new Map(), mode, map, ...readMap(map), t: -COUNTDOWN, ids: 0, units: [], shots: [], areas: [], gems: [], cubes: [], ev: [], over: null, hold: null, mineT: 1, crates: new Map(), hx: HX, hz: HZ,
+    rnd: () => { const s = m.s = (m.s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; } };
   m.g.forEach((ch, i) => { if (ch === 'b') m.crates.set(i, 2600); }); const n = [0, 0], ring = [...m.ring]; for (let i = ring.length - 1; i > 0; i--) { const j = m.rnd() * (i + 1) | 0; [ring[i], ring[j]] = [ring[j], ring[i]]; }
-  players.forEach((p, i) => { const team = mode === 'last' ? i : p.team; addUnit(m, mode === 'last' ? { ...KITS[p.kit], hp: KITS[p.kit].hp + KITS[p.kit].solo } : KITS[p.kit], { ...p, team, home: mode === 'last' ? ring[i % ring.length] : m.starts[team][n[team]++ % 3] }); }); return m;
+  players.forEach((p, i) => { const team = mode === 'last' ? i : p.team; addUnit(m, mode === 'last' ? { ...KITS[p.kit], hp: KITS[p.kit].hp + KITS[p.kit].solo } : KITS[p.kit], { ...p, team, home: mode === 'last' ? ring[i % ring.length] : m.starts[team][n[team]++ % 3] }); }); m.heroes = [...m.units]; return m;
 }
 function addUnit(m, k, o) {
   const u = { id: ++m.ids, k, kit: o.kit || 'minion', team: o.team, name: o.name || k.name, bot: o.bot ?? null, home: o.home, x: o.home.x, z: o.home.z, vx: 0, vz: 0, kx: 0, kz: 0, face: o.home.z > 0 ? Math.PI : 0, hp: k.hp, max: k.hp, ammo: k.ammo, cd: 0, charge: 0, gems: 0, cubes: 0, alive: true, back: 0, shield: 0, hurtT: -9, shotT: -9, slow: 0, hide: 0, act: null, swing: null, owner: o.owner || null, life: o.life || 0, kills: 0, deaths: 0, dealt: 0, got: 0, rank: 0 };
-  if (m.mode === 'last') u.face = Math.atan2(-u.x, -u.z); m.units.push(u); return u;
+  if (m.mode === 'last') u.face = atan2(-u.x, -u.z); m.units.push(u); if (u.owner) m.pool.set(u.id, u); return u;
 }
+/** what never changes about a helper (session.js brings helpers back from packed data) */
+export const minion = (u, owner, home) => Object.assign(u, { k: MINION, kit: 'minion', name: MINION.name, owner, home });
 // ───────────── the ground
 const tile = (m, x, z) => { const c = col(x), r = row(z); return c < 0 || r < 0 || c >= W || r >= H ? '#' : m.g[r * W + c]; };
 export const inGrass = (m, u) => tile(m, u.x, u.z) === 'g', stopsShot = ch => ch === '#' || ch === 'b', stopsFeet = ch => ch === '#' || ch === 'b' || ch === '~';
@@ -41,25 +43,26 @@ function fall(m, v, by) {
   for (let i = 0; i < v.gems; i++) drop(m, m.gems, v.x, v.z, 2.2); v.gems = 0;
   if (m.mode === 'gems') { v.back = GEMS.respawn; return; } for (let i = 0; i < Math.min(5, 1 + (v.cubes >> 1)); i++) drop(m, m.cubes, v.x, v.z, 1.6); const left = m.units.filter(u => u.alive && !u.owner); v.rank = left.length + 1; for (const u of m.units) if (u.owner === v && u.alive) { u.alive = false; m.ev.push({ k: 'fall', u: u.id, x: u.x, z: u.z }); }
   if (left.length <= 1) { if (left[0]) left[0].rank = 1; m.over = { win: left[0]?.team ?? -1, t: m.t }; m.ev.push({ k: 'over' }); }
+  else if (m.quick && !left.some(u => u.bot === null)) { m.over = { win: -2, t: m.t }; m.ev.push({ k: 'over' }); }   // online: only computers are left, nobody wants to wait for them
 }
-function drop(m, list, x, z, far) { for (let i = 0; i < 12; i++) { const a = m.rnd() * 6.283, d = (0.5 + m.rnd() * 0.5) * far, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d; if (i < 11 && (stopsFeet(tile(m, X, Z)) || !clear(m, x, z, X, Z, true))) continue; const o = { id: ++m.ids, x: i < 11 ? X : x, z: i < 11 ? Z : z, x0: x, z0: z, t: 0 }; list.push(o); return; } }
-function hitCrate(m, x, z, dmg) { const c = col(x), r = row(z), i = r * W + c; if (c < 0 || r < 0 || c >= W || r >= H || m.g[i] !== 'b') return; const hp = m.crates.get(i) - dmg; m.crates.set(i, hp); m.ev.push({ k: 'crate', i, hp, x: cx(c), z: cz(r) }); if (hp <= 0) { m.g[i] = '.'; if (m.mode === 'last') drop(m, m.cubes, cx(c), cz(r), 0.6); } }
+function drop(m, list, x, z, far) { for (let i = 0; i < 12; i++) { const a = m.rnd() * 6.283, d = (0.5 + m.rnd() * 0.5) * far, X = x + sin(a) * d, Z = z + cos(a) * d; if (i < 11 && (stopsFeet(tile(m, X, Z)) || !clear(m, x, z, X, Z, true))) continue; const o = { id: ++m.ids, x: i < 11 ? X : x, z: i < 11 ? Z : z, x0: x, z0: z, t: 0 }; list.push(o); return; } }
+function hitCrate(m, x, z, dmg) { const c = col(x), r = row(z), i = r * W + c; if (c < 0 || r < 0 || c >= W || r >= H || m.g[i] !== 'b') return; const hp = m.crates.get(i) - dmg; m.crates = new Map(m.crates).set(i, hp); m.ev.push({ k: 'crate', i, hp, x: cx(c), z: cz(r) }); if (hp <= 0) { m.g = m.g.slice(); m.g[i] = '.'; if (m.mode === 'last') drop(m, m.cubes, cx(c), cz(r), 0.6); } }
 const foes = (m, u) => m.units.filter(v => v.alive && v.team !== u.team);
 function blast(m, u, x, z, r, dmg, sup, knock) { for (const v of foes(m, u)) { const d = hyp(v.x - x, v.z - z); if (d < r + R * 0.6) { hurt(m, v, dmg * power(u), u, sup); if (knock) push(v, v.x - x, v.z - z, knock); } } for (let c = -2; c <= 2; c++) for (let q = -2; q <= 2; q++) if (hyp(c, q) * TILE < r) hitCrate(m, x + c * TILE, z + q * TILE, dmg); }
 // ───────────── attacks
 function use(m, u, s, aim, dist, sup) {
-  const sin = Math.sin(aim), cos = Math.cos(aim), far = clamp(dist ?? s.range ?? 0, 1, s.range ?? 1), tx = clamp(u.x + sin * far, -HX + 1, HX - 1), tz = clamp(u.z + cos * far, -HZ + 1, HZ - 1); u.face = aim; if (s.type !== 'vanish') { u.shotT = m.t; u.hide = 0; }
+  const si = sin(aim), co = cos(aim), far = clamp(dist ?? s.range ?? 0, 1, s.range ?? 1), tx = clamp(u.x + si * far, -HX + 1, HX - 1), tz = clamp(u.z + co * far, -HZ + 1, HZ - 1); u.face = aim; if (s.type !== 'vanish') { u.shotT = m.t; u.hide = 0; }
   m.ev.push({ k: sup ? 'super' : 'attack', u: u.id, type: s.type, look: s.look, x: u.x, z: u.z, aim, tx, tz });
   if (s.type === 'swing') u.swing = { t: 0.12, aim, s };
-  else if (s.type === 'shot') for (let i = 0; i < s.n; i++) { const a = aim + (s.n > 1 ? (i / (s.n - 1) - 0.5) * s.spread : 0), x = u.x + Math.sin(a) * 0.5, z = u.z + Math.cos(a) * 0.5; m.shots.push({ id: ++m.ids, by: u, team: u.team, x, z, vx: Math.sin(a) * s.speed, vz: Math.cos(a) * s.speed, left: s.range, r: s.r, dmg: s.dmg * power(u), pierce: !!s.pierce, bounce: s.bounce || 0, look: s.look, sup, done: [] }); }
+  else if (s.type === 'shot') for (let i = 0; i < s.n; i++) { const a = aim + (s.n > 1 ? (i / (s.n - 1) - 0.5) * s.spread : 0), x = u.x + sin(a) * 0.5, z = u.z + cos(a) * 0.5; m.shots.push({ id: ++m.ids, by: u, team: u.team, x, z, vx: sin(a) * s.speed, vz: cos(a) * s.speed, left: s.range, r: s.r, dmg: s.dmg * power(u), pierce: !!s.pierce, bounce: s.bounce || 0, look: s.look, sup, done: [] }); }
   else if (s.type === 'lob') m.areas.push({ id: ++m.ids, k: 'lob', by: u, x0: u.x, z0: u.z, x: tx, z: tz, t: 0, T: s.time * (0.55 + 0.45 * far / s.range), r: s.r, dmg: s.dmg, look: s.look });
   else if (s.type === 'storm') m.areas.push({ id: ++m.ids, k: 'storm', by: u, x: tx, z: tz, t: 0, T: s.time, r: s.r, dmg: s.dmg, tick: 0.35 });
-  else if (s.type === 'dash') u.act = { type: 'dash', sin, cos, left: s.range, s, done: [] };
-  else if (s.type === 'leap') { let x = tx, z = tz; for (let d = far; d > 0 && stopsFeet(tile(m, x, z)); d -= 0.5) { x = u.x + sin * d; z = u.z + cos * d; } u.act = { type: 'leap', x0: u.x, z0: u.z, x, z, t: 0, s }; }
+  else if (s.type === 'dash') u.act = { type: 'dash', sin: si, cos: co, left: s.range, s, done: [] };
+  else if (s.type === 'leap') { let x = tx, z = tz; for (let d = far; d > 0 && stopsFeet(tile(m, x, z)); d -= 0.5) { x = u.x + si * d; z = u.z + co * d; } u.act = { type: 'leap', x0: u.x, z0: u.z, x, z, t: 0, s }; }
   else if (s.type === 'vanish') { u.hide = s.time; u.hp = Math.min(u.max, u.hp + s.heal); }
-  else if (s.type === 'summon') { const p = { x: u.x + sin * 1.8, z: u.z + cos * 1.8 }, ok = !stopsFeet(tile(m, p.x, p.z)); addUnit(m, MINION, { team: u.team, home: ok ? p : { x: u.x, z: u.z }, owner: u, bot: 0.7, life: MINION.life }); }
+  else if (s.type === 'summon') { const p = { x: u.x + si * 1.8, z: u.z + co * 1.8 }, ok = !stopsFeet(tile(m, p.x, p.z)); addUnit(m, MINION, { team: u.team, home: ok ? p : { x: u.x, z: u.z }, owner: u, bot: 0.7, life: MINION.life }); }
 }
-function resolveSwing(m, u) { const { aim, s } = u.swing; u.swing = null; for (const v of foes(m, u)) { const dx = v.x - u.x, dz = v.z - u.z, d = hyp(dx, dz); if (d < s.range + R * 0.5 && (d < 1.1 || Math.abs(turn(Math.atan2(dx, dz) - aim)) < s.arc / 2) && clear(m, u.x, u.z, v.x, v.z)) { hurt(m, v, s.dmg * power(u), u); push(v, dx, dz, 5); } } for (const a of [-0.6, 0, 0.6]) hitCrate(m, u.x + Math.sin(aim + a) * 2, u.z + Math.cos(aim + a) * 2, s.dmg / (a ? 3 : 1)); }
+function resolveSwing(m, u) { const { aim, s } = u.swing; u.swing = null; for (const v of foes(m, u)) { const dx = v.x - u.x, dz = v.z - u.z, d = hyp(dx, dz); if (d < s.range + R * 0.5 && (d < 1.1 || Math.abs(turn(atan2(dx, dz) - aim)) < s.arc / 2) && clear(m, u.x, u.z, v.x, v.z)) { hurt(m, v, s.dmg * power(u), u); push(v, dx, dz, 5); } } for (const a of [-0.6, 0, 0.6]) hitCrate(m, u.x + sin(aim + a) * 2, u.z + cos(aim + a) * 2, s.dmg / (a ? 3 : 1)); }
 function moveShot(m, s) {
   const n = Math.ceil(hyp(s.vx, s.vz) * DT / 0.4), dt = DT / n; for (let i = 0; i < n; i++) {
     const x = s.x + s.vx * dt, z = s.z + s.vz * dt; s.left -= hyp(s.vx, s.vz) * dt; const out = Math.abs(x) > HX || Math.abs(z) > HZ, ch = out ? '#' : tile(m, x, z);
@@ -76,11 +79,11 @@ export function step(m, inputs) {
     if (!u.alive) { if (!u.owner && !last && !m.over && (u.back -= DT) <= 0) { Object.assign(u, { alive: true, x: u.home.x, z: u.home.z, vx: 0, vz: 0, kx: 0, kz: 0, hp: u.max, ammo: u.k.ammo, shield: 2.5, face: u.home.z > 0 ? Math.PI : 0, hurtT: -9, shotT: -9 }); m.ev.push({ k: 'back', u: u.id, x: u.x, z: u.z }); } continue; }
     const i = m.over ? NONE : inputs.get(u.id) || NONE; for (const k of ['cd', 'shield', 'slow', 'hide']) u[k] = Math.max(0, u[k] - DT); if (u.ammo < u.k.ammo) u.ammo = Math.min(u.k.ammo, u.ammo + DT / u.k.reload);
     if (u.owner && (u.life -= DT) <= 0) { fall(m, u, null); continue; } if (u.swing && (u.swing.t -= DT) <= 0) resolveSwing(m, u);
-    const l = hyp(i.mx || 0, i.mz || 0), k = l > 1 ? 1 / l : 1, sp = u.k.speed * (u.slow > 0 ? 0.55 : 1) * (u.hide > 0 ? u.k.sup.boost || 1 : 1), e = 1 - Math.exp(-DT * 16); u.vx += ((i.mx || 0) * k * sp - u.vx) * e; u.vz += ((i.mz || 0) * k * sp - u.vz) * e;
+    const l = hyp(i.mx || 0, i.mz || 0), k = l > 1 ? 1 / l : 1, sp = u.k.speed * (u.slow > 0 ? 0.55 : 1) * (u.hide > 0 ? u.k.sup.boost || 1 : 1), e = 1 - exp(-DT * 16); u.vx += ((i.mx || 0) * k * sp - u.vx) * e; u.vz += ((i.mz || 0) * k * sp - u.vz) * e;
     if (u.act?.type === 'dash') { const a = u.act, d = a.s.speed * DT; u.x += a.sin * d; u.z += a.cos * d; a.left -= d; const px = u.x, pz = u.z; collide(m, u); for (const v of foes(m, u)) if (!a.done.includes(v.id) && hyp(v.x - u.x, v.z - u.z) < 2) { a.done.push(v.id); hurt(m, v, a.s.dmg * power(u), u, true); push(v, v.x - u.x + a.sin, v.z - u.z + a.cos, 17); } if (hyp(px - u.x, pz - u.z) > d * 0.6) { hitCrate(m, u.x + a.sin * 1.6, u.z + a.cos * 1.6, 1500); a.left = 0; } if (a.left <= 0) u.act = null; }
     else if (u.act?.type === 'leap') { const a = u.act; a.t += DT / a.s.time; const t = Math.min(1, a.t); u.x = a.x0 + (a.x - a.x0) * t; u.z = a.z0 + (a.z - a.z0) * t; if (t >= 1) { u.act = null; collide(m, u); m.ev.push({ k: 'slam', x: u.x, z: u.z, r: a.s.r }); blast(m, u, u.x, u.z, a.s.r, a.s.dmg, true, 13); } }
     else {
-      if (l > 0.1 && m.t - u.shotT > 0.35) u.face += turn(Math.atan2(i.mx, i.mz) - u.face) * (1 - Math.exp(-DT * 14)); u.x += (u.vx + u.kx) * DT; u.z += (u.vz + u.kz) * DT; const q = Math.exp(-DT * 7); u.kx *= q; u.kz *= q; collide(m, u);
+      if (l > 0.1 && m.t - u.shotT > 0.35) u.face += turn(atan2(i.mx, i.mz) - u.face) * (1 - exp(-DT * 14)); u.x += (u.vx + u.kx) * DT; u.z += (u.vz + u.kz) * DT; const q = exp(-DT * 7); u.kx *= q; u.kz *= q; collide(m, u);
       if (i.sup && u.charge >= 1 && u.k.sup.type !== 'none') { u.charge = 0; use(m, u, u.k.sup, i.aim ?? u.face, i.dist, true); u.cd = 0.3; } else if (i.fire && u.ammo >= 1 && u.cd <= 0) { u.ammo -= 1; u.cd = u.k.cd; use(m, u, u.k.attack, i.aim ?? u.face, i.dist, false); }
     }
     if (m.t - u.hurtT > 3 && m.t - u.shotT > 3 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * 0.13 * DT);

@@ -32,7 +32,7 @@ export function stepSim(ps, steps, ev) {
     let moving = false;
     for (const p of ps) {
       if (!p.inPlay) continue;
-      const sp = Math.hypot(p.vx, p.vy); if (sp === 0) { p.spin = 0; continue; }
+      const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy);   /* not hypot: the root is the same number in every browser, so a shot looks the same for both players */ if (sp === 0) { p.spin = 0; continue; }
       moving = true; p.x += p.vx * dt; p.y += p.vy * dt;
       const k = Math.max(0, sp - (P.SLOW + P.DRAG * sp) * dt) / sp; p.vx *= k; p.vy *= k; p.spin *= k;
       let gone = false;

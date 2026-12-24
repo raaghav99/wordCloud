@@ -1,7 +1,8 @@
 // The computer players. Several times a second a bot picks what it wants (a gem, a fight, a place to heal), then tries nine small steps and takes the best one.
-import { TILE, W, H, cx, cz, col, row } from './maps.js?v=402';
-import { DT, HX, HZ, R, stopsFeet, clear, seen, teamGems, inGrass, GEMS } from './sim.js?v=402';
-const hyp = Math.hypot, near = (a, b) => hyp(a.x - b.x, a.z - b.z), DIRS = Array.from({ length: 8 }, (_, i) => [Math.sin(i * Math.PI / 4), Math.cos(i * Math.PI / 4)]);
+import { TILE, W, H, cx, cz, col, row } from './maps.js?v=403';
+import { DT, HX, HZ, R, stopsFeet, clear, seen, teamGems, inGrass, GEMS } from './sim.js?v=403';
+import { sin, cos, atan2, hypot } from './exact.js?v=403';
+const hyp = hypot, near = (a, b) => hyp(a.x - b.x, a.z - b.z), DIRS = Array.from({ length: 8 }, (_, i) => [sin(i * Math.PI / 4), cos(i * Math.PI / 4)]);
 /** Walking distance in tiles from every tile to the goal. */
 export function field(m, x, z) {
   const f = new Float32Array(W * H).fill(999), c0 = Math.max(0, Math.min(W - 1, col(x))), r0 = Math.max(0, Math.min(H - 1, row(z))), q = [r0 * W + c0]; f[q[0]] = 0;
@@ -38,8 +39,8 @@ export function think(m, u) {
   const b = u.ai ||= { t: m.rnd() * 0.3, c: 0, goal: u.home, f: null, dir: [0, 0], since: 0 }, sk = u.bot; if (!u.alive || m.t < 0) return { mx: 0, mz: 0 }; b.t -= DT; b.c -= DT;
   if (b.t <= 0 || !b.f) { b.t = 0.22 + m.rnd() * (0.45 - sk * 0.3); decide(m, u, b); } if (b.c <= 0) { b.c = 0.09 + (1 - sk) * 0.1; choose(m, u, b); }
   if (!(b.dir[0] || b.dir[1]) || hyp(u.x - (b.sx ?? 1e9), u.z - b.sz) > 0.8) { b.sx = u.x; b.sz = u.z; b.st = m.t; } else if (m.t - b.st > 1.6) { b.st = m.t; b.dir = DIRS[m.rnd() * 8 | 0]; b.c = 0.5; }   // stuck: one step in any direction
-  const i = { mx: b.dir[0], mz: b.dir[1], fire: false, sup: false }, t = b.tgt; if (!t?.alive || !seen(m, u.team, t)) { if (b.crate && u.ammo >= 2 && near(u, b.crate) < Math.min(6, u.k.attack.range)) { i.fire = true; i.aim = Math.atan2(b.crate.x - u.x, b.crate.z - u.z); i.dist = near(u, b.crate); } else if (u.k.sup.type === 'vanish' && u.charge >= 1 && b.run) i.sup = true; return i; }
-  if (m.t - b.since < 0.5 - sk * 0.35) return i; const d = near(u, t), a = u.k.attack, S = u.k.sup, at = s => { const T = s.type === 'lob' ? s.time * (0.55 + 0.45 * d / s.range) : s.speed ? d / s.speed : 0.12, x = t.x + t.vx * T * b.lead - u.x, z = t.z + t.vz * T * b.lead - u.z; i.aim = Math.atan2(x, z) + b.err * (s.type === 'swing' ? 0.3 : 1); i.dist = hyp(x, z); }, free = clear(m, u.x, u.z, t.x, t.z, false, 0.3);
+  const i = { mx: b.dir[0], mz: b.dir[1], fire: false, sup: false }, t = b.tgt; if (!t?.alive || !seen(m, u.team, t)) { if (b.crate && u.ammo >= 2 && near(u, b.crate) < Math.min(6, u.k.attack.range)) { i.fire = true; i.aim = atan2(b.crate.x - u.x, b.crate.z - u.z); i.dist = near(u, b.crate); } else if (u.k.sup.type === 'vanish' && u.charge >= 1 && b.run) i.sup = true; return i; }
+  if (m.t - b.since < 0.5 - sk * 0.35) return i; const d = near(u, t), a = u.k.attack, S = u.k.sup, at = s => { const T = s.type === 'lob' ? s.time * (0.55 + 0.45 * d / s.range) : s.speed ? d / s.speed : 0.12, x = t.x + t.vx * T * b.lead - u.x, z = t.z + t.vz * T * b.lead - u.z; i.aim = atan2(x, z) + b.err * (s.type === 'swing' ? 0.3 : 1); i.dist = hyp(x, z); }, free = clear(m, u.x, u.z, t.x, t.z, false, 0.3);
   if (u.charge >= 1 && m.rnd() < DT * (1.5 + sk * 5)) { const ok = { dash: d > 2 && d < S.range - 1 && free && !b.run, leap: d < S.range && (d > 3 || t.hp < 1500) && !b.run, shot: free && d < S.range - 2, storm: d < S.range + 1, vanish: b.run || (d > 5 && d < 14), summon: d < 11 }[S.type]; if (ok) { at(S); i.sup = true; return i; } }
   const reach = a.type === 'swing' ? a.range + 0.2 : a.range - (a.n > 1 ? a.range * 0.22 : 0.8), good = a.type === 'lob' ? d < a.range + 0.5 : d < reach && free; if (good && u.ammo >= 1 && (u.ammo >= Math.min(2, u.k.ammo) || d < reach * 0.6 || t.hp < a.dmg * 1.3) && m.rnd() < DT * (3 + sk * 9)) { at(a); i.fire = true; } return i;
 }

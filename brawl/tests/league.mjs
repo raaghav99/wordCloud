@@ -1,6 +1,6 @@
 // Bot matches on several cores. Used by balance4.test.mjs, and by hand: node brawl/tests/league.mjs
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { fileURLToPath } from 'node:url';
-import { createMatch, step, stopsFeet, DT } from '../previews/preview4/sim.js?v=401'; import { think } from '../previews/preview4/bots.js?v=401'; import { KIT_IDS } from '../previews/preview4/kits.js?v=401'; import { MAPS, col, row, W } from '../previews/preview4/maps.js?v=401';
+import { createMatch, step, stopsFeet, DT } from '../previews/preview4/sim.js?v=403'; import { think } from '../previews/preview4/bots.js?v=403'; import { KIT_IDS } from '../previews/preview4/kits.js?v=403'; import { MAPS, col, row, W } from '../previews/preview4/maps.js?v=403';
 const maps = Object.keys(MAPS);
 export function playMatch({ mode, map, seed, players }) {
   const m = createMatch({ mode, map, seed, players }), stuck = new Map(); let worst = 0, still = 0, n = 0, slow = 0; while (!m.over && m.t < 260) { const t = performance.now(), inp = new Map(m.units.map(u => [u.id, think(m, u)])); step(m, inp); slow = Math.max(slow, performance.now() - t);

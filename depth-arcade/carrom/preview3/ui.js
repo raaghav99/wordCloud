@@ -13,11 +13,11 @@ export function initUI({ S, save, on }) {
   <section id="menu" class="screen"><div class="col">
     <h1>Carrom</h1>
     <button class="big" id="p-cpu">Play the computer</button>${`<div class="seg wide" data-k="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>`}
-    <button class="mid" id="p-two">Two players, one device</button><button class="mid" id="p-team">2 v 2 with a partner</button>
+    <button class="mid" id="p-net">Play online with friends</button><div class="pair"><button class="mid" id="p-two">Two players, one device</button><button class="mid" id="p-team">2 v 2 with a partner</button></div>
     <div class="seg wide" data-k="room">${Object.entries(ROOMS).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div>
     <div class="links"><button id="m-set">Settings</button><button id="m-how">How to play</button><a href="https://raaghav99.github.io/wordCloud/depth-arcade/">Depth Arcade</a></div></div></section>
   <div class="card" id="c0"></div><div class="card" id="c1"></div><button id="menu-b" aria-label="Pause">${'<i></i><i></i>'}</button><button id="undo">Undo</button>
-  <div id="msg" role="status"></div><div id="tapui"><div id="pbar" role="slider" aria-label="Power"><i></i></div><button id="shoot">Shoot</button></div><div id="power"><i></i></div>
+  <div id="msg" role="status"></div><div id="turn"></div><div id="tapui"><div id="pbar" role="slider" aria-label="Power"><i></i></div><button id="shoot">Shoot</button></div><div id="power"><i></i></div>
   <svg id="hand" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 26V9a4 4 0 0 1 8 0v12l10 2.500c3 .8 5 3 4.600 6.500L39 40a6 6 0 0 1-6 5H22a7 7 0 0 1-6-3L8 30c-1.500-2.500 1.500-5.500 4-4z"/></svg>
   <section id="pause" class="over"><div class="panel"><h2>Paused</h2><button class="big" id="b-go">Carry on</button><button class="mid" id="b-new">Start again</button><button class="mid" id="b-set">Settings</button><button class="mid" id="b-menu">Leave the game</button></div></section>
   <section id="settings" class="over"><div class="panel"><h2>Settings</h2>${seg('control', 'Shooting', [['pull', 'Pull and let go'], ['tap', 'Tap + Shoot']])}${seg('guide', 'Aim guide', [['2', 'Long'], ['1', 'Short'], ['0', 'Off']])}${seg('points', '2 v 2 scoring', [['0', 'Own colour'], ['1', 'Points']])}${seg('gfx', 'Graphics', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}${seg('sound', 'Sound', [['1', 'On'], ['0', 'Off']])}${seg('buzz', 'Vibration', [['1', 'On'], ['0', 'Off']])}<button class="big" id="s-ok">Done</button></div></section>
@@ -29,17 +29,17 @@ export function initUI({ S, save, on }) {
   $('lang').onclick = e => { if (e.target.dataset.l) lang(e.target.dataset.l); }; lang(HOW[S.lang] ? S.lang : 'en');
   const show = (id, v) => $(id).classList.toggle('on', v), click = (id, f) => { $(id).onclick = f; };
   for (const [id, m] of [['p-cpu', 'cpu'], ['p-two', 'two'], ['p-team', 'team']]) click(id, () => on.play(m));
-  click('m-set', () => show('settings', true)); click('b-set', () => show('settings', true)); click('s-ok', () => show('settings', false)); click('m-how', () => show('how', true)); click('how-ok', () => show('how', false));
+  click('p-net', () => on.friends()); click('m-set', () => show('settings', true)); click('b-set', () => show('settings', true)); click('s-ok', () => show('settings', false)); click('m-how', () => show('how', true)); click('how-ok', () => show('how', false));
   click('menu-b', () => on.pause(true)); click('b-go', () => on.pause(false)); click('b-new', on.again); click('b-menu', on.menu); click('e-again', on.again); click('e-menu', on.menu); click('undo', on.undo); click('shoot', on.shoot);
   { const bar = $('pbar'), set = e => { const r = bar.getBoundingClientRect(); on.power(1 - (e.clientY - r.top) / r.height); }; bar.onpointerdown = e => { bar.setPointerCapture(e.pointerId); set(e); }; bar.onpointermove = e => { if (bar.hasPointerCapture(e.pointerId)) set(e); }; }
   let key = '', msgT = 0, handAt = '';
   return {
-    show, get open() { return ['settings', 'how'].some(i => $(i).classList.contains('on')); }, back() { for (const i of ['settings', 'how']) if ($(i).classList.contains('on')) { show(i, false); return true; } return false; },
-    mode(m) { document.body.dataset.mode = m; $('menu').classList.toggle('on', m === 'menu'); for (const i of ['pause', 'end', 'settings', 'how']) show(i, false); key = ''; if (m === 'menu') { $('msg').className = ''; clearTimeout(msgT); } },
+    show, get open() { return ['settings', 'how'].some(i => $(i).classList.contains('on')); }, get paused() { return $('pause').classList.contains('on'); }, turn(t) { if ($('turn').textContent !== t) $('turn').textContent = t; }, back() { for (const i of ['settings', 'how']) if ($(i).classList.contains('on')) { show(i, false); return true; } return false; },
+    mode(m, net) { document.body.dataset.mode = m; $('b-new').hidden = $('e-again').hidden = !!net; $('pause').querySelector('h2').textContent = net ? 'The game goes on' : 'Paused'; $('e-menu').textContent = net ? 'Back to the room' : 'Menu'; $('menu').classList.toggle('on', m === 'menu'); for (const i of ['pause', 'end', 'settings', 'how']) show(i, false); key = ''; if (m === 'menu') { $('msg').className = ''; clearTimeout(msgT); } },
     say(t, long) { const m = $('msg'); m.textContent = t; m.className = ''; void m.offsetWidth; m.className = 'on'; clearTimeout(msgT); msgT = setTimeout(() => { m.className = ''; }, long ? 2600 : 1700); },
     cards(st, names) {
       const k = [st.turn, st.seat, st.over, ...st.score, ...st.queenCovered, ...st.queenPending, ...names].join(); if (k === key) return; key = k;
-      for (const i of [0, 1]) { const c = $('c' + i), pts = st.points; c.className = 'card' + (st.turn === i && !st.over ? ' turn' : ''); c.innerHTML = `<b>${names[i]}</b>` + (pts ? `<strong>${st.score[i]}</strong>` : `<div class="pips ${i ? 'dark' : ''}">${Array.from({ length: 9 }, (_, n) => `<i class="${n < st.score[i] ? 'in' : ''}"></i>`).join('')}${st.queenCovered[i] ? '<i class="q in"></i>' : st.queenPending[i] ? '<i class="q"></i>' : ''}</div>`); }
+      for (const i of [0, 1]) { const c = $('c' + i), pts = st.points; c.className = 'card' + (st.turn === i && !st.over ? ' turn' : ''); c.innerHTML = `<b>${names[i].replace(/[<>&]/g, '')}</b>` + (pts ? `<strong>${st.score[i]}</strong>` : `<div class="pips ${i ? 'dark' : ''}">${Array.from({ length: 9 }, (_, n) => `<i class="${n < st.score[i] ? 'in' : ''}"></i>`).join('')}${st.queenCovered[i] ? '<i class="q in"></i>' : st.queenPending[i] ? '<i class="q"></i>' : ''}</div>`); }
     },
     power(v, x, y) { const p = $('power'); p.classList.toggle('on', v !== null); if (v !== null) { p.style.transform = `translate(${x}px,${y}px)`; p.firstChild.style.width = Math.round(v * 100) + '%'; } },
     tap(on_, pw) { $('tapui').classList.toggle('on', on_); $('pbar').firstChild.style.height = Math.round(pw * 100) + '%'; }, undo(v) { show('undo', v); },

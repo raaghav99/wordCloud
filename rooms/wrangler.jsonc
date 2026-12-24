@@ -1,0 +1,10 @@
+{
+  // Online rooms of Carrom and Brawl Arena. A Worker of its own: Sculta, Sky Brawl, Dogfight and the old Brawl keep theirs. Deploy only with rooms/deploy.sh (it runs the tests first).
+  "name": "depth-rooms",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "PlayRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlayRoom"] }],
+  "observability": { "enabled": true },
+  "upload_source_maps": false
+}
