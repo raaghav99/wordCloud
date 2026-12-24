@@ -19,7 +19,7 @@ import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlac
 import { logEvent, eventContext, markRace } from './events.js?v=@V@';
 import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=@V@';
 import { railHit, railWhole, railChunk, railState } from './rail.js?v=@V@';
-import { LAYOUTS, HALVES, place } from './layouts.js?v=@V@';
+import { LAYOUTS, place } from './layouts.js?v=@V@';
 import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=@V@';
 import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=@V@';
 import * as UI from './ui.js?v=@V@';

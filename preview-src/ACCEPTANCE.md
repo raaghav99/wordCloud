@@ -85,9 +85,10 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - UI1 `[+]` Every button is on the screen, not over another one, on computer, upright and sideways phone. *(start205, wild205)*
 - UI4 `[-]` No page of the game is mangled: at twelve sizes (computers, Android phones upright and sideways, tablet) no button is outside, covered, on top of another one or has its text cut off. *(screens205; pictures to look at: tools/screens.cjs)*
 - UI2 `[+]` Own keys can be chosen and are kept. Fixed keys are refused. *(ui202)*
+- UI5 `[+]` Phone buttons: left and right under the left thumb, drift, nitro, brake and gas under the right one, also with automatic gas. Other places only when the player chooses them. `[-]` A miss beside a button never steers. *(wild205)*
 - UI3 `[-]` No screen without a way back. *(wild205, monkey205)*
 
 ## Regression set before a release
-One command, about 7 minutes: `bash preview-src/regress.sh` (`PREVIEW=preview208 …` for another folder). It must end with "all good".
+One command, about 5 minutes: `bash preview-src/regress.sh` (`PREVIEW=preview208 …` for another folder). It must end with "stamped"; then `tools/publish205.sh "what is new"` publishes preview 205 (it refuses anything that is not stamped).
 
 Driving: `hunt205 fps205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.

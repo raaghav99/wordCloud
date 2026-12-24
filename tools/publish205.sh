@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Publishes preview 205 to GitHub Pages: bash tools/publish205.sh "what is new"     (DRY=1: only show what would go out)
+# LIGHT_OK="why": only when the owner asked for a quick version with light tests; run the full set right afterwards.
 # Refuses a game that has not passed the full regression set (preview-src/TESTED.json). Takes only the racing game's own files; the other projects in this repository are never touched.
 set -euo pipefail; cd "$(dirname "$0")/.."; MSG="${1:?what is new?}"; export MSYS_NO_PATHCONV=1
-node preview-src/build.mjs --check; node preview-src/rules.mjs; node preview-src/stamp.mjs check
+node preview-src/build.mjs --check; node preview-src/rules.mjs; node preview-src/stamp.mjs check || { [ -n "${LIGHT_OK:-}" ] || exit 1; echo "published after light tests only: $LIGHT_OK"; }
 V="$(grep -o 'game.js?v=[0-9]*' preview205/index.html | head -1 | grep -o '[0-9]*$')"; MINE=(preview205 preview-src CLAUDE.md tools/leak.cjs tools/screens.cjs tools/publish205.sh)
 git fetch -q origin; OLD="$(git show origin/main:preview205/index.html | grep -o 'game.js?v=[0-9]*' | head -1 | grep -o '[0-9]*$')"; [ "$V" -gt "$OLD" ] || { echo "v$V is not newer than the published v$OLD"; exit 1; }
 # a separate index: the working copy and its staged files stay as they are

@@ -23,7 +23,7 @@ const PAD = { on: false, val: 0, id: null }, $pad = document.getElementById('pad
 const LAYOUT_NO = mobile ? Math.min(LAYOUTS.length, Math.max(0, +new URLSearchParams(location.search).get('layout') || 0)) : 0, LAYOUT = LAYOUT_NO ? LAYOUTS[LAYOUT_NO - 1] : null;
 let laidNow = null;
 function layButtons() {
-  const L = LAYOUT || (mobile && auto && !tilt.on ? HALVES : null); if (L === laidNow) return; laidNow = L;
+  const L = LAYOUT;   /* (owner, 2026-12-26: the half-screen steering with automatic gas is gone again; without ?layout= the buttons are where they always were) */ if (L === laidNow) return; laidNow = L;
   document.body.classList.toggle('laid', !!L); document.body.classList.toggle('zoned', !!(L && L.b.zl)); PAD.on = !!(L && L.b.pad); PAD.val = 0; document.body.classList.toggle('padded', PAD.on);
   for (const b of document.querySelectorAll('#touch [data-k], #pad')) { const at = L && L.b[b.dataset.b || b.dataset.k]; b.removeAttribute('style'); b.classList.toggle('used', !!at); if (Array.isArray(at)) for (const [k, v] of Object.entries(place(at))) b.style.setProperty(k, v, 'important'); }
 }
