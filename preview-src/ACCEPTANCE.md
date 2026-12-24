@@ -1,0 +1,87 @@
+# Sculta Racer: user stories and acceptance criteria
+
+Read this before you change the game. It says what the owner wants, in rules that can be checked. The tests are named after the rules.
+
+## How to work with this file
+1. A wish or a bug report first becomes a rule here (what must happen, what must never happen, the edges). Then the test. Then the code.
+2. A bug fix needs a test that **fails on the old version** and passes on the new one.
+3. Test **combinations**, not only each rule in its ideal case. The bug of 2026-12-24 (after a crash every turn braked the car, 340 to 222 km/h) passed every test, because
+   turns were only tested at top speed and damage only on a straight. `hunt205.test.mjs` now tries all combinations.
+4. Before a release: the suites of the regression set below, on the exact files that go out, then the same check on the published page.
+5. `[+]` works as wanted, `[-]` must not happen, `[~]` edge case. **GAP** = no test yet.
+
+## The things that can combine
+| Thing | Values |
+|---|---|
+| Mode | normal, realistic, No limit; alone, online |
+| Speed | standing, slow, own top, above own top, 400+ km/h |
+| Car | whole, engine 60 %, engine 10 %, one or two wheels gone, in the air, overheated |
+| Ground | road, kerb, grass, sand, wet road, at the rail |
+| Keys | gas, nothing, left, right, drift, nitro, brake, several at once, let go in the middle |
+| Around | alone, beside a rival, rival in the air, rival out, friend with a weak net |
+| Moment | countdown, first lap, last lap, after the finish, paused, tab in the background, page reloaded |
+| Device | computer, phone upright, phone sideways, weak or hot processor, little memory |
+
+## 1. Driving (DR)
+*As a player I steer, and the car does what my keys say: easy, fast, never surprising.*
+- DR1 `[-]` Nothing but the driver's key turns the car. No key, no turn: any speed, damage, ground, mode. *(hunt205, game202)*
+- DR2 `[+]` Left and right are mirror images: same turn, same speed. *(hunt205)*
+- DR3 `[-]` A turn with the gas held never brakes hard, whatever happened before (crash, damage, drift, nitro just ended). *(hunt205, nolimit205)*
+- DR4 `[-]` No cliff: 20 km/h more at the start never gives a completely different speed two seconds later, and never less. *(hunt205)*
+- DR5 `[+]` Drift (Shift or X) slides and keeps most of the speed, to both sides. *(game202, hunt205)*
+- DR6 `[+]` Nitro is never slower than no nitro; gas is never slower than no gas; the brake always brakes. *(hunt205)*
+- DR7 `[~]` Gas and brake together brake. *(game202)*
+- DR8 `[-]` Never a number that is not a number, a flip at normal speed, or a hit without anything to hit. *(hunt205, monkey205)*
+- DR9 `[+]` The rear lights are on while braking and while drifting, off again within half a second; friends see it too. *(lights205)*
+
+## 2. Crashes and damage (CR)
+*As a player I want crashes that look and sound big, but that do not ruin the race.*
+- CR1 `[+]` Rail and rivals: dents, parts fly off, engine loses power, the car stays inside the rail. *(game202)*
+- CR2 `[~]` Normal race: engine never below 60 %, and the car still reaches 155 km/h with a wheel gone. *(game202)*
+- CR3 `[+]` A new race starts with whole cars, a whole wall and all rivals. *(wild205, ko205)*
+- CR4 `[-]` A damaged car is never faster than a whole one. *(hunt205)*
+- CR5 `[+]` Driving into a rival from behind is a crash at every speed, also a little to the side and also on a slow computer (20 pictures a second). `[-]` It never slips through or past. *(ram205)*
+
+## 3. No limit (NL)
+*As a player I want a mode without a top speed, where everything is over the top.* Alone only, never online. A normal race must not change because of it.
+- NL1 `[+]` Your top rises about 1 km/h every 2 s while you hold it; nitro raises it by three quarters of what it added. *(nolimit205)*
+- NL2 `[-]` No drift, turn, brake or crash takes the top away; they only cost time. A drift costs 25 km/h at most. *(nolimit205, hunt205)*
+- NL3 `[+]` Damage does not weaken the acceleration or the nitro. It only makes the top rise more slowly. *(nolimit205)*
+- NL4 `[+]` The engine can go down to 10 %, not lower, also after many crashes or a wrong gear. *(ko205)*
+- NL5 `[+]` Dirt and grass cost almost no speed (about 10 km/h per second at 300 km/h); the dust stays. The top does not rise there. *(ko205)* `[-]` In a normal race grass still slows the car. *(hunt205, ko205)*
+- NL6 `[+]` From 400 km/h on the car is on fire. `[~]` 399: no fire. *(wild205)*
+- NL7 `[+]` **Knock-out:** touching a rival at 400 km/h or more throws it out of the stadium, burning, with parts flying off and an explosion far away. It is out for the rest of the race. *(ko205)*
+- NL8 `[+]` You lose little: 8 % engine at most and almost no speed. *(ko205)*
+- NL9 `[~]` Below 400 a hit is a normal crash. *(wild205)*
+- NL10 `[~]` A rival that is out: marked OUT in the list and the result, behind everybody who still drives; not on the small map; cannot be hit, heard or overtaken; the race and the lap choice go on; all three out: you still have to finish. After a page reload it is still out. *(ko205)*
+- NL11 `[-]` None of this in a normal race or online. *(ko205)*
+
+## 4. A race (RA)
+- RA1 `[+]` Choose track, laps and car, then start; the countdown waits for the loading screen. *(start205, ui202)*
+- RA2 `[+]` The chosen number of laps ends the race, with place, time and best lap. *(game202, ui202)*
+- RA3 `[~]` Laps can go up during a race, never below what somebody has driven. *(race205)*
+- RA4 `[~]` Reload the page: the same race waits, paused: lap, place, engine, top speed, rivals. *(resume205)*
+- RA5 `[-]` Pausing, menus, changing tracks or cars over and over never lose the race, raise an error or pile up memory. *(monkey205, places, weather205)*
+
+## 5. Online with friends (ON)
+- ON1 `[+]` Make a room, send the link, friends type only a name, race together. *(mp-matrix, ui202)*
+- ON2 `[~]` Connection lost, page reloaded, other browser: back in the same race at the same place. *(mp-room2, mp-matrix)*
+- ON3 `[~]` Somebody finishes or leaves: the race goes on for the others. *(mp-room2)*
+- ON4 `[-]` A friend's car is never more than about 5 m from where it really is at 160 km/h. *(netlive.cjs, by hand)*
+- ON5 `[~]` 8 players race, the 9th gets a clear message. *(full8.cjs, by hand)*
+
+## 6. Smooth and good looking (SM)
+- SM1 `[+]` Weak or hot processor: the game leaves scenery out within seconds and brings it back later. Car, road, rails and rivals always stay. *(check.cjs with preview 208; **GAP**: no suite yet)*
+- SM2 `[-]` Shadows never flicker: they are drawn in every picture. *(race205)*
+- SM3 `[-]` Nothing piles up: shapes, pictures, sounds, also after 50 track changes. *(places, weather205, wildsound205)*
+- SM4 `[+]` The first start freezes less than 3 s on a normal computer. *(boot205; time by hand)*
+
+## 7. Screens and controls (UI)
+- UI1 `[+]` Every button is on the screen, not over another one, on computer, upright and sideways phone. *(start205, wild205)*
+- UI2 `[+]` Own keys can be chosen and are kept. Fixed keys are refused. *(ui202)*
+- UI3 `[-]` No screen without a way back. *(wild205, monkey205)*
+
+## Regression set before a release
+One command, about 7 minutes: `bash preview-src/regress.sh` (`PREVIEW=preview208 …` for another folder). It must end with "all good".
+
+Driving: `hunt205 ram205 nolimit205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.

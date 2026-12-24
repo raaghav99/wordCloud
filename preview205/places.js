@@ -1,8 +1,8 @@
 // (204) What makes each place look like itself: sea, harbour town, yachts, beach, city towers, camp site, Ferris wheel, floodlights.
 // All made in code (nothing to download), merged or instanced: a place costs about 5 - 15 draw calls.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=531';
-import { desert, desertOff } from './desert.js?v=531';
+import { NOISE } from './look.js?v=532';
+import { desert, desertOff } from './desert.js?v=532';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 let spin = [];
 export const tickPlaces = dt => { for (const s of spin) s.rotation.z += dt * 0.12; };

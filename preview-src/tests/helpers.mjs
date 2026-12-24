@@ -84,12 +84,25 @@ export async function openGame(env, opts = {}) {
   page.on('requestfailed', r => errors.push('requestfailed: ' + r.url()));
   page.on('response', r => { if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`); });
   if (!opts.realRaf) await page.addInitScript(INIT, !opts.draw);
+  if (!opts.firstRace) await page.addInitScript(() => { if (!localStorage.getItem('sr:kbd')) localStorage.setItem('sr:kbd', '3'); });   // (205) the first race waits for a key: start205 tests that, the others skip it
   if (opts.seed) await page.addInitScript(seed => { for (const [k, v] of Object.entries(seed)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, opts.seed);
   for (const [fn, arg] of opts.initScripts || []) await page.addInitScript(fn, arg);
   await page.goto(`${env.base}/index.html?track=${opts.track || 1}${opts.query ? '&' + opts.query : ''}${opts.query && opts.query.includes('dice=') ? '' : '&dice=0'}${opts.query && opts.query.includes('isekai=') ? '' : '&isekai=0'}${opts.query && opts.query.includes('mkt=') ? '' : '&mkt=0'}${opts.query && opts.query.includes('song=') ? '' : '&song=off'}${opts.query && opts.query.includes('phys=') ? '' : '&phys=off'}${opts.query && opts.query.includes('grav=') ? '' : '&grav=off'}${opts.query && opts.query.includes('storm=') ? '' : '&storm=off'}${opts.query && opts.query.includes('net=') ? '' : '&net=off'}${opts.query && opts.query.includes('bio=') ? '' : '&bio=off'}${opts.query && opts.query.includes('chem=') ? '' : '&chem=off'}${opts.query && opts.query.includes('geo=') ? '' : '&geo=off'}${opts.query && opts.query.includes('deal=') ? '' : '&deal=off'}${opts.query && opts.query.includes('lun=') ? '' : '&lun=off'}#debug`);
   await page.waitForFunction(() => window.__sr && window.__sr.state.mode !== 'loading', null, { polling: 100, timeout: 30000 });
   // the game opens on the start menu: Local race → Settings → Play (opts.menu: stay on the menu)
-  if (!opts.menu) await page.evaluate(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
+  if (!opts.menu) {
+    if (await page.$('#mplay')) await page.evaluate(() => { document.getElementById('mlocal').click(); document.getElementById('mplay').click(); });
+    else {   // preview 201 on: title screen → home → Play → garage → track
+      await page.waitForSelector('#title.ready', { state: 'attached', timeout: 60000 });
+      await page.waitForFunction(() => !window.__sr.carsLeft || window.__sr.carsLeft() === 0, null, { polling: 100, timeout: 60000 });   // the cars that load behind the menu
+      await page.evaluate(() => {
+        const $ = id => document.getElementById(id), idx = window.__sr.track.idx;
+        $('title').click(); $('mlocal').click(); $('gdone').click();
+        const list = document.querySelectorAll('#mtrklist button'); (list[idx === 3 ? 1 : 0] || list[0]).click(); if ($('mgo')) $('mgo').click();   // (205: choose, then start)
+        window.__sr.resetRace(idx);   // the track the test asked for, also when the menu does not list it
+      });
+    }
+  }
   const held = new Set();
   const g = {
     page, ctx, errors, allErrors: [], base: env.base,   // allErrors: what reset() cleared (so a final 'no console errors' test sees the whole session)
@@ -99,7 +112,8 @@ export async function openGame(env, opts = {}) {
     /** advance game time by `sec` seconds in 0.05 s frames */
     sim: (sec) => page.evaluate(s => window.__tick(Math.round(s / 0.05), 50), sec),
     /** advance until the race has started (countdown over) */
-    async race() { await g.sim(3.2); const m = await g.ev(sr => sr.state.mode); if (m !== 'racing') throw new Error('expected racing, got ' + m); },
+    async race() { await g.sim(3.2); let m = await g.ev(sr => sr.state.mode); for (let i = 0; m === 'countdown' && i < 60; i++) { await g.sim(0.25); m = await g.ev(sr => sr.state.mode); }   // (201 on: the countdown waits for the scene to load)
+      if (m !== 'racing') throw new Error('expected racing, got ' + m); },
     /** keys: Playwright names such as 'ArrowUp', 'Space', 'Shift', 'KeyE' */
     down: async k => { held.add(k); await page.keyboard.down(k); },
     up: async k => { held.delete(k); await page.keyboard.up(k); },
