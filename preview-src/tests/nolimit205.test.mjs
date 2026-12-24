@@ -38,6 +38,14 @@ it('a drift costs 10 to 30 km/h, not your speed; a rail or the brake still does'
     set(400); key('ShiftLeft', true); key('ArrowLeft', true); run(0.5); p.vx *= 0.5; p.vz *= 0.5; run(0.5); o.hit = sp(); key('ArrowDown', true); run(1); o.brake = sp(); for (const k of ['ShiftLeft', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) key(k, false); return o; });
   const s = JSON.stringify(r); t.diagnostic(s); for (const v of [250, 400, 700]) { assert.ok(r['short' + v] >= 3 && r['short' + v] <= 30 && r['long' + v] >= 10 && r['long' + v] <= 31, s); assert.ok(r['backshort' + v] < 4 && r['backlong' + v] < 4, s); } assert.ok(r.slid > 4.5 && r.zigzag <= 31 && r.corner <= 31, s); assert.ok(r.hit < 215 && r.brake < r.hit - 60, s);
 });
+it('after a crash the turns do not brake the car, and damage costs top speed, not acceleration', async t => {
+  await go(true, 6); const r = await g.ev(sr => { const { player: p, track: T } = sr, o = {}, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })), sp = () => Math.round(Math.hypot(p.vx, p.vz) * 3.6);
+    const c = T.pts[20], d = T.tans[20], run = s => { for (let n = 0; n < s * 20; n++) { Object.assign(p, { x: c.x, z: c.z, idx: 20 }); for (const a of sr.ais) { a.prog = p.prog + 200; a.speed = 0; } window.__tick(1, 50); } };
+    const set = (v, dmg) => { p.mesh.wheelsOff = dmg ? 1 : 0; Object.assign(p, { h: Math.atan2(-d.z, d.x), vx: d.x * v / 3.6, vz: d.z * v / 3.6, steer: 0, driftAmt: 0, driftV: 0, nitro: 0, damage: dmg, heat: 0, flowTop: 400 / 3.6 }); };
+    key('ArrowUp', true); for (const [n, dmg] of [['whole', 0], ['hurt', 0.4]]) { for (const k of ['ArrowLeft', 'ArrowRight']) { set(340, dmg); key(k, true); run(1.5); o[n + k] = sp(); key(k, false); } set(340, dmg); run(1.5); o[n + 'Straight'] = sp(); set(400, dmg); run(6); o[n + 'Rise'] = +(p.flowTop * 3.6 - 400).toFixed(1); }
+    key('ArrowUp', false); p.mesh.wheelsOff = 0; p.damage = 0; return o; });
+  const s = JSON.stringify(r); t.diagnostic(s); for (const n of ['whole', 'hurt']) for (const k of ['ArrowLeft', 'ArrowRight']) assert.ok(r[n + k] > 330, s); assert.ok(Math.abs(r.wholeStraight - r.hurtStraight) <= 3 && r.hurtStraight > 360, s); assert.ok(r.hurtRise < 0.9 * r.wholeRise && r.hurtRise > 1, s);
+});
 it('the rivals grow with you on the straights, only in no limit', async t => {
   const fast = async on => { await go(on, 6); return g.ev(sr => { const { player: p, ais } = sr; let m = 0; for (let n = 0; n < 1200; n++) { p.flowTop = 420 / 3.6; p.prog = ais[0].prog; window.__tick(1, 50); m = Math.max(m, ...ais.map(a => a.speed * 3.6)); } return Math.round(m); }); };
   const on = await fast(true), off = await fast(false); t.diagnostic(JSON.stringify({ on, off })); assert.ok(on > 300 && on < 440 && off < 290, on + ' ' + off);

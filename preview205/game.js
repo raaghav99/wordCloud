@@ -1,30 +1,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=529';
-import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=529';
-import * as PH from './physics.js?v=529';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=529';
-import { openCockpit, seatDriver } from './scenery.js?v=529';
+import { stormStep, strike } from './storm.js?v=531';
+import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=531';
+import * as PH from './physics.js?v=531';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=531';
+import { openCockpit, seatDriver } from './scenery.js?v=531';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=529';
-import { startLamps } from './paddock.js?v=529';
-import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=529';
-import { desertStep, desertState, putWeed } from './desert.js?v=529';
-import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=529';
-import { logEvent, eventContext, markRace } from './events.js?v=529';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=529';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=529';
-import { LAYOUTS, HALVES, place } from './layouts.js?v=529';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=529';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=529';
-import * as UI from './ui.js?v=529';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=529';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=529';
+import { standSpots } from './spectators.js?v=531';
+import { startLamps } from './paddock.js?v=531';
+import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=531';
+import { desertStep, desertState, putWeed } from './desert.js?v=531';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=531';
+import { logEvent, eventContext, markRace } from './events.js?v=531';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=531';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=531';
+import { LAYOUTS, HALVES, place } from './layouts.js?v=531';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=531';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=531';
+import * as UI from './ui.js?v=531';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=531';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=531';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -175,13 +175,15 @@ function stepNoLimit(S, c, vf, prevVf, maxV, thr, wantNos, dt) {
   const top = player.flowTop, health = 1 - 0.6 * player.damage;
   if (!wantNos) player.nosBase = 0;
   if (road && wantNos) {
-    const v = Math.max(vf, prevVf + NL.nos * S.top * health * dt), base = player.nosBase ||= top;
+    const v = Math.max(vf, prevVf + NL.nos * S.top * dt), base = player.nosBase ||= top;
     player.flowTop = Math.max(top, base + (v - base) * NL.keep); return v;
   }
   if (!road || slide) return vf;
-  if (prevVf > top - 0.5) player.flowTop += dt / (NL.rise * airOf(S)) / 3.6;   // at your top (or still above it after the nitro)
+  if (prevVf > top - 0.5) player.flowTop += dt / (NL.rise * airOf(S)) / 3.6 * health;   // at your top (or still above it after the nitro)
   if (prevVf > top) return Math.max(top, vf, prevVf - NL.fade * dt);
-  if (prevVf > 18 && (Math.abs(player.steer) < 0.55 || prevVf > top - 8)) vf = Math.max(vf, Math.min(top, prevVf + (5 + 0.05 * (top - prevVf)) * health * dt));   // 300 -> 400 km/h in about 5 s
+  // Below your top (after a knock, a brake, a drift): straight on the car pulls back to it, in a turn it keeps the speed it has. (Without this every turn braked it like a wall of air,
+  // 340 -> 236 km/h in 1.5 s, but only after a crash: at your top nothing was lost.) A damaged engine pulls as before, only your top rises more slowly.
+  if (prevVf > 18) vf = Math.max(vf, Math.min(top, prevVf + (Math.abs(player.steer) < 0.55 || prevVf > top - 8 ? 5 + 0.05 * (top - prevVf) : 0) * dt));
   return vf;
 }
 // A slide turns speed into sideways speed and the tyres scrub that off: at 400 km/h one second of drift cost 160. In no limit a drift costs 25 km/h at most
@@ -1471,7 +1473,7 @@ function stepPlayer(dt) {
   updateDraft(dt);
   const dr = 1 + 0.07 * player.draft;   // slipstream: less air resistance right behind another car (local races only)
   const maxV = dr * (player.off ? OFFROAD_MAX * (realDrive() ? 1 : 1.5) : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - 0.8 * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.95 : 1);
-  const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - 0.35 * player.damage - 0.6 * player.damage ** 4);   // engine 0% = dead: the car crawls to a stop (damage^4 keeps small damage gentle)
+  const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (1 - (NOLIM ? 0 : 0.35) * player.damage - 0.6 * player.damage ** 4);   // engine 0% = dead: the car crawls to a stop (damage^4 keeps small damage gentle)
   if (thr) vf += accel * PULL * punchAt(S, vf, maxV) * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // MOTION: arcade handling, on purpose (the tyre model tried in 202 made the car slow in corners and hard to turn). Real physics takes over for
   // crashes (rigid boxes and impulses, physics.js), the body on its springs, and take-offs.
@@ -3274,6 +3276,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=529'.slice(2));
+keepFiles('v=531'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
