@@ -1,29 +1,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=525';
-import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=525';
-import * as PH from './physics.js?v=525';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=525';
-import { openCockpit, seatDriver } from './scenery.js?v=525';
+import { stormStep, strike } from './storm.js?v=526';
+import { track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, build as buildWorld, update as updateWorld } from './world.js?v=526';
+import * as PH from './physics.js?v=526';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=526';
+import { openCockpit, seatDriver } from './scenery.js?v=526';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=525';
-import { startLamps } from './paddock.js?v=525';
-import { desertStep, desertState, putWeed } from './desert.js?v=525';
-import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=525';
-import { logEvent, eventContext, markRace } from './events.js?v=525';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=525';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=525';
-import { LAYOUTS, HALVES, place } from './layouts.js?v=525';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=525';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=525';
-import * as UI from './ui.js?v=525';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=525';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=525';
+import { standSpots } from './spectators.js?v=526';
+import { startLamps } from './paddock.js?v=526';
+import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=526';
+import { desertStep, desertState, putWeed } from './desert.js?v=526';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=526';
+import { logEvent, eventContext, markRace } from './events.js?v=526';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=526';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=526';
+import { LAYOUTS, HALVES, place } from './layouts.js?v=526';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=526';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=526';
+import * as UI from './ui.js?v=526';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=526';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc } from './mp.js?v=526';
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -836,18 +837,17 @@ function nearestIdx(x, z, from, win = 20) {
 }
 
 function prepWheels(model) {
-  // w1..w4 = tyres, r1..r4 = rims, d1..d4 = brake discs. Each is moved into its own pivot (steer) so it can spin around its centre.
-  const found = [];
-  model.traverse(o => { if (o.isMesh && /^[wrd][1-4]$/.test(o.name)) { o.geometry.computeBoundingBox(); found.push(o); } });
-  for (const m of found) {
-    const c = new THREE.Vector3(); m.geometry.boundingBox.getCenter(c);
-    m.updateMatrix();
-    m.geometry = m.geometry.clone().translate(-c.x, -c.y, -c.z);
-    const parent = m.parent, piv = new THREE.Group();
-    c.applyMatrix4(m.matrix);
-    m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1);
-    piv.position.copy(c); piv.userData.wheel = true; piv.userData.front = c.x > 0;
-    parent.add(piv); piv.add(m);
+  // w1..w4 = tyres, r1..r4 = rims, d1..d4 = brake discs, all three around the same centre. Each wheel becomes one shape (wheels.js) in its own pivot (steer) so it can spin around its centre.
+  const found = {};
+  model.traverse(o => { if (o.isMesh && /^[wrd][1-4]$/.test(o.name)) (found[o.name[1]] ||= []).push(o); });
+  for (const set of Object.values(found)) {
+    const main = set.find(m => m.name[0] === 'w') || set[0], piv = new THREE.Group(), parent = main.parent; let at = null;
+    const parts = [main, ...set.filter(m => m !== main)].map(m => { m.updateMatrix(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()), geo = m.geometry.clone().translate(-c.x, -c.y, -c.z); c.applyMatrix4(m.matrix); at ||= c; return { geo, mat: m.material, dz: c.z - at.z }; });
+    for (const m of set) if (m !== main) m.parent.remove(m);
+    main.geometry = wheelGeometry(parts, at.z < 0 ? -1 : 1); for (const q of parts) q.geo.dispose();
+    main.position.set(0, 0, 0); main.quaternion.identity(); main.scale.set(1, 1, 1);
+    piv.position.copy(at); piv.userData.wheel = true; piv.userData.front = at.x > 0;
+    parent.add(piv); piv.add(main);
   }
 }
 
@@ -885,33 +885,14 @@ function setLook(car, main, livery, accent, stripe) {
     L.uLivSill.value = style === 'racing' || style === 'twotone' ? 1 : 0;
   }
 }
-// RIMS: the cars' wheels are plain black tyres. Each gets one flat alloy disc (a ring, five spokes, a hub drawn once on a small canvas).
-let rimGeo = null, rimTex = null;
-function addRims(root) {
-  if (!rimGeo) {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    x.translate(64, 64); x.strokeStyle = '#d5dae3'; x.fillStyle = '#d5dae3'; x.lineWidth = 9; x.beginPath(); x.arc(0, 0, 58, 0, 7); x.stroke();
-    for (let i = 0; i < 5; i++) { x.rotate(Math.PI * 2 / 5); x.beginPath(); x.moveTo(-9, 0); x.lineTo(-5, -57); x.lineTo(5, -57); x.lineTo(9, 0); x.fill(); }
-    x.beginPath(); x.arc(0, 0, 17, 0, 7); x.fill(); x.fillStyle = '#2a2f3a'; x.beginPath(); x.arc(0, 0, 7, 0, 7); x.fill();
-    rimTex = new THREE.CanvasTexture(c); rimTex.colorSpace = THREE.SRGBColorSpace;
-    rimGeo = new THREE.PlaneGeometry(2, 2);
-  }
-  for (const w of root.wheels) {
-    const m = w.mesh; if (!m || !m.isMesh || m.material.map) continue;
-    m.geometry.computeBoundingBox();
-    const b = m.geometry.boundingBox, side = w.piv.position.z < 0 ? -1 : 1, r = (b.max.y - b.min.y) / 2 * 0.66;
-    const rim = new THREE.Mesh(rimGeo, new THREE.MeshStandardMaterial({ map: rimTex, alphaTest: 0.5, metalness: 0.55, roughness: 0.38, side: THREE.DoubleSide }));
-    rim.position.set((b.max.x + b.min.x) / 2, (b.max.y + b.min.y) / 2, (side > 0 ? b.max.z : b.min.z) + side * 0.012);
-    rim.scale.set(r, r, 1); m.add(rim);
-  }
-}
 function makeCar(model, color) {
   const cal = model.userData.cal || CARS[0].cal;
   const g = model.clone(true);
-  const tails = [], heads = [], paint = [];
+  const tails = [], heads = [], paint = [], wheelMat = wheelMaterial();
   g.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true;
+    if (o.parent.userData.wheel) { o.material = wheelMat; return; }
     o.material = o.material.clone();
     if (o.name === 'body' && !o.material.isMeshPhysicalMaterial) { const m0 = o.material, ph = new THREE.MeshPhysicalMaterial({ name: m0.name, color: m0.color.clone(), map: m0.map, metalness: m0.metalness, roughness: m0.roughness, side: m0.side, normalMap: m0.normalMap, roughnessMap: m0.roughnessMap, metalnessMap: m0.metalnessMap }); ph.userData = { ...m0.userData }; ph.clearcoat = 1; ph.clearcoatRoughness = 0.06; ph.envMapIntensity = 1.25; o.material = ph; }   // lacquered paint: a glossy clear layer that mirrors the sky
     if (o.name === 'tl') tails.push(o.material);
@@ -921,7 +902,7 @@ function makeCar(model, color) {
   const root = new THREE.Group(); root.add(g); scene.add(root);
   root.inner = g; root.wheels = []; root.tails = tails; root.heads = heads; root.paint = paint;
   g.traverse(o => { if (o.userData.wheel) root.wheels.push({ piv: o, mesh: o.children[0], front: o.userData.front }); });
-  addRims(root); contactShadow(root); rearLights(root, models.indexOf(model));
+  root.wheelMat = wheelMat; contactShadow(root); rearLights(root, models.indexOf(model));
   if (CARS[Math.max(0, models.indexOf(model))].id === 'ion') seatDriver(g);   // (201) the open-wheel car has a driver
   root.carIdx = Math.max(0, models.indexOf(model)); root.roll = 0; root.pitch = 0; root.spin = 0;
   setLook(root, color == null ? PAINTS[0] : color, 0, ACCENTS[0]);
@@ -2067,7 +2048,7 @@ function updateDraft(dt) {
 // (preview 20) slip angle: how far the direction the car is really going is from where its nose points (radians; < 0 = going to its right)
 function slipAngle(p) { const sp = Math.hypot(p.vx, p.vz); if (sp < 6) return 0; let d = Math.atan2(-p.vz, p.vx) - p.h; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) > 1.6 ? 0 : d; }   // (going backwards: no "slide")
 function spinCar(car, vf, steer, dt) {
-  car.spin += vf / 0.36 * dt;
+  car.spin += vf / 0.36 * dt; setBlur(car.wheelMat, vf / 0.36);
   for (const w of car.wheels) { w.mesh.rotation.z = -car.spin; if (w.front) w.piv.rotation.y = steer * 0.5; }
 }
 let simT = 0;
@@ -2453,7 +2434,7 @@ function disposeCar(car) {
   bodyLod(car, false);   // the light body is shared by every car: never free it with one car
   if (car.lodMat) { car.lodMat.dispose(); car.lodMat = null; }
   car.traverse(o => {
-    for (const m of [].concat(o.material || [])) { if (m.map && m.map.isCanvasTexture) m.map.dispose(); m.dispose(); }
+    for (const m of [].concat(o.material || [])) { if (m.map && m.map.isCanvasTexture && !isRimPicture(m.map)) m.map.dispose(); m.dispose(); }
     if (o.userData.origGeo) o.geometry.dispose();   // the dent copy; the original geometry is shared with the model
   });
 }
@@ -3292,6 +3273,6 @@ const NEED = AI_COUNT + 1; let bootDone = false;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=525'.slice(2));
+keepFiles('v=526'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, gov, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
