@@ -41,9 +41,9 @@ async function open(g, n, opts = {}) {
   return { page, errors, close: () => ctx.close() };
 }
 
-for (const [g, n] of PREVIEWS) test(`preview: ${g} preview${n} loads with the PREVIEW badge, noindex, no errors`, async () => {
+for (const [g, n] of PREVIEWS) test(`preview: ${g} preview${n} loads with the PREVIEW badge (games that are out: without), noindex, no errors`, async () => {
   const { page, errors, close } = await open(g, n);
-  assert.ok((await page.content()).includes(`PREVIEW ${n}`)); assert.ok(await page.$('meta[name="robots"][content="noindex"]'));
+  assert.equal((await page.content()).includes(`PREVIEW ${n}`), !['carrom3', 'brawl4'].includes(g + n)); assert.ok(await page.$('meta[name="robots"][content="noindex"]'));
   await page.waitForTimeout(1500); assert.deepEqual(errors, []); await close();
 });
 

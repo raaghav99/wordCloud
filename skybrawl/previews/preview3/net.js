@@ -1,6 +1,6 @@
 // The line to a room (skybrawl/room.js): connect, come back after a drop, keep all games at the same pace, and the host's duties. The match itself is session.js.
-import { STEPS } from './pace.js?v=301';
-export const VERSION = 301, ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(b => ALPHABET[b % ALPHABET.length]).join(''), tidy = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+import { STEPS } from './pace.js?v=302';
+export const VERSION = 302, ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(b => ALPHABET[b % ALPHABET.length]).join(''), tidy = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const LIVE = 'depth-skybrawl.temp66081.workers.dev', local = h => /^(127\.0\.0\.1|localhost)$/.test(h);
 /** the page itself when it is on Cloudflare, the live rooms otherwise; ?server= only for this computer (tests) */
 export function server(loc = location) { const q = new URLSearchParams(loc.search).get('server'); if (q && local(q.split(':')[0]) && local(loc.hostname)) return `ws://${q}`; return loc.hostname.endsWith('.workers.dev') ? `wss://${loc.host}` : `wss://${LIVE}`; }

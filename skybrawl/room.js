@@ -1,7 +1,7 @@
 // One Sky Brawl room (Durable Object, WebSocket Hibernation API): lobby -> the host starts -> the room passes button presses on -> back to the lobby.
 // Every player's game computes the whole match (previews/preview3/session.js). The room knows nothing about the fight; it checks who may say what, how much and how often.
 import { DurableObject } from 'cloudflare:workers';
-export const MAX = 4, GRACE = 30_000, LONGEST = 15 * 60_000, READY_MS = 15_000, QUIET = 3000;
+export const MAX = 8, GRACE = 30_000, LONGEST = 15 * 60_000, READY_MS = 15_000, QUIET = 3000;
 const KITS = /^[a-z]{2,10}$/, STAGE = /^[a-z]{3,10}$/, SMALL = 2048, SNAP = 96_000, BURST = 160, RATE = 75;
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 12), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export class SkyRoom extends DurableObject {
@@ -20,7 +20,7 @@ export class SkyRoom extends DurableObject {
     if (m.t === 'bye') { me.bye = true; ws.serializeAttachment(me); return; }
     if (M.phase === 'lobby') {
       if (m.t === 'kit' && KITS.test(m.kit)) { me.kit = m.kit; ws.serializeAttachment(me); if (M.seats[me.id]) M.seats[me.id].kit = m.kit; await this.save(); this.all(this.lobby()); }
-      else if (m.t === 'set' && host) { const s = m.set || {}; if (STAGE.test(s.stage) && int(s.bots, 0, 3) && s.level >= 0 && s.level <= 1) { M.set = { stage: s.stage, bots: s.bots, level: s.level, bombs: !!s.bombs }; await this.save(); this.all(this.lobby()); } }
+      else if (m.t === 'set' && host) { const s = m.set || {}; if (STAGE.test(s.stage) && int(s.bots, 0, MAX - 1) && s.level >= 0 && s.level <= 1) { M.set = { stage: s.stage, bots: s.bots, level: s.level, bombs: !!s.bombs }; await this.save(); this.all(this.lobby()); } }
       else if (m.t === 'start' && host) {
         const P = this.people(), bots = Math.min(M.set.bots, MAX - P.length); if (P.length + bots < 2) { this.send(ws, { t: 'error', msg: 'Wait for a friend, or add a computer rival' }); return; }
         M.roster = P.map(({ p }) => ({ id: p.id, name: p.name, kit: p.kit })); for (let i = 0; i < bots; i++) M.roster.push({ id: 'b' + i, bot: M.set.level }); M.phase = 'load'; M.ready = []; M.match++; M.at = Date.now(); M.seed = 1 + (Math.random() * 2 ** 30 | 0); await this.save(); this.all({ t: 'start', match: M.match, seed: M.seed, roster: M.roster, set: M.set, host: M.host }); this.all(this.lobby()); await this.ctx.storage.setAlarm(Date.now() + READY_MS);
@@ -28,18 +28,18 @@ export class SkyRoom extends DurableObject {
     }
     if (m.t === 'ready' && m.match === M.match && seat >= 0) { if (!M.ready.includes(me.id)) M.ready.push(me.id); if (M.phase === 'load') await this.go(); return; } if (M.phase !== 'play' || seat < 0) return;
     if (m.t === 'i' && int(m.f, 0, 1e6) && int(m.n, 0, 1e6) && Array.isArray(m.c) && m.c.length <= 200 && m.c.every(c => int(c, 0, 8191))) this.all({ t: 'i', p: seat, f: m.f, n: m.n, c: m.c, r: int(m.r, 0, 5000) ? m.r : 0 }, ws);
-    else if (m.t === 'chk' && host && int(m.f, 0, 1e6) && Array.isArray(m.v) && m.v.length <= 40) this.all({ t: 'chk', f: m.f, v: m.v }, ws);
-    else if (m.t === 'sp' && host && int(m.f, 0, 1e6) && int(m.id, 0, 3) && (m.bot === null || (m.bot >= 0 && m.bot <= 1))) this.all({ t: 'sp', f: m.f, id: m.id, bot: m.bot }, ws);
+    else if (m.t === 'chk' && host && int(m.f, 0, 1e6) && Array.isArray(m.v) && m.v.length <= MAX * 5) this.all({ t: 'chk', f: m.f, v: m.v }, ws);
+    else if (m.t === 'sp' && host && int(m.f, 0, 1e6) && int(m.id, 0, MAX - 1) && (m.bot === null || (m.bot >= 0 && m.bot <= 1))) this.all({ t: 'sp', f: m.f, id: m.id, bot: m.bot }, ws);
     else if (m.t === 'need' || m.t === 'back') { const h = this.people().find(x => x.p.id === M.host); if (h && h.ws !== ws) this.send(h.ws, { t: m.t, p: seat }); }
-    else if (m.t === 'snap' && host && int(m.to, 0, 3)) { const x = this.people().find(q => q.p.id === M.roster[m.to]?.id); if (x) this.send(x.ws, { t: 'snap', o: m.o }); }
-    else if (m.t === 'lost' && int(m.p, 0, 3) && m.p !== seat) { const x = this.people().find(q => q.p.id === M.roster[m.p]?.id); if (x && Date.now() - (this.heard.get(x.ws) || M.at) > QUIET) { try { x.ws.close(4002, 'quiet'); } catch { /* closed */ } await this.webSocketClose(x.ws); } }   // everybody waits for somebody who is silent
+    else if (m.t === 'snap' && host && int(m.to, 0, MAX - 1)) { const x = this.people().find(q => q.p.id === M.roster[m.to]?.id); if (x) this.send(x.ws, { t: 'snap', o: m.o }); }
+    else if (m.t === 'lost' && int(m.p, 0, MAX - 1) && m.p !== seat) { const x = this.people().find(q => q.p.id === M.roster[m.p]?.id); if (x && Date.now() - (this.heard.get(x.ws) || M.at) > QUIET) { try { x.ws.close(4002, 'quiet'); } catch { /* closed */ } await this.webSocketClose(x.ws); } }   // everybody waits for somebody who is silent
     else if (m.t === 'over' && host) { M.phase = 'lobby'; M.roster = []; await this.save(); this.all(this.lobby()); }
   }
   /** everybody has loaded (or the time is up): begin together */
   async go(force) { const M = this.M, here = new Set(this.people().map(x => x.p.id)), wait = M.roster.filter(r => r.bot === undefined && here.has(r.id) && !M.ready.includes(r.id)); if (wait.length && !force) return; if (wait.some(r => r.id === M.host)) { const next = M.roster.find(r => M.ready.includes(r.id) && here.has(r.id)); if (!next) { await this.ctx.storage.setAlarm(Date.now() + READY_MS); return; } M.host = next.id; this.all({ t: 'host', host: M.host }); } M.phase = 'play'; M.at = Date.now(); await this.save(); this.all({ t: 'go', match: M.match }); this.all(this.lobby()); for (const r of M.roster) if (r.bot === undefined && (!here.has(r.id) || wait.includes(r))) this.all({ t: 'gone', p: M.roster.indexOf(r) }); }
   async join(ws, me, m) {
     if (me.id) return; const M = this.M; if (!this.people().length) M.v = m.v; else if (m.v !== M.v) { this.send(ws, { t: 'error', code: 'version', msg: 'Your friend has another version of the game. Both of you: reload the page' }); ws.close(4000, 'version'); return; } const r = m.resume, seat = r && typeof r === 'object' && M.seats[r.id]; let p = null; if (seat && r.key === seat.key) { for (const x of this.people()) if (x.p.id === r.id) { x.ws.serializeAttachment({}); try { x.ws.close(4001, 'replaced'); } catch { /* closed */ } } p = { id: r.id, key: seat.key, name: clean(m.name) || seat.name, kit: KITS.test(m.kit) ? m.kit : seat.kit, n: seat.n }; }
-    const P = this.people(); if (!p) { if (P.length >= MAX) { this.send(ws, { t: 'error', code: 'full', msg: 'This room is full (4 players)' }); ws.close(4000, 'full'); return; } p = { id: 'p' + crypto.randomUUID().slice(0, 8), key: crypto.randomUUID(), name: clean(m.name) || 'Player', kit: KITS.test(m.kit) ? m.kit : 'kai', n: M.next = (M.next || 0) + 1 }; }
+    const P = this.people(); if (!p) { if (P.length >= MAX) { this.send(ws, { t: 'error', code: 'full', msg: `This room is full (${MAX} players)` }); ws.close(4000, 'full'); return; } p = { id: 'p' + crypto.randomUUID().slice(0, 8), key: crypto.randomUUID(), name: clean(m.name) || 'Player', kit: KITS.test(m.kit) ? m.kit : 'kai', n: M.next = (M.next || 0) + 1 }; }
     ws.serializeAttachment(p); if (!P.length && M.phase !== 'lobby' && !M.roster.some(q => q.id === p.id)) M.phase = 'lobby'; M.seats[p.id] = { key: p.key, name: p.name, kit: p.kit, n: p.n, t: Date.now() }; for (const [id, s] of Object.entries(M.seats)) if (Date.now() - s.t > 6 * 3600e3) delete M.seats[id]; const lead = !M.host || !this.people().some(x => x.p.id === M.host); if (lead) M.host = p.id;
     if (M.phase !== 'lobby' && lead && this.people().length === 1) { M.phase = 'lobby'; M.roster = []; }   // came back to an empty room: nobody has the match any more
     await this.save(); const s = M.roster.findIndex(q => q.id === p.id); this.send(ws, { t: 'welcome', id: p.id, key: p.key, host: M.host, match: M.phase === 'play' && s >= 0 ? { match: M.match, seed: M.seed, roster: M.roster, set: M.set } : null }); if (lead) this.all({ t: 'host', host: M.host }); this.all(this.lobby());

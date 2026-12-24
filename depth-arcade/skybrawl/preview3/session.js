@@ -1,6 +1,6 @@
 // Online play without waiting: every player's game computes the whole match, only button presses travel. A friend's buttons that are not here yet are guessed
 // (whatever is held stays held); when they arrive and the guess was wrong, the match goes back to that moment and is computed again in the same picture.
-import { step, pack, unpack } from './sim.js?v=301'; import { think } from './bots.js?v=301';
+import { step, pack, unpack } from './sim.js?v=302'; import { think } from './bots.js?v=302';
 export const DELAY = 2, WINDOW = 16, KEEP = 256, BEAT = 4, NAMES = ['jump', 'atk', 'strong', 'dodge', 'toss', 'hold', 'power'], HELD = ~(31 << 6);
 /** buttons <-> one number: 3 bits left/right, 3 bits up/down, then one bit each */
 export const encode = i => { let c = (Math.max(-3, Math.min(3, Math.round((i.x || 0) * 3))) + 3) | (Math.max(-3, Math.min(3, Math.round((i.y || 0) * 3))) + 3) << 3; NAMES.forEach((n, k) => { if (i[n]) c |= 1 << (6 + k); }); return c; };

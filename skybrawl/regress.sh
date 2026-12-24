@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."; OUT="${OUT:-$(mktemp -d)}"; mkdir -p "$OUT"; : "${NODE_PATH:?set NODE_PATH}" "${WRANGLER:?set WRANGLER}"
 sh arcade-hub/build-preview.sh skybrawl 3 >/dev/null || exit 1
 # rules, engine, room and balance only compute: together. The browser suites draw, so one after the other: together they would slow each other down.
-node --test skybrawl/tests/sim3.test.mjs skybrawl/tests/room3.test.mjs skybrawl/tests/session3.test.mjs > "$OUT/rules.txt" 2>&1 & A=$!
+node --test skybrawl/tests/sim3.test.mjs skybrawl/tests/room3.test.mjs skybrawl/tests/session3.test.mjs skybrawl/tests/session3-6.test.mjs skybrawl/tests/session3-8.test.mjs > "$OUT/rules.txt" 2>&1 & A=$!
 node --test skybrawl/tests/balance3.test.mjs > "$OUT/balance.txt" 2>&1 & B=$!
 bad=0; wait $A || bad=1; wait $B || bad=1
 node --test arcade-hub/tests/skybrawl3.test.mjs > "$OUT/browser.txt" 2>&1 || bad=1

@@ -15,7 +15,7 @@ export function initUI({ S, save, on }) {
     <button class="big" id="p-cpu">Play the computer</button>${`<div class="seg wide" data-k="level"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div>`}
     <button class="mid" id="p-two">Two players, one device</button><button class="mid" id="p-team">2 v 2 with a partner</button>
     <div class="seg wide" data-k="room">${Object.entries(ROOMS).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div>
-    <div class="links"><button id="m-set">Settings</button><button id="m-how">How to play</button><a href="../">Depth Arcade</a></div></div></section>
+    <div class="links"><button id="m-set">Settings</button><button id="m-how">How to play</button><a href="https://raaghav99.github.io/wordCloud/depth-arcade/">Depth Arcade</a></div></div></section>
   <div class="card" id="c0"></div><div class="card" id="c1"></div><button id="menu-b" aria-label="Pause">${'<i></i><i></i>'}</button><button id="undo">Undo</button>
   <div id="msg" role="status"></div><div id="tapui"><div id="pbar" role="slider" aria-label="Power"><i></i></div><button id="shoot">Shoot</button></div><div id="power"><i></i></div>
   <svg id="hand" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 26V9a4 4 0 0 1 8 0v12l10 2.500c3 .8 5 3 4.600 6.500L39 40a6 6 0 0 1-6 5H22a7 7 0 0 1-6-3L8 30c-1.500-2.500 1.500-5.500 4-4z"/></svg>
