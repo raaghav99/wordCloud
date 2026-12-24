@@ -2,27 +2,31 @@
 // { name, h, w, parts: [{ geo, mat, matrix }], minY, sizeY }. Leaves are small cards with a painted leaf cluster; their normals point
 // away from the crown's middle, so the whole crown is lit like one soft, round shape.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=527';
+import { NOISE } from './look.js?v=528';
 let seed = 1; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // a picture with see-through gaps; the hidden pixels get the mean colour, so edges never turn black at a distance
 function cutout(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); draw(x, w, h);
-  const d = x.getImageData(0, 0, w, h).data; let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 120) { d[i] = r / n; d[i + 1] = g / n; d[i + 2] = b / n; }
+  const d = x.getImageData(0, 0, w, h).data, u = new Uint32Array(d.buffer), len = u.length; let r = 0, g = 0, b = 0, n = 0;   // (whole pixels: alpha, blue, green, red)
+  for (let i = 0; i < len; i += 3) { const v = u[i]; if (v >>> 24 > 200) { r += v & 255; g += v >>> 8 & 255; b += v >>> 16 & 255; n++; } }
+  const mean = Math.round(b / n) << 16 | Math.round(g / n) << 8 | Math.round(r / n); for (let i = 0; i < len; i++) { const a = u[i] >>> 24; if (a < 120) u[i] = (a << 24 | mean) >>> 0; }
   const t = new THREE.DataTexture(new Uint8Array(d.buffer), w, h, THREE.RGBAFormat); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-const leafTex = (hue, sat, lit) => cutout(128, 128, (x, w) => {
-  for (let i = 0; i < 230; i++) {
-    const a = R() * 6.283, d = Math.sqrt(R()) * w * 0.43, r = 4 + R() * 5.5, deep = i < 90;
-    x.save(); x.translate(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d * 0.92); x.rotate(R() * 6.283);
-    x.fillStyle = `hsl(${hue + (R() - 0.5) * 22},${sat + (R() - 0.5) * 14}%,${(deep ? lit * 0.55 : lit) * (0.75 + R() * 0.55)}%)`; x.beginPath(); x.ellipse(0, 0, r, r * 0.5, 0, 0, 7); x.fill(); x.restore();
+const leafTex = (hue, sat, lit) => cutout(256, 256, (x, w) => {   // small leaves in little bunches, dark ones behind, gaps between the bunches
+  const bunch = Array.from({ length: 26 }, () => { const a = R() * 6.283, d = Math.sqrt(R()) * w * 0.36; return [w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d]; });
+  for (let i = 0; i < 195; i++) { const f = i / 195; x.beginPath();   // (four leaves of one colour at a time: painting is what takes the time)
+    for (let q = 0; q < 4; q++) { const [bx, by] = bunch[(i * 4 + q) % 26], a = R() * 6.283, d = Math.sqrt(R()) * w * 0.115, r = 5 + R() * 5.5, px = bx + Math.cos(a) * d, py = by + Math.sin(a) * d, t = R() * 6.283; x.moveTo(px + Math.cos(t) * r, py + Math.sin(t) * r); x.ellipse(px, py, r, r * 0.48, t, 0, 6.2832); }
+    x.fillStyle = `hsl(${hue + (R() - 0.5) * 24},${sat + (R() - 0.5) * 14}%,${lit * (0.42 + 0.6 * f) * (0.8 + R() * 0.42)}%)`; x.fill();
   }
 });
-const firTex = () => cutout(128, 128, (x, w) => {   // one drooping branch: the stem runs from the bottom (v = 0) to the tip
-  x.lineCap = 'round'; for (let y = 0; y < 116; y += 2.2) { const len = 56 * Math.pow(1 - y / 124, 0.75) * (0.75 + R() * 0.4);
-    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) { x.strokeStyle = `hsl(${112 + R() * 26},${26 + R() * 16}%,${10 + R() * 15 + y * 0.05}%)`; x.lineWidth = 2.6 + R() * 1.6; x.beginPath(); x.moveTo(w / 2, y); x.quadraticCurveTo(w / 2 + s * len * 0.5, y + 3 + R() * 4, w / 2 + s * len, y + 7 + R() * 12); x.stroke(); } }
+const firTex = () => cutout(256, 256, (x, w) => {   // one branch seen from above: a stem with side twigs that point forward, each twig full of short needles; the stem runs from the bottom (v = 0) to the tip
+  x.lineCap = 'round';
+  const needles = (x0, y0, x1, y1, l, lit) => { const n = Math.hypot(x1 - x0, y1 - y0) / 2.3, dx = (x1 - x0) / n, dy = (y1 - y0) / n, k = Math.hypot(dx, dy), ux = dx / k, uy = dy / k;
+    x.lineWidth = 2.1; for (let q0 = 0; q0 < n; q0 += 6) { const a = lit * (0.75 + 0.5 * R()) + (lit > 10 ? 13 : 3) * q0 / n; x.strokeStyle = `hsl(${78 + R() * 34},${15 + R() * 12}%,${a}%)`; x.beginPath();
+      for (let q = q0; q < Math.min(n, q0 + 6); q++) for (const s of [-1, 1]) { const g = l * (0.75 + R() * 0.5) * (1 - 0.45 * q / n); x.moveTo(x0 + dx * q, y0 + dy * q); x.lineTo(x0 + dx * q + (ux * 0.75 - uy * s) * g, y0 + dy * q + (uy * 0.75 + ux * s) * g); } x.stroke(); } };
+  for (const back of [1, 0]) for (let y = 6 + back * 11; y < 232; y += 22) for (const s of [-1, 1]) { const len = 118 * Math.pow(1 - y / 250, 0.7) * (0.72 + R() * 0.42) * (y < 30 ? 0.65 : 1), yy = y + R() * 7; needles(w / 2, yy, w / 2 + s * len, yy + len * (0.42 + R() * 0.25), back ? 9 : 12, back ? 7 : 20); }
+  needles(w / 2, 0, w / 2, 246, 13, 18); x.strokeStyle = '#2f2419'; x.lineWidth = 3; x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, 170); x.stroke();
 });
 const palmTex = () => cutout(64, 128, (x, w) => {   // a palm leaf: two combs of narrow blades
   x.lineCap = 'round'; for (let y = 3; y < 122; y += 3.1) { const len = 30 * Math.sin(Math.PI * Math.min(1, 0.12 + y / 136)) ** 0.6; for (const s of [-1, 1]) { x.strokeStyle = `hsl(${84 + R() * 22},${36 + R() * 14}%,${21 + R() * 15}%)`; x.lineWidth = 2.5; x.beginPath(); x.moveTo(w / 2, y); x.lineTo(w / 2 + s * len, Math.min(126, y + 9 + R() * 4)); x.stroke(); } }
@@ -53,7 +57,7 @@ function crown(M, blobs, cards, size, mid) {
 }
 const bark = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 });
 function leafMat(tex) {
-  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.35, side: THREE.DoubleSide, alphaTest: 0.42 });
+  const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.35, side: THREE.DoubleSide, alphaTest: 0.42 });   // (no alphaToCoverage: the background shone through as bright dots along every leaf edge)
   m.userData.leaf = true; return m;
 }
 function broad(sd, far, { H, w, trunk, col, tex, blobs }) {
@@ -65,11 +69,11 @@ function broad(sd, far, { H, w, trunk, col, tex, blobs }) {
   return { h: H, w, parts: [{ geo: T.geo(), mat: null }, { geo: M.geo(), mat: tex }] };
 }
 function fir(sd, far, { H, w, tex }) {
-  seed = sd; const M = new Mesher(), T = new Mesher(), tiers = far ? 10 : 19, per = far ? 4 : 6;
+  seed = sd; const M = new Mesher(), T = new Mesher(), tiers = far ? 11 : 26, per = far ? 4 : 7;
   T.tube([V(0, -0.02, 0), V(0, 0.03, 0), V(0, 0.92, 0)], [0.022, 0.016, 0.003], far ? 4 : 6, [0.17, 0.115, 0.075]);
-  for (let t = 0; t < tiers; t++) { const f = t / tiers, y = 0.17 + 0.8 * f, len = (0.225 * Math.pow(1 - f, 0.85) + 0.028) * (0.9 + 0.2 * R()), off = R() * 6.283;
-    for (let k = 0; k < per; k++) { const a = off + k / per * 6.283 + (R() - 0.5) * 0.3, d = V(Math.cos(a), 0, Math.sin(a)), s = V(-d.z, 0, d.x), tip = d.clone().multiplyScalar(len); tip.y = -len * (0.62 + 0.3 * R()) * (1 - f * 0.35);
-      M.quad(V(0, y, 0), s.clone().multiplyScalar(len * (far ? 0.85 : 0.62)), tip, (tt, sx) => d.clone().multiplyScalar(0.75).add(V(0, 0.62, 0)).addScaledVector(s, sx * 0.35).normalize(), tt => (0.42 + 0.62 * tt) * (0.8 + 0.3 * f)); } }
+  // branches in a spiral, each at its own height and length (no flat layers): the low ones hang, the young ones at the top point up
+  for (let k = 0; k < tiers * per; k++) { const f = (k + R() * 0.9) / (tiers * per), y = 0.13 + 0.83 * f, len = (0.235 * Math.pow(1 - f, 0.82) + 0.022) * (0.72 + 0.5 * R()), a = k * 2.39996 + (R() - 0.5) * 0.7, d = V(Math.cos(a), 0, Math.sin(a)), s = V(-d.z, (R() - 0.5) * 0.7, d.x).normalize(), tip = d.clone().multiplyScalar(len); tip.y = len * (-0.78 + 0.75 * f * f + (R() - 0.5) * 0.3);
+    const own = 0.82 + 0.36 * R(); M.quad(V(0, y, 0), s.clone().multiplyScalar(len * (far ? 0.78 : 0.56)), tip, (tt, sx) => d.clone().multiplyScalar(0.8).add(V(0, 0.55, 0)).addScaledVector(s, sx * 0.4).normalize(), tt => (0.26 + 1.0 * tt) * (0.78 + 0.36 * f) * own); }
   M.quad(V(0, 0.9, 0), V(0.02, 0, 0), V(0, 0.1, 0), () => V(0, 0.7, 0.7), () => 1);
   return { h: H, w, parts: [{ geo: T.geo(), mat: null }, { geo: M.geo(), mat: tex }] };
 }
@@ -82,24 +86,24 @@ function palm(sd, far, { H, w, tex }) {
     for (let q = b; q < b + 8; q += 2) M.u[q + 1] *= 0.5; for (let q = b + 8; q < b + 16; q += 2) M.u[q + 1] = 0.5 + 0.5 * M.u[q + 1]; }
   return { h: H, w, parts: [{ geo: T.geo(), mat: null }, { geo: M.geo(), mat: tex }] };
 }
-let made = null;
-/** All tree models; made once, kept for the whole visit. Far versions are named tl_*, near versions th_*. */
-export function makeTrees() {
-  if (made) return made;
-  seed = 4711; const wood = bark(), oak = leafMat(leafTex(92, 40, 27)), ash = leafMat(leafTex(78, 44, 33)), birch = leafMat(leafTex(70, 46, 37)), needle = leafMat(firTex()), frond = leafMat(palmTex()), cyp = leafMat(leafTex(108, 34, 19)), scrub = leafMat(leafTex(62, 30, 34));
+const made = {}, pics = {};
+/** The tree models of the wanted kinds ({ letter: share }); each is made once and kept for the whole visit. Far versions are named tl_*, near versions th_*. */
+export function makeTrees(want) {
+  const pic = (k, sd, draw) => pics[k] ||= (seed = sd, leafMat(draw())), wood = pics.wood ||= bark();   // (a picture is painted only when a track has such a tree)
+  const oak = () => pic('oak', 4711, () => leafTex(96, 32, 27)), ash = () => pic('ash', 4712, () => leafTex(88, 34, 31)), birch = () => pic('birch', 4713, () => leafTex(82, 34, 35)), needle = () => pic('needle', 4714, firTex), frond = () => pic('frond', 4715, palmTex), cyp = () => pic('cyp', 4716, () => leafTex(108, 34, 19)), scrub = () => pic('scrub', 4717, () => leafTex(62, 30, 34));
   const kinds = {
-    a: far => broad(11, far, { H: 11.5, w: 0.28, trunk: 0.27, col: [0.17, 0.125, 0.085], tex: oak, blobs: [[0, 0.66, 0, 0.25], [0.2, 0.52, 0.06, 0.18], [-0.19, 0.54, -0.07, 0.19], [0.03, 0.5, -0.2, 0.17], [-0.04, 0.54, 0.2, 0.17], [0.04, 0.83, 0.02, 0.15]] }),
-    b: far => broad(29, far, { H: 9, w: 0.2, trunk: 0.24, col: [0.2, 0.155, 0.11], tex: ash, blobs: [[0.02, 0.6, 0, 0.27], [0.2, 0.5, 0.1, 0.17], [-0.2, 0.47, 0.02, 0.18], [0, 0.82, 0.02, 0.17], [0.03, 0.48, -0.19, 0.17]] }),
-    c: far => broad(43, far, { H: 12.5, w: 0.14, trunk: 0.3, col: [0.52, 0.5, 0.46], tex: birch, blobs: [[0, 0.5, 0, 0.14], [0.05, 0.64, 0.03, 0.15], [-0.04, 0.77, -0.02, 0.12], [0.01, 0.9, 0, 0.085], [-0.09, 0.56, 0.05, 0.1], [0.08, 0.5, -0.08, 0.1]] }),
-    d: far => fir(61, far, { H: 15, w: 0.24, tex: needle }), e: far => fir(83, far, { H: 11, w: 0.14, tex: needle }), p: far => palm(97, far, { H: 12, w: 0.5, tex: frond }),
-    y: far => broad(7, far, { H: 12, w: 0.2, trunk: 0.1, col: [0.2, 0.15, 0.1], tex: cyp, blobs: [[0, 0.2, 0, 0.085], [0, 0.34, 0, 0.1], [0, 0.49, 0, 0.1], [0, 0.64, 0, 0.085], [0, 0.77, 0, 0.065], [0, 0.89, 0, 0.042]] }),
-    s: far => broad(19, far, { H: 2.6, w: 0.2, trunk: 0.1, col: [0.25, 0.19, 0.13], tex: scrub, blobs: [[0, 0.5, 0, 0.42], [0.42, 0.36, 0.1, 0.32], [-0.36, 0.38, -0.2, 0.34], [0.05, 0.36, 0.42, 0.3]] }),
+    a: far => broad(11, far, { H: 11.5, w: 0.28, trunk: 0.27, col: [0.17, 0.125, 0.085], tex: oak(), blobs: [[0, 0.66, 0, 0.25], [0.2, 0.52, 0.06, 0.18], [-0.19, 0.54, -0.07, 0.19], [0.03, 0.5, -0.2, 0.17], [-0.04, 0.54, 0.2, 0.17], [0.04, 0.83, 0.02, 0.15]] }),
+    b: far => broad(29, far, { H: 9, w: 0.2, trunk: 0.24, col: [0.2, 0.155, 0.11], tex: ash(), blobs: [[0.02, 0.6, 0, 0.27], [0.2, 0.5, 0.1, 0.17], [-0.2, 0.47, 0.02, 0.18], [0, 0.82, 0.02, 0.17], [0.03, 0.48, -0.19, 0.17]] }),
+    c: far => broad(43, far, { H: 12.5, w: 0.14, trunk: 0.3, col: [0.52, 0.5, 0.46], tex: birch(), blobs: [[0, 0.5, 0, 0.14], [0.05, 0.64, 0.03, 0.15], [-0.04, 0.77, -0.02, 0.12], [0.01, 0.9, 0, 0.085], [-0.09, 0.56, 0.05, 0.1], [0.08, 0.5, -0.08, 0.1]] }),
+    d: far => fir(61, far, { H: 15, w: 0.24, tex: needle() }), e: far => fir(83, far, { H: 11, w: 0.14, tex: needle() }), p: far => palm(97, far, { H: 12, w: 0.5, tex: frond() }),
+    y: far => broad(7, far, { H: 12, w: 0.2, trunk: 0.1, col: [0.2, 0.15, 0.1], tex: cyp(), blobs: [[0, 0.2, 0, 0.085], [0, 0.34, 0, 0.1], [0, 0.49, 0, 0.1], [0, 0.64, 0, 0.085], [0, 0.77, 0, 0.065], [0, 0.89, 0, 0.042]] }),
+    s: far => broad(19, far, { H: 2.6, w: 0.2, trunk: 0.1, col: [0.25, 0.19, 0.13], tex: scrub(), blobs: [[0, 0.5, 0, 0.42], [0.42, 0.36, 0.1, 0.32], [-0.36, 0.38, -0.2, 0.34], [0.05, 0.36, 0.42, 0.3]] }),
   };
-  made = []; for (const [k, f] of Object.entries(kinds)) for (const far of [true, false]) {
-    const m = f(far); m.name = (far ? 'tl_' : 'th_') + k; if (!far) m.w = 0; m.minY = 0; m.sizeY = 1; m.made = true;
-    for (const p of m.parts) { p.mat ||= wood; p.matrix = new THREE.Matrix4(); } made.push(m);
+  const out = []; for (const [k, f] of Object.entries(kinds)) if (want[k]) for (const far of [true, false]) {
+    const name = (far ? 'tl_' : 'th_') + k; if (made[name]) { out.push(made[name]); continue; } const m = f(far); m.name = name; if (!far) m.w = 0; m.minY = 0; m.sizeY = 1; m.made = true;
+    for (const p of m.parts) { p.mat ||= wood; p.matrix = new THREE.Matrix4(); } out.push(made[name] = m);
   }
-  return made;
+  return out;
 }
 /** Soft shadows on the ground for trees that cast no real shadow (built-in graphics, phones): one draw call for the whole forest. list: [x, z, height, turn] */
 export function treeShadows(list, sun) {

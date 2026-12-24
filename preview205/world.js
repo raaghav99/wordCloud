@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=527';
-import { plant } from './scenery.js?v=527';
-import { LOOK, NOISE, grime } from './look.js?v=527';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=527';
-import { flashU, stormOn } from './storm.js?v=527';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=527';
-import { cullReset, cullView } from './cull.js?v=527';
-import { desertOff } from './desert.js?v=527';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=527';
-import { railReady, railGone } from './rail.js?v=527';
+import { addSpectators, tickCrowd } from './spectators.js?v=528';
+import { plant } from './scenery.js?v=528';
+import { LOOK, NOISE, grime } from './look.js?v=528';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=528';
+import { flashU, stormOn } from './storm.js?v=528';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=528';
+import { cullReset, cullView } from './cull.js?v=528';
+import { desertOff } from './desert.js?v=528';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=528';
+import { railReady, railGone } from './rail.js?v=528';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -641,7 +641,7 @@ export function build(idx) {
     if (!th.trees) cones();
     else loadTrees(HERO_TREES ? th.trees.filter(t => (NEW_TREES ? /^nt_/ : /^(nt_|gr_)/).test(t[0])).concat(NEW_TREES ? [] : TREE_LITE, NEW_TREES ? [] : TREE_HI) : th.trees.filter(t => !/^(nt_|gr_)/.test(t[0])), th.img).then(files => {
       if (group !== mine) return;
-      const kinds = th.kinds || { a: .28, b: .2, c: .14, d: .24, e: .14 }, models = NEW_TREES ? files.concat(makeGrass(mobile), makeTrees().filter(m => kinds[m.name.slice(3)]).map(m => ({ ...m, w: m.name[1] === 'l' ? kinds[m.name.slice(3)] : 0 }))) : files;   // another track was built meanwhile
+      const kinds = th.kinds || { a: .28, b: .2, c: .14, d: .24, e: .14 }, models = NEW_TREES ? files.concat(makeGrass(mobile), makeTrees(kinds).map(m => ({ ...m, w: m.name[1] === 'l' ? kinds[m.name.slice(3)] : 0 }))) : files;   // another track was built meanwhile
       // phones: the natural trees are ~200 triangles each, so there are fewer of them (210 / 150 instead of 380 / 260)
       const hero = m => /^(nt_|gr_|th_)/.test(m.name), cnt = th.treesNear ? (mobile ? (HERO_TREES ? 210 : 380) : 760) : (mobile ? (HERO_TREES ? 150 : 260) : 420), spots = models.map(() => []), tk = th.trees4 || 1, wsum = models.reduce((t, m) => t + (hero(m) ? 0 : m.w), 0), col = new THREE.Color();
       // the Eifel Ring runs through a forest: most trees stand close to the track (within ~95 m), denser near the barrier
@@ -742,6 +742,8 @@ function swayMaterial(mt, GK) {
   mt.userData.sway = true;
   mt.onBeforeCompile = sh => { sh.uniforms.uWind = windU;
     if (mt.userData.leaf) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal );')   // both sides of a leaf card get the crown's light
+      .replace('#include <alphatest_fragment>', `{ vec2 ts = vec2(textureSize(map, 0)), dx = dFdx(vMapUv) * ts, dy = dFdy(vMapUv) * ts; diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + 0.12 * max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))))); }   // far away thin needles and leaves blur into half-transparent: without this the crowns would get thinner with the distance
+      #include <alphatest_fragment>`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       #if NUM_DIR_LIGHTS > 0
       { float thru = max( dot( normalize( - vViewPosition ), directionalLights[ 0 ].direction ), 0.0 ); totalEmissiveRadiance += diffuseColor.rgb * directionalLights[ 0 ].color * thru * thru * 0.22; }   // sun shining through the leaves
@@ -749,7 +751,7 @@ function swayMaterial(mt, GK) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
     { float sc = length(instanceMatrix[0].xyz); float h = max(0.0, (instanceMatrix * vec4(transformed, 1.0)).y); float ph = instanceMatrix[3].x * 0.05 + instanceMatrix[3].z * 0.07;
       transformed.x += (sin(uWind * 1.3 * ${GK > 1 ? '1.6' : '1.0'} + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc * ${GK.toFixed(1)}; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc * ${GK.toFixed(1)}; }`); };
-  mt.customProgramCacheKey = () => 'tree-sway' + GK + (mt.userData.leaf ? 'L' : '');
+  mt.customProgramCacheKey = () => 'tree-sway' + GK + (mt.userData.leaf ? 'L2' : '');
 }
 // (205) THE FOREST. Every kind of tree is drawn at most twice per material: the light trees in view, and the full-detail ones near the camera (hiCap at most). Which trees are in view is asked
 // per 100 m square right before the picture is drawn (forestView), and the buffers are refilled only when a square comes into view or leaves it, or when a tree changes its detail.
@@ -758,7 +760,7 @@ const FOREST_CELL = 100;
 function forestTier(m, all, hm, group, mobile) {
   const cells = new Map(); for (const sp of all) { const key = Math.floor(sp[0] / FOREST_CELL) + ',' + Math.floor(sp[1] / FOREST_CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); }
   const list = [...cells.values()].flat(), n = list.length, hiCap = !hm ? 0 : TREES_MAX ? n : (mobile ? 8 : 40), base = new Float32Array(n * 16), cols = new Float32Array(n * 3), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  list.forEach(([x, z, r1, r2], k) => { const sc = m.h / m.sizeY * (0.85 + 0.4 * r1); m4.compose(new THREE.Vector3(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), new THREE.Vector3(sc, sc, sc)).toArray(base, k * 16); cols.fill(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1), k * 3, k * 3 + 3); });   // each tree a little lighter / darker
+  list.forEach(([x, z, r1, r2], k) => { const sc = m.h / m.sizeY * (0.85 + 0.4 * r1); m4.compose(new THREE.Vector3(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), new THREE.Vector3(sc, sc, sc)).toArray(base, k * 16); const v = 0.82 + 0.34 * ((r1 * 7.3 + r2 * 3.1) % 1), t = (r1 * 3.7 + r2 * 11.9) % 1 - 0.45; cols.set([v * (1 + 0.28 * t), v, v * (1 - 0.22 * t)], k * 3); });   // each tree a little lighter or darker, yellower or bluer
   let start = 0; const squares = [...cells.values()].map(l => { let cx = 0, cz = 0, r = 0; for (const s of l) { cx += s[0]; cz += s[1]; } cx /= l.length; cz /= l.length; for (const s of l) r = Math.max(r, Math.hypot(s[0] - cx, s[1] - cz)); const c = { start, end: start + l.length, seen: false, sphere: new THREE.Sphere(new THREE.Vector3(cx, m.h * 0.6, cz), r + m.h * 1.3 + 4) }; start = c.end; return c; });
   const tier = (parts, name, cap, shadow) => parts.map(part => {
     const mesh = new THREE.InstancedMesh(part.geo, part.mat, cap); mesh.name = name; mesh.count = 0; mesh.visible = false; mesh.userData.picked = true; mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); group.add(mesh);
@@ -787,7 +789,7 @@ function lodUpdate(cam) {
     L.was.set(L.on); L.dirty = true; _lodIdx.length = 0; for (let k = 0; k < L.n; k++) if (L.on[k]) _lodIdx.push(k); _lodIdx.sort((a, b) => L.d2[a] - L.d2[b]); _lodIdx.forEach((k, c) => put(L.hi, c, L, k)); sent(L.hi, _lodIdx.length);   // (nearest first: they hide the others)
   }
 }
-const put = (tier, at, L, k) => { for (const { mesh, own } of tier) { const a = mesh.instanceMatrix.array, c = mesh.instanceColor.array; for (let j = 0; j < 16; j++) a[at * 16 + j] = own[k * 16 + j]; c[at * 3] = c[at * 3 + 1] = c[at * 3 + 2] = L.cols[k * 3]; } };
+const put = (tier, at, L, k) => { for (const { mesh, own } of tier) { const a = mesh.instanceMatrix.array, c = mesh.instanceColor.array; for (let j = 0; j < 16; j++) a[at * 16 + j] = own[k * 16 + j]; for (let j = 0; j < 3; j++) c[at * 3 + j] = L.cols[k * 3 + j]; } };
 const sent = (tier, c) => { for (const { mesh } of tier) { mesh.count = c; mesh.visible = c > 0; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); if (c) { a.addUpdateRange(0, c * w); a.needsUpdate = true; } } } };   // only the used part is sent
 /** right before each picture, with the camera it is drawn with */
 export function forestView(cam) {
