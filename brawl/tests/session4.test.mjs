@@ -1,6 +1,6 @@
 // Online play without a network: several games exchange button presses late and unevenly, and must end up with the same match.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { createMatch, step } from '../previews/preview4/sim.js?v=404'; import { Session, encode, decode, pack, unpack, wire, unwire, REST } from '../previews/preview4/session.js?v=404'; import { think } from '../previews/preview4/bots.js?v=404'; import { KIT_IDS } from '../previews/preview4/kits.js?v=404';
+import { createMatch, step } from '../previews/preview4/sim.js?v=405'; import { Session, encode, decode, pack, unpack, wire, unwire, REST } from '../previews/preview4/session.js?v=405'; import { think } from '../previews/preview4/bots.js?v=405'; import { KIT_IDS } from '../previews/preview4/kits.js?v=405';
 const rng = s => () => (s = (s * 48271) % 2147483647) / 2147483647, MAPS = ['garden', 'river', 'fort', 'canyon'];
 const setup = (n, mode, seed) => ({ mode, map: MAPS[seed % 4], seed, players: Array.from({ length: mode === 'last' ? 8 : 6 }, (_, i) => ({ kit: KIT_IDS[(seed + i * 5) % 6], team: i % 2, name: 'P' + i, bot: i < n ? null : 0.7 })) }), make = (n, mode, seed) => Object.assign(createMatch(setup(n, mode, seed)), { quick: true });
 /** n people, the rest bots; every parcel takes min..max steps. Buttons come from a second set of bots looking at that player's own picture */
