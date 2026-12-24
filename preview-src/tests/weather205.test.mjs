@@ -10,7 +10,7 @@ it('rain: grey lid, hazy hills, wet road; clear and dusk keep their sky', async 
   await start('rain'); let r = await look(); assert.ok(r.over >= 3 && r.wet && !r.dry && !r.clouds, JSON.stringify(r)); await g.sim(2); noErrors(g, assert);
   for (const w of ['clear', 'sunset']) { await start(w); r = await look(); assert.ok(!r.over && !r.wet && r.dry && r.clouds, w + JSON.stringify(r)); }
 });
-it('changing the weather over and over leaves nothing behind', async t => {
+it('SM3 RA5: changing the weather over and over leaves nothing behind', async t => {
   // Car models (and effects such as smoke) are kept on purpose and loaded when first seen, some parts later than others. Everything else must be freed when the next race is built.
   // So every upload is noted by identity: what is still loaded at the end of a round must be in the scene now, or belong to one of the car models.
   await g.ev(sr => { let E = sr.scene.children.find(o => o.geometry).geometry; while (E && !Object.hasOwn(E, 'addEventListener')) E = Object.getPrototypeOf(E); const f = E.addEventListener, r = E.removeEventListener; window.__live = new Set();

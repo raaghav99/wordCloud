@@ -43,7 +43,7 @@ export async function startEnv() {
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch({ args: [...(process.env.GPU ? ['--use-angle=d3d11'] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   return {
-    base: process.env.LIVE_URL ? process.env.LIVE_URL.replace(/\/$/, '') : server.base, browser,   // LIVE_URL: run the suite against a deployed copy
+    devices: loadPlaywright().devices, base: process.env.LIVE_URL ? process.env.LIVE_URL.replace(/\/$/, '') : server.base, browser,   // LIVE_URL: run the suite against a deployed copy
     async close() { await browser.close().catch(() => {}); await server.close(); },
   };
 }
@@ -76,7 +76,7 @@ const INIT = (stubDraw) => {
  *   opts.mobile emulate a phone (touch, coarse pointer)
  */
 export async function openGame(env, opts = {}) {
-  const ctx = await env.browser.newContext({ viewport: opts.size || { width: 320, height: 200 }, ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}) });
+  const ctx = await env.browser.newContext({ viewport: opts.size || { width: 320, height: 200 }, ...(opts.mobile ? { isMobile: true, hasTouch: true } : {}), ...(opts.device ? env.devices[opts.device] : {}) });   // (device: a phone model Playwright knows, with its screen, touch and browser name)
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + (e.stack || e.message)));
@@ -103,6 +103,9 @@ export async function openGame(env, opts = {}) {
       });
     }
   }
+  // quick: N = the scene is only prepared for drawing in every Nth picture. That work was five sixths of the time of a driving test; the driving is the same to the last digit (prof2.cjs, 2026-12-25).
+  // Only for suites that measure driving: those about looks, memory and screens draw every picture.
+  if (opts.quick) await page.evaluate(N => { const R = window.__sr.renderer, real = R.render; let last = -1, n = 0; R.render = function (...a) { const t = performance.now(); if (t !== last) { last = t; n++; } if (n % N === 0) return real.apply(this, a); }; }, opts.quick);
   const held = new Set();
   const g = {
     page, ctx, errors, allErrors: [], base: env.base,   // allErrors: what reset() cleared (so a final 'no console errors' test sees the whole session)

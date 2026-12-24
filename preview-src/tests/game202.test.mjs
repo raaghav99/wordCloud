@@ -8,7 +8,7 @@ import { startEnv, openGame, noErrors } from './helpers.mjs';
 const has = fs.existsSync(new URL('../physics.js', import.meta.url));
 const it = (name, fn) => test(name, { skip: !has && 'this preview has no physics.js', timeout: 300000 }, fn);
 let env, g;
-before(async () => { if (!has) return; env = await startEnv(); g = await openGame(env, { track: 1 }); });
+before(async () => { if (!has) return; env = await startEnv(); g = await openGame(env, { track: 1, quick: 4 }); });
 after(async () => { if (!has) return; await g.close(); await env.close(); });
 beforeEach(async () => { if (has) { await g.reset(); await g.ev(sr => { sr.settings.drive = 'normal'; }); } });
 const real = () => g.ev(sr => { sr.settings.drive = 'real'; });
@@ -33,7 +33,7 @@ const robot = secs => g.ev((sr, secs) => {
   return { finished: p.finished, lap: p.lap, seconds: t, offShare: off / n, damage: p.damage, x: p.x };
 }, secs);
 
-it('laps: the chosen number is used, shown, and ends the race', async () => {
+it('RA2: laps: the chosen number is used, shown, and ends the race', async () => {
   await g.ev(sr => { sr.settings.laps = 1; sr.resetRace(0); });
   await race();
   assert.match(await g.ev(() => document.getElementById('info').textContent), /Lap 1\/1/);
@@ -81,7 +81,7 @@ for (const track of [0, 3]) it(`Normal driving: a slow, clumsy player keeps the 
   // (looser since v322: no steering help any more, the player asked for plain, predictable keys)
   t.diagnostic(JSON.stringify(r)); assert.ok(r.off < 0.12 && r.hits <= 6 && r.kmh > 130, JSON.stringify(r));
 });
-it('Normal driving: only the key turns the car: nothing after letting go, never against the key, at 100 and 350 km/h all round both tracks', async t => {
+it('DR1: Normal driving: only the key turns the car: nothing after letting go, never against the key, at 100 and 350 km/h all round both tracks', async t => {
   for (const track of [0, 3]) { await g.ev((sr, k) => { sr.settings.laps = 5; sr.resetRace(k); }, track); await race();
     const r = await g.ev(sr => { const { player: p, track: T, N } = sr, key = (code, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code })), d = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
       sr.ais.forEach((x, k) => { x.prog = 5000 + k * 20; }); key('ArrowUp', true); let after = 0, against = 0, least = 9, n = 0;
@@ -93,11 +93,11 @@ it('Normal driving: only the key turns the car: nothing after letting go, never 
       key('ArrowUp', false); return { n, after, against, least }; });
     t.diagnostic(JSON.stringify(r)); assert.ok(r.after < 0.004, 'turned by itself after the key was let go: ' + r.after); assert.ok(r.against < 1e-6, 'turned against the key: ' + r.against); assert.ok(r.least > 0.05, 'the key must always turn the car: ' + r.least); }
 });
-it('Normal driving: hands off, the car goes straight on (the help never drives for you)', async () => {
+it('DR1: Normal driving: hands off, the car goes straight on (the help never drives for you)', async () => {
   await race(); await g.down('ArrowUp'); const r = await g.ev(sr => { const h = sr.player.h; sr.ais.forEach((x, k) => { x.prog = 500 + k * 20; }); for (let i = 0; i < 160; i++) { window.__tick(1, 50); if (sr.player.off) return { off: true, turned: Math.abs(sr.player.h - h) }; } return { off: false }; });
   await g.up('ArrowUp'); assert.ok(r.off && r.turned < 0.02, JSON.stringify(r));
 });
-it('gas + brake brakes (it used to start a slide)', async () => {
+it('DR7: gas + brake brakes (it used to start a slide)', async () => {
   await race(); await g.place(20, { speed: 40 });
   await g.down('ArrowUp'); await g.down('ArrowDown'); await g.sim(0.8);
   const r = await g.ev(sr => ({ v: Math.hypot(sr.player.vx, sr.player.vz), slide: sr.player.driftAmt }));
@@ -125,7 +125,7 @@ it('a huge crash into the rail throws the car into the air', async () => { await
   const r = await g.ev(sr => { const { player: p, track: T } = sr, c = T.pts[40], n = T.nors[40]; Object.assign(p, { idx: 40, prog: 40, x: c.x + n.x * 9, z: c.z + n.z * 9, h: Math.atan2(-n.z, n.x) + 0.5 }); sr.ais.forEach((x, k) => { x.prog = 500 + k * 20; }); p.vx = Math.cos(p.h) * 50; p.vz = -Math.sin(p.h) * 50; let hop = 0; for (let k = 0; k < 60; k++) { window.__tick(1, 50); if (p.flip) hop = Math.max(hop, p.flip.hop); } return hop; });
   assert.ok(r > 0.3, 'height ' + r);
 });
-it('Shift while turning drifts and keeps most of the speed', async () => {
+it('DR5: Shift while turning drifts and keeps most of the speed', async () => {
   await race();
   await g.place(20, { speed: 40 });
   await g.down('ArrowUp'); await g.down('ArrowLeft'); await g.sim(0.1); await g.down('ShiftLeft');
@@ -134,7 +134,7 @@ it('Shift while turning drifts and keeps most of the speed', async () => {
   const v = await g.ev(sr => Math.hypot(sr.player.vx, sr.player.vz));
   assert.ok(peak > 12, 'slip angle ' + peak); assert.ok(v > 25, 'speed ' + v);
 });
-it('hitting the rail damages the car and keeps it inside', async () => {
+it('CR1: hitting the rail damages the car and keeps it inside', async () => {
   await race();
   const r = await g.ev(sr => {
     const { player: p, track: T } = sr, i = 40, c = T.pts[i], n = T.nors[i];
@@ -144,7 +144,7 @@ it('hitting the rail damages the car and keeps it inside', async () => {
   });
   assert.ok(r.damage > 0.05, 'damage ' + r.damage); assert.ok(r.worst < 16.5, 'went through the rail: ' + r.worst);
 });
-it('ramming a rival damages both cars', async () => {
+it('CR1: ramming a rival damages both cars', async () => {
   await race(); await g.sim(2);
   const r = await g.ev(sr => {
     const { player: p, ais, N, track: T } = sr, a = ais[0]; a.prog = Math.floor(a.prog / N) * N + 40; a.lat = 0; a.speed = 5; window.__tick(1, 50);
@@ -186,7 +186,7 @@ it('laptop: a short loss of keyboard focus keeps the gas on; a long one lets go'
   const v = await g.ev(sr => { const p = sr.player, c = sr.track.pts[20], t = sr.track.tans[20]; p.vx = t.x * 47; p.vz = t.z * 47; for (let i = 0; i < 40; i++) { p.x = c.x; p.z = c.z; p.idx = 20; p.h = Math.atan2(-t.z, t.x); window.__tick(1, 50); } return Math.hypot(p.vx, p.vz) * 3.6; });
   await g.up('ArrowUp'); assert.ok(v > 160, 'speed 2 s after losing focus with gas held: ' + v);
 });
-it('crashes never leave a car that crawls: engine 60% at worst, still over 155 km/h with a wheel gone', async () => {
+it('CR2: crashes never leave a car that crawls: engine 60% at worst, still over 155 km/h with a wheel gone', async () => {
   await race(); await g.down('ArrowUp');
   const r = await g.ev(sr => { const { player: p, track: T } = sr, c = T.pts[40], n = T.nors[40]; sr.ais.forEach((x, k) => { x.prog = 500 + k * 20; }); for (let q = 0; q < 14; q++) { Object.assign(p, { flip: null, tip: null, hitT: 0, idx: 40, prog: 40, x: c.x + n.x * 11, z: c.z + n.z * 11, h: Math.atan2(-n.z, n.x) + 0.8 }); p.vx = Math.cos(p.h) * 30; p.vz = -Math.sin(p.h) * 30; window.__tick(12, 50); }
     const dmg = p.damage, a = T.pts[20], t = T.tans[20]; p.mesh.wheelsOff = 1; for (let i = 0; i < 160; i++) { Object.assign(p, { flip: null, tip: null, x: a.x, z: a.z, idx: 20, off: false, h: Math.atan2(-t.z, t.x) }); window.__tick(1, 50); } return { dmg, v: Math.hypot(p.vx, p.vz) * 3.6 }; });

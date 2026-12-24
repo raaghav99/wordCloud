@@ -7,7 +7,7 @@ const click = (g, s) => g.ev((sr, s) => document.querySelector(s).click(), s), s
 const race = async opts => { const g = await openGame(env, { menu: true, size: { width: 792, height: 300 }, ...opts }); await g.page.waitForSelector('#title.ready', { state: 'attached', timeout: 60000 }); await click(g, '#title'); await g.ev(sr => { sr.resetRace(0); document.getElementById('menu').style.display = 'none'; document.body.classList.remove('menu'); sr.state.mode = 'racing'; }); return g; };
 const pause = async g => { await click(g, '#hamb'); await click(g, '#hrace'); await g.page.waitForFunction(() => getComputedStyle(document.getElementById('pausebox')).display !== 'none', null, { polling: 100, timeout: 5000 }); };
 
-it('laps can go up in the middle of a race, never below what somebody has already driven', async () => {
+it('RA3: laps can go up in the middle of a race, never below what somebody has already driven', async () => {
   const g = await race(); await g.ev(sr => { sr.player.lap = 1; sr.ais[0].prog = sr.N * 2.5; }); await pause(g);
   const on = () => g.ev(() => [...document.querySelectorAll('#plaps button')].filter(b => !b.disabled).map(b => +b.textContent)); assert.deepEqual(await on(), [3, 5, 10, 20]);
   await click(g, '#plaps button:nth-child(4)'); assert.match(await g.ev(() => document.getElementById('pinfo').textContent), /lap 2 of 5/); assert.equal(await g.ev(() => JSON.parse(localStorage.getItem('sr:settings')).laps), 5);
@@ -26,7 +26,7 @@ it('graphics level: up when there is room, down when it does not keep up, and ne
   assert.deepEqual(await next(2, 2, 17, 0, false), { at: 1, top: 1 }); assert.deepEqual(await next(1, 1, 5, 0, false), { at: 1, top: 1 }); assert.deepEqual(await next(1, 2, 0, 0.5, false), { at: 0, top: 0 }, 'without a timer: by the frame rate'); assert.deepEqual(await next(0, 0, 20, 1, false), { at: 0, top: 0 });
   await g.close();
 });
-it('graphics can be fixed in Settings and changes with the next race', async () => {
+it('SM2: graphics can be fixed in Settings and changes with the next race', async () => {
   const g = await race(); for (const [n, lv] of [['low', 0], ['high', 2], ['medium', 1]]) { await g.ev((sr, n) => { sr.settings.detail = n; sr.resetRace(0); }, n); assert.equal(await g.ev(sr => sr.level), lv); await g.sim(0.2); assert.equal(await g.ev(sr => sr.renderer.shadowMap.autoUpdate), true, 'shadows are drawn every frame at every level (every second frame = they flicker)'); await g.page.waitForTimeout(400); }
   noErrors(g, assert); await g.close();
 });

@@ -2,7 +2,7 @@
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
-let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=high' }); }); after(() => env.close());
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=high', quick: 4 }); }); after(() => env.close());
 const ready = async p => { for (let i = 0; i < 200 && await p.ev(sr => sr.state.mode) !== 'racing'; i++) await p.sim(0.25); };
 const race = async (on, k = 5, laps = 3) => { await g.ev((sr, [k, n, laps]) => { Object.assign(sr.settings, { nolimit: n, laps, auto: false }); sr.resetRace(k); }, [k, on, laps]); await ready(g); await g.sim(0.1); };
 // your car at point i with v m/s, rival n right in front of it (the others far away), then the crash

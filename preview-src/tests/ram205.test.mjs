@@ -3,7 +3,7 @@
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
-let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=low' }); }); after(() => env.close());
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=low', quick: 20 }); }); after(() => env.close());
 const table = on => g.ev((sr, on) => { const { player: p, track: T, ais } = sr, i = 146, c = T.pts[i], d = T.tans[i], n = T.nors[i], a = ais[0], out = [];
   for (const ms of [16, 33, 50]) for (const own of on ? [45, 70, 109] : [45, 70]) for (const diff of [15, 30, 45, 65, 100]) for (const off of [0, 0.8, -0.8]) for (const gap of [4.7, 5.6]) { if (diff > own) continue; const rival = own - diff;
     ais.forEach((q, k) => { if (k) Object.assign(q, { prog: i + 250 + 20 * k, speed: 30 }); });

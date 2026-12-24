@@ -14,7 +14,7 @@ async function visit({ detail = 'low', carDelay = 0, block = null, store = {} } 
     window.__early = null; const t = setInterval(() => { const g = window.__sr; if (g && window.__early === null && g.track.pts.length) { window.__early = g.models.filter(Boolean).length; clearInterval(t); } }, 5); }, store);
   await p.goto(`${env.base}/index.html?dice=0&isekai=0&detail=${detail}#debug`); await p.waitForSelector('#title.ready', { state: 'attached', timeout: 60000 });
   const r = await p.evaluate(() => ({ track: __sr.track.idx, carsAtTrack: window.__early, order: window.__order, cars: [__sr.player, ...__sr.ais].filter(a => a.mesh).length, mode: __sr.state.mode, env: !!__sr.scene.environment })); return { ...r, errors: [...errors] }; } finally { await own.close().catch(() => {}); } }
-it('the track stands before the first car has arrived; the sky photo goes before the big shaders', async () => {
+it('SM4: the track stands before the first car has arrived; the sky photo goes before the big shaders', async () => {
   const r = await visit({ detail: 'high', carDelay: 1500 }), s = JSON.stringify(r); assert.equal(r.carsAtTrack, 0, s); assert.equal(r.cars, 4, s); assert.equal(r.mode, 'menu', s); assert.equal(r.order.filter(k => k === 'sky photo').length, 1, 'made once, for the right target: ' + s); assert.ok(r.order.indexOf('sky photo') < r.order.indexOf('ground'), s); assert.deepEqual(r.errors, [], s);
 });
 it('the last track comes back, a wrong one does not break the start', async () => {

@@ -29,13 +29,13 @@ test('the start waits until everyone has loaded the track, and at most READY_MS'
 test('someone leaving while the start waits does not block it', async () => {
   const R = room(), A = await R.join({ create: true }), B = await R.join(); await R.say(A, { t: 'ready', track: 0 }); await R.say(A, { t: 'start', track: 0 }); await R.drop(B); assert.equal(A.count('start'), 1);
 });
-test('leave race: still in the room and host; the race goes on; all out = lobby at once', async () => {
+test('ON3: leave race: still in the room and host; the race goes on; all out = lobby at once', async () => {
   const R = room(), [A, B] = await racing(R); await R.say(A, { t: 'quit' });
   const L = A.last('lobby'); assert.equal(L.phase, 'racing'); assert.equal(L.players.length, 2); assert.equal(L.host, A.seat.id); assert.equal(L.players.find(p => p.id === A.seat.id).racing, false); assert.equal(B.last('left').id, A.seat.id);
   await R.say(B, { t: 'quit' }); assert.equal(A.last('lobby').phase, 'lobby'); await R.say(A, { t: 'start', track: 0 }); assert.equal(B.count('start'), 2, 'the next race starts for both');
 });
 test('host out of the race can end it, so nobody is locked in the lobby', async () => { const R = room(), [A, B] = await racing(R); await R.say(A, { t: 'quit' }); await R.say(A, { t: 'abort' }); assert.equal(B.last('lobby').phase, 'lobby'); assert.ok(B.last('results')); });
-test('a dropped racer who comes back gets the race again, where they were', async () => {
+test('ON2: a dropped racer who comes back gets the race again, where they were', async () => {
   const R = room(), [A, B] = await racing(R); await R.pass(4000, () => R.say(A, at)); await R.say(B, { ...at, x: 10, z: 5, pg: 8 }); await R.drop(B); await R.pass(2000, () => R.say(A, at));
   const B2 = await R.join({ resume: B.seat }), s = B2.last('start'); assert.ok(s && s.again); assert.deepEqual(s.at, { pg: 8, x: 10, z: 5 }); assert.ok(s.in < 0); assert.equal(s.racers.length, 2);
 });
@@ -60,7 +60,7 @@ test('7 players: one whose connection drops for a moment at the start still gets
 });
 const alive = P => async () => { for (const c of P) if (!c.closed) await R0.say(c, at); }; let R0;
 async function running() { const [R, P] = await seven(); R0 = R; await R.say(P[0], { t: 'start', track: 0 }); await R.pass(4000, alive(P)); await R.say(P[6], { ...at, x: 10, z: 5, pg: 8 }); return [R, P]; }
-test('left the room in the middle of the race, joins again: back in the race at the same place, even minutes later', async () => {
+test('ON2: left the room in the middle of the race, joins again: back in the race at the same place, even minutes later', async () => {
   const [R, P] = await running(), seat = P[6].seat; await R.say(P[6], { t: 'bye' }); await R.drop(P[6]); await R.pass(120000, alive(P));
   const b = await R.join({ resume: seat }), s = b.last('start'); assert.ok(s && s.again); assert.deepEqual(s.at, { pg: 8, x: 10, z: 5 }); assert.equal(s.racers.length, 7); assert.deepEqual(P[0].last('entered').at, s.at);
   await R.say(b, { ...at, x: 12, z: 5, pg: 9 }); assert.equal(P[0].last('s').s[0][0], seat.id);
@@ -80,7 +80,7 @@ test('"Leave race", then "Back into the race"; not after finishing', async () =>
   await R.say(c, { t: 'quit' }); await R.say(c, { t: 'bye' }); await R.drop(c); const d = await R.join({ resume: c.seat }); assert.equal(d.count('start'), 1, 'joining again goes straight back into the race');
   R.r.relax = true; await R.say(d, { t: 'finish', lap: 3 }); await R.say(d, { t: 'rejoin' }); assert.equal(d.count('start'), 1);
 });
-test('the race goes on until everyone is done: no time limit after the first finish', async () => {
+test('ON3: the race goes on until everyone is done: no time limit after the first finish', async () => {
   const [R, P] = await seven(); R.r.relax = true; await R.say(P[0], { t: 'start', track: 0 }); await R.pass(4000, async () => { for (const c of P) await R.say(c, at); });
   await R.say(P[0], { t: 'finish', lap: 3 }); assert.equal(P[1].count('deadline'), 0); await R.pass(120000, async () => { for (const c of P) await R.say(c, at); }); assert.equal(P[1].last('lobby').phase, 'racing');
   for (const c of P.slice(1)) await R.say(c, { t: 'finish', lap: 3 }); const r = P[1].last('results').results; assert.equal(r.length, 7); assert.ok(r.every(q => !q.dnf));

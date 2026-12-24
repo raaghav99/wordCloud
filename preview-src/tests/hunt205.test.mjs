@@ -3,7 +3,7 @@
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
-let env, G4; before(async () => { env = await startEnv(); G4 = await Promise.all([0, 1, 2, 3].map(() => openGame(env, { query: 'detail=low' }))); }); after(() => env.close());
+let env, G4; before(async () => { env = await startEnv(); G4 = await Promise.all([0, 1, 2, 3].map(() => openGame(env, { query: 'detail=low', quick: 20 }))); }); after(() => env.close());
 const go = async (g, on, k = 6) => { await g.ev((sr, [on, k]) => { Object.assign(sr.settings, { nolimit: on, laps: 20, auto: false }); sr.resetRace(k); }, [on, k]); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); return g.ev(sr => sr.NOLIM); };
 const KEYS = { gas: ['ArrowUp'], left: ['ArrowUp', 'ArrowLeft'], right: ['ArrowUp', 'ArrowRight'], driftL: ['ArrowUp', 'ArrowLeft', 'ShiftLeft'], driftR: ['ArrowUp', 'ArrowRight', 'ShiftLeft'], drift: ['ArrowUp', 'ShiftLeft'], nitro: ['ArrowUp', 'KeyZ'], nitroL: ['ArrowUp', 'KeyZ', 'ArrowLeft'], nitroDrift: ['ArrowUp', 'KeyZ', 'ArrowLeft', 'ShiftLeft'], none: [], coastL: ['ArrowLeft'], brake: ['ArrowDown'], brakeL: ['ArrowDown', 'ArrowLeft'], both: ['ArrowUp', 'ArrowDown'] };
 const STATES = { whole: [0, 0], hurt: [0.4, 0], wheel: [0.4, 1] };
@@ -34,5 +34,5 @@ function judge(R, speeds, name) { const F = [], G = (...k) => R[k.join('|')], sa
       if (e('both').end > e('brake').end + 6) say('gas and brake together do not brake', at, `${e('both').end}, brake alone ${e('brake').end}`);
       if (e('none').end > e('gas').end + 2) say('gas is slower than no gas', at, `${e('gas').end} < ${e('none').end}`); if (e('brake').end > Math.max(0, e('none').end - 10) && v > 60) say('the brake does nothing', at, `${e('brake').end}, coasting ${e('none').end}`); } }
   return F; }
-for (const [name, on, speeds, top] of [['normal', false, [40, 90, 140, 190, 240], 0], ['no limit, top 400', true, [60, 140, 220, 300, 340, 380, 400], 400], ['no limit, top 700', true, [300, 430, 560, 690], 700]]) it(`every combination makes sense: ${name}`, async t => {
+for (const [name, on, speeds, top] of [['normal', false, [40, 90, 140, 190, 240], 0], ['no limit, top 400', true, [60, 140, 220, 300, 340, 380, 400], 400], ['no limit, top 700', true, [300, 430, 560, 690], 700]]) it(`DR1 DR2 DR3 DR4 DR6 DR7 DR8 CR4 NL2: every combination makes sense: ${name}`, async t => {
   for (const on1 of await Promise.all(G4.map(g => go(g, on)))) assert.equal(on1, on); const R = await grid(speeds, top), F = judge(R, speeds, name); t.diagnostic(`${Object.keys(R).length} combinations, ${F.length} findings`); if (process.env.HUNT) { for (const f of F) t.diagnostic(f); } else assert.deepEqual(F, []); for (const g of G4) noErrors(g, assert); });

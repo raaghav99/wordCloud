@@ -2,7 +2,7 @@
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
-let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=low' }); }); after(() => env.close());
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { query: 'detail=low', quick: 20 }); }); after(() => env.close());
 const race = async on => { await g.ev((sr, on) => { Object.assign(sr.settings, { nolimit: on, laps: 20, auto: false }); sr.resetRace(6); }, on); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); };
 // held on one spot of the track (it can turn, but never reach a wall); returns the seconds until the top is reached, the highest speed and what the top gained
 const run = o => g.ev((sr, o) => { const { player: p, track: T, ais } = sr, i = 20, c = T.pts[i], n = T.nors[i], d = T.tans[i], ms = o.ms || 50, lat = o.dirt ? 13.4 : 0, key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: k, key: k }));

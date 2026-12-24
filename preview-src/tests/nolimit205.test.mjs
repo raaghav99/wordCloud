@@ -2,7 +2,7 @@
 import { it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
-let env, g; before(async () => { env = await startEnv(); g = await openGame(env, {}); }); after(() => env.close());
+let env, g; before(async () => { env = await startEnv(); g = await openGame(env, { quick: 20 }); }); after(() => env.close());
 const go = async (on, k = 0, laps = 20) => { await g.ev((sr, [on, k, laps]) => { Object.assign(sr.settings, { nolimit: on, laps, auto: false }); sr.resetRace(k); }, [on, k, laps]); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); return g.ev(sr => [sr.state.mode, sr.NOLIM]); };
 // a tidy driver: looks ahead, brakes for the bends, nitro on the straights. Returns the top it earned after every lap
 const drive = (laps, secs) => g.ev((sr, [laps, secs]) => { const { player: p, track: T, N } = sr, held = {}, out = [], key = (code, on) => { if (!!held[code] !== on) { held[code] = on; dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code })); } }; let lh = p.h, lap = 0, off = 0, n = 0;
@@ -17,7 +17,7 @@ for (const k of [0, 6]) it(`ten tidy laps: the top rises every few laps, far ove
   await go(true, k); const r = await drive(10, 900); t.diagnostic(JSON.stringify(r)); const L = r.laps.map(x => x[0]);
   assert.equal(L.length, 10, JSON.stringify(r)); assert.ok(L[9] > L[4] && L[4] > L[1] && L[9] > 280, JSON.stringify(r)); assert.ok(r.off < 0.1, JSON.stringify(r));
 });
-it('+1 km/h about every 2 s at any speed; 300 to 400 in about 5 s; nitro pushes as hard at 600 as at 300; nothing takes your top away', async t => {
+it('NL1: +1 km/h about every 2 s at any speed; 300 to 400 in about 5 s; nitro pushes as hard at 600 as at 300; nothing takes your top away', async t => {
   await go(true, 6); const r = await g.ev(sr => { const { player: p, track: T } = sr, i = 20, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })), o = {};
     const pin = v => { const c = T.pts[i], d = T.tans[i]; Object.assign(p, { x: c.x, z: c.z, h: Math.atan2(-d.z, d.x), vx: d.x * v, vz: d.z * v, idx: i, steer: 0 }); }, sp = () => Math.hypot(p.vx, p.vz) * 3.6;
     const run = (s, from, stop = 1e9) => { let v = from / 3.6, n = 0; for (; n < s * 20 && v * 3.6 < stop; n++) { pin(v); window.__tick(1, 50); v = Math.hypot(p.vx, p.vz); } return [v * 3.6, n / 20]; }, top = x => { p.flowTop = x / 3.6; };
@@ -27,7 +27,7 @@ it('+1 km/h about every 2 s at any speed; 300 to 400 in about 5 s; nitro pushes 
     top(400); const c = T.pts[i], nn = T.nors[i]; Object.assign(p, { x: c.x + nn.x * 6, z: c.z + nn.z * 6, idx: i, h: Math.atan2(-nn.z, nn.x), vx: nn.x * 40, vz: nn.z * 40, steer: 0 }); window.__tick(30, 50); o.crash = p.flowTop * 3.6; o.hits = p.hits; key('ArrowUp', false); return o; });
   const s = JSON.stringify(r); t.diagnostic(s); assert.ok(Math.abs(r.rise300 - r.rise600) < 1.5 && r.rise300 > 6 && r.rise300 < 14, s); assert.ok(r.back > 3 && r.back < 7, s); assert.ok(r.nitro300 > 33 && r.nitro600 > 0.85 * r.nitro300, s); for (const x of [300, 600]) assert.ok(Math.abs(r['kept' + x] - 0.75 * r['nitro' + x]) < 2 && Math.abs(r['settled' + x] - r['kept' + x]) < 8, s); assert.ok(r.hits > 0 && r.crash >= 400, s);
 });
-it('a drift costs 10 to 30 km/h, not your speed; a rail or the brake still does', async t => {
+it('NL2: a drift costs 10 to 30 km/h, not your speed; a rail or the brake still does', async t => {
   await go(true, 6); const r = await g.ev(sr => { const { player: p, track: T } = sr, o = {}, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })), sp = () => Math.round(Math.hypot(p.vx, p.vz) * 3.6);
     const c = T.pts[20], d = T.tans[20], hold = () => { Object.assign(p, { x: c.x, z: c.z, idx: 20 }); for (const a of sr.ais) { a.prog = p.prog + 200; a.speed = 0; } },   // (the rivals far away: one of them bumping the car is not a drift)
       set = v => { Object.assign(p, { h: Math.atan2(-d.z, d.x), vx: d.x * v / 3.6, vz: d.z * v / 3.6, steer: 0, driftAmt: 0, nitro: 0, damage: 0, heat: 0, flowTop: v / 3.6 }); hold(); };
@@ -38,7 +38,7 @@ it('a drift costs 10 to 30 km/h, not your speed; a rail or the brake still does'
     set(400); key('ShiftLeft', true); key('ArrowLeft', true); run(0.5); p.vx *= 0.5; p.vz *= 0.5; run(0.5); o.hit = sp(); key('ArrowDown', true); run(1); o.brake = sp(); for (const k of ['ShiftLeft', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) key(k, false); return o; });
   const s = JSON.stringify(r); t.diagnostic(s); for (const v of [250, 400, 700]) { assert.ok(r['short' + v] >= 3 && r['short' + v] <= 30 && r['long' + v] >= 10 && r['long' + v] <= 31, s); assert.ok(r['backshort' + v] < 4 && r['backlong' + v] < 4, s); } assert.ok(r.slid > 4.5 && r.zigzag <= 31 && r.corner <= 31, s); assert.ok(r.hit < 215 && r.brake < r.hit - 60, s);
 });
-it('after a crash the turns do not brake the car, and damage costs top speed, not acceleration', async t => {
+it('NL3 DR3: after a crash the turns do not brake the car, and damage costs top speed, not acceleration', async t => {
   await go(true, 6); const r = await g.ev(sr => { const { player: p, track: T } = sr, o = {}, key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })), sp = () => Math.round(Math.hypot(p.vx, p.vz) * 3.6);
     const c = T.pts[20], d = T.tans[20], run = s => { for (let n = 0; n < s * 20; n++) { Object.assign(p, { x: c.x, z: c.z, idx: 20 }); for (const a of sr.ais) { a.prog = p.prog + 200; a.speed = 0; } window.__tick(1, 50); } };
     const set = (v, dmg) => { p.mesh.wheelsOff = dmg ? 1 : 0; Object.assign(p, { h: Math.atan2(-d.z, d.x), vx: d.x * v / 3.6, vz: d.z * v / 3.6, steer: 0, driftAmt: 0, driftV: 0, nitro: 0, damage: dmg, heat: 0, flowTop: 400 / 3.6 }); };

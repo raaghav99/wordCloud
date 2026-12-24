@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { startEnv, openGame, noErrors } from './helpers.mjs';
 // Fresh windows for every test: the clock here runs far faster than sound can play, unfinished sounds pile up and after some minutes the tab dies (in real time nothing piles up: leak.cjs, 2026-12-25)
 let env, G = []; before(async () => { env = await startEnv(); }); after(() => env.close());
-const fresh = async n => { for (const g of G) await g.page.context().close(); G = await Promise.all(Array.from({ length: n }, () => openGame(env, { query: 'detail=low' }))); };
+const fresh = async n => { for (const g of G) await g.page.context().close(); G = await Promise.all(Array.from({ length: n }, () => openGame(env, { query: 'detail=low', quick: 20 }))); };
 const race = async (g, on) => { await g.ev((sr, on) => { Object.assign(sr.settings, { nolimit: on, laps: 20, auto: false }); sr.resetRace(6); }, on); for (let i = 0; i < 200 && await g.ev(sr => sr.state.mode) !== 'racing'; i++) await g.sim(0.25); };
 const RATES = [6.94, 8.33, 16.67, 33.33, 50];
 const one = (g, o) => g.ev((sr, o) => { const res = []; for (const ms of o.rates) { const { player: p, track: T, ais } = sr, i = 20, c = T.pts[i], n = T.nors[i], d = T.tans[i], key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: k, key: k }));

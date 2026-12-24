@@ -21,7 +21,7 @@ for (const k of IDS.filter(k => k > 3)) it(`track ${k}: the three rivals drive a
   const r = await g.ev(sr => { let t = 0; for (; t < 150 && sr.ais.some(a => a.prog < sr.N && !a.finished); t += 0.5) window.__tick(10, 50); return { t, N: sr.N, prog: sr.ais.map(a => Math.round(a.prog)) }; });
   assert.ok(r.prog.every(n => n >= r.N), JSON.stringify(r));
 });
-it('changing tracks many times does not pile up shapes or pictures', async () => {
+it('SM3 RA5: changing tracks many times does not pile up shapes or pictures', async () => {
   const round = async () => { for (const k of IDS) { await g.ev((sr, k) => { sr.resetRace(k); }, k); await g.sim(0.3); await new Promise(r => setTimeout(r, 150)); } return g.ev(sr => { const m = sr.renderer.info.memory; return [m.geometries, m.textures]; }); };
   // (a car or stand is sent to the graphics card the first time it is seen, so early rounds may still grow; a leak grows in EVERY round)
   await round(); const R = []; for (let i = 0; i < 4; i++) R.push(await round()); const grow = k => Math.min(...[1, 2, 3].map(i => R[i][k] - R[i - 1][k])); assert.ok(grow(0) <= 0 && grow(1) <= 0, 'grows every round: ' + JSON.stringify(R));

@@ -7,6 +7,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 2. A bug fix needs a test that **fails on the old version** and passes on the new one.
 3. Test **combinations**, not only each rule in its ideal case. The bug of 2026-12-24 (after a crash every turn braked the car, 340 to 222 km/h) passed every test, because
    turns were only tested at top speed and damage only on a straight. `hunt205.test.mjs` now tries all combinations.
+   Write the number of the rule into the name of the test (`it('DR9: …')`): `rules.mjs` refuses a rule whose suite does not name it, or whose suite is not in the regression set.
 4. Before a release: the suites of the regression set below, on the exact files that go out, then the same check on the published page.
 5. `[+]` works as wanted, `[-]` must not happen, `[~]` edge case. **GAP** = no test yet.
 
@@ -28,7 +29,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - DR2 `[+]` Left and right are mirror images: same turn, same speed. *(hunt205)*
 - DR3 `[-]` A turn with the gas held never brakes hard, whatever happened before (crash, damage, drift, nitro just ended). *(hunt205, nolimit205)*
 - DR4 `[-]` No cliff: 20 km/h more at the start never gives a completely different speed two seconds later, and never less. A drift may: started faster it slides wider and ends up to 20 km/h slower. *(hunt205)*
-- DR5 `[+]` Drift (Shift or X) slides and keeps most of the speed, to both sides. *(game202, hunt205)*
+- DR5 `[+]` Drift (Shift or X) slides and keeps most of the speed, to both sides. *(game202)*
 - DR6 `[+]` Nitro is never slower than no nitro; gas is never slower than no gas; the brake always brakes. *(hunt205)*
 - DR7 `[~]` Gas and brake together brake. *(game202)*
 - DR8 `[-]` Never a number that is not a number, a flip at normal speed, or a hit without anything to hit. *(hunt205, monkey205)*
@@ -51,7 +52,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - NL2 `[-]` No drift, turn, brake or crash takes the top away; they only cost time. A drift costs 25 km/h at most. *(nolimit205, hunt205)*
 - NL3 `[+]` Damage does not weaken the acceleration or the nitro. It only makes the top rise more slowly. *(nolimit205)*
 - NL4 `[+]` The engine can go down to 10 %, not lower, also after many crashes or a wrong gear. *(ko205)*
-- NL5 `[+]` Dirt and grass cost almost no speed (about 10 km/h per second at 300 km/h); the dust stays. The top does not rise there. *(ko205)* `[-]` In a normal race grass still slows the car. *(hunt205, ko205)*
+- NL5 `[+]` Dirt and grass cost almost no speed (about 10 km/h per second at 300 km/h); the dust stays. The top does not rise there. *(ko205)* `[-]` In a normal race grass still slows the car. *(ko205)*
 - NL6 `[+]` From 400 km/h on the car is on fire. `[~]` 399: no fire. *(wild205)*
 - NL7 `[+]` **Knock-out:** touching a rival at 400 km/h or more throws it out of the stadium, burning, with parts flying off and an explosion far away. It is out for the rest of the race. *(ko205)*
 - NL8 `[+]` You lose little: 8 % engine at most and almost no speed. *(ko205)*
@@ -82,6 +83,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 
 ## 7. Screens and controls (UI)
 - UI1 `[+]` Every button is on the screen, not over another one, on computer, upright and sideways phone. *(start205, wild205)*
+- UI4 `[-]` No page of the game is mangled: at twelve sizes (computers, Android phones upright and sideways, tablet) no button is outside, covered, on top of another one or has its text cut off. *(screens205; pictures to look at: tools/screens.cjs)*
 - UI2 `[+]` Own keys can be chosen and are kept. Fixed keys are refused. *(ui202)*
 - UI3 `[-]` No screen without a way back. *(wild205, monkey205)*
 

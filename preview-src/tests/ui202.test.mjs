@@ -22,7 +22,7 @@ for (const [name, opts, ctl] of [['phone', PHONE, ['tilt', 'auto', 'drive']], ['
   assert.equal(await g.ev(() => document.querySelector('#mp [data-set=auto] button[data-v=true]').classList.contains('on')), true, 'the same choice everywhere');
   assert.deepEqual(g.errors.filter(e => !/room\//.test(e)), []); await g.close();
 });
-it('an invite link asks for the name only', async () => {
+it('ON1: an invite link asks for the name only', async () => {
   const g = await openGame(env, { ...PHONE, query: 'room=OFFICE' }); await ready(g);
   await g.page.waitForFunction(() => getComputedStyle(document.getElementById('mp')).display !== 'none');
   assert.deepEqual(await visible(g, '#mp input, #mp .go'), ['mpname', 'mpjoinbtn']); assert.equal(await g.ev(() => document.getElementById('mpinvcode').textContent), 'OFFICE'); assert.deepEqual(await outside(g, '#mp button, #mp input'), []); await g.close();
@@ -44,7 +44,7 @@ it('loading: starts with 4 cars, the other 12 follow; picking a car that is stil
   const want = await g.ev(sr => { let i = 0; while (sr.models[i]) i++; sr.pickCar(0, i); return i; }); assert.notEqual(await g.ev(sr => sr.build.car), want);
   await g.page.waitForFunction(i => window.__sr.build.car === i, want, { polling: 100, timeout: 30000 }); assert.deepEqual(g.errors, []); await g.close();
 });
-it('own keys: click, press, saved after a reload; a used key changes places; fixed keys are refused; Space can be set; reset', async () => {
+it('UI2: own keys: click, press, saved after a reload; a used key changes places; fixed keys are refused; Space can be set; reset', async () => {
   let g = await openGame(env, { size: { width: 1280, height: 720 } }); const btn = (a, i) => `#srows [data-set=key_${a}] button:nth-child(${i + 1})`, txt = (a, i) => g.page.textContent(btn(a, i)), note = a => g.page.textContent(`#srows [data-set=key_${a}] small`);
   const open = async () => { await g.ev(sr => sr.UI.openSettings('Keys')); }; const set = async (a, i, k) => { await g.page.click(btn(a, i)); assert.equal(await txt(a, i), 'Press a key'); await g.page.keyboard.press(k); };
   await open(); if (process.env.SHOT) await g.page.screenshot({ path: process.env.SHOT });
@@ -62,7 +62,7 @@ it('drift: X does the same as Shift', async () => {
   const l = await turn('ArrowLeft', 'KeyX'), l2 = await turn('ArrowLeft', 'ShiftLeft'), r = await turn('ArrowRight', 'KeyX'); console.log('DRIFT left X / left Shift / right X', l, l2, r);
   assert.ok(Math.abs(l - l2) < 0.03); assert.ok(l * r < 0 && Math.abs(Math.abs(l) - Math.abs(r)) < 0.12 * Math.abs(l), 'left and right turn the same'); await g.close();
 });
-it('finish card: place, podium, three numbers and three buttons, no race display behind it, no emoji', async () => {
+it('RA2: finish card: place, podium, three numbers and three buttons, no race display behind it, no emoji', async () => {
   for (const size of [{ width: 1366, height: 768 }, { width: 667, height: 320 }]) {
     const g = await openGame(env, { size, mobile: size.width < 700 }); await g.race(); await g.ev(sr => { sr.player.topSpd = 70; sr.resultsWith(3, 1); });
     const c = await g.ev(() => ({ text: document.querySelector('#msg .card').innerText, nums: document.querySelectorAll('#msg .nums dd').length, btns: [...document.querySelectorAll('#msg .btns button')].map(b => b.textContent), hud: [...document.querySelectorAll('.hud, #mini')].filter(e => e.offsetParent !== null || getComputedStyle(e).display !== 'none').map(e => e.id) }));
@@ -71,7 +71,7 @@ it('finish card: place, podium, three numbers and three buttons, no race display
     await g.ev(() => document.getElementById('retry').click()); assert.equal(await g.ev(sr => sr.state.mode), 'countdown'); assert.deepEqual(g.errors, []); await g.close();
   }
 });
-it('the countdown waits for the loading screen, and the browser tab keeps its name in a race', async () => {
+it('RA1: the countdown waits for the loading screen, and the browser tab keeps its name in a race', async () => {
   const g = await openGame(env, { size: { width: 1280, height: 720 } }); const name = await g.ev(() => document.title);
   await g.ev(sr => { sr.resetRace(0); document.getElementById('loader').hidden = false; }); await g.sim(6); assert.equal(await g.ev(sr => sr.state.mode), 'countdown');
   await g.ev(() => { document.getElementById('loader').hidden = true; }); await g.sim(4); assert.equal(await g.ev(sr => sr.state.mode), 'racing'); assert.equal(await g.ev(() => document.title), name); await g.close();

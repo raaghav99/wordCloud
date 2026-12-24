@@ -22,11 +22,11 @@ trap 'exit 143' TERM INT
 TEMP="$(cygpath -w "$BASE/tmp" 2>/dev/null || echo "$BASE/tmp")"; export TEMP TMPDIR="$TEMP"
 cd "$REPO"
 # (the racing game needs none of the other projects in this repository)
-SKIP=(); if [ -n "${POOL_OUT:-}" ]; then for d in arcade-hub brawl carrom depth-arcade docs isekai skybrawl pdf-flow dogfight games isle bumpers crumble fuse hexgrab mimic rooms splat .claude; do SKIP+=("--exclude=./$d"); done; fi
+SKIP=(); if [ -n "${POOL_OUT:-}" ]; then for d in arcade-hub brawl carrom depth-arcade docs isekai skybrawl pdf-flow dogfight games isle bumpers crumble fuse hexgrab mimic rooms splat .claude .wrangler .deploy-assets; do SKIP+=("--exclude=./$d"); done; fi
 tar "${SKIP[@]+"${SKIP[@]}"}" --exclude=./node_modules --exclude=./.git --exclude='./preview*' --exclude=./server/static.gen.js -cf - . | tar -xf - -C "$TMP"
 PREVIEW="${PREVIEW:-preview205}"; export PREVIEW; cp -r "$REPO/$PREVIEW/." "$TMP/"
 # (205+) a preview without its own cars, trees and libraries uses the ones of preview 202 (../preview202/): put them in place, as here root == preview
-if [ ! -d "$REPO/$PREVIEW/assets" ]; then cp -r "$REPO/preview202/assets" "$REPO/preview202/vendor" "$TMP/"; for f in "$REPO/$PREVIEW"/*.*; do sed -i 's#\.\./preview202/#./#g' "$TMP/$(basename "$f")"; done; fi
+if [ ! -d "$REPO/$PREVIEW/assets" ]; then cp -r "$REPO/preview202/assets" "$REPO/preview202/vendor" "$TMP/"; L=(); for f in "$REPO/$PREVIEW"/*.*; do L+=("$TMP/${f##*/}"); done; sed -i 's#\.\./preview202/#./#g' "${L[@]}"; fi
 sed -i 's#"three": "../vendor/three.module.js"#"three": "./vendor/three.module.js"#' "$TMP/index.html"     # the preview shares three.js with the root; here root == preview
 rm -rf "$TMP/tests"; cp -r "$HERE/tests" "$TMP/tests"
 PV="$(grep -o "game.js?v=[0-9]*" "$REPO/$PREVIEW/index.html" | head -1 | grep -o "[0-9]*$")"; [ -n "$PV" ] && sed -i "s#\(audio\|game\|world\|ui\)\.js?v=[0-9][0-9]*#\1.js?v=$PV#g" "$TMP"/tests/*.mjs   # shared tests import audio.js?v=N: match the previewed build (so older previews such as 115 test cleanly)
