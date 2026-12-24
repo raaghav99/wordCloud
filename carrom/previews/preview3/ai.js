@@ -1,6 +1,6 @@
 // The computer player: tries many shots in a private copy of the board and takes the best one, with a human hand's error.
-import { P, POCKETS, clonePieces, stepSim, anyMoving, speedOf } from './physics.js?v=301';
-import { KIND, PTS, SEAT_A, rot, DRY_HINT } from './rules.js?v=301';
+import { P, POCKETS, clonePieces, stepSim, anyMoving, speedOf } from './physics.js?v=302';
+import { KIND, PTS, SEAT_A, rot, DRY_HINT } from './rules.js?v=302';
 // tries = shots it looks at, hand = aiming error in radians, pick = how many of the best shots it chooses from
 export const LEVELS = { easy: { tries: 44, hand: 0.05, pick: 3 }, normal: { tries: 80, hand: 0.033, pick: 2 }, hard: { tries: 190, hand: 0.011, pick: 1 } };
 

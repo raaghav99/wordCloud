@@ -1,7 +1,7 @@
 // The board, its frame, the nets, the coins and the striker. One unit = 1 cm, the playing surface is y = 0, the player at the bottom sits at +z.
 import * as THREE from 'three';
-import { mergeStill } from './merge.js?v=301';
-import { P, POCKETS } from './physics.js?v=301';
+import { mergeStill } from './merge.js?v=302';
+import { P, POCKETS } from './physics.js?v=302';
 const INK = '#2b1a10', RED = '#c23a2b', FRAME_W = 6.6, FRAME_H = 2.3;
 const image = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });   // a missing picture never stops the game
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -108,9 +108,13 @@ export function createGuide(scene) {
   const ringM = (a, b, color, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o, depthTest: false })); m.renderOrder = 4; m.visible = false; scene.add(m); return m; };
   const path = dots(0x1a120c, 0.34), coin = dots(0x1f5c8f, 0.34), ghost = ringM(P.STRIKER_R - 0.2, P.STRIKER_R, 0x1a120c, 0.9), halo = ringM(P.STRIKER_R + 0.35, P.STRIKER_R + 0.75, 0x1f7a4d, 0.9), mt = new THREE.Matrix4();
   const set = (m, pts, gap) => { let n = 0, carry = P.STRIKER_R + 0.8; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], L = Math.hypot(x1 - x0, y1 - y0); let t = carry; for (; t < L && n < 120; t += gap) { mt.makeTranslation(x0 + (x1 - x0) * t / L, 1.1, -(y0 + (y1 - y0) * t / L)); m.setMatrixAt(n++, mt); } carry = t - L; } m.count = n; m.instanceMatrix.needsUpdate = true; };
-  return {
-    hide() { path.count = coin.count = 0; ghost.visible = false; },
-    show(g, c) { set(path, g.pts, 1.5); ghost.visible = !!g.coin; coin.count = 0; if (g.coin) { ghost.position.set(g.x, 1.1, -g.y); if (c) { const dx = g.coin.x - g.x, dy = g.coin.y - g.y, d = Math.hypot(dx, dy); set(coin, [[g.coin.x, g.coin.y], [g.coin.x + dx / d * 15, g.coin.y + dy / d * 15]], 1.3); } } },
+  // an arrow head at the end of each line, with the point exactly on the end
+  const headM = (color, k) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -2.6 * k, 0, -1.35 * k, -1.9 * k, 0, 0, 0, 0, 0, -1.9 * k, 0, 0, -2.6 * k, 0, 1.35 * k], 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 6; m.visible = false; scene.add(m); return m; }, HEAD = 2.6, head = headM(0x1a120c, 1.15), coinHead = headM(0x1f5c8f, 1);
+  /** puts the head `back` before the end of the last piece of the line; gives the line without the part under the head */
+  const point = (m, pts, back) => { const n = pts.length, [x0, y0] = pts[n - 2], [x1, y1] = pts[n - 1], L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L, room = L - back - (n === 2 ? P.STRIKER_R : 0); m.visible = room > HEAD; if (!m.visible) return pts; m.position.set(x1 - ux * back, 1.1, -(y1 - uy * back)); m.rotation.y = Math.atan2(uy, ux); const cut = back + HEAD; return [...pts.slice(0, -1), [x1 - ux * cut, y1 - uy * cut]]; };
+  return { head, coinHead,
+    hide() { path.count = coin.count = 0; ghost.visible = head.visible = coinHead.visible = false; },
+    show(g, c) { set(path, point(head, g.pts, g.coin ? P.STRIKER_R : 0), 1.5); coinHead.visible = false; ghost.visible = !!g.coin; coin.count = 0; if (g.coin) { ghost.position.set(g.x, 1.1, -g.y); if (c) { const dx = g.coin.x - g.x, dy = g.coin.y - g.y, d = Math.hypot(dx, dy); set(coin, point(coinHead, [[g.coin.x, g.coin.y], [g.coin.x + dx / d * 15, g.coin.y + dy / d * 15]], 0), 1.3); } } },
     halo(on, x, y, ok, now) { halo.visible = on; if (!on) return; halo.position.set(x, 0.06, -y); halo.material.color.setHex(ok ? 0x1f7a4d : 0xc23a2b); halo.material.opacity = 0.6 + Math.sin(now / 220) * 0.3; },
   };
 }

@@ -1,14 +1,14 @@
 // Carrom, preview 3. Joins the parts: turn flow, camera, picture, sound and screens. Rules and physics live in their own files.
 import * as THREE from 'three';
-import { P, stepSim, anyMoving, predict, clonePieces, speedOf } from './physics.js?v=301';
-import { newState, settle, homeStriker, placeStriker, strikerX, strikerFree, SEAT_A, rot, coinsLeft } from './rules.js?v=301';
-import { answer } from './think.js?v=301';
-import { createBoard, createPieces, createGuide } from './board.js?v=301';
-import { createRooms } from './rooms.js?v=301';
-import { LEVEL, autoLevel, measure, judge } from './quality.js?v=301';
-import { initSound, setMute, play, played } from './sound.js?v=301';
-import { initInput } from './input.js?v=301';
-import { initUI } from './ui.js?v=301';
+import { P, stepSim, anyMoving, predict, clonePieces, speedOf } from './physics.js?v=302';
+import { newState, settle, homeStriker, placeStriker, strikerX, strikerFree, SEAT_A, rot, coinsLeft } from './rules.js?v=302';
+import { answer } from './think.js?v=302';
+import { createBoard, createPieces, createGuide } from './board.js?v=302';
+import { createRooms } from './rooms.js?v=302';
+import { LEVEL, autoLevel, measure, judge } from './quality.js?v=302';
+import { initSound, setMute, play, played } from './sound.js?v=302';
+import { initInput } from './input.js?v=302';
+import { initUI } from './ui.js?v=302';
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (dt, k) => 1 - Math.exp(-dt * k), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const S = { control: 'pull', guide: '2', points: '0', gfx: 'auto', sound: '1', buzz: '1', room: 'veranda', level: 'normal', lang: (navigator.language || '').startsWith('hi') ? 'hi' : 'en', ...read('c3-set', {}) }, save = () => localStorage.setItem('c3-set', JSON.stringify(S));
 { const q = new URLSearchParams(location.search); for (const k of ['gfx', 'room']) if (q.get(k)) S[k] = q.get(k); }
@@ -26,7 +26,7 @@ const NAMES = { cpu: ['You', 'Computer'], two: ['Player 1', 'Player 2'], team: [
 
 // The worker thinks; if this browser has none (or it breaks), the same code runs here.
 let worker = null, asked = 0; const waiting = new Map();
-try { worker = new Worker(new URL('./think.js?v=301', import.meta.url), { type: 'module' }); worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); w?.done(e.data.r); }; worker.onerror = e => { e.preventDefault?.(); worker = null; const all = [...waiting.values()]; waiting.clear(); for (const w of all) w.done(answer(w.q)); }; } catch { worker = null; }
+try { worker = new Worker(new URL('./think.js?v=302', import.meta.url), { type: 'module' }); worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); w?.done(e.data.r); }; worker.onerror = e => { e.preventDefault?.(); worker = null; const all = [...waiting.values()]; waiting.clear(); for (const w of all) w.done(answer(w.q)); }; } catch { worker = null; }
 const ask = q => new Promise(done => { q = { ...structuredClone(q), id: ++asked }; if (!worker) { setTimeout(() => done(answer(q)), 30); return; } waiting.set(q.id, { q: structuredClone(q), done }); worker.postMessage(q); });
 
 function start(mode) { initSound(); G.gen++; G.st = newState({ mode, points: mode === 'team' && S.points === '1' }); Object.assign(G, { mode: 'play', phase: 'idle', paused: false, then: null, bot: null, log: [], pull: null, fast: null, undo: null, undone: false, final: Infinity, yaw: 0 }); pieces.reset(); ui.mode('play'); fit(); turn(); }
@@ -97,4 +97,4 @@ function draw(now, dt) {
 let last = performance.now();
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(now, dt); if (probe && --probe === 0 && S.gfx === 'auto') { const ms = measure(renderer, scene, cam), l = judge(level, ms); G.ms = ms; if (l !== level) applyLevel(l).then(() => { probe = 20; }); } requestAnimationFrame(frame); }
 rooms.set(rooms && ['veranda', 'living', 'club'].includes(S.room) ? S.room : 'veranda'); menu(); await applyLevel(level); probe = 30; document.body.classList.add('ready'); requestAnimationFrame(frame);
-window.__cr = { G, S, P, cam, scene, renderer, rooms, ui, input, start, menu, shoot, turn, played, coinsLeft: t => coinsLeft(G.st, t), strikerX: () => strikerX(G.st), onScreen, get level() { return level; }, measure: () => measure(renderer, scene, cam), sim(n) { for (let i = 0; i < n; i++) update(1 / 60); }, clonePieces, speedOf };
+window.__cr = { guide, G, S, P, cam, scene, renderer, rooms, ui, input, start, menu, shoot, turn, played, coinsLeft: t => coinsLeft(G.st, t), strikerX: () => strikerX(G.st), onScreen, get level() { return level; }, measure: () => measure(renderer, scene, cam), sim(n) { for (let i = 0; i < n; i++) update(1 / 60); }, clonePieces, speedOf };

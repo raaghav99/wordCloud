@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { P, piece, layout, stepSim, anyMoving, predict, clonePieces } from '../previews/preview3/physics.js?v=301';
+import { P, piece, layout, stepSim, anyMoving, predict, clonePieces } from '../previews/preview3/physics.js?v=302';
 import { seeded } from './seeded.mjs';
 const shot = (ps, x, a, v) => { const s = piece(19, 's', x, -P.BASE_Y); s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v; ps.push(s); return s; };
 const roll = (ps, each) => { const out = []; let n = 0; while (anyMoving(ps) && n < 240 * 20) { out.push(...stepSim(ps, 1)); n++; each?.(); } return { out, t: n / 240 }; };
