@@ -1,0 +1,3 @@
+// Figures of the party games for isle/tools/bake.cjs: empty hands, walking (the only walk there is goes backwards: played the other way round), punch, fall, cheer
+const M = [['idle', 'Unarmed_Idle', 0, 0, 5, true], ['walk', 'Walking_Backwards', -1, 0, 8, true], ['run', 'Running_A', 0, 0, 8, true], ['hit', 'Unarmed_Melee_Attack_Punch_A', 0.05, 0.85, 6], ['down', 'Death_A', 0.1, 0, 6], ['cheer', 'Cheer', 0, 0, 7, true], ['fly', 'Jump_Idle', 0, 0, 2, true]];
+module.exports = { out: require('path').join(__dirname, '../previews/preview1/fig'), tris: 700, figures: Object.fromEntries(['rogue_hooded', 'knight', 'barbarian', 'mage', 'rogue', 'skeleton_minion'].map(n => [n, [[], M]])) };

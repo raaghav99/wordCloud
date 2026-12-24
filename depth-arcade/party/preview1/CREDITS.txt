@@ -1,0 +1,5 @@
+Party games, preview 1 (Who's Real?, Slingshot Island, Hot Bomb)
+
+Characters and animations: KayKit "Adventurers" and "Skeletons" character packs by Kay Lousberg (www.kaylousberg.com), CC0 1.0. Made much lighter and stored as still pictures of the movement (isle/tools/bake.cjs, party/tools/set.cjs).
+Sounds: "Digital Audio", "Impact Sounds" and "Interface Sounds" by Kenney (kenney.nl), CC0 1.0. Shortened and saved as mp3.
+3D library: three.js, MIT (licence in lib/). Places, rules, computer players and effects were made for these games.
