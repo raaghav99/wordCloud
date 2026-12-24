@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=526';
-import { plant } from './scenery.js?v=526';
-import { LOOK, NOISE, grime } from './look.js?v=526';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=526';
-import { flashU, stormOn } from './storm.js?v=526';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=526';
-import { desertOff } from './desert.js?v=526';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=526';
-import { railReady, railGone } from './rail.js?v=526';
+import { addSpectators, tickCrowd } from './spectators.js?v=527';
+import { plant } from './scenery.js?v=527';
+import { LOOK, NOISE, grime } from './look.js?v=527';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=527';
+import { flashU, stormOn } from './storm.js?v=527';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=527';
+import { cullReset, cullView } from './cull.js?v=527';
+import { desertOff } from './desert.js?v=527';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=527';
+import { railReady, railGone } from './rail.js?v=527';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -38,7 +39,7 @@ export const THEMES = [
     ctrl: [[-225,-248],[-25,-248],[195,-253],[295,-288],[355,-358],[425,-383],[500,-343],[520,-268],[475,-198],[395,-173],[320,-118],[250,-48],[280,27],[215,87],[120,77],[70,137],[105,217],[205,242],[285,287],[255,362],[165,382],[65,312],[-105,282],[-285,292],[-425,262],[-510,182],[-520,82],[-445,7],[-360,-3],[-290,-78],[-335,-163],[-295,-213]],
     sky: [0x4a95e6, 0xd2ebff], fog: 0xb9cfc0, fogNear: 260, fogFar: 1400, ground: '#58a443', speck: [52, 128, 58],
     hemi: [0xffffff, 0x6a8f52, 1.3], sun: [0xfff6e6, 2.7, [80, 140, 60]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.22,
-    img: '../preview202/assets/valley/', pbr: true, treesNear: true, skyHorizon: 0xb9cfc0,
+    img: '../preview202/assets/valley/', pbr: true, woods: 0.55, treesNear: true, skyHorizon: 0xb9cfc0,
     trees: [['tree_pineTallA', 13, .2], ['tree_pineTallC_detailed', 14, .16], ['tree_pineDefaultA', 12, .14], ['tree_pineRoundA', 11, .1], ['tree_default', 10, .12], ['tree_oak', 9, .1], ['tree_tall', 13, .1], ['tree_fat', 8, .08], ['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
   // (204) six places inspired by famous circuits. scene: what places.js builds; kinds: which trees (trees.js) and how many of each; groundTint: gravel photo tinted to sand
   { name: 'Riviera Bay', near: 'Monaco', scene: 'riviera', scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 3, fans: 1.3, trees4: 1.2, sea: { z: 270, dir: 1, quay: [-600, 130] }, sandy: 'pbr/gravel_color.jpg', groundTint: [1.18, 1.12, 1.02],
@@ -48,7 +49,7 @@ export const THEMES = [
   { name: 'Sarthe 24', near: 'Le Mans', scene: 'sarthe', scale: 1, deco: 'forest', night: false, dusk: true, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 8, fans: 3, area: [1300, 1600],
     ctrl: [[-472,-196],[-473,-258],[-475,-319],[-473,-381],[-467,-442],[-455,-503],[-428,-558],[-384,-600],[-331,-633],[-274,-654],[-212,-658],[-153,-642],[-104,-605],[-68,-555],[-36,-502],[-6,-449],[22,-394],[48,-338],[76,-283],[115,-235],[147,-183],[160,-123],[175,-63],[200,-6],[227,49],[257,103],[290,155],[326,205],[351,261],[372,319],[395,376],[423,431],[451,486],[473,543],[475,605],[448,657],[387,655],[328,637],[273,609],[220,579],[163,554],[105,534],[45,523],[-9,549],[-49,595],[-109,594],[-163,564],[-197,514],[-220,457],[-254,407],[-301,366],[-335,315],[-354,257],[-387,205],[-430,161],[-453,105],[-442,45],[-446,-16],[-468,-73],[-474,-134]],
     sky: [0x47699e, 0xffcf96], fog: 0xe3bd94, fogNear: 240, fogFar: 1300, ground: '#58a443', speck: [52, 128, 58], skyHorizon: 0xe3bd94, layers: { clouds: 1, mountains: 0, mid: 0, near: 1 }, tint: [1.0, 0.84, 0.68],
-    hemi: [0xe9e6f0, 0x7a7058, 1.5], sun: [0xffcfa0, 2.7, [150, 62, -70]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.25, wall: [0x1c4fa0, 0xf4d03f], kinds: { a: .5, b: .25, c: .25 }, treesNear: true, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
+    hemi: [0xe9e6f0, 0x7a7058, 1.5], sun: [0xffcfa0, 2.7, [150, 62, -70]], mount: 0x7395b2, road: 0x45484e, rough: 0.95, exposure: 1.25, wall: [0x1c4fa0, 0xf4d03f], kinds: { a: .5, b: .25, c: .25 }, woods: 0.35, treesNear: true, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
   { name: 'Daytona Shore', near: 'Daytona', scene: 'beach', scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 6, fans: 1.6, sea: { z: -292, dir: -1 }, sandy: 'pbr/gravel_color.jpg', groundTint: [1.75, 1.42, 0.95],
     ctrl: [[0,230],[62,228],[124,221],[186,212],[247,201],[308,190],[368,175],[427,153],[481,123],[531,86],[570,38],[589,-21],[591,-83],[564,-138],[519,-181],[465,-211],[404,-225],[342,-228],[280,-228],[218,-229],[156,-230],[93,-230],[31,-229],[-31,-229],[-93,-230],[-156,-230],[-218,-229],[-280,-228],[-342,-228],[-404,-225],[-465,-211],[-519,-181],[-564,-138],[-591,-83],[-589,-21],[-570,38],[-531,86],[-481,123],[-427,153],[-368,175],[-308,190],[-247,201],[-186,212],[-124,221],[-62,228]],
     sky: [0x2f8fe8, 0xdff3ff], fog: 0xcfe6f0, fogNear: 340, fogFar: 1600, ground: '#d9c391', speck: [190, 160, 110], skyHorizon: 0xcfe6f0, layers: { clouds: 1, mountains: 0, mid: 0, near: 0 }, tint: [1, 1.02, 1.04],
@@ -60,7 +61,7 @@ export const THEMES = [
   { name: 'Ardennes', near: 'Spa', scene: 'ardennes', scale: 1, deco: 'forest', night: false, rain: false, clouds: true, img: '../preview202/assets/valley/', pbr: true, stands: 4, fans: 1.5, area: [1300, 1500], trees4: 3,
     ctrl: [[-103,-511],[-42,-520],[19,-531],[74,-557],[132,-570],[166,-521],[140,-467],[95,-424],[44,-390],[7,-341],[-10,-283],[8,-225],[47,-178],[77,-124],[105,-69],[136,-16],[169,36],[204,88],[239,138],[275,188],[311,238],[361,273],[422,277],[463,317],[467,378],[431,427],[376,452],[323,421],[267,401],[210,424],[170,470],[149,528],[100,562],[40,570],[-16,545],[-55,498],[-55,439],[-41,379],[-71,326],[-118,287],[-176,265],[-236,255],[-297,262],[-359,268],[-416,246],[-460,204],[-468,144],[-451,85],[-424,29],[-390,-22],[-364,-78],[-347,-137],[-332,-197],[-313,-255],[-300,-315],[-316,-374],[-329,-432],[-282,-471],[-225,-494],[-164,-503]],
     sky: [0x7f97a8, 0xd9e2e4], fog: 0x93a79f, fogNear: 30, fogFar: 760, ground: '#4a8a3f', speck: [40, 100, 50], skyHorizon: 0x93a79f, layers: { clouds: 1, mountains: 0, mid: 1, near: 1 }, tint: [0.80, 0.86, 0.90],
-    hemi: [0xe6eef2, 0x56683f, 1.5], sun: [0xfdf3e2, 2.1, [-80, 120, -70]], mount: 0x7395b2, road: 0x3d4046, rough: 0.8, exposure: 1.25, wall: [0xe0b21c, 0xc62828], kinds: { d: .55, e: .35, c: .1 }, treesNear: true, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
+    hemi: [0xe6eef2, 0x56683f, 1.5], sun: [0xfdf3e2, 2.1, [-80, 120, -70]], mount: 0x7395b2, road: 0x3d4046, rough: 0.8, exposure: 1.25, wall: [0xe0b21c, 0xc62828], kinds: { d: .55, e: .35, c: .1 }, woods: 0.7, treesNear: true, trees: [['gr_short', 0.95, .0], ['gr_tall', 1.4, .0]] },
   { name: 'Gulf Night', near: 'Bahrain', scene: 'gulf', scale: 1, deco: 'forest', night: true, rain: false, clouds: false, img: '../preview202/assets/valley/', pbr: true, stands: 5, fans: 1.5, sandy: 'pbr/gravel_color.jpg', groundTint: [1.25, 0.88, 0.52], trees4: 0.6,
     ctrl: [[-155,-251],[-93,-251],[-31,-252],[31,-252],[93,-251],[155,-252],[216,-246],[263,-207],[263,-152],[217,-112],[231,-53],[274,-8],[329,19],[384,48],[436,82],[485,119],[512,173],[497,232],[441,252],[381,238],[336,196],[292,153],[234,131],[173,133],[144,186],[101,229],[43,251],[-16,238],[-56,193],[-30,137],[4,85],[36,33],[19,-26],[-33,-56],[-95,-60],[-157,-53],[-216,-36],[-273,-12],[-325,21],[-381,48],[-442,44],[-495,13],[-512,-45],[-507,-107],[-492,-167],[-459,-219],[-402,-242],[-341,-249],[-279,-253],[-217,-252]],
     sky: [0x03060f, 0x1a2338], fog: 0x141b2b, fogNear: 180, fogFar: 1100, ground: '#6b5436', speck: [100, 80, 50], skyHorizon: 0x141b2b, layers: { clouds: 0, mountains: 0, mid: 0, near: 0 }, tint: [0.05, 0.065, 0.13],
@@ -577,7 +578,7 @@ export function build(idx) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(3, HALF_W * 2), new THREE.MeshBasicMaterial({ map: cv })); line.rotation.x = -Math.PI / 2; line.position.y = 0.07; g.add(line); }
 
   // --- grandstands, crowd, pit building, tyres, marshals, bridge (the old single box only for the themes without) ---
-  const keepOut = th.stands ? addSpectators({ group, pts, tans, nors, N, BARRIER, spacing: track.spacing, mobile, rnd: (() => { let sd = 91 + idx * 17; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })(), count: th.stands, fansK: th.fans || 1, pit: LOOK ? { night: th.night || !!(W && W.night), wet: !!(W && W.wet) } : null }) : [];
+  cullReset(); const keepOut = th.stands ? addSpectators({ group, pts, tans, nors, N, BARRIER, spacing: track.spacing, mobile, rnd: (() => { let sd = 91 + idx * 17; return () => (sd = (sd * 16807) % 2147483647) / 2147483647; })(), count: th.stands, fansK: th.fans || 1, pit: LOOK ? { night: th.night || !!(W && W.night), wet: !!(W && W.wet) } : null }) : [];
   plant({ group, pts, nors, N, BARRIER, theme: th }, keepOut);   // (201) the motel
   if (!th.stands) { const i = 28, side = 1, off = BARRIER + 14;
     const tex = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#2b3038'; c.fillRect(0, 0, w, h); for (let y = 6; y < h; y += 9) for (let x = 4; x < w; x += 7) { c.fillStyle = `hsl(${Math.random() * 360},70%,${50 + Math.random() * 20}%)`; c.fillRect(x, y, 4, 5); } });
@@ -672,13 +673,24 @@ export function build(idx) {
       if (sea && sea.palms) { const pi = models.findIndex(m => m.name === 'tl_p'); if (pi >= 0) for (const [x, z] of sea.palms) spots[pi].push([x, z, rnd() * 0.5, rnd()]); }   // (205) the row of palms along the harbour
       if (NEW_TREES && th.belt) { let bs = 313; const br = () => (bs = (bs * 16807) % 2147483647) / 2147483647, ix = models.map((m, i) => /^tl_[bas]$/.test(m.name) ? i : -1).filter(i => i >= 0);   // (205) a belt of trees between the lawn and the town behind it
         for (let k = 0, c = 0; k < 2000 && c < (mobile ? 90 : 330) && ix.length; k++) { const a = br() * 6.283, d = 490 + br() * 85, x = Math.cos(a) * d, z = Math.sin(a) * d * 0.92; if (!far(x, z, BARRIER + 34)) continue; spots[ix[Math.floor(br() * ix.length)]].push([x, z, br(), br()]); c++; } }
-      const lodRec = {};
-      if (NEW_TREES && !mobile && ctx.sun) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1, r2] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1), r2, m.name[3]]); }); const soft = !!(W && W.rain); if (L.length) group.add(farTreeShadows(L, new THREE.Vector3(...sunC[2]), ctx.sun.target.position, soft, soft ? 0.5 : 0.56, scene.fog)); }
+      if (NEW_TREES && !mobile && !ctx.phone && th.woods) {   // (never on a touch screen, not even on High)
+          // (205) the edge of a deep forest behind the first trees: rows close together along whole stretches of the road, open meadow in between. From the car only the first rows can be seen, so
+        // only those are planted; mostly firs, taller at the back. th.woods: how much of the lap has forest (0..1). Its own dice: the trees above stay where they were
+        let ws = 77 + idx; const wr = () => (ws = (ws * 16807) % 2147483647) / 2147483647, L = N * track.spacing, grid = new Map(), GAP = 4.6;
+        const fir = models.map((m, i) => /^tl_[de]$/.test(m.name) ? i : -1).filter(i => i >= 0), leaf = models.map((m, i) => /^tl_[abc]$/.test(m.name) ? i : -1).filter(i => i >= 0), cut = 1 - 2 * th.woods;
+        const free = (x, z) => { const a = Math.floor(x / GAP), b = Math.floor(z / GAP); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const o = grid.get((a + u) + ',' + (b + v)); if (o && (o[0] - x) ** 2 + (o[1] - z) ** 2 < GAP * GAP * 0.6) return false; } grid.set(a + ',' + b, [x, z]); return true; };
+        for (const sd of [1, -1]) for (let row = 0; row < 4; row++) for (let u = 0; u < L; u += GAP * (row < 2 ? 1 : 1.35)) {
+          const p = u / L * 6.283, k = Math.sin(p * 5 + sd * 2 + idx) * 0.55 + Math.sin(p * 11 + sd + idx * 2) * 0.35 + Math.sin(p * 23 + sd * 3) * 0.2; if (k < cut + row * 0.05) continue;   // here the forest stands
+          const i = Math.floor(u / track.spacing) % N, off = BARRIER + 15 + 7 * Math.sin(p * 17 + sd) + row * 6.5 + wr() * 4.5, x = pts[i].x + nors[i].x * sd * off + tans[i].x * (wr() - 0.5) * 3, z = pts[i].z + nors[i].z * sd * off + tans[i].z * (wr() - 0.5) * 3;
+          if (!far(x, z, BARRIER + 7) || inSea(sea, x, z, 14) || keepOut.some(([kx, kz, kr]) => (kx - x) ** 2 + (kz - z) ** 2 < (kr + 4) ** 2) || !free(x, z)) continue;
+          const from = fir.length && (!leaf.length || wr() < (row ? 0.85 : 0.65)) ? fir : leaf; if (!from.length) break; spots[from[Math.floor(wr() * from.length)]].push([x, z, Math.min(1, wr() * 0.6 + row * 0.13), wr(), row > 1]); } }   // (last: inside the forest, its shadow on the ground is seen by nobody)
+      if (NEW_TREES && !mobile && ctx.sun) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1, r2, inside] of spots[i]) if (!inside) L.push([x, z, m.h * (0.85 + 0.4 * r1), r2, m.name[3]]); }); const soft = !!(W && W.rain); if (L.length) group.add(farTreeShadows(L, new THREE.Vector3(...sunC[2]), ctx.sun.target.position, soft, soft ? 0.5 : 0.56, scene.fog)); }
       if (NEW_TREES && mobile) { const L = []; models.forEach((m, i) => { if (m.name.startsWith('tl_')) for (const [x, z, r1] of spots[i]) L.push([x, z, m.h * (0.85 + 0.4 * r1)]); }); if (L.length) group.add(treeShadows(L, new THREE.Vector3(...sunC[2]))); }
       models.forEach((m, i) => {
         const all = spots[i]; if (m.name.startsWith('th_') || !all.length) return;
+        if (m.name.startsWith('tl_')) { forestTier(m, all, models.find(x => x.name === m.name.replace('tl_', 'th_')), group, mobile); return; }   // (205) the forest: one drawing per kind of tree
         // grass is spread over the whole lap, in 160 m cells: one small instanced mesh per cell, drawn only while the camera is near it
-        const cells = new Map(); if (/^(gr_|tl_)/.test(m.name)) { const CS = m.name.startsWith('gr_') ? (NEW_TREES ? 70 : 160) : 200; for (const sp of all) { const key = Math.floor(sp[0] / CS) + ',' + Math.floor(sp[1] / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); } } else cells.set('all', all);
+        const cells = new Map(); if (m.name.startsWith('gr_')) { const CS = NEW_TREES ? 70 : 160; for (const sp of all) { const key = Math.floor(sp[0] / CS) + ',' + Math.floor(sp[1] / CS); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); } } else cells.set('all', all);
         [...cells.values()].forEach(list => {
         m.parts.forEach((part, pi) => {
           const mesh = new THREE.InstancedMesh(part.geo, part.mat, list.length); mesh.name = m.name;
@@ -688,26 +700,10 @@ export function build(idx) {
             mesh.setColorAt(k, col.setScalar(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1)));   // each tree a little lighter / darker
           });
           for (const mt of [].concat(part.mat)) if (!mt.userData.sway) swayMaterial(mt, m.name.startsWith('gr_') ? 9.0 : 1.0);   // trees move in the wind (the higher a leaf, the more it moves); grass tufts sway much more and a little faster
-          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; if (/^(gr_|nt_)/.test(m.name)) { mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 4; mesh.frustumCulled = true; }   /* (preview 13) a grass cell behind the camera is not drawn (+4 m for the wind sway) */ group.add(mesh); if (m.name.startsWith('tl_')) {   // (preview 13) the light forest is cut into 200 m cells too, so the cells off screen are not drawn
-            const R = (lodRec[m.name] ||= { list: [], cells: [], loParts: m.parts, m }); let C = R.cells.find(c => c.src === list);
-            if (!C) { let cx = 0, cz = 0, r = 0; for (const sp of list) { cx += sp[0]; cz += sp[1]; } cx /= list.length; cz /= list.length; for (const sp of list) r = Math.max(r, Math.hypot(sp[0] - cx, sp[1] - cz));
-              C = { src: list, meshes: [], sphere: new THREE.Sphere(V(cx, m.h * 0.6, cz), r + m.h * 1.3 + 4) }; R.cells.push(C); R.list.push(...list); }
-            C.meshes.push(mesh); mesh.boundingSphere = C.sphere.clone(); mesh.frustumCulled = true; } if (/^(gr_|nt_)/.test(m.name)) { let cx = 0, cz = 0; const e = mesh.instanceMatrix.array; for (let k = 0; k < list.length; k++) { cx += e[k * 16 + 12]; cz += e[k * 16 + 14]; } cx /= list.length; cz /= list.length; let r = 0; for (let k = 0; k < list.length; k++) r = Math.max(r, Math.hypot(e[k * 16 + 12] - cx, e[k * 16 + 14] - cz)); if (NEW_TREES && m.name.startsWith('gr_')) { mesh.receiveShadow = !mobile; nearMeshes.push({ mesh, cx, cz, r: r + GRASS_FAR }); } else nearMeshes.push({ mesh, cx, cz, r: r + 110 }); }   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
+          mesh.castShadow = !mobile && !/^(gr_|tl_)/.test(m.name); mesh.frustumCulled = false; if (/^(gr_|nt_)/.test(m.name)) { mesh.computeBoundingSphere(); mesh.boundingSphere.radius += 4; mesh.frustumCulled = true; }   /* (preview 13) a grass cell behind the camera is not drawn (+4 m for the wind sway) */ group.add(mesh); if (/^(gr_|nt_)/.test(m.name)) { let cx = 0, cz = 0; const e = mesh.instanceMatrix.array; for (let k = 0; k < list.length; k++) { cx += e[k * 16 + 12]; cz += e[k * 16 + 14]; } cx /= list.length; cz /= list.length; let r = 0; for (let k = 0; k < list.length; k++) r = Math.max(r, Math.hypot(e[k * 16 + 12] - cx, e[k * 16 + 14] - cz)); if (NEW_TREES && m.name.startsWith('gr_')) { mesh.receiveShadow = !mobile; nearMeshes.push({ mesh, cx, cz, r: r + GRASS_FAR }); } else nearMeshes.push({ mesh, cx, cz, r: r + 110 }); }   // (grass and the far forest cast no shadows: each shadow is a second draw of every tree)
         });
         });
       });
-      // the full-detail tier for every light tree model: hiCap instances at most, filled every 0.2 s with the trees nearest to the camera
-      for (const lo of Object.values(lodRec)) {
-        const hm = models.find(x => x.name === lo.m.name.replace('tl_', 'th_')); if (!hm) continue;
-        const n = lo.list.length, hiCap = TREES_MAX ? n : (mobile ? 8 : 40), rec = { list: lo.list, cells: lo.cells, cellOf: new Uint16Array(n), loParts: lo.loParts, hiParts: hm.parts, hiMeshes: [], hiCap, base: new Float32Array(n * 16), cols: new Float32Array(n) };
-        { let k = 0; lo.cells.forEach((C, ci) => { for (let j = 0; j < C.src.length; j++) rec.cellOf[k++] = ci; }); }
-        lo.list.forEach(([x, z, r1, r2], k) => { const sc = lo.m.h / lo.m.sizeY * (0.85 + 0.4 * r1); m4.compose(V(x, -lo.m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), V(sc, sc, sc)); m4.toArray(rec.base, k * 16); rec.cols[k] = 0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1); });
-        hm.parts.forEach(part => {
-          const mesh = new THREE.InstancedMesh(part.geo, part.mat, hiCap); mesh.name = hm.name; mesh.setColorAt(0, col.setScalar(1)); mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = !mobile; group.add(mesh); rec.hiMeshes.push(mesh);
-          for (const mt of [].concat(part.mat)) if (!mt.userData.sway) swayMaterial(mt, 1.0);
-        });
-        lods.push(rec);
-      }
       lodT = 9;
     }).catch(e => { console.error('trees failed', e); if (group === mine) cones(); });
   } else if (th.deco === 'desert') {
@@ -755,31 +751,53 @@ function swayMaterial(mt, GK) {
       transformed.x += (sin(uWind * 1.3 * ${GK > 1 ? '1.6' : '1.0'} + ph) * 0.040 + sin(uWind * 3.1 + ph * 2.0) * 0.010) * h / sc * ${GK.toFixed(1)}; transformed.z += cos(uWind * 1.1 + ph) * 0.032 * h / sc * ${GK.toFixed(1)}; }`); };
   mt.customProgramCacheKey = () => 'tree-sway' + GK + (mt.userData.leaf ? 'L' : '');
 }
-const _lm = new THREE.Matrix4(), _lm2 = new THREE.Matrix4(), _lc = new THREE.Color();
-// (preview 13) the full-detail slots go to the trees NEAREST the camera (before: the first ones in list order within the radius), and the buffers are
-// rewritten / re-uploaded only when that set of trees changed (most 0.2 s checks change nothing)
-const _lodIdx = [];
+// (205) THE FOREST. Every kind of tree is drawn at most twice per material: the light trees in view, and the full-detail ones near the camera (hiCap at most). Which trees are in view is asked
+// per 100 m square right before the picture is drawn (forestView), and the buffers are refilled only when a square comes into view or leaves it, or when a tree changes its detail.
+// (before: one mesh per kind, material and 200 m square: 120 to 220 drawings, more than half of all)
+const FOREST_CELL = 100;
+function forestTier(m, all, hm, group, mobile) {
+  const cells = new Map(); for (const sp of all) { const key = Math.floor(sp[0] / FOREST_CELL) + ',' + Math.floor(sp[1] / FOREST_CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(sp); }
+  const list = [...cells.values()].flat(), n = list.length, hiCap = !hm ? 0 : TREES_MAX ? n : (mobile ? 8 : 40), base = new Float32Array(n * 16), cols = new Float32Array(n * 3), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  list.forEach(([x, z, r1, r2], k) => { const sc = m.h / m.sizeY * (0.85 + 0.4 * r1); m4.compose(new THREE.Vector3(x, -m.minY * sc, z), q.setFromAxisAngle(up, r2 * 6.283), new THREE.Vector3(sc, sc, sc)).toArray(base, k * 16); cols.fill(0.88 + 0.24 * ((r1 * 7.3 + r2 * 3.1) % 1), k * 3, k * 3 + 3); });   // each tree a little lighter / darker
+  let start = 0; const squares = [...cells.values()].map(l => { let cx = 0, cz = 0, r = 0; for (const s of l) { cx += s[0]; cz += s[1]; } cx /= l.length; cz /= l.length; for (const s of l) r = Math.max(r, Math.hypot(s[0] - cx, s[1] - cz)); const c = { start, end: start + l.length, seen: false, sphere: new THREE.Sphere(new THREE.Vector3(cx, m.h * 0.6, cz), r + m.h * 1.3 + 4) }; start = c.end; return c; });
+  const tier = (parts, name, cap, shadow) => parts.map(part => {
+    const mesh = new THREE.InstancedMesh(part.geo, part.mat, cap); mesh.name = name; mesh.count = 0; mesh.visible = false; mesh.userData.picked = true; mesh.frustumCulled = false; mesh.castShadow = shadow; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage); group.add(mesh);
+    for (const mt of [].concat(part.mat)) if (!mt.userData.sway) swayMaterial(mt, 1.0);   // trees move in the wind (the higher a leaf, the more it moves)
+    let own = base; if (!part.matrix.equals(IDENT)) { own = new Float32Array(n * 16); for (let k = 0; k < n; k++) m4.fromArray(base, k * 16).multiply(part.matrix).toArray(own, k * 16); }
+    return { mesh, own };
+  });
+  const lo = tier(m.parts, m.name, n, false), hi = hiCap ? tier(hm.parts, hm.name, hiCap, !mobile) : [];   // (the far forest casts no shadows: each shadow is a second drawing of every tree)
+  lods.push({ name: m.name, list, n, cells: squares, cols, lo, hi, hiCap, d2: new Float32Array(n), on: new Uint8Array(n), was: new Uint8Array(n), dirty: true });
+}
+const IDENT = new THREE.Matrix4(), _fr = new THREE.Frustum(), _pv = new THREE.Matrix4(), _lodIdx = [];
+/** all trees of this track, for tests: name -> [[x, z], ...] */
+export const forestSpots = () => Object.fromEntries(lods.map(L => [L.name, L.list.map(s => [s[0], s[1]])]));
+// every 0.2 s: the full-detail slots go to the trees NEAREST the camera (inside a forest only when the car is really close: they stand behind others)
 function lodUpdate(cam) {
   const R2 = TREES_MAX ? Infinity : (ctx && ctx.mobile ? 45 * 45 : 75 * 75);
-  for (const L of lods) {
-    const n = L.list.length; if (!L.d2) { L.d2 = new Float32Array(n); L.on = new Uint8Array(n); L.was = new Uint8Array(n); L.done = false; }
+  for (const L of lods) { if (!L.hiCap) continue;
     let cand = 0;
-    for (let k = 0; k < n; k++) { const dx = L.list[k][0] - cam.position.x, dz = L.list[k][1] - cam.position.z, d2 = dx * dx + dz * dz; L.d2[k] = d2; L.on[k] = d2 < R2 ? 1 : 0; cand += L.on[k]; }
+    for (let k = 0; k < L.n; k++) { const dx = L.list[k][0] - cam.position.x, dz = L.list[k][1] - cam.position.z, d2 = dx * dx + dz * dz; L.d2[k] = d2; L.on[k] = d2 < (L.list[k][4] ? R2 * 0.09 : R2) ? 1 : 0; cand += L.on[k]; }
     if (cand > L.hiCap) {   // more near trees than full-detail slots: keep the nearest
-      _lodIdx.length = 0; for (let k = 0; k < n; k++) if (L.on[k]) _lodIdx.push(k);
+      _lodIdx.length = 0; for (let k = 0; k < L.n; k++) if (L.on[k]) _lodIdx.push(k);
       _lodIdx.sort((a, b) => L.d2[a] - L.d2[b]); for (let j = L.hiCap; j < _lodIdx.length; j++) L.on[_lodIdx[j]] = 0;
     }
-    if (L.done) { let same = true; for (let k = 0; k < n; k++) if (L.on[k] !== L.was[k]) { same = false; break; } if (same) continue; }
-    L.done = true; L.was.set(L.on);
-    let hi = 0; for (const C of L.cells) C.lo = 0;
-    for (let k = 0; k < n; k++) {
-      const useHi = L.on[k] === 1, C = L.cells[L.cellOf[k]];
-      _lm.fromArray(L.base, k * 16); _lc.setScalar(L.cols[k]);
-      const meshes = useHi ? L.hiMeshes : C.meshes, parts = useHi ? L.hiParts : L.loParts, at = useHi ? hi++ : C.lo++;
-      for (let p = 0; p < meshes.length; p++) { _lm2.multiplyMatrices(_lm, parts[p].matrix); meshes[p].setMatrixAt(at, _lm2); meshes[p].setColorAt(at, _lc); }
-    }
-    for (const m of L.hiMeshes) { m.count = hi; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-    for (const C of L.cells) for (const m of C.meshes) { m.count = C.lo; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    let same = true; for (let k = 0; k < L.n; k++) if (L.on[k] !== L.was[k]) { same = false; break; }
+    if (same) continue;
+    L.was.set(L.on); L.dirty = true; _lodIdx.length = 0; for (let k = 0; k < L.n; k++) if (L.on[k]) _lodIdx.push(k); _lodIdx.sort((a, b) => L.d2[a] - L.d2[b]); _lodIdx.forEach((k, c) => put(L.hi, c, L, k)); sent(L.hi, _lodIdx.length);   // (nearest first: they hide the others)
+  }
+}
+const put = (tier, at, L, k) => { for (const { mesh, own } of tier) { const a = mesh.instanceMatrix.array, c = mesh.instanceColor.array; for (let j = 0; j < 16; j++) a[at * 16 + j] = own[k * 16 + j]; c[at * 3] = c[at * 3 + 1] = c[at * 3 + 2] = L.cols[k * 3]; } };
+const sent = (tier, c) => { for (const { mesh } of tier) { mesh.count = c; mesh.visible = c > 0; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); if (c) { a.addUpdateRange(0, c * w); a.needsUpdate = true; } } } };   // only the used part is sent
+/** right before each picture, with the camera it is drawn with */
+export function forestView(cam) {
+  cam.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cullView(_fr);
+  for (const L of lods) {
+    for (const C of L.cells) { const s = _fr.intersectsSphere(C.sphere); if (s !== C.seen) { C.seen = s; L.dirty = true; } }
+    if (!L.dirty) continue; L.dirty = false;
+    const seen = L.cells.filter(C => C.seen); for (const C of seen) C.d = (C.sphere.center.x - cam.position.x) ** 2 + (C.sphere.center.z - cam.position.z) ** 2; seen.sort((a, b) => a.d - b.d);   // nearest first: what stands behind them is then skipped by the depth test
+    let c = 0; for (const C of seen) for (let k = C.start; k < C.end; k++) if (!L.on[k]) put(L.lo, c++, L, k);
+    sent(L.lo, c);
   }
 }
 // call every frame

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=526';
-import { pitBuilding } from './paddock.js?v=526';
+import { peopleMesh, peopleShadows, setPeopleSun } from './people.js?v=527';
+import { cull } from './cull.js?v=527';
+import { pitBuilding } from './paddock.js?v=527';
 
 // Grandstands full of people, a pit building, fans along the fences, tyre stacks, marshal posts and a footbridge.
 // Everything is made from a few boxes and cylinders (no downloads): merged / instanced, so it costs about a dozen draw calls.
@@ -200,17 +201,14 @@ export function addSpectators(o) {
     const poleG = new THREE.BoxGeometry(0.04, 2.3, 0.04).translate(0.3, 1.5, 0), clothG = new THREE.PlaneGeometry(0.8, 0.5).translate(0.7, 2.4, 0);
     const poleM = new THREE.MeshStandardMaterial({ color: 0xdddddd }), clothM = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 });
     animate(poleM, 'fan'); animate(clothM, 'flag');
-    const cells = new Map(); for (const p of people) { const key = Math.floor(p.x / 150) + ',' + Math.floor(p.z / 150); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(p); }
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
-    for (const list of cells.values()) {
-      for (const fine of [true, false]) { const l = list.filter(p => (p.sc > 1) === fine); if (l.length) group.add(peopleMesh(l.map(p => ({ x: p.x, y: p.y, z: p.z, rot: p.rot, sc: fine ? 1.02 : 0.9, seed: p.seed })), crowdTime, fine)); }   // by the fence / in the stands
-      const low = mobile ? [] : list.filter(p => p.sc > 1 && p.y < 0.5); if (low.length) group.add(peopleShadows(low.map(p => ({ x: p.x, y: p.y, z: p.z, sc: 1.02 }))));
-      const flags = list.filter(p => p.flag);
-      if (flags.length) {
-        const poles = new THREE.InstancedMesh(poleG, poleM, flags.length), cloth = new THREE.InstancedMesh(clothG, clothM, flags.length);
-        flags.forEach((p, k) => { m4.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rot), one); poles.setMatrixAt(k, m4); cloth.setMatrixAt(k, m4); cloth.setColorAt(k, c.setHex(SHIRTS[p.flag - 1])); });
-        poles.computeBoundingSphere(); cloth.computeBoundingSphere(); group.add(poles, cloth);
-      }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1), CELL = 75;   // (205) one drawing for each kind, with whoever stands in view (before: five for each 150 m square)
+    for (const fine of [true, false]) { const l = people.filter(p => (p.sc > 1) === fine); if (l.length) group.add(cull(peopleMesh(l.map(p => ({ x: p.x, y: p.y, z: p.z, rot: p.rot, sc: fine ? 1.02 : 0.9, seed: p.seed })), crowdTime, fine), CELL)); }   // by the fence / in the stands
+    const low = mobile ? [] : people.filter(p => p.sc > 1 && p.y < 0.5); if (low.length) group.add(cull(peopleShadows(low.map(p => ({ x: p.x, y: p.y, z: p.z, sc: 1.02 }))), CELL, 4));
+    const flags = people.filter(p => p.flag);
+    if (flags.length) {
+      const poles = new THREE.InstancedMesh(poleG, poleM, flags.length), cloth = new THREE.InstancedMesh(clothG, clothM, flags.length);
+      flags.forEach((p, k) => { m4.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.rot), one); poles.setMatrixAt(k, m4); cloth.setMatrixAt(k, m4); cloth.setColorAt(k, c.setHex(SHIRTS[p.flag - 1])); });
+      group.add(cull(poles, CELL), cull(cloth, CELL));
     }
   }
   return keepOut;

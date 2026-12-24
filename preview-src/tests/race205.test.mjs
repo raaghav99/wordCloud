@@ -31,7 +31,7 @@ it('graphics can be fixed in Settings and changes with the next race', async () 
   noErrors(g, assert); await g.close();
 });
 it('people: a full stand and fence, they look at the road, and have more than one shirt', async () => {
-  const g = await race(); const r = await g.ev(sr => { let n = 0, away = 0, cols = new Set(); const P = sr.track.pts; sr.scene.traverse(o => { if (o.name !== 'people') return; const e = o.instanceMatrix.array, c = o.instanceColor.array;
-    for (let i = 0; i < o.count; i++) { n++; cols.add(c.slice(i * 3, i * 3 + 3).join()); if (e[i * 16 + 13] > 7) continue; const x = e[i * 16 + 12], z = e[i * 16 + 14]; let b = null, bd = 1e9; for (const p of P) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } const l = Math.hypot(e[i * 16 + 8], e[i * 16 + 10]) * Math.sqrt(bd); if ((e[i * 16 + 8] * (b.x - x) + e[i * 16 + 10] * (b.z - z)) / l < 0) away++; } }); return { n, away: away / n, cols: cols.size }; });
+  const g = await race(); const r = await g.ev(sr => { let n = 0, away = 0, cols = new Set(); const P = sr.track.pts; sr.scene.traverse(o => { if (o.name !== 'people') return; const e = o.userData.everybody, c = o.instanceColor.array;   // (the mesh itself draws only the people in view)
+    for (let i = 0; i < e.length / 16; i++) { n++; cols.add(c.slice(i * 3, i * 3 + 3).join()); if (e[i * 16 + 13] > 7) continue; const x = e[i * 16 + 12], z = e[i * 16 + 14]; let b = null, bd = 1e9; for (const p of P) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p; } } const l = Math.hypot(e[i * 16 + 8], e[i * 16 + 10]) * Math.sqrt(bd); if ((e[i * 16 + 8] * (b.x - x) + e[i * 16 + 10] * (b.z - z)) / l < 0) away++; } }); return { n, away: away / n, cols: cols.size }; });
   assert.ok(r.n > 100 && r.away < 0.1 && r.cols > 8, JSON.stringify(r)); noErrors(g, assert); await g.close();
 });
