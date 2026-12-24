@@ -45,6 +45,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 ## 3. No limit (NL)
 *As a player I want a mode without a top speed, where everything is over the top.* Alone only, never online. A normal race must not change because of it.
 - NL1 `[+]` Your top rises about 1 km/h every 2 s while you hold it; nitro raises it by three quarters of what it added. *(nolimit205)*
+- NL12 `[+]` Below your top, nitro brings you back to it at once: about half a second from any speed, also in a turn, on dirt and with a damaged engine. `[-]` It stops exactly at your top (from there on NL1), so slowing down and pressing nitro never earns extra top speed. `[~]` No nitro left, the brake held or a drift: no jump. In a normal race nitro is unchanged. *(nos205)*
 - NL2 `[-]` No drift, turn, brake or crash takes the top away; they only cost time. A drift costs 25 km/h at most. *(nolimit205, hunt205)*
 - NL3 `[+]` Damage does not weaken the acceleration or the nitro. It only makes the top rise more slowly. *(nolimit205)*
 - NL4 `[+]` The engine can go down to 10 %, not lower, also after many crashes or a wrong gear. *(ko205)*
@@ -84,4 +85,4 @@ Read this before you change the game. It says what the owner wants, in rules tha
 ## Regression set before a release
 One command, about 7 minutes: `bash preview-src/regress.sh` (`PREVIEW=preview208 …` for another folder). It must end with "all good".
 
-Driving: `hunt205 ram205 nolimit205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.
+Driving: `hunt205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.
