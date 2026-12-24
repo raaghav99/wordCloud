@@ -6,6 +6,6 @@ for (const f of ['index.html', 'tryout.js', 'tryout.css', 'carrom.js', 'brawl.js
 for (const [name, dir] of [['carrom', 'carrom/preview3'], ['brawl', 'brawl/preview4']]) {
   let s = fs.readFileSync(path.join(HUB, dir, 'index.html'), 'utf8'); const v = /game\.js\?v=(\d+)/.exec(s)[1], own = fs.readFileSync(path.join(OUT, name + '.js'), 'utf8'), put = (a, b) => { if (s.split(a).length !== 2) throw new Error(name + ': ' + a); s = s.replace(a, b); };
   for (const m of own.matchAll(/preview\d\/\w+\.js\?v=(\d+)/g)) if (m[1] !== v) throw new Error(`${name}.js uses v=${m[1]}, the game is at ${v}`);
-  put('<head>', `<head><base href="../${dir}/">`); put('"imports": {', `"imports": { "./input.js?v=${v}": "../../aim/${name}.js?v=2",`); put('</head>', '<link rel="stylesheet" href="../../aim/tryout.css?v=2"></head>'); put('<title>', '<title>Try aiming: '); fs.writeFileSync(path.join(OUT, name + '.html'), s);
+  put('<head>', `<head><base href="../${dir}/">`); put('"imports": {', `"imports": { "./input.js?v=${v}": "../../aim/${name}.js?v=3",`); put('</head>', '<link rel="stylesheet" href="../../aim/tryout.css?v=3"></head>'); put('<title>', '<title>Try aiming: '); fs.writeFileSync(path.join(OUT, name + '.html'), s);
 }
 console.log('built', OUT);
