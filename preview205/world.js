@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=524';
-import { plant } from './scenery.js?v=524';
-import { LOOK, NOISE, grime } from './look.js?v=524';
-import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=524';
-import { flashU, stormOn } from './storm.js?v=524';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=524';
-import { desertOff } from './desert.js?v=524';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=524';
-import { railReady, railGone } from './rail.js?v=524';
+import { addSpectators, tickCrowd } from './spectators.js?v=525';
+import { plant } from './scenery.js?v=525';
+import { LOOK, NOISE, grime } from './look.js?v=525';
+import { makeTrees, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=525';
+import { flashU, stormOn } from './storm.js?v=525';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=525';
+import { desertOff } from './desert.js?v=525';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=525';
+import { railReady, railGone } from './rail.js?v=525';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -140,6 +140,23 @@ const RAIN_AIR = 'vec3(0.385, 0.425, 0.47)';
 // Two thirds of each strip is sky. A pixel is left out when the photo is empty there and everywhere a tree or a crag could reach it from: `wide` m to the sides, `down` m below (the hills are solid below their ridge).
 const skipSky = (wide, down, a) => `{ vec2 k = vMapUv - vec2(0.0, ${down}) / uHill; float dx = ${wide} / uHill.x, m0 = texture2D(map, vMapUv).a;
           for (int i = -3; i <= 3; i++) m0 = max(m0, textureLod(map, k + vec2(float(i) / 3.0 * dx, 0.0), 0.0).a); if (m0 < ${a.toFixed(2)}) discard; }`;
+/** (205) Where the rubber lies: for each point of the track the racing line (metres to the +normal side) and how dark it is.
+    Wide before the corner, inside at the apex, wide again: the bend smoothed over a short way minus the bend smoothed over a long way. Only paint: no car reads it. */
+export function rubberLine(pts, tans) {
+  const n = pts.length, step = pts.map((p, i) => Math.hypot(pts[(i + 1) % n].x - p.x, pts[(i + 1) % n].z - p.z)), mean = step.reduce((a, b) => a + b) / n, out = [];
+  const smooth = (v, m) => { const r = Math.max(1, Math.round(m / mean / 1.7)); for (let k = 0; k < 3; k++) { let s = 0; for (let j = -r; j <= r; j++) s += v[(j + n) % n]; const w = []; for (let i = 0; i < n; i++) { w.push(s / (2 * r + 1)); s += v[(i + r + 1) % n] - v[(i - r + n) % n]; } v = w; } return v; };
+  const bend = tans.map((a, i) => { const b = tans[(i + 1) % n]; return Math.asin(Math.max(-1, Math.min(1, a.x * b.z - a.z * b.x))) / step[i]; });
+  const near = smooth(bend, 22), wide = smooth(bend, 75), lim = HALF_W - 2.2; let lat = smooth(near.map((k, i) => lim * Math.tanh((k * 1.25 - wide[i]) * 130)), 20);
+  for (let q = 0; q < 24; q++) {   // no car crosses the road at a steep angle: where the line does (a quick left-right), it is drawn out, and only there
+    const steep = lat.map((v, i) => Math.abs(lat[(i + 1) % n] - v) / step[i] > 0.18 ? 1 : 0); if (!steep.includes(1)) break;
+    const w = smooth(steep, 20), soft = smooth(lat, 24); lat = lat.map((v, i) => { const k = Math.min(1, w[i] * 3); return v + (soft[i] - v) * k; });
+  }
+  const v = near.map(k => Math.min(75, Math.sqrt(16 / Math.max(1e-4, Math.abs(k))))), brake = new Array(n).fill(0);   // the speed each corner allows, and from there backwards where the brakes go on
+  for (let q = 2 * n - 1; q >= 0; q--) { const i = q % n, j = (i + 1) % n, m = Math.sqrt(v[j] * v[j] + 2 * 13 * step[i]); if (m < v[i]) { v[i] = m; brake[i] = 1; } }
+  const b = smooth(brake, 12), c = smooth(near.map(k => Math.min(1, Math.abs(k) * 90)), 10);
+  for (let i = 0; i < n; i++) { const dark = Math.min(1, 0.30 + 0.62 * b[i] + 0.40 * c[i]); out.push(lat[i], dark, lat[i], dark); }
+  return out;
+}
 function hillDetail(m, wood, size, air) {
   const h = m.userData.hill; m.userData.air = air;
   m.onBeforeCompile = sh => {
@@ -396,7 +413,9 @@ export function build(idx) {
     if (th.sandy) gm.color.setRGB(1, 1, 1);   // (its colour is in the shader)
     gm.customProgramCacheKey = () => 'ground-detail-wind' + (th.sandy ? 'S' + th.scene + (W ? weather.mode : '') : th.dry ? 'D' : '');
   }
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; group.add(ground);   // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; ground.receiveShadow = true; ground.name = 'ground'; group.add(ground);
+  ground.renderOrder = 0.9; ground.material.depthFunc = THREE.LessDepth;   // (205) drawn after everything solid: its costly shader no longer runs under the road, the walls, the cars and the trees (1.7 ms). At equal depth the road stays on top, as before
+    // a little below the road: the depth buffer cannot tell 0.03 apart at a distance
 
   // --- road ---
   const pos = [], index = [];
@@ -408,7 +427,7 @@ export function build(idx) {
   const uvk = th.pbr ? 0.3 : 0.12;   // photo textures are scaled so one tile is about 3 m of road
   const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * uvk, pos[i + 2] * uvk); // world-space mapping, no seams
   const side = []; for (let i = 0; i < N; i++) side.push(1, -1);   // across the road: +1 one edge, -1 the other (rubber lines, dusty edges)
-  const rg = new THREE.BufferGeometry(); rg.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 1)); rg.setAttribute('aRub', new THREE.Float32BufferAttribute(rubberLine(pts, tans), 2)); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); rg.setIndex(index); rg.computeVertexNormals();
   const asphalt = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 90; c.fillStyle = `rgba(${v},${v},${v},${0.35 + Math.random() * 0.4})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6); } }, false);
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping; asphalt.anisotropy = 8;
   const road = new THREE.Mesh(rg, th.img ? (th.pbr ? new THREE.MeshStandardMaterial({ color: 0xf0f0f0, map: imgTex(th.img + 'pbr/asphalt_color.jpg'), normalMap: dataTex(th.img + 'pbr/asphalt_normal.jpg'), normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: dataTex(th.img + 'pbr/asphalt_rough.jpg'), roughness: 1, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: 0xe8e8e8, map: imgTex(th.img + 'asphalt.jpg'), roughness: th.rough, side: THREE.DoubleSide }))
@@ -418,22 +437,25 @@ export function build(idx) {
   if (th.img) {   // a lived-in road:
     if (!th.pbr) { road.material.bumpMap = road.material.map; road.material.bumpScale = 1.3; }   // the grain of the asphalt catches the sun dark rubber in the two wheel tracks, lighter dusty edges, big soft patches, a little shine where the rubber is
     road.material.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSide; varying float vSide; varying vec2 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSide = aSide; vWp = position.xz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSide; attribute vec2 aRub; varying float vSide; varying vec2 vWp, vRub;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSide = aSide; vWp = position.xz; vRub = aRub;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying float vSide; varying vec2 vWp;
+        varying float vSide; varying vec2 vWp, vRub; float rubber = 0.0;
         float rh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float rn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(rh(i),rh(i+vec2(1,0)),f.x), mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x), f.y); }`)
         .replace('#include <map_fragment>', `#include <map_fragment>
         { float s = vSide, a = abs(s);
           float la = (a - 0.36) * 6.5, lb = s * 4.0;   // (squares written out: pow() of a negative number is undefined in GLSL and some phone GPUs return NaN)
-          float lines = exp(-la * la) * 0.55 + exp(-lb * lb) * 0.18;   // the wheel tracks + a little in the middle
+          float lines = exp(-la * la) * 0.22 + exp(-lb * lb) * 0.08;   // old, faint wheel tracks + a little in the middle
+          float d = s * ${HALF_W.toFixed(2)} - vRub.x, w1 = (abs(d) - 0.85) * 1.9, w2 = d * 0.29, px = fwidth(d);   // metres from the racing line: two dark tyre tracks in a softer band
+          float streak = mix(rn(vec2(d * 5.0, 3.0)) * 0.6 + rn(vec2(d * 13.0, 9.0)) * 0.4, 0.5, smoothstep(0.05, 0.25, px));   // single tyres, drawn along the road
+          rubber = (exp(-w1 * w1) * 0.42 + exp(-w2 * w2) * 0.52) * (0.35 + 1.3 * streak) * vRub.y;
           float blotch = rn(vWp * 0.035) * 0.6 + rn(vWp * 0.11) * 0.3 + rn(vWp * 0.9) * 0.1;
           float dust = smoothstep(0.78, 1.0, a) * 0.55;
           vec3 c = diffuseColor.rgb * (0.78 + 0.45 * blotch);
-          c *= 1.0 - lines * 0.45; c = mix(c, vec3(0.62, 0.58, 0.5), dust);
+          c *= 1.0 - lines * 0.45; c = mix(c, vec3(0.62, 0.58, 0.5), dust * (1.0 - 0.7 * min(1.0, rubber))); c *= 1.0 - min(0.72, rubber * ${W && W.wet ? '0.35' : '0.62'});
           diffuseColor.rgb = c; }`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        float rl = (abs(vSide) - 0.36) * 6.5; roughnessFactor = clamp(roughnessFactor - exp(-rl * rl) * 0.25, 0.3, 1.0);${W && W.wet ? `
+        float rl = (abs(vSide) - 0.36) * 6.5; roughnessFactor = clamp(roughnessFactor - exp(-rl * rl) * 0.10 - min(1.0, rubber) * 0.24, 0.3, 1.0);${W && W.wet ? `
         { float w = rn(vWp * vec2(0.09, 0.13)) * 0.65 + rn(vWp * 0.45) * 0.35, pud = smoothstep(0.50, 0.66, w + exp(-rl * rl) * 0.10);   // standing water: in the wheel tracks and in the hollows
           roughnessFactor = mix(0.42, 0.07, pud); diffuseColor.rgb *= mix(0.62, 0.34, pud); wetness = pud; }` : ''}`);
       if (W && W.wet) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( mix( normal, nonPerturbedNormal, wetness * 0.93 ) );').replace('void main() {', 'float wetness = 0.0;\nvoid main() {');

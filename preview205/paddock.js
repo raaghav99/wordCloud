@@ -1,7 +1,7 @@
 // (205) The start line and the paddock: painted grid boxes, a chequered line, a steel gantry whose lights follow the start, and a pit building with open, lit garages.
 // Everything is made from boxes (nothing to download), merged: 7 draw calls in all. Frame of the building: x along the road, z away from the road (the garages open at z = 1.5).
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=524';
+import { NOISE } from './look.js?v=525';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const TEAMS = [0xb3221f, 0x1553a0, 0xd98a12, 0x246b2c, 0x5a2a86, 0x0d6f74, 0x2f3a40];
