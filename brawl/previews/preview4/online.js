@@ -1,5 +1,5 @@
 // A running match with friends: passes the button presses on, keeps all games at the same pace, and does the host's duties. The line itself is link.js, the match session.js.
-import { DT } from './sim.js?v=403';
+import { DT } from './sim.js?v=404';
 const STEPS = 1 / DT;
 /** on: start(match, seat) gives a Session; restored(); closed(over) = the room is a lobby again; lost() = the match is gone */
 export function createOnline({ link, on }) {

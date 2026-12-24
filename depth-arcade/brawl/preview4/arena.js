@@ -1,7 +1,7 @@
 // Draws a map: painted ground, walls, crates, water, tall grass and what stands around the arena. By day, four looks.
 import * as THREE from 'three';
-import { TILE, W, H, readMap, cx, cz, MAPS } from './maps.js?v=403';
-import { HX, HZ } from './sim.js?v=403';
+import { TILE, W, H, readMap, cx, cz, MAPS } from './maps.js?v=404';
+import { HX, HZ } from './sim.js?v=404';
 const LOOK = {
   grass: { a: '#93c45d', b: '#8abb55', out: 0x6fa548, wall: 0xc9b08c, top: 0xe2cfae, bush: [0x3f9c46, 0x6cc556], sky: 0xbfe6f7, tree: 0x4c9c42, speck: ['#a9d472', '#7fae4c', '#f5f0d8', '#f2c94c'] },
   meadow: { a: '#a9c868', b: '#a0c060', out: 0x7fae4e, wall: 0xa9764a, top: 0xc99763, bush: [0x4a9c4c, 0x7ecb62], sky: 0xc6e9f5, tree: 0x5fa548, speck: ['#bcd87e', '#8db053', '#ffffff', '#e98fb0'] },
