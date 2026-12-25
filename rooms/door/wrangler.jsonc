@@ -1,0 +1,8 @@
+{
+  // The way into the online rooms through a pages.dev address: from many Indian networks workers.dev is answered in Europe, pages.dev in Delhi (docs/ONLINE-RULES.md).
+  // It holds no rooms and no secrets; it hands connections to the two room Workers. Deploy only with rooms/door/deploy.sh.
+  "name": "depth-door",
+  "pages_build_output_dir": "./site",
+  "compatibility_date": "2026-08-01",
+  "services": [{ "binding": "SKY", "service": "depth-skybrawl" }, { "binding": "ROOMS", "service": "depth-rooms" }]
+}

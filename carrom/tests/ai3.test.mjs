@@ -1,8 +1,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { fileURLToPath } from 'node:url';
-import { P, stepSim, anyMoving } from '../previews/preview3/physics.js?v=302';
-import { newState, settle, homeStriker, placeStriker, strikerFree, coinsLeft, rot, SEAT_A } from '../previews/preview3/rules.js?v=302';
-import { planNow } from '../previews/preview3/ai.js?v=302';
+import { P, stepSim, anyMoving } from '../previews/preview3/physics.js?v=303';
+import { newState, settle, homeStriker, placeStriker, strikerFree, coinsLeft, rot, SEAT_A } from '../previews/preview3/rules.js?v=303';
+import { planNow } from '../previews/preview3/ai.js?v=303';
 import { seeded } from './seeded.mjs';
 function play(st, a) { placeStriker(st, a.x); assert.ok(strikerFree(st)); const v = rot(Math.cos(a.aim) * a.v, Math.sin(a.aim) * a.v, SEAT_A[st.seat]); st.striker.vx = v.x; st.striker.vy = v.y; const out = []; while (anyMoving(st.ps)) out.push(...stepSim(st.ps, 240)); return out; }
 // whole games of the computer against itself; one worker per level so the test stays short

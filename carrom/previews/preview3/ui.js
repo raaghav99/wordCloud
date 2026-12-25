@@ -1,5 +1,5 @@
 // Screens: start menu, settings, how to play, score cards, messages, pause, end. Plain words, few things at a time.
-import { ROOMS } from './rooms.js?v=302';
+import { ROOMS } from './rooms.js?v=303';
 const $ = id => document.getElementById(id), seg = (key, label, opts) => `<div class="set"><span>${label}</span><div class="seg" data-k="${key}">${opts.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div></div>`;
 const HOW = {
   en: ['How to play', [['slide', 'Slide the striker along your line. Touch the strip below it, or the striker itself.'], ['pull', 'Pull back and let go. The further you pull, the harder the shot. Go back to cancel.'], ['coin', 'Pocket all nine coins of your colour. Each one gives you another shot.'], ['queen', 'The red queen must go in before your last coin. Then pocket one of your own coins to keep it.'], ['foul', 'If the striker falls in, one of your coins comes back and your turn ends.']], 'Got it'],

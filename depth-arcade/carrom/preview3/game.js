@@ -1,16 +1,16 @@
 // Carrom, preview 3. Joins the parts: turn flow, camera, picture, sound and screens. Rules and physics live in their own files.
 import * as THREE from 'three';
-import { P, stepSim, anyMoving, predict, clonePieces, speedOf } from './physics.js?v=302';
-import { newState, settle, homeStriker, placeStriker, strikerX, strikerFree, SEAT_A, rot, coinsLeft } from './rules.js?v=302';
-import { answer } from './think.js?v=302';
-import { createBoard, createPieces, createGuide } from './board.js?v=302';
-import { createRooms } from './rooms.js?v=302';
-import { LEVEL, autoLevel, measure, judge } from './quality.js?v=302';
-import { initSound, setMute, play, played } from './sound.js?v=302';
-import { initInput } from './input.js?v=302';
-import { initUI } from './ui.js?v=302';
-import { load, launch, makeShot } from './shots.js?v=302'; import { createLink } from './link.js?v=302'; import { createLobby } from './lobby.js?v=302';
-const VERSION = 302;   // friends need the same one; raise it with ?v= whenever rules, physics or messages change
+import { P, stepSim, anyMoving, predict, clonePieces, speedOf } from './physics.js?v=303';
+import { newState, settle, homeStriker, placeStriker, strikerX, strikerFree, SEAT_A, rot, coinsLeft } from './rules.js?v=303';
+import { answer } from './think.js?v=303';
+import { createBoard, createPieces, createGuide } from './board.js?v=303';
+import { createRooms } from './rooms.js?v=303';
+import { LEVEL, autoLevel, measure, judge } from './quality.js?v=303';
+import { initSound, setMute, play, played } from './sound.js?v=303';
+import { initInput } from './input.js?v=303';
+import { initUI } from './ui.js?v=303';
+import { load, launch, makeShot } from './shots.js?v=303'; import { createLink } from './link.js?v=303'; import { createLobby } from './lobby.js?v=303'; import { fullOnPhones } from './full.js?v=303';
+const VERSION = 303;   // friends need the same one; raise it with ?v= whenever rules, physics or messages change
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (dt, k) => 1 - Math.exp(-dt * k), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const S = { control: 'pull', guide: '2', points: '0', gfx: 'auto', sound: '1', buzz: '1', room: 'veranda', level: 'normal', lang: (navigator.language || '').startsWith('hi') ? 'hi' : 'en', ...read('c3-set', {}) }, save = () => localStorage.setItem('c3-set', JSON.stringify(S));
 { const q = new URLSearchParams(location.search); for (const k of ['gfx', 'room']) if (q.get(k)) S[k] = q.get(k); }
@@ -28,7 +28,7 @@ const NAMES = { cpu: ['You', 'Computer'], two: ['Player 1', 'Player 2'], team: [
 
 // The worker thinks; if this browser has none (or it breaks), the same code runs here.
 let worker = null, asked = 0; const waiting = new Map();
-try { worker = new Worker(new URL('./think.js?v=302', import.meta.url), { type: 'module' }); worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); w?.done(e.data.r); }; worker.onerror = e => { e.preventDefault?.(); worker = null; const all = [...waiting.values()]; waiting.clear(); for (const w of all) w.done(answer(w.q)); }; } catch { worker = null; }
+try { worker = new Worker(new URL('./think.js?v=303', import.meta.url), { type: 'module' }); worker.onmessage = e => { const w = waiting.get(e.data.id); waiting.delete(e.data.id); w?.done(e.data.r); }; worker.onerror = e => { e.preventDefault?.(); worker = null; const all = [...waiting.values()]; waiting.clear(); for (const w of all) w.done(answer(w.q)); }; } catch { worker = null; }
 const ask = q => new Promise(done => { q = { ...structuredClone(q), id: ++asked }; if (!worker) { setTimeout(() => done(answer(q)), 30); return; } waiting.set(q.id, { q: structuredClone(q), done }); worker.postMessage(q); });
 
 function start(mode) { initSound(); G.gen++; G.net = null; G.st = newState({ mode, points: mode === 'team' && S.points === '1' }); Object.assign(G, { mode: 'play', phase: 'idle', paused: false, then: null, bot: null, log: [], pull: null, fast: null, undo: null, undone: false, final: Infinity, yaw: 0 }); pieces.reset(); ui.mode('play'); fit(); turn(); }
@@ -62,6 +62,7 @@ const ui = initUI({ S, save, on: { play: m => start(m), again: () => start(G.st.
 const input = initInput({ canvas, cam, G, S, myTurn, shoot, say: t => ui.say(t), changed: () => dirty(), touched: initSound, pause: () => pause() });
 setMute(S.sound === '0');
 // ───────────── with friends: every shot travels with the position after it (shots.js), so both boards are always the same. G.net.n = number of the last shot
+fullOnPhones({ sideways: false, play: 'button' });   // a round board is fine either way up
 const link = createLink({ game: 'carrom', version: VERSION, me: () => ({ name: lobby.name }), on: {
   state(s, t) { if (s === 'off' && G.net && G.phase !== 'over') { menu(); friends(true); } lobby.state(s, t); },
   lobby(l) { lobby.paint(); if (G.net?.live && l.phase === 'lobby' && ['wait', 'place', 'think', 'idle'].includes(G.phase)) ended(); },
@@ -96,7 +97,7 @@ function netWait(dt) {
   if (link.state !== 'in' || !link.isHost() || !(r.bot || N.gone > 10)) return; G.phase = 'think'; const b = G.bot = { shot: null, show: 0 }, gen = G.gen; ask({ job: 'plan', st, level: N.level }).then(q => { if (G.bot !== b || G.gen !== gen) return; b.msg = makeShot(st, N.n + 1, q.x, q.aim, q.v); sendShot(b.msg); b.shot = q; });
 }
 function netSettle() { const N = G.net, who = nameOf(player()); load(G.st, N.result); return { ...N.result.res, who }; }
-function netOver(r) { const w = r.winner, my = G.net.seat % 2, st = G.st, names = netNames(), [a, b] = [st.score[my], st.score[1 - my]]; G.phase = 'over'; ui.turn(''); play('win', w === my ? 0.8 : 0); if (link.isHost()) link.send({ t: 'over' }); later(1.1, () => ui.end(w === 2 ? 'A draw' : w === my ? 'You win!' : `${names[w]} ${names[w].includes(' + ') ? 'win' : 'wins'}`, `${a} to ${b} ${st.points ? 'points' : 'coins'}`)); }
+function netOver(r) { const st = G.st, w = r.winner, my = st.mode === 'team' ? G.net.seat % 2 : G.net.seat >> 1, /* two people sit on 0 and 2 */ names = netNames(), [a, b] = [st.score[my], st.score[1 - my]]; G.phase = 'over'; ui.turn(''); play('win', w === my ? 0.8 : 0); if (link.isHost()) link.send({ t: 'over' }); later(1.1, () => ui.end(w === 2 ? 'A draw' : w === my ? 'You win!' : `${names[w]} ${names[w].includes(' + ') ? 'win' : 'wins'}`, `${a} to ${b} ${st.points ? 'points' : 'coins'}`)); }
 function netShow(now, aim, pw, mine) {
   const N = G.net, who = nameOf(player()); if (N.live && G.phase !== 'over') ui.turn(link.state !== 'in' ? 'Connecting again' : human() ? G.phase === 'place' ? 'Your turn' : '' : N.gone > 0 ? `${who} is away. The computer plays soon` : who === 'Computer' ? '' : `${who}'s turn`);
   if (mine && now - N.sent > 110) { const m = { t: 'aim', x: strikerX(G.st), a: aim, p: pw }, k = `${m.x.toFixed(1)} ${aim?.toFixed(2)} ${pw.toFixed(1)}`; if (k !== N.was) { N.was = k; N.sent = now; link.send(m); } }

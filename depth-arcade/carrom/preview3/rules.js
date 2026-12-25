@@ -1,5 +1,5 @@
 // Carrom rules: whose turn, queen, fouls, points, end of the game. No page and no graphics code.
-import { P, layout, piece, placeFree } from './physics.js?v=302';
+import { P, layout, piece, placeFree } from './physics.js?v=303';
 export const KIND = ['w', 'b'], PTS = { w: 10, b: 5, q: 25, s: -10 };
 export const DRY_HINT = 8, DRY_END = 24;   // shots in a row in which nothing falls: a hint, then the end by coins
 // Seats clockwise: 0 bottom, 1 left, 2 top, 3 right. rot(x, y, SEAT_A[seat]) turns "as seen from that seat" into board positions.

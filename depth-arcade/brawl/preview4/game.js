@@ -1,10 +1,10 @@
 // Brawl Arena, preview 4. Joins rules (sim.js), bots, picture, sound and screens.
 import * as THREE from 'three';
-import { createMatch, step, DT, GEMS, LAST, seen, inGrass, teamGems, clear, HX, HZ } from './sim.js?v=405';
-import { think } from './bots.js?v=405'; import { KITS, KIT_IDS, MINION } from './kits.js?v=405'; import { MAPS, W, cx, cz } from './maps.js?v=405';
-import { Actor, TEAM, loadModel, loadMoves } from './actors.js?v=405'; import { createArena } from './arena.js?v=405'; import { createFx } from './fx.js?v=405'; import { createOverlay } from './overlay.js?v=405';
-import { LEVEL, autoLevel, measure, judge } from './quality.js?v=405'; import { initSound, setMute, play, played } from './sound.js?v=405'; import { initInput } from './input.js?v=405'; import { initUI } from './ui.js?v=405'; import { createBinds } from './binds.js?v=405';
-import { Session, DELAY } from './session.js?v=405'; import { createLink } from './link.js?v=405'; import { createLobby } from './lobby.js?v=405'; import { createOnline } from './online.js?v=405';
+import { createMatch, step, DT, GEMS, LAST, seen, inGrass, teamGems, clear, HX, HZ } from './sim.js?v=406';
+import { think } from './bots.js?v=406'; import { KITS, KIT_IDS, MINION } from './kits.js?v=406'; import { MAPS, W, cx, cz } from './maps.js?v=406';
+import { Actor, TEAM, loadModel, loadMoves } from './actors.js?v=406'; import { createArena } from './arena.js?v=406'; import { createFx } from './fx.js?v=406'; import { createOverlay } from './overlay.js?v=406';
+import { LEVEL, autoLevel, measure, judge } from './quality.js?v=406'; import { initSound, setMute, play, played } from './sound.js?v=406'; import { initInput } from './input.js?v=406'; import { initUI } from './ui.js?v=406'; import { createBinds } from './binds.js?v=406';
+import { Session, DELAY } from './session.js?v=406'; import { createLink } from './link.js?v=406'; import { createLobby } from './lobby.js?v=406'; import { createOnline } from './online.js?v=406'; import { fullOnPhones } from './full.js?v=406';
 const $ = id => document.getElementById(id), read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, S = { mode: 'gems', map: 'garden', level: 'normal', kit: 'rowan', gfx: 'auto', sound: '1', buzz: '1', aim: 'auto', keys: null, ...read('b4-set', {}) }, save = () => localStorage.setItem('b4-set', JSON.stringify(S)); { const q = new URLSearchParams(location.search); for (const k of ['mode', 'map', 'kit', 'gfx', 'level']) if (q.get(k)) S[k] = q.get(k); if (!KITS[S.kit]) S.kit = 'rowan'; if (!MAPS[S.map]) S.map = 'garden'; }
 const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 1, 220); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02;
 renderer.debug.checkShaderErrors = false; let level = LEVEL[S.gfx] ? S.gfx : autoLevel(); const arena = createArena(scene), fx = createFx(scene), over = createOverlay($('over'), cam), SKILL = { easy: 0.35, normal: 0.6, hard: 0.9 }, BOTS = ['Ada', 'Bo', 'Cleo', 'Dev', 'Ezra', 'Fern', 'Gus', 'Hana', 'Ivo', 'Juno', 'Kit', 'Lux', 'Mina', 'Ned', 'Opal', 'Pip'];
@@ -77,12 +77,15 @@ function camera(dt) {
   let f = G.view.get(G.me.id); if (!G.me.alive && G.m.mode === 'last') { const k = watched(); if (k) f = G.view.get(k.id) || f; } const X = Math.max(-HX + 9, Math.min(HX - 9, f.x)), F = G.flip, Z = F * Math.max(-HZ + 7, Math.min(HZ - 5, F * f.z)), e = 1 - Math.exp(-dt * 9); G.eye.x += (X - G.eye.x) * e; G.eye.z += (Z - G.eye.z) * e; G.shake *= Math.exp(-dt * 8); const q = G.shake, sx = Math.sin(G.t * 61) * q, sz = Math.cos(G.t * 53) * q; cam.position.set(G.eye.x + sx, base.d * 0.79, G.eye.z + F * base.d * 0.62 + sz); cam.lookAt(G.eye.x + sx, 0, G.eye.z - F * 0.6 + sz); cam.updateMatrixWorld();
 }
 // ───────────── with friends: everybody's game computes the same match (session.js, online.js)
-const VERSION = 405;   // friends need the same one; raise it with ?v= whenever rules, bots, brawlers, maps or messages change
+const VERSION = 406;   // friends need the same one; raise it with ?v= whenever rules, bots, brawlers, maps or messages change
 const link = createLink({ game: 'brawl', version: VERSION, me: () => ({ name: lobby.name, kit: S.kit }), on: {
-  state(s, t) { if (s === 'off' && G.net) { net.drop(); if (!ui.isOn('end')) { menu(); friends(true); } } lobby.state(s, t); }, welcome: m => net.welcome(m), message: m => net.message(m),
+  state(s, t) { if (s === 'off' && G.net) { net.drop(); if (!ui.isOn('end')) { menu(); friends(true); } } lobby.state(s, t); }, bye: () => net.bye(), welcome: m => net.welcome(m), message: m => net.message(m),
   lobby(l) { if (G.mode === 'menu' && MAPS[l.set.map] && (S.map !== l.set.map || S.mode !== l.set.mode)) { S.map = l.set.map; S.mode = l.set.mode; ui.paint(); stage(); } lobby.paint(); net.lobby(l); } } });
 const lobby = createLobby({ link, back: () => friends(false), picture: p => KITS[p.kit] ? `p/${p.kit}.webp` : '', first: () => ({ mode: S.mode, map: S.map, sides: 'together', level: S.level }),
   choices: [{ k: 'mode', options: [['gems', 'Gem Grab'], ['last', 'Last One']] }, { k: 'sides', options: [['together', 'Same team'], ['mixed', 'Against each other']], show: s => s.mode === 'gems' }, { k: 'map', options: Object.values(MAPS).map(m => [m.id, m.name]) }] });
+let pinged = 0; /** how long a press takes to a friend; the flash = by the fast line */
+function ping(l) { const n = performance.now(), t = l ? `${l.fast ? '⚡ ' : ''}${l.ms} ms` : ''; if (n - pinged < 700) return; pinged = n; if ($('ping').textContent !== t) $('ping').textContent = t; }
+fullOnPhones({ sideways: true, play: '#play,#e-again,#n-go,#n-join,#n-new,#b-go' });
 function friends(v) { $('menu').classList.toggle('on', !v); lobby.show(v); $(v ? 'net' : 'menu').append($('pick')); }   // choosing a brawler works on both screens
 const seeded = (a, s) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { s = (s * 48271) % 2147483647; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const net = createOnline({ link, on: {
@@ -93,7 +96,7 @@ const net = createOnline({ link, on: {
 function ended() { menu(); lobby.note('The match has ended'); }
 /** corrections from late buttons glide in instead of jumping */
 function advanceOnline(dt) {
-  const m = G.m, s = net.s; net.tick(performance.now()); if (!s) { G.acc = 0; after(dt, null); return; } if (net.away) { G.acc = 0; ui.hint('Connecting again'); return; } const lag = s.sure - s.frame; G.acc += dt * net.speed; if (lag > 12) G.acc += DT * Math.min(6, lag - 6); let n = 0, i = null;
+  const m = G.m, s = net.s; net.tick(performance.now()); ping(net.line()); if (!s) { G.acc = 0; after(dt, null); return; } if (net.away) { G.acc = 0; ui.hint('Connecting again'); return; } const lag = s.sure - s.frame; G.acc += dt * net.speed; if (lag > 12) G.acc += DT * Math.min(6, lag - 6); let n = 0, i = null;
   while (G.acc >= DT && n++ < 9) {
     G.acc -= DT; const t0 = performance.now(), p = s.p[net.seat], u = G.me; if (p.human && p.known < s.frame + DELAY) { i ||= u.alive && !m.over && !ui.isOn('pause') ? input.read(u, auto) : NONE; if (G.bot !== undefined) { const keep = [m.s, u.bot, u.ai, u.face]; u.bot = G.bot; u.ai = G.brain; i = u.alive ? think(m, u) : NONE; G.brain = u.ai; [m.s, u.bot, u.ai, u.face] = keep; if (!keep[2]) delete u.ai; } s.local(i); if (i.sup) i = { ...i, sup: false }; if (G.bot !== undefined) i = null; }
     const was = new Map(); for (const v of G.view.values()) was.set(v, [v.u.x, v.u.z]); s.redo(); known(); for (const v of G.view.values()) { const w = was.get(v), x = w ? w[0] - v.u.x : 0, z = w ? w[1] - v.u.z : 0; if (Math.hypot(x, z) < 4) { v.ox += x; v.oz += z; } v.px = v.u.x; v.pz = v.u.z; } const ok = s.advance(); known(); G.stepMs = Math.max(G.stepMs * 0.99, performance.now() - t0); if (!ok) { G.acc = 0; break; }

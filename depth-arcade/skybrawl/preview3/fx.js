@@ -1,5 +1,5 @@
 // Everything that flashes: one drawing call for all cartoon effects (each a square with its own shape made in the shader), plus shots, weapons on the ground and giant weapons.
-import * as THREE from 'three'; import { skin, weaponShape } from './actors.js?v=302';
+import * as THREE from 'three'; import { skin, weaponShape } from './actors.js?v=303';
 export const TEAM = [0x35b6ff, 0xff5a4d, 0x62d84e, 0xffc22e, 0xa96bff, 0xffffff, 0xff7fd0, 0xff8a1f], K = { glow: 0, ring: 1, streak: 2, burst: 3, slash: 4, beam: 5, spike: 6, bolt: 7, lines: 8, mark: 9, circle: 11, cut: 12, bit: 13, trail: 14 };
 const MAX = 1000, rnd = Math.random, WHITE = 0xffffff, DARK = 0x2a1c3d;
 /** white, yellow, orange, red, dark red: how far the next blow will send somebody */

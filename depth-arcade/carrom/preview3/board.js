@@ -1,7 +1,7 @@
 // The board, its frame, the nets, the coins and the striker. One unit = 1 cm, the playing surface is y = 0, the player at the bottom sits at +z.
 import * as THREE from 'three';
-import { mergeStill } from './merge.js?v=302';
-import { P, POCKETS } from './physics.js?v=302';
+import { mergeStill } from './merge.js?v=303';
+import { P, POCKETS } from './physics.js?v=303';
 const INK = '#2b1a10', RED = '#c23a2b', FRAME_W = 6.6, FRAME_H = 2.3;
 const image = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });   // a missing picture never stops the game
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }

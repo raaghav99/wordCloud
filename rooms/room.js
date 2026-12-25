@@ -1,7 +1,7 @@
 // One online room for Carrom or Brawl Arena (Durable Object, WebSocket Hibernation API): lobby -> the host starts -> the room passes messages on -> back to the lobby.
 // The room knows no game rules. It checks who may say what, how much and how often. Brawl Arena sends button presses (every game computes the match);
 // Carrom sends whole shots with their result, and the room keeps the last one for people who come back.
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject } from 'cloudflare:workers'; import { relay, sum, BIG } from './relay.js';
 export const READY_MS = 15_000, QUIET = 3000;
 const SMALL = 2048, SHOT = 6000, SNAP = 120_000, BURST = 160, RATE = 75, KIT = /^[a-z]{2,10}$/, WORD = /^[a-z]{3,10}$/, LEVELS = ['easy', 'normal', 'hard'];
 const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 12), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, num = (v, a) => Number.isFinite(v) && Math.abs(v) <= a, one = (v, list) => list.includes(v) ? v : list[0], SIDES = ['together', 'mixed'];
@@ -28,9 +28,10 @@ export class PlayRoom extends DurableObject {
     const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.serializeAttachment({}); return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > SNAP || !this.allow(ws)) return; let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object' || raw.length > (m.t === 'snap' ? SNAP : m.t === 'shot' ? SHOT : SMALL)) return;
+    if (typeof raw !== 'string' || raw.length > SNAP || !this.allow(ws)) return; let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object' || raw.length > (m.t === 'snap' ? SNAP : m.t === 'shot' ? SHOT : m.t === 'rtc' ? BIG : SMALL)) return;
     const M = await this.load(), me = ws.deserializeAttachment() || {}; this.heard.set(ws, Date.now()); if (m.t === 'join') return this.join(ws, me, m); if (!me.id) return; const host = me.id === M.host, seat = M.roster.findIndex(r => r.id === me.id);
     if (m.t === 'bye') { me.bye = true; ws.serializeAttachment(me); return; }
+    if (M.game === 'brawl') { if (relay(this, ws, me, m)) return; if (m.t === 'sum') { if (me.sum !== M.match) { me.sum = M.match; ws.serializeAttachment(me); sum('brawl', m); } return; } }
     if (M.phase === 'lobby') {
       if (m.t === 'kit' && KIT.test(m.kit)) { me.kit = m.kit; ws.serializeAttachment(me); if (M.seats[me.id]) M.seats[me.id].kit = m.kit; await this.save(); this.all(this.lobby()); }
       else if (m.t === 'set' && host && m.set && typeof m.set === 'object') { M.set = this.G.set({ ...M.set, ...m.set }); await this.save(); this.all(this.lobby()); }
@@ -55,7 +56,7 @@ export class PlayRoom extends DurableObject {
     const M = this.M, max = this.G.max, at = id => this.people().find(x => x.p.id === id);
     if (m.t === 'i' && int(m.f, 0, 1e6) && int(m.n, 0, 1e6) && Array.isArray(m.c) && m.c.length <= 200 && m.c.every(c => int(c, 0, 2 ** 30 - 1))) this.all({ t: 'i', p: seat, f: m.f, n: m.n, c: m.c, r: int(m.r, 0, 5000) ? m.r : 0 }, ws);
     else if (m.t === 'chk' && host && int(m.f, 0, 1e6) && Array.isArray(m.v) && m.v.length <= max * 5) this.all({ t: 'chk', f: m.f, v: m.v }, ws);
-    else if (m.t === 'sp' && host && int(m.f, 0, 1e6) && int(m.id, 0, max - 1) && (m.bot === null || (m.bot >= 0 && m.bot <= 1))) this.all({ t: 'sp', f: m.f, id: m.id, bot: m.bot }, ws);
+    else if (m.t === 'sp' && host && int(m.f, 0, 1e6) && int(m.id, 0, max - 1) && (m.bot === null || (m.bot >= 0 && m.bot <= 1))) this.all({ t: 'sp', f: m.f, id: m.id, bot: m.bot, ...(int(m.n, 0, 1e6) && Array.isArray(m.c) && m.c.length <= 64 && m.c.every(c => int(c, 0, 2 ** 30 - 1)) ? { n: m.n, c: m.c } : {}) }, ws);
     else if (m.t === 'need' || m.t === 'back') { const h = at(M.host); if (h && h.ws !== ws) this.send(h.ws, { t: m.t, p: seat }); }
     else if (m.t === 'snap' && host && int(m.to, 0, max - 1)) { const x = at(M.roster[m.to]?.id); if (x) this.send(x.ws, { t: 'snap', o: m.o }); }
     else if (m.t === 'lost' && int(m.p, 0, max - 1) && m.p !== seat) { const x = at(M.roster[m.p]?.id); if (x && Date.now() - (this.heard.get(x.ws) || M.at) > QUIET) { try { x.ws.close(4002, 'quiet'); } catch { /* closed */ } await this.webSocketClose(x.ws); } }   // everybody waits for somebody who is silent

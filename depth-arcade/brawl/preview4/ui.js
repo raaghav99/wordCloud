@@ -1,5 +1,5 @@
 // Screens: start card, brawler row, score, super meter, messages, pause, settings, end.
-import { KITS, KIT_IDS } from './kits.js?v=405'; import { MAPS } from './maps.js?v=405';
+import { KITS, KIT_IDS } from './kits.js?v=406'; import { MAPS } from './maps.js?v=406';
 const $ = id => document.getElementById(id), seg = (k, o, cls = '') => `<div class="seg ${cls}" data-k="${k}">${o.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('')}</div>`, set = (l, k, o) => `<div class="set"><span>${l}</span>${seg(k, o)}</div>`;
 const GOAL = { gems: 'Collect 10 gems with your team and keep them for 15 seconds.', last: 'Eight brawlers, no teams. Be the last one standing.' };
 const JOBS = { up: 'Move up', left: 'Move left', down: 'Move down', right: 'Move right', fire: 'Attack', next: 'Change target', sup: 'Super' }, keyB = a => `<button data-a="${a}"></button>`;
