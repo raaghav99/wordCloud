@@ -1,7 +1,7 @@
 
 // ---------- main loop: fixed physics steps of at most 50 ms (several per slow frame), adaptive resolution ----------
 let lastSimAt = performance.now(), lastFrameAt = performance.now(), fpsAcc = 0, fpsN = 0;
-const gov = { good: 0, raised: false, locked: false };
+let hudT = 0, hudN = 0;
 // (preview 19) diagnostics: F3 (or the ` key) shows/hides it while playing; ?diag or ?fps opens it at start. It is read at run time
 // and can be copied (📋) to send to the developer. Updated twice a second (cheap: a few numbers and one text node).
 const DIAG = { on: /[?&](diag|fps)\b/.test(location.search), el: null, ft: new Float32Array(240), fi: 0, fn: 0, cpu: [0, 0, 0, 0], cpuN: 0, hitch: [], next: 0, txt: '' };
@@ -31,7 +31,7 @@ function diagFrame(now, rawMs, tSim, tWorld, tRender) {
   D.txt = [
     `${(1000 / Math.max(avg, 1e-3)).toFixed(0)} fps   frame ${avg.toFixed(1)} ms (median ${med.toFixed(1)}, worst 1% ${p99.toFixed(1)})   hitches >50 ms in last 10 s: ${D.hitch.length}   → ${bound}`,
     `CPU per frame: physics ${c[0].toFixed(1)} + world ${c[1].toFixed(1)} + render ${c[2].toFixed(1)} = ${cpu.toFixed(1)} ms`,
-    `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   governor ${gov.locked ? 'locked' : 'free'}`,
+    `render scale ${(pr / basePR * 100).toFixed(0)}% (pixel ratio ${pr.toFixed(2)} of ${basePR}, screen DPR ${devicePixelRatio})   canvas ${cv.width}×${cv.height}   left out ${SM.S.tier - 1} of 3, processor ${Math.round(SM.S.cpu * 100)}%${SM.S.pressure ? ' ' + SM.S.pressure : ''}`,
     `scene ${LEVELS[level]} (${detailQ < 0 && !(settings.detail && settings.detail !== 'auto') ? 'auto' : 'fixed'}), GPU ${LT.ms.length ? LT.ms[LT.ms.length - 1].toFixed(1) + ' ms' : '?'}   ${(I.render.triangles / 1000).toFixed(0)}k triangles   ${I.render.calls} draw calls   ${I.memory.geometries} geometries   ${I.memory.textures} textures   shadow ${sun.shadow.mapSize.x}`,
     `GPU: ${GPU || 'unknown'}`,
     `${navigator.hardwareConcurrency || '?'} CPU threads${mem ? `   JS heap ${(mem.usedJSHeapSize / 1048576).toFixed(0)} MB` : ''}   track ${track.idx + 1}   weather ${settings.weather}   build preview205   ${navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90)}`,
@@ -117,7 +117,7 @@ function between(k) {
 }
 function backToStep() { const B = STEP.is; player.x = B.x; player.z = B.z; player.h = B.h; for (const b of B.them) if (b) { b.m.position.set(b.x, b.y, b.z); if (!b.fly) b.m.rotation.y = b.ry; } }
 function frame(now) {
-  requestAnimationFrame(frame); frameId++;
+  const now0 = performance.now(); requestAnimationFrame(frame); frameId++;
   if (menuIdle(now)) { idleSkipped++; if (navigator.getGamepads && [...navigator.getGamepads()].some(g => g && (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)))) lastInputAt = now; return; }   // a gamepad wakes it too
   pad = padPoll();
   const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
@@ -130,15 +130,7 @@ function frame(now) {
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     slowHint(avg); capHint(avg); if (state.mode === 'racing') { LT.n++; if (avg > 0.0225 && !(avg > 0.032 && avg < 0.0345)) LT.slow++; }   // (exactly 30 fps = a battery saver, not a slow chip)
-    if (GFX_LEVEL() === 'ultra' && mobile) { /* phones run Ultra well: no governor */ }   // computers: the governor lowers the resolution when the GPU is too slow
-    else if (avg > 0.026 && post && post.ao && !shed.ao) { shed.ao = true; }          // too slow: first drop ambient occlusion (the heaviest effect),
-    else if (avg > 0.026 && post && (post.rays || post.blur) && !shed.fx) { shed.fx = true; }   // then god rays + motion blur,
-    else if (avg > 0.0225 && !shed.shadow) { shed.shadow = true; shadowSize(sun.shadow.mapSize.x / 2); }   // then a smaller shadow picture: softer edges, but steady
-    else if (avg > 0.026 && pr > PR_FLOOR()) { pr = Math.max(PR_FLOOR(), pr - 0.2); resize(); if (gov.raised) gov.locked = true; gov.good = 0; gov.raised = false; }
-    // (preview 19) going back up needs 4 good windows in a row (~6 s), and after a raise that had to be undone it stays down for good:
-    // before, a 60 Hz screen could flip between two sizes every 1.5 s, and every resize is a visible hitch
-    else if (avg < 0.0185 && pr < basePR && !gov.locked) { if (++gov.good >= 4) { pr = Math.min(basePR, pr + 0.1); resize(); gov.good = 0; gov.raised = true; } }
-    else gov.good = 0;
+    if (state.mode === 'racing' && (SM.S.tier > 1 || SM.S.steps)) store.set('smooth', { tier: SM.S.tier, at: Date.now() });
   }
   const tA = performance.now();
   const total = Math.min(0.25, raw), mix = stepTime(total, now);
@@ -149,9 +141,11 @@ function frame(now) {
   player.mesh.rotation.y = player.h;
   animatePlayer(total);
   updPool(smoke, total); updPool(spray, total); updPool(trail, total); desertStep(total, player, track.pts, track.nors, BARRIER, weedHit); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(nosBlue, total); updPool(nosRed, total); updPool(spark, total); updPool(rubber, total); winStep(total); stepDebris(total);
-  updateCamera(total); stormStep(total, camera, settings.calm, thunder); keyFrame({ racing: state.mode === 'racing' && !player.finished && !state.paused, busy: !!player.flip || player.hitT > -0.5 || Math.abs(player.lat || 0) > BARRIER - 2 || (player.driftAmt || 0) > 0.02 || realDrive(), inp: inp(), steer: player.steer, h: player.h, view: camYaw ?? player.h, now, kmh: Math.hypot(player.vx, player.vz) * 3.6 }); if (state.mode === 'racing' && performance.now() - keySentAt > 30000) keySend(); updateWorld(total, camera, simT); updateHud(total); drawMini();
+  updateCamera(total); stormStep(total, camera, settings.calm, thunder); keyFrame({ racing: state.mode === 'racing' && !player.finished && !state.paused, busy: !!player.flip || player.hitT > -0.5 || Math.abs(player.lat || 0) > BARRIER - 2 || (player.driftAmt || 0) > 0.02 || realDrive(), inp: inp(), steer: player.steer, h: player.h, view: camYaw ?? player.h, now, kmh: Math.hypot(player.vx, player.vz) * 3.6 }); if (state.mode === 'racing' && performance.now() - keySentAt > 30000) keySend(); updateWorld(total, camera, simT); hudT += total; if (++hudN > (SM.S.tier > 2 ? 2 : SM.S.tier > 1 ? 1 : 0)) { updateHud(hudT); drawMini(); hudT = hudN = 0; }   // (weak processor: every second or third picture is enough for the numbers)
+ 
   const tC = performance.now();
   renderFrame();
   if (mix < 1) backToStep();
   diagFrame(now, raw * 1000, tB - tA, tC - tB, performance.now() - tC);
+  if (state.mode === 'racing' && !document.hidden && !drawHold) SM.tick(raw * 1000, performance.now() - now0, gpuDown, !!battery && !battery.charging);
 }

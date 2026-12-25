@@ -84,7 +84,7 @@ function stepAI(dt) {
             damageCar(player.mesh, ct.px, ct.pz, res.dvA * 2.6, player.vx, player.vz);
             bigCrash(res.dvA, -(ct.nx * Math.sin(player.h) + ct.nz * Math.cos(player.h)));
             const d = Math.min(hitCap(), (realDrive() ? 0.6 : 0.3) * PH.crashDamage(res.dvA), Math.max(0, maxHurt() - player.damage));   // (one hit never costs more than 15% of the engine)
-            if (d > 0.01) { player.damage = Math.min(1, player.damage + d); flashWarn(`💥 Crash at ${Math.round(res.speed * 3.6)} km/h! Engine ${Math.round((1 - player.damage) * 100)}%`, 1500, true); }
+            if (d > 0.01) { player.damage = Math.min(1, player.damage + d); flashWarn(`💥 Crash at ${Math.round(res.speed * 3.6)} km/h! Car ${carPct()}%`, 1500, true); }
             if (res.speed > 2) { crash(Math.min(1, 0.25 + res.speed / 25)); buzz(res.speed > 10 ? [60, 30, 90] : 40); camera.userData.hit = Math.min(0.8, 0.15 + res.dvA / 15); player.dirty = true; }
           }
         }

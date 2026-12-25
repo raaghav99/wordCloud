@@ -6,6 +6,8 @@ const REVERSE_MAX = 12;     // units / s (~43 km/h)
 const MAX_SPEED = 62;        // units / s (x3.6 = km/h shown). (preview 18: 56 -> 62, the default car now cruises at ~175 km/h instead of ~159)
 const MAX_HURT = 0.4;        // crashes take the engine down to 60% at most (about 10 km/h slower): online nothing repairs it, so the car got slower and slower until it stood
 const PULL = 1.3;            // how hard every car accelerates (1 = as in preview 201)
+// the car's health as the player sees it: 100 = whole, 5 = as weak as a car can get in this mode (it still drives)
+const carPct = () => player.damage > 0 ? Math.max(5, Math.min(99, Math.round((1 - player.damage / maxHurt()) * 100))) : 100;
 const maxHurt = () => NOLIM ? 0.9 : MAX_HURT, hitCap = () => NOLIM ? 0.3 : 0.15;   // no limit: down to 10%, up to 30% in one hit
 const OFFROAD_MAX = 26;
 const NITRO_MAX = 82;
@@ -33,7 +35,7 @@ const mobile = matchMedia('(pointer: coarse)').matches;
 // Online play needs the Cloudflare server. On a plain static copy (GitHub Pages) the Online buttons send you to the official site.
 const OFFICIAL = 'https://sculta-racer.temp66081.workers.dev/';
 const QS = new URLSearchParams(location.search);
-const staticHost = /\.github\.io$/i.test(location.hostname) || QS.get('static') === '1';
+const staticHost = QS.get('static') === '1';   // (GitHub Pages has rooms of its own now, see DOORS in mp.js)
 const goOfficial = (q = 'online=1') => location.assign(OFFICIAL + '?' + q);
 if (staticHost && /^[A-Za-z0-9]{3,12}$/.test(QS.get('room') || '')) location.replace(OFFICIAL + '?room=' + QS.get('room'));   // invite link opened on the static copy
 

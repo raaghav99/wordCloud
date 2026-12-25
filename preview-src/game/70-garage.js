@@ -40,9 +40,9 @@ function pickCar(step, to) {
   pickWant = null; if (i === build.car) return;
   if (!models[i]) {   // still on its way: shown as soon as it is here, unless another one was picked meanwhile
     pickWant = i; document.getElementById('gname').textContent = `Loading ${CARS[i].name}…`;
-    getCar(i).then(() => { if (pickWant === i) pickCar(0, i); }).catch(() => { if (pickWant === i) { pickWant = null; buildGarageUI(); } }); return;
+    getCar(i).then(() => { if (pickWant !== i) return; if (mp.inRace) { pickWant = null; return; } pickCar(0, i); if (mp.on && !document.body.classList.contains('garage')) mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); }).catch(() => { if (pickWant === i) { pickWant = null; buildGarageUI(); } }); return;
   }
-  build.car = i; build.cp = build.ca = false; build.livery = 0; saveBuild(); applyBuildVisuals(); buildGarageUI(); beep(520, 0.05);
+  build.car = i; build.cp = build.ca = false; build.livery = 0; saveBuild(); applyBuildVisuals(); if (document.body.classList.contains('garage')) buildGarageUI(); beep(520, 0.05);
 }
 function buildGarageUI() {
   const keep = $gopts.scrollTop, c = CARS[build.car], redo = () => { saveBuild(); applyBuildVisuals(); buildGarageUI(); };

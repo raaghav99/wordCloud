@@ -214,7 +214,7 @@ function stepPlayer(dt) {
       if (broke > 0.2) for (let n = 0; n < 3 + broke * 9; n++) { const o = railChunk(); o.position.set(hitX, 0.5 + Math.random() * 0.6, hitZ); scene.add(o); debris.push({ obj: o, vx: -dx * (2 + Math.random() * 7) + player.vx * 0.35 + (Math.random() - 0.5) * 6, vy: 3 + Math.random() * 7, vz: -dz * (2 + Math.random() * 7) + player.vz * 0.35 + (Math.random() - 0.5) * 6, wx: (Math.random() - 0.5) * 14, wz: (Math.random() - 0.5) * 14, roll: false, life: 4 }); }
       if (broke) for (let n = 0; n < 6 + broke * 22; n++) emit(dust, hitX, 0.5, hitZ, -dx * Math.random() * 5 + player.vx * 0.2 + (Math.random() - 0.5) * 4, 0.6 + Math.random() * 2.5, -dz * Math.random() * 5 + player.vz * 0.2 + (Math.random() - 0.5) * 4, 1.1, 0.9, 2.4);
       const d = Math.min(hitCap(), (realDrive() ? 0.6 : 0.3) * PH.crashDamage(res.dvA), Math.max(0, maxHurt() - player.damage));   // (one hit never costs more than 15% of the engine)
-      if (d > 0.01) { player.damage = Math.min(1, player.damage + d); flashWarn(`💥 Hit the rail at ${Math.round(vn * 3.6)} km/h! Engine ${Math.round((1 - player.damage) * 100)}%`, 1500, true); }
+      if (d > 0.01) { player.damage = Math.min(1, player.damage + d); flashWarn(`💥 Hit the rail at ${Math.round(vn * 3.6)} km/h! Car ${carPct()}%`, 1500, true); }
     }
     if ((vn < 9 || !real) && !player.flip) {   // a glancing touch: the car lines up with the rail instead of sticking to it
       const df = angDiff(Math.atan2(-tans[k].z, tans[k].x), player.h); if (Math.abs(df) < Math.PI / 2) player.h += df * Math.min(1, 5 * dt); }

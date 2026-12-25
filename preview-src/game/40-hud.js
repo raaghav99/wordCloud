@@ -122,6 +122,7 @@ function updateHud(dt) {
   setT($warn, wt); setSt($warn, 'opacity', wt ? '1' : '0'); $warn.classList.toggle('bad', wbad);
   setSt($nitro.firstElementChild, 'transform', `scaleX(${player.nitro.toFixed(2)})`);   // moved by the graphics card: a changing width redrew the text beside it, 0.7 s the first time
   $nitro.classList.toggle('low', player.nitro < 0.15);
+  { const c = carPct(); if (c !== hpWas) { if (c < hpWas) { $hp.classList.remove('hit'); void $hp.offsetWidth; $hp.classList.add('hit'); } hpWas = c; $hp.lastElementChild.textContent = c + '%'; $hpbar.style.transform = `scaleX(${c / 100})`; $hp.dataset.is = c > 60 ? 'good' : c > 30 ? 'worn' : 'bad'; $hp.setAttribute('aria-label', `Car health ${c}%`); } }
   if (player.drifting && player.driftScore > 20) { $drift.style.opacity = 1; $drift.innerHTML = `DRIFT ${Math.round(player.driftScore)}<small>x${player.driftCombo.toFixed(1)} combo</small>`; }
   else $drift.style.opacity = 0;
   { const wv = `rotate(${(-player.steer * 95).toFixed(0)}deg)`; if ($wheel._tf !== wv) { $wheel._tf = wv; $wheel.style.transform = wv; } }
@@ -131,10 +132,10 @@ function updateHud(dt) {
   if (savedBestIdx !== track.idx || savedBestStale) { savedBest = store.get(bestKey(track.idx), null); savedBestIdx = track.idx; savedBestStale = false; }
   const saved = savedBest, best = player.best != null && (saved == null || player.best < saved) ? player.best : saved;
   // (preview 40, idea 36, performance) the panel text (incl. the timing tower) changes only when lap / order / drift total / best / damage change: compare a short key first, build the HTML only then (online keeps the old path)
-  const ikey = hudCache && !mp.on ? lap + '|' + rankHud() + '|' + standingsHud().map(q => q.me ? '*' : q.name + (q.out ? '-' : '')).join(',') + '|' + player.driftTotal + '|' + best + '|' + (player.damage > 0 ? Math.round((1 - player.damage) * 100) : 0) + '|' + track.idx + (NOLIM ? '|' + Math.round(player.flowTop * 3.6) : '') : null;
+  const ikey = hudCache && !mp.on ? lap + '|' + rankHud() + '|' + standingsHud().map(q => q.me ? '*' : q.name + (q.out ? '-' : '')).join(',') + '|' + player.driftTotal + '|' + best + '|' + track.idx + (NOLIM ? '|' + Math.round(player.flowTop * 3.6) : '') : null;
   if (ikey === null || ikey !== lastIkey || !hT) {
   lastIkey = ikey;
-  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rankHud())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}</small></div><div class="hst">${liveBoard()}</div><span>Time <i id="hT"></i>${best != null ? `<br>Best lap ${fmt(best)}` : ''}${NOLIM && player.flowTop ? `<br>Your top <b>${Math.round(player.flowTop * 3.6 * UNIT_K())} ${UNIT_NAME()}</b>` : ''}${player.damage > 0.05 ? `<br>Engine ${Math.round((1 - player.damage) * 100)}%` : ''}</span>`;
+  const info = `<div class="hlap">Lap ${lap}/${LAPS}</div><div class="hpos">${ord(rankHud())} <small>of ${mp.on ? 1 + [...remotes.values()].filter(r => r.racing).length : AI_COUNT + 1}</small></div><div class="hst">${liveBoard()}</div><span>Time <i id="hT"></i>${best != null ? `<br>Best lap ${fmt(best)}` : ''}${NOLIM && player.flowTop ? `<br>Your top <b>${Math.round(player.flowTop * 3.6 * UNIT_K())} ${UNIT_NAME()}</b>` : ''}</span>`;
   if (info !== lastInfo) { lastInfo = info; $info.innerHTML = info; hT = $info.querySelector('#hT'); }
   }
   if (hT) { const a = fmt(state.raceTime); if (hT.textContent !== a) hT.textContent = a; }   // the running clock changes every frame: only its own text is rewritten

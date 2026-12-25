@@ -10,11 +10,11 @@ For the next AI session. Only AI writes this code; the owner plays it and never 
 | `preview-src/MAP.md` | Which function is in which part (written by the build) |
 | `preview-src/ACCEPTANCE.md` | What must be true for the player: every rule with its test |
 | `preview-src/tests/`, `regress.sh` | Tests in a real browser with a clock we control |
-| `preview205/*.js` (all but `game.js`) | Modules of their own, edit them directly: `world.js` tracks, sky, scenery; `physics.js` boxes, impulses, car data; `mp.js` connection and lobby; `audio.js` sound; `ui.js`/`ui.css`/`index.html` screens |
+| `preview205/*.js` (all but `game.js`) | Modules of their own, edit them directly: `world.js` tracks, sky, scenery; `physics.js` boxes, impulses, car data; `mp.js` connection and lobby; `fast.js` the fast line between players; `smooth.js` leaves scenery out on a weak or hot processor; `audio.js` sound; `ui.js`/`ui.css`/`index.html` screens |
 | `preview202/` | Cars, trees, textures and three.js for every version. **Never delete or rename** |
 | `preview204/` | Cloudflare `/preview/`. Never change |
 | `preview206`, `207`, `208` | Ultra graphics, two joysticks, smooth mode for weak computers: older copies of the game, each with its own changes |
-| `server/` | Cloudflare Worker: `worker.js`, `room.js` (one online room). `build-static.mjs` packs a folder for live |
+| `server/` | Cloudflare Worker: `worker.js`, `room.js` (one online room). `build-static.mjs` packs a folder for live. `rooms3/`: the room server of preview 205 (`sculta-rooms`, same `room.js`, protocol v3) and its door in Delhi (`rooms3/door`, `sculta-gate.pages.dev`), apart from live |
 
 The parts, by number: 0x rules, cars, top speed · 1x picture · 2x race setup and input · 3x driving, crashes, rivals, camera · 40 HUD · 41 sounds · 50 online · 60 main loop · 7x garage, pause, settings, menu · 80 start.
 All parts share one scope (they are one file in the browser), so a name must be unique in the whole game. The order matters only for `const`/`let` that run at the start.
@@ -38,9 +38,16 @@ So: things that change the race belong in a step (`dt`), things you only see bel
 - **One step per picture:** walls, rams and drifts came out differently on fast and slow screens. That is why there are fixed steps.
 - **Rules tested one by one:** the bug sat in the combination (crash, then turn, below the top speed). Use `hunt205`, `monkey205`, `fps205`, `ram205`.
 - **Tests that measure themselves:** a car pinned next to a wall, a rival placed inside your car, a time limit that looks like a crash. If a result is odd, first trace one case picture by picture.
-- **Version numbers:** the car files and the room protocol (`/room/…?v=2` in `mp.js`) have their own; a blind replace would cut everybody off from online play.
+- **Version numbers:** the car files and the room protocol (`/room/…?v=3` in `mp.js`; live still speaks v=2, `room.js` serves both, everything new hangs on `M.v3`) have their own; a blind replace would cut everybody off from online play.
 - **Several copies of the source:** fixes were lost between live, 205 and the working copy. The parts are the only source now.
 - The game draws about 95 % of its processor time; its own code is about 5 %. For lag: fewer draw orders, not another language.
 
 ## The owner's rules
 Only the driver's keys turn the car. The feel of a normal race does not change without asking. Graphics and comfort never get worse. Simple screens. No new features on your own. Answers in plain, short English. Copies and test files on D:, not C:.
+
+## Online, from v537 on
+
+- **The room is the judge and always carries everything.** The fast line (`fast.js`, WebRTC through Cloudflare's relay) only brings the same car reports earlier; `50-online.js` drops the second copy by its time stamp. Line blocked or no key: silence, the room does it all. `?fast=0` switches it off to compare.
+- **Two doors to one room** (`DOORS` in `mp.js`): Delhi first, `workers.dev` when that is shut.
+- **Ready:** `room.js` starts only when all are ready (`notReady()`), and asks each missing player at most once a minute (`nudge()`).
+- **Smooth mode:** steps 1 to 4 in `smooth.js`; `gpuDown()` (13) for the graphics chip. `?smooth=0` switches it off; the tests do that, except smooth205.

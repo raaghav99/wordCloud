@@ -1,6 +1,7 @@
 // (205) One drawing for things that stand all round the track (people, flags, their shadows): the instances are sorted into squares, and only the squares in view are put into the buffers.
 // Asked right before each picture; the buffers change only when a square comes into view or leaves it.
 import * as THREE from 'three';
+import { reach } from './smooth.js?v=537';
 let views = [];
 export const cullReset = () => { views = []; };
 /** mesh: an InstancedMesh with everybody in it; cell: size of a square in metres; pad: how far the shader may move a point (metres) */
@@ -16,9 +17,10 @@ export function cull(mesh, cell, pad = 1) {
   views.push({ mesh, cells, all }); return mesh;
 }
 /** fr: what the camera sees */
-export function cullView(fr) {
+export function cullView(fr, cam) {
   for (const V of views) {
-    let dirty = false; for (const c of V.cells) { const s = fr.intersectsSphere(c.sphere); if (s !== c.seen) { c.seen = s; dirty = true; } } if (!dirty) continue;
+    const R = reach(/^people/.test(V.mesh.name) ? 'people' : 'extra'), all = R === Infinity, near = c => R >= 0 && c.sphere.center.distanceTo(cam.position) - c.sphere.radius < (c.seen ? R + 8 : R);   // (a weak processor: only the near ones)
+    let dirty = false; for (const c of V.cells) { const s = fr.intersectsSphere(c.sphere) && (all || near(c)); if (s !== c.seen) { c.seen = s; dirty = true; } } if (!dirty) continue;
     let n = 0; for (const c of V.cells) if (c.seen) { for (const { a, w, full } of V.all) a.array.set(full.subarray(c.start * w, c.end * w), n * w); n += c.end - c.start; }
     V.mesh.count = n; V.mesh.visible = n > 0; for (const { a, w } of V.all) { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n * w); a.needsUpdate = true; } }
   }

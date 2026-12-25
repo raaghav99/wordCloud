@@ -72,10 +72,15 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - ON2 `[~]` Connection lost, page reloaded, other browser: back in the same race at the same place. *(mp-room2, mp-matrix)*
 - ON3 `[~]` Somebody finishes or leaves: the race goes on for the others. *(mp-room2)*
 - ON4 `[-]` A friend's car is never more than about 5 m from where it really is at 160 km/h. *(netlive.cjs, by hand)*
+- ON6 `[+]` **Ready:** everybody presses Ready, the host presses Start last. The race starts only when every connected player is ready. `[-]` It never starts without somebody, and never by itself. `[~]` Who leaves or loses the connection does not hold the others up; who comes in while the start waits is asked too; after a race everybody presses Ready again. *(mp-room3, ready205)*
+- ON7 `[+]` **The friendly note:** the host presses Start and somebody is not ready: that player gets a note with a Ready button, wherever they are (room, garage, settings). `[-]` Never twice within a minute to the same player, also after a reconnect. The host reads who was asked, or who knows already and when they can be asked again. The second note says that everyone is waiting. *(mp-room3, ready205)*
+- ON8 `[-]` **Garage:** the race never starts while somebody is in the garage, no car drives without its driver. Going in takes Ready back, coming out gives it back. `[~]` Going in at the very moment of the start stops the start. A race that starts all the same (back after a reload) closes the garage and keeps the chosen car. *(mp-room3, ready205)*
+- ON9 `[+]` **The fast line:** car reports go straight from player to player through Cloudflare's relay when the network allows it, and always through the room too; the first to arrive counts. `[-]` Blocked, slow or lost, it never delays a start, never shows a message and never stops a race. `[-]` Nobody sees another player's address, and a report counts only for the player it came from. *(fast205, mp-room3)*
+- ON10 `[~]` The door in Delhi (pages.dev) does not answer: the game takes the other one by itself. *(ready205)*
 - ON5 `[~]` 8 players race, the 9th gets a clear message. *(full8.cjs, by hand)*
 
 ## 6. Smooth and good looking (SM)
-- SM1 `[+]` Weak or hot processor: the game leaves scenery out within seconds and brings it back later. Car, road, rails and rivals always stay. *(check.cjs with preview 208; **GAP**: no suite yet)*
+- SM1 `[+]` Weak or hot processor: the game leaves scenery out within seconds and brings it back later. Car, road, rails and rivals always stay. *(smooth205)* `[-]` It never happens on a computer that keeps up, and it never flips back and forth.
 - SM2 `[-]` Shadows never flicker: they are drawn in every picture. *(race205)*
 - SM3 `[-]` Nothing piles up: shapes, pictures, sounds, also after 50 track changes. *(places, weather205, wildsound205)*
 - SM5 `[-]` Nothing piles up while driving in real time: memory, sounds, page elements. *(tools/leak.cjs by hand; tests run faster than sound, there it does pile up)*
@@ -86,9 +91,11 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - UI4 `[-]` No page of the game is mangled: at twelve sizes (computers, Android phones upright and sideways, tablet) no button is outside, covered, on top of another one or has its text cut off. *(screens205; pictures to look at: tools/screens.cjs)*
 - UI2 `[+]` Own keys can be chosen and are kept. Fixed keys are refused. *(ui202)*
 - UI5 `[+]` Phone buttons: left and right under the left thumb, drift, nitro, brake and gas under the right one, also with automatic gas. Other places only when the player chooses them. `[-]` A miss beside a button never steers. *(wild205)*
+- UI6 `[+]` **Car health** is seen at a glance: a car and a bar, large enough on a phone, green, yellow, red; it jumps when you are hit. `[~]` Whole car: full and quiet; the weakest an engine can get in this mode: almost empty. *(health205)*
+- UI7 `[+]` The loading screens say what is loading ("Cars are loading", "Tracks are loading"), no counting. *(health205)*
 - UI3 `[-]` No screen without a way back. *(wild205, monkey205)*
 
 ## Regression set before a release
 One command, about 5 minutes: `bash preview-src/regress.sh` (`PREVIEW=preview208 …` for another folder). It must end with "stamped"; then `tools/publish205.sh "what is new"` publishes preview 205 (it refuses anything that is not stamped).
 
-Driving: `hunt205 fps205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places`. Online: `mp-room2`, then `tools/mp-matrix.cjs … race,reload` on the published page.
+Driving: `hunt205 fps205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places health205 smooth205`. Online: `mp-room2 mp-room3 ready205 fast205`, then `tools/mp-matrix.cjs … race,reload` on the published page.

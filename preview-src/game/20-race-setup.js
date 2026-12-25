@@ -18,7 +18,7 @@ function gridSlot(k) { // k = 0 pole .. AI_COUNT
 function loadTrack(idx) {
   camInit = false; camSwing = 0;   // the camera starts at the car on the new track (no sweep across the map)
   weather.mode = ['clear', 'sunset', 'rain'].includes(WEATHER_PARAM) ? WEATHER_PARAM : settings.weather;   // (the visual variant is read when the track is built)
-  buildWorld(idx); if (track.theme.dust) dust.mat.uniforms.uColor.value.setRGB(...track.theme.dust); else dust.mat.uniforms.uColor.value.set(0xb89c6c);
+  buildWorld(idx); SM.scan(worldGroup()); if (track.theme.dust) dust.mat.uniforms.uColor.value.setRGB(...track.theme.dust); else dust.mat.uniforms.uColor.value.set(0xb89c6c);
   const { pts } = track;
   let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
   for (const p of pts) { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); }
@@ -41,12 +41,12 @@ function castRivals(same) {   // same: these cars, in this order (a race that co
 const LOAD_TIPS = ['Slipstream: stay close behind a car, then pull out and pass', 'Hold drift through a long bend to fill your nitro', 'Brake before the corner, accelerate out of it', 'Kerbs are fine. Grass slows you down', 'The heavy downforce cars never take off: pick one if you hate flying'];
 const $loader = document.getElementById('loader');
 const loader = (on, name) => {
-  const e = $loader; if (on && e.hidden) { UI.progress('loader', 0, 'Loading…'); document.getElementById('ltip').textContent = LOAD_TIPS[Math.floor(performance.now()) % LOAD_TIPS.length]; }
+  const e = $loader; if (on && e.hidden) { UI.progress('loader', 0, 'Tracks are loading'); document.getElementById('ltip').textContent = LOAD_TIPS[Math.floor(performance.now()) % LOAD_TIPS.length]; }
   if (name) document.getElementById('lname').textContent = name; e.hidden = !on;
 };
 const painted = () => new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(ok)); setTimeout(ok, 250); });   // (a tab in the background gets no frames: go on anyway)
 let scenePeak = 0;   // the most files that were missing at once: the bar shows how many of them are here now
-const sceneBar = (where, from = 0) => n => { scenePeak = Math.max(scenePeak, n); UI.progress(where, from + (1 - from) * (scenePeak ? 1 - n / scenePeak : 1), n > 0 ? `Loading the track, ${n} ${n === 1 ? 'file' : 'files'} left` : 'Ready'); };
+const sceneBar = (where, from = 0) => n => { scenePeak = Math.max(scenePeak, n); UI.progress(where, from + (1 - from) * (scenePeak ? 1 - n / scenePeak : 1), n > 0 ? 'Tracks are loading' : 'Ready'); };
 // The browser prepares its own drawing code the first time it meets a new kind of text, shadow or dial. In a player's very first race that cost three freezes of
 // about 0.4 s in the countdown. So the race display is drawn once while the game loads, almost fully transparent.
 async function primeHud() {
@@ -65,7 +65,7 @@ function holdForScene() {
   const my = ++holdNo;
   loader(true, track.theme.name); scenePeak = 0;
   drawHold++;
-  whenSceneLoaded(20000, sceneBar('loader')).then(() => { UI.progress('loader', 1, 'Preparing the graphics'); return warmUp(); }).finally(() => { drawHold--; }).then(painted).then(() => { if (my !== holdNo) return; if (state.mode === 'countdown' && !mp.inRace) { state.goClock = state.clock + 3; state.countdown = 3; } loader(false); });
+  whenSceneLoaded(20000, sceneBar('loader')).then(() => { UI.progress('loader', 1, 'Almost ready'); return warmUp(); }).finally(() => { drawHold--; }).then(painted).then(() => { if (my !== holdNo) return; if (state.mode === 'countdown' && !mp.inRace) { state.goClock = state.clock + 3; state.countdown = 3; } loader(false); });
 }
 let trackStale = false;   // the weather was changed in the menu: the track is built again when a race needs it
 const wantLaps = () => mp.on || mp.inRace ? 3 : LAP_CHOICES.includes(settings.laps) ? settings.laps : 3;
@@ -73,7 +73,7 @@ function resetRace(idx = track.idx) {
   const newTrack = idx !== track.idx && !!track.pts.length;
   if (!mp.on && trackOk(idx)) store.set('lastTrack', idx);   // (preview 31, idea 16) the next visit starts on the track you last raced
   raceNo++; LAPS = wantLaps(); NOLIM = !!settings.nolimit && !mp.on && !mp.inRace; savedBestStale = true;
-  winStop(); levelPick();
+  winStop(); SM.probe(); levelPick(); { const o = store.get('smooth', null); SM.restart(SM.firstTier(o && Date.now() - o.at < 20 * 60e3 ? o.tier - 1 : 0)); }   // (a device that was hot a moment ago still is)
   if (idx !== track.idx || trackStale || !track.pts.length) { trackStale = false; loadTrack(idx); }
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,

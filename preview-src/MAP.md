@@ -2,14 +2,14 @@
 
 Parts of the game in `preview-src/game/`. Search a name here, then read only that part.
 
-- **00-imports.js** (27 lines): 
-- **01-rules-settings.js** (60 lines): LAPS LAP_CHOICES REVERSE_MAX MAX_SPEED MAX_HURT PULL maxHurt() hitCap() OFFROAD_MAX NITRO_MAX FLOW_BASE_S FLOW_GROW FLOW_GAIN AI_COUNT AI_COLORS RIVAL_V AI_PACE DIFFS diffNow() AI_NAMES TRACKS_ON ONLINE trackOk() OFFICIAL QS goOfficial() storageOk() REDUCED_MOTION rumble() buzz() WEATHER_PARAM saveSettings()
+- **00-imports.js** (29 lines): 
+- **01-rules-settings.js** (62 lines): LAPS LAP_CHOICES REVERSE_MAX MAX_SPEED MAX_HURT PULL carPct() maxHurt() hitCap() OFFROAD_MAX NITRO_MAX FLOW_BASE_S FLOW_GROW FLOW_GAIN AI_COUNT AI_COLORS RIVAL_V AI_PACE DIFFS diffNow() AI_NAMES TRACKS_ON ONLINE trackOk() OFFICIAL QS goOfficial() storageOk() REDUCED_MOTION rumble() buzz() WEATHER_PARAM saveSettings()
 - **02-cars-specs.js** (75 lines): GEAR_TOP GEAR_MUL PAINTS LIVERIES ACCENTS CARS DEFAULT_BUILD clamp01() lookOf() myLook() specOf() punchAt()
 - **03-topspeed-nolimit.js** (49 lines): airOf() flowStep() NOLIM bestKey() NL stepNoLimit() DRIFT_COST holdDrift() flowGain() NO_LIFT flipSpeed() torque()
-- **10-renderer.js** (66 lines): GPU LEVELS LV wantLevel() levelPR() PR_FLOOR() poolNow() resize() fullscreenNote()
+- **10-renderer.js** (67 lines): GPU LEVELS LV wantLevel() levelPR() PR_FLOOR() poolNow() resize() fullscreenNote()
 - **11-picture-effects.js** (63 lines): AUTO_GFX GFX_PARAM GFX_LEVEL() GRADE GODRAYS MOTION buildPost() MOTE_N
 - **12-air-effects.js** (239 lines): AIR airDims() tipsOf() airNew() airInit() airAt() airStep() VTX vortexInit() vortexStep() SUNFX sunFxStep() SL speedLinesInit() EXTRA_LINES speedLinesStep() updatePostFrame()
-- **13-graphics-level.js** (88 lines): LT levelTimer() levelNext() levelPick() shadowSize() shadowLOD() warmUp() primeSoon() glossOf() carGloss() renderFrame()
+- **13-graphics-level.js** (98 lines): LT levelTimer() levelNext() gpuDown() levelPick() shadowSize() shadowLOD() warmUp() primeSoon() glossOf() carGloss() renderFrame()
 - **14-particles.js** (79 lines): fxAtlas() makePool() wheelSpray() sandTrail() weedHit() emit() NOS_IN NOS_OUT nosPhase() nitroFlame() updPool()
 - **15-winner-fireworks.js** (68 lines): WIN CROWN makeCrown() winStart() winStop() firework() winStep()
 - **16-car-model.js** (103 lines): SKID_N addSkid() nearestIdx() prepWheels() liveryMaterial() setLook() makeCar()
@@ -18,7 +18,7 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **22-keys.js** (82 lines): gasTap() BURST_S BURST_GAP_S NITRO_REGEN OVERHEAT_RELEASE OVERHEAT_COOL tryBurst() toggleFullscreen() muteKey() RESTART_HOLD_MS clearInput() wantAwake() syncWake() leaveGuard()
 - **23-touch-gamepad.js** (66 lines): drives() readFingers() PAD LAYOUT_NO LAYOUT layButtons() padMove() syncTogs() setAuto() padState() padResults() padPoll() held() inp()
 - **24-tilt.js** (32 lines): onOrient() setTilt() engineOn()
-- **30-hud-basics.js** (90 lines): cornerAlert() backOnTrack() flashWarn() msg() VOLS STEER_K realDrive() keySteer() UNIT_K() UNIT_NAME() fmt() ord() drawMini() rank() rankHud() angDiff()
+- **30-hud-basics.js** (91 lines): cornerAlert() backOnTrack() flashWarn() msg() VOLS STEER_K realDrive() keySteer() UNIT_K() UNIT_NAME() fmt() ord() drawMini() rank() rankHud() angDiff()
 - **31-flip.js** (107 lines): moneyShift() TIP startFlip() stepRoll() bigCrash() flipImpact() stepFlip()
 - **32-player-step.js** (250 lines): stepPlayer() pullOver()
 - **33-finish-results.js** (56 lines): finish() standingsHud() standings() podiumHtml() recordProfile() finishCard() raceNote() showLocalResults()
@@ -28,12 +28,12 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **37-rivals.js** (98 lines): stepAI()
 - **38-player-look.js** (104 lines): updateDraft() slipAngle() spinCar() BF backfireStep() animatePlayer()
 - **39-camera.js** (67 lines): CAM_SWING_SIGN updateCamera() followSun()
-- **40-hud.js** (143 lines): liveBoard() drawGauge() lapBanner() raceFeelHud() topToast() nitroPing() placeToast() setT() setSt() updateHud()
+- **40-hud.js** (144 lines): liveBoard() drawGauge() lapBanner() raceFeelHud() topToast() nitroPing() placeToast() setT() setSt() updateHud()
 - **41-sounds-around.js** (54 lines): soundAround() hush() keySend() PF perfFrame() perfSend()
-- **50-online.js** (244 lines): lagOf() NET_HZ EXTRAP_S SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() netStart() netStop() netTick() lerpAng() remoteTarget() GHOST_S stillFor() stepRemotes() paintMine() tellReady()
-- **60-loop.js** (157 lines): DIAG diagEl() diagToggle() diagFrame() garageView() simulate() menuIdle() menuNudge() cursorHide() slowHint() capHint() STEP placeNow() stepTime() between() backToStep() frame()
+- **50-online.js** (251 lines): lagOf() NET_HZ EXTRAP_S SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() netStart() netStop() netTick() lerpAng() remoteTarget() GHOST_S stillFor() stepRemotes() paintMine() tellReady()
+- **60-loop.js** (151 lines): DIAG diagEl() diagToggle() diagFrame() garageView() simulate() menuIdle() menuNudge() cursorHide() slowHint() capHint() STEP placeNow() stepTime() between() backToStep() frame()
 - **70-garage.js** (119 lines): GEARBOXES SLIDERS saveBuild() estimate() hex6() gEl() gBtn() pickCar() buildGarageUI() carNumbers() STATS renderStats() applyBuildVisuals()
 - **71-pause.js** (74 lines): pauseInfo() lapsFixed() lapOk() setLaps() drawLaps() pickTrack() togglePause() restartTap() GDONE_LABEL toggleGarage() openGarage()
 - **72-settings-help.js** (90 lines): applyLook() OPT_DEFAULTS resetOptions() ONOFF racingNow() opt() newKeys() controlsHint() fillHelp() helpPause() closeHelp() endHold() showHelp()
 - **73-menu.js** (113 lines): $m() buttonsOn() applyButtons() choose() menuPage() goHome() openMenu() closeMenu() applySettings() startRace() fastPlay() playOnline() leaveTitle() setNoLimit() toCars() phoneFull()
-- **80-boot.js** (111 lines): getCar() loadCar() loadLodBody() lodMaterial() LOD_FAR LOD_NEAR bodyLod() whereAmI() noteHere() comeBack() loadRest() NEED firstTrack()
+- **80-boot.js** (112 lines): getCar() loadCar() loadLodBody() lodMaterial() LOD_FAR LOD_NEAR bodyLod() whereAmI() noteHere() comeBack() loadRest() NEED firstTrack()

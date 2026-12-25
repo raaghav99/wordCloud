@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=536';
-import { plant } from './scenery.js?v=536';
-import { LOOK, NOISE, grime } from './look.js?v=536';
-import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=536';
-import { flashU, stormOn } from './storm.js?v=536';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=536';
-import { cull, cullReset, cullView } from './cull.js?v=536';
-import { desertOff } from './desert.js?v=536';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=536';
-import { railReady, railGone } from './rail.js?v=536';
+import { addSpectators, tickCrowd } from './spectators.js?v=537';
+import { plant } from './scenery.js?v=537';
+import { LOOK, NOISE, grime } from './look.js?v=537';
+import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=537';
+import { flashU, stormOn } from './storm.js?v=537';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=537';
+import { cull, cullReset, cullView } from './cull.js?v=537';
+import { reach } from './smooth.js?v=537';
+import { desertOff } from './desert.js?v=537';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=537';
+import { railReady, railGone } from './rail.js?v=537';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -794,7 +795,7 @@ const IDENT = new THREE.Matrix4(), _fr = new THREE.Frustum(), _pv = new THREE.Ma
 export const forestSpots = () => Object.fromEntries(lods.map(L => [L.name, L.list.map(s => [s[0], s[1]])]));
 // every 0.2 s: the full-detail slots go to the trees NEAREST the camera (inside a forest only when the car is really close: they stand behind others)
 function lodUpdate(cam) {
-  const R2 = TREES_MAX ? Infinity : (ctx && ctx.mobile ? 45 * 45 : 75 * 75);
+  const R2 = reach('trees') !== Infinity ? -1 : TREES_MAX ? Infinity : (ctx && ctx.mobile ? 45 * 45 : 75 * 75);   // (-1: a weak processor, light trees only)
   for (const L of lods) { if (!L.hiCap) continue;
     let cand = 0;
     for (let k = 0; k < L.n; k++) { const dx = L.list[k][0] - cam.position.x, dz = L.list[k][1] - cam.position.z, d2 = dx * dx + dz * dz; L.d2[k] = d2; L.on[k] = d2 < (L.list[k][4] ? R2 * 0.09 : R2) ? 1 : 0; cand += L.on[k]; }
@@ -811,9 +812,9 @@ const put = (tier, at, L, k) => { for (const { mesh, own } of tier) { const a = 
 const sent = (tier, c) => { for (const { mesh } of tier) { mesh.count = c; mesh.visible = c > 0; for (const [a, w] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { a.clearUpdateRanges(); if (c) { a.addUpdateRange(0, c * w); a.needsUpdate = true; } } } };   // only the used part is sent
 /** right before each picture, with the camera it is drawn with */
 export function forestView(cam) {
-  cam.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cullView(_fr);
+  cam.updateMatrixWorld(); _fr.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cullView(_fr, cam); const far = reach('trees'), all = far === Infinity;
   for (const L of lods) {
-    for (const C of L.cells) { const s = _fr.intersectsSphere(C.sphere); if (s !== C.seen) { C.seen = s; L.dirty = true; } }
+    for (const C of L.cells) { const s = _fr.intersectsSphere(C.sphere) && (all || Math.hypot(C.sphere.center.x - cam.position.x, C.sphere.center.z - cam.position.z) - C.sphere.radius < (C.seen ? far + 8 : far)); if (s !== C.seen) { C.seen = s; L.dirty = true; } }
     if (!L.dirty) continue; L.dirty = false;
     const seen = L.cells.filter(C => C.seen); for (const C of seen) C.d = (C.sphere.center.x - cam.position.x) ** 2 + (C.sphere.center.z - cam.position.z) ** 2; seen.sort((a, b) => a.d - b.d);   // nearest first: what stands behind them is then skipped by the depth test
     let c = 0; for (const C of seen) for (let k = C.start; k < C.end; k++) if (!L.on[k]) put(L.lo, c++, L, k);
@@ -841,3 +842,5 @@ export function update(dt, cam, t) {
     rain.geometry.attributes.position.needsUpdate = true;
   }
 }
+/** everything of this track, for smooth.js */
+export const worldGroup = () => group;

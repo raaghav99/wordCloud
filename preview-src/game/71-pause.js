@@ -48,13 +48,13 @@ $pause.addEventListener('pointerdown', e => e.stopPropagation());
 const GDONE_LABEL = document.getElementById('gdone').textContent;
 function toggleGarage(open) {
   if (state.mode === 'loading') return;
-  if (open) { document.body.classList.toggle('fromplay', garageFrom === 'play'); if ($tracks.classList.contains('open')) setHamb(false); document.getElementById('gdone').textContent = garageFrom === 'play' ? 'Choose track' : GDONE_LABEL; $garage.style.display = 'block'; state.paused = true; document.body.classList.add('garage'); garageAng = -player.h + 0.75; garageHold = 3;
+  if (open) { document.body.classList.toggle('fromplay', garageFrom === 'play'); if ($tracks.classList.contains('open')) setHamb(false); document.getElementById('gdone').textContent = garageFrom === 'play' ? 'Choose track' : mp.on ? 'Back to the room' : GDONE_LABEL; $garage.style.display = 'block'; state.paused = true; document.body.classList.add('garage'); garageAng = -player.h + 0.75; garageHold = 3;
     if (state.mode === 'menu') { applyBuildVisuals(); if (player.mesh) { player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.set(0, player.h, 0); } }   // (opened before the first frame: put the car on the road)
-    buildGarageUI(); }   // (preview 115 review) the G key with the ☰ open: the ☰ closes first
+    buildGarageUI(); if (mp.on) mpGarage(); }   // (preview 115 review) the G key with the ☰ open: the ☰ closes first
   else if (state.paused) {
     $garage.style.display = 'none'; state.paused = false; document.body.classList.remove('garage'); applyBuildVisuals();
     const from = garageFrom; garageFrom = null;
-    if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); paintMine(); showPanel(true); }
+    if (mp.on && !mp.inRace) { mpSend({ t: 'paint', paint: build.paint, look: lookOf(build) }); mpGarage(); paintMine(); showPanel(true); }
     else if (from === 'play') { $menu.style.display = 'flex'; document.body.classList.add('menu'); menuPage('tracks'); }   // (201) car chosen: now the track
     else if (from === 'panel' && !mp.on) showPanel(true);   // opened from the online panel before joining a room: back to it
     else if (!mp.on) resetRace(track.idx);

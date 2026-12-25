@@ -329,7 +329,7 @@
   /* (201) loading */
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
-<link rel="stylesheet" href="./ui.css?v=536">
+<link rel="stylesheet" href="./ui.css?v=537">
 <script type="importmap">
 { "imports": { "three": "../vendor/three.module.js" } }
 </script>
@@ -340,6 +340,7 @@
 <div id="speed" class="hud"><canvas id="gauge" width="360" height="360"></canvas><div id="spdtxt">0 <small>km/h</small></div></div>
 <div id="draft" class="hud" aria-live="off">SLIPSTREAM</div>
 <canvas id="mini" width="300" height="300"></canvas>
+<div id="carhp" class="hud" role="img" aria-label="Car health 100%" data-is="good"><svg viewBox="0 0 24 14" aria-hidden="true"><path d="M1.2 9.6c0-2 1-2.6 3.4-3l2.6-3.3C7.8 2.5 8.6 2.1 9.6 2.1h4.200c1.100 0 1.900.4 2.600 1.200l2.700 3c2.500.4 3.700 1.100 3.700 3.200 0 .8-.4 1.200-1.200 1.200h-1a2.700 2.700 0 0 0-5.300 0H9a2.700 2.700 0 0 0-5.300 0H2.300c-.7 0-1.100-.4-1.100-1.100z"/><circle cx="6.350" cy="11.200" r="1.900"/><circle cx="17.950" cy="11.200" r="1.900"/></svg><i><i></i></i><b>100%</b></div>
 <div id="fx"></div>
 <div id="drift" class="hud"></div>
 <div id="nitrolbl" class="hud">NITRO</div>
@@ -377,13 +378,14 @@
       <button id="mpstepback" class="quiet" type="button" data-ic="left">Back</button></div></div>
   <div id="mproom" hidden>
     <div><div class="invite"><canvas id="mpqr" width="132" height="132" aria-label="QR code of the invite link"></canvas><div id="mproomcode"></div><button id="mpcopy" class="chip" type="button" data-ic="link"><span>Copy invite link</span></button></div>
-      <ul id="mpplayers"></ul><p id="mpwait"></p><div id="mpresults"></div></div>
+      <ul id="mpplayers"></ul><p id="mpwait"></p><div id="mpresults"></div><p id="mpnet"></p></div>
     <div><span class="lab">Your colour</span><div id="mppaint"></div>
       <div class="two"><select id="mptrack" aria-label="Track"></select><button id="mpgarage" class="chip" type="button" data-ic="wrench">Change car</button></div>
       <div class="ctl" data-ctl></div>
-      <button id="mpstart" class="go pri" type="button" data-ic="flag">Start race</button><button id="mpback" class="go pri" type="button" style="display:none" data-ic="back">Back into the race</button><button id="mpend" class="go" type="button" style="display:none" data-ic="stop">End the running race</button></div></div></div></div>
-<div id="title" role="button" tabindex="0" aria-label="Tap to play"><h1 class="logo"><span>Sculta</span> Racer</h1><p class="ltxt">Loading…</p><div class="bar"><i></i></div></div>
-<div id="loader" hidden><h2 id="lname"></h2><p class="ltxt">Loading…</p><div class="bar"><i></i></div><p class="tip" id="ltip"></p></div>
+      <button id="mpready" class="go pri" type="button" style="display:none" aria-pressed="false"><span>Ready</span></button><button id="mpstart" class="go pri" type="button" data-ic="flag">Start race</button><button id="mpback" class="go pri" type="button" style="display:none" data-ic="back">Back into the race</button><button id="mpend" class="go" type="button" style="display:none" data-ic="stop">End the running race</button></div></div></div></div>
+<div id="mpnudge" role="alertdialog" aria-labelledby="mpntext" aria-describedby="mpnmore" hidden><div><b id="mpntext"></b><p id="mpnmore"></p><button id="mpnyes" type="button">Ready</button><button id="mpnno" type="button">Not yet</button></div></div>
+<div id="title" role="button" tabindex="0" aria-label="Tap to play"><h1 class="logo"><span>Sculta</span> Racer</h1><p class="ltxt">Cars are loading</p><div class="bar"><i></i></div></div>
+<div id="loader" hidden><h2 id="lname"></h2><p class="ltxt">Tracks are loading</p><div class="bar"><i></i></div><p class="tip" id="ltip"></p></div>
 <div id="menu">
   <div id="mhome"><h1 class="logo">Sculta Racer</h1>
     <button id="mlocal" class="go pri" type="button" disabled data-ic="flag"><span>Race<small>Pick your car and track</small></span></button>
@@ -405,7 +407,7 @@
   <div class="grp"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><div class="col"><button id="tiltbtn" class="pill" type="button">🎮 Tilt: off</button><button id="autobtn" class="pill" type="button">⚡ Auto: off</button><button id="backbtn" class="pill" type="button">↺ Reset</button></div></div>
   <div class="grp"><div class="col shcol"><button data-k="shiftup" aria-label="Shift up" class="shf">⬆</button><button data-k="shiftdn" aria-label="Shift down" class="shf">⬇</button></div><button data-k="drift" aria-label="Drift" class="drf">DRIFT</button><button data-k="nitro" aria-label="Nitro" class="nit">NOS</button><button data-k="brake" aria-label="Brake">■</button><button data-k="gas" aria-label="Accelerate">▲</button></div>
 </div>
-<script type="module" src="./game.js?v=536"></script>
+<script type="module" src="./game.js?v=537"></script>
 <div id="buildtag" style="position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:600 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(200,40,40,.8);padding:2px 10px;border-radius:9px;pointer-events:none">Preview</div><script>if (!location.pathname.includes('/preview')) document.getElementById('buildtag').remove();</script>
 </body>
 </html>

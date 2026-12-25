@@ -28,6 +28,7 @@ function backOnTrack() {
 }
 function flashWarn(t, ms, bad) { warnTxt = t; warnUntil = performance.now() + ms; warnBad = bad; }
 const $fx = document.getElementById('fx'), $nitro = document.getElementById('nitro'), $drift = document.getElementById('drift');
+const $hp = document.getElementById('carhp'), $hpbar = $hp.querySelector('i i'); let hpWas = 100;   // the car's health: a car and a bar
 const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 function msg(big, small = '', card = false) {   // card: the finish card, on a panel (the touch controls hide meanwhile)
   const inner = `<div class="big">${big}</div><div class="small">${small}</div>`;

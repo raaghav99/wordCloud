@@ -1,6 +1,7 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0 };
+import { FAST, fastInit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=537';
+export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0, ready: false };
 let lastRx = 0, checkT = null, busy = false;
 // how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count
 let pings = [], rtts = [], rttT = null;
@@ -15,7 +16,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmtT = t => (t == null ? 'DNF' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`);
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
 const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return s; };
-export const wsUrl = code => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/room/${code}?v=2`;   // v=2: rooms of this build only (server/worker.js)
+// The doors to the rooms: the first one is reached in Delhi from India; if it does not answer, the next one leads to the same rooms.
+const HOME = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/[?&]doors=1/.test(location.search);
+const DOORS = HOME ? [location.host] : ['sculta-gate.pages.dev', 'sculta-rooms.temp66081.workers.dev'];
+let door = 0;
+export const wsUrl = code => `${HOME && location.protocol !== 'https:' ? 'ws' : 'wss'}://${DOORS[door % DOORS.length]}/room/${code}?v=3`;   // v=3: rooms with a Ready button, of this build only (server/worker.js)
 const tab = Math.random().toString(36).slice(2);
 const bc = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sr:seats') : null;   // two tabs of one browser must not fight over one seat
 if (bc) bc.onmessage = e => { if (e.data.ask && mp.id && e.data.ask === mp.id && (mp.on || mp.reconnecting)) bc.postMessage({ taken: mp.id, to: e.data.tab }); };
@@ -63,6 +68,11 @@ export function initMP(callbacks) {
   $('mpcode').addEventListener('keydown', e => { if (e.key === 'Enter') $('mpjoinbtn').click(); e.stopPropagation(); });
   $('mpname').addEventListener('keydown', e => { if (e.key === 'Enter') { const st = $('mpjoin').dataset.step; if (st === 'join' && !$('mpcode').value.trim()) $('mpcode').focus(); else $(st === 'create' ? 'mpcreate' : 'mpjoinbtn').click(); } e.stopPropagation(); });
   try { $('mpname').value = localStorage.getItem('sr:mpname') || ''; } catch { /* blocked storage */ }
+  $('mpready').onclick = () => setReady(!mp.ready);
+  $('mpnyes').onclick = () => { nudge(null); if (api.inGarage()) api.leaveGarage(); setReady(true); };   // (out of the garage: the chosen car is kept)
+  $('mpnno').onclick = () => nudge(null);
+  fastInit({ send: mpSend, state: (id, car) => { if (mp.inRace) api.states([[id, ...car]]); }, clock: () => api.clock(), race: () => mp.inRace ? mp.raceId : 0 });
+  setInterval(netLine, 1000);
   $('mpstart').onclick = () => { wantStart = Date.now(); mpSend({ t: 'start', track: +$('mptrack').value }); check(); };   // (check: is the connection really alive? if not, reconnect and press Start again, see 'lobby')
   $('mptrack').onchange = () => mpSend({ t: 'track', track: +$('mptrack').value });
   $('mpback').onclick = () => { mp.quitRace = 0; mpSend({ t: 'rejoin' }); };
@@ -94,7 +104,25 @@ function check() {
   const t = performance.now(); try { ping(ws); } catch { /* closed */ }
   checkT = setTimeout(() => { checkT = null; if (mp.ws === ws && mp.on && lastRx < t) { const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch { /* ignore */ } if (f) f({ code: 1006 }); } }, 4000);
 }
-async function join(code, resume = null, create = false) {
+// ---------- Ready: everybody presses it, then the host starts. Going into the garage takes it back until you come out
+export function setReady(on) { mp.ready = on; sayReady(); render(); }
+const sayReady = () => { if (mp.lobby && !mp.inRace) mpSend({ t: 'rdy', on: mp.ready && !api.inGarage(), garage: api.inGarage() }); };
+export const mpGarage = () => sayReady();   // the garage was opened or closed
+function nudge(m) {   // the friendly note for whoever is not ready: over everything, also in the garage
+  const e = $('mpnudge'); if (!m) { e.hidden = true; return; }
+  if (mp.inRace || mp.ready && !api.inGarage()) return;
+  $('mpntext').textContent = m.n > 1 ? 'Everyone is waiting for you' : 'Your friends want to start';
+  $('mpnmore').textContent = api.inGarage() ? 'Your car is saved when you press Ready.' : 'Press Ready and the race can begin.';
+  e.hidden = false; $('mpnyes').focus({ preventScroll: true }); api.ding();
+}
+function told(who) {   // to the host: who is not ready, and whether they were asked just now
+  const now = who.filter(w => w.told), old = who.filter(w => !w.told), names = l => l.map(w => w.name).join(', ').replace(/, ([^,]*)$/, ' and $1'), is = l => l.length > 1 ? 'are' : 'is';
+  const a = [now.length && `${names(now)} ${is(now)} not ready yet. We asked ${now.length > 1 ? 'them' : now[0].name} to press Ready.`, old.length && `${names(old)} already ${old.length > 1 ? 'know' : 'knows'} that you are waiting. You can ask again in ${Math.max(...old.map(w => w.in))} s.`];
+  waitTxt = a.filter(Boolean).join(' '); clearTimeout(waitT); waitT = setTimeout(() => { waitTxt = ''; render(); }, 12000); render();
+}
+let waitTxt = '', waitT = null;
+const netLine = () => { const e = $('mpnet'); if (!e || !mp.lobby || !mp.on || $('mp').style.display === 'none') return; const f = fastState(), t = `Connection ${Math.round(mpRtt())} ms` + (f.n ? `, fast line ${f.ms} ms` : ''); if (e.textContent !== t) e.textContent = t; };
+async function join(code, resume = null, create = false, doorsLeft = DOORS.length - 1) {
   const name = $('mpname').value.trim().slice(0, 16) || (resume && resume.name) || '';
   if (!name) { setMsg('Type your name first'); $('mpname').focus(); return; }
   try { localStorage.setItem('sr:mpname', name); } catch { /* private mode */ }
@@ -111,19 +139,21 @@ async function join(code, resume = null, create = false) {
   try { ws = new WebSocket(wsUrl(code)); } catch { setMsg('Online play is not available on this server'); return; }
   mp.ws = ws; mp.code = code;
   if (!mp.reconnecting) { mp.id = null; mp.lobby = null; }
-  const openT = setTimeout(() => { if (mp.ws === ws && ws.readyState === 0) { const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch { /* ignore */ } setMsg('The race server does not answer. Check your internet and tap Join again.'); f({ code: 1006 }); } }, 8000);
+  let opened = false; const other = () => { if (opened || mp.ws !== ws) return false; door++; if (doorsLeft < 1 || mp.reconnecting) return false; clearTimeout(openT); ws.onclose = null; try { ws.close(); } catch { /* ignore */ } mp.ws = null; join(code, resume || { none: 1 }, create, doorsLeft - 1); return true; };   // this door is shut: the next one, without a word
+  const openT = setTimeout(() => { if (mp.ws === ws && ws.readyState === 0) { if (other()) return; const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch { /* ignore */ } setMsg('The race server does not answer. Check your internet and tap Join again.'); f({ code: 1006 }); } }, doorsLeft ? 5000 : 8000);
   ws.onopen = () => {
-    clearTimeout(openT); lastRx = performance.now();
+    opened = true; clearTimeout(openT); lastRx = performance.now();
     if (mp.ws !== ws) return;
     mp.on = true; if (!mp.reconnecting) setMsg('');
-    ws.send(JSON.stringify({ t: 'join', v: 2, maps: 10, create, name, paint: api.paint(), look: api.look(), ...(resume ? { resume: { id: resume.id, key: resume.key } } : {}) }));
+    ws.send(JSON.stringify({ t: 'join', v: 3, maps: 10, create, name, paint: api.paint(), look: api.look(), ...(resume && resume.id ? { resume: { id: resume.id, key: resume.key } } : {}) }));
     history.replaceState(null, '', `${location.pathname}?room=${code}${location.hash}`);
     pings = []; rtts = []; clearInterval(rttT); for (const t of [100, 400, 700, 1000]) setTimeout(() => { if (mp.ws === ws) ping(ws); }, t); rttT = setInterval(() => { if (mp.ws === ws) ping(ws); else clearInterval(rttT); }, 2000);
     clearInterval(pingT); pingT = setInterval(() => { check(); if (mp.id && mp.key) saveSeat(code, { id: mp.id, key: mp.key }); }, 8000);   // (the saved seat stays fresh: it ran out 10 minutes after joining, and a reload then made you a new player)
   };
   ws.onmessage = ev => { lastRx = performance.now(); if (mp.ws !== ws) return; if (ev.data === 'pong') return pong(); let m; try { m = JSON.parse(ev.data); } catch { return; } onMsg(m); };
-  ws.onerror = () => { if (!mp.on && !mp.reconnecting) setMsg('Could not reach the race server. Online play needs the Cloudflare server (it does not work on a plain static host).'); };
+  ws.onerror = () => { if (!mp.on && !mp.reconnecting && !doorsLeft) setMsg('Could not reach the race server. Online play needs the Cloudflare server (it does not work on a plain static host).'); };
   ws.onclose = ev => {
+    if (other()) return;
     clearTimeout(openT);
     if (mp.ws !== ws) return;
     const was = mp.on || mp.reconnecting; mp.on = false; mp.ws = null; clearInterval(pingT);
@@ -144,6 +174,7 @@ let lostAt = 0, wantStart = 0;
 /** ms since the server last said anything */
 export const mpQuiet = () => Math.round(performance.now() - lastRx);
 function giveUp(text) {
+  fastStop(); nudge(null); mp.ready = false;
   if (api.event) api.event('room_lost', { why: String(text).slice(0, 80) });
   mp.reconnecting = false; retryN = 0; clearTimeout(retryT);
   $('mpcode').value = mp.code;
@@ -159,6 +190,7 @@ export function mpLeaveRace() {
 function leave() {
   const ws = mp.ws;
   saveSeat(mp.code, mp.id && mp.key && mp.lobby && mp.lobby.phase === 'racing' ? { id: mp.id, key: mp.key } : null);   // left during a race: the seat stays, so Join puts you back into it
+  fastStop(); nudge(null); mp.ready = false; waitTxt = '';
   mp.on = false; mp.ws = null; mp.inRace = false; mp.lobby = null; mp.id = null; mp.key = null; mp.reconnecting = false; mp.quitRace = 0; retryN = 0;
   clearInterval(pingT); clearTimeout(checkT); checkT = null; clearTimeout(retryT);
   if (ws) { try { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'bye' })); ws.close(); } catch { /* ignore */ } }
@@ -182,13 +214,15 @@ function onMsg(m) {
       if (mp.inRace) { mp.inRace = false; api.raceOver(); break; }   // the race ended while we were away: the lobby shows the results
       api.joined(back); break;
     }
-    case 'lobby': mp.lobby = m;
+    case 'lobby': mp.lobby = m; fastRoom(mp.id, m.players.map(p => p.id));
+      { const me = m.players.find(p => p.id === mp.id); if (me && !mp.inRace && m.phase === 'lobby' && m.host !== mp.id && (me.ok !== (mp.ready && !api.inGarage()) || me.garage !== api.inGarage())) sayReady(); }   // (after a reconnect the room has forgotten it)
+      if (waitTxt && !late().length) waitTxt = '';
       if (m.starting || m.phase === 'racing') wantStart = 0;
       else if (wantStart && isHost()) { const late = Date.now() - wantStart > 15000; wantStart = 0; if (!late) mpSend({ t: 'start', track: m.track }); }   // Start was pressed on a dead connection
       if (!mp.inRace) render(); api.lobby(m); break;
     case 'start': {
       if (m.raceId === mp.quitRace || (m.again && mp.inRace && m.raceId === mp.raceId)) break;   // we left this race / are still driving it
-      setMsg(''); wantStart = 0;
+      setMsg(''); wantStart = 0; mp.ready = false; waitTxt = ''; nudge(null);
       mp.pendingFinish = null;
       mp.inRace = true; mp.raceId = m.raceId; mp.racers = m.racers;
       const me = m.racers.find(r => r.id === mp.id); if (me) mp.slot = me.slot;
@@ -201,11 +235,16 @@ function onMsg(m) {
     case 'results': if (mp.inRace) { mp.inRace = false; api.results(m.results); } break;   // (watching from the room: the lobby message lists them)
     case 'out': if (mp.inRace) { mp.quitRace = mp.raceId; mp.inRace = false; api.raceLeft(); setMsg(m.msg); showPanel(true); } break;
     case 'left': if (m.back) api.away(m.id); else if (mp.inRace) api.gone(m.id); break;
+    case 'nudge': nudge(m); break;
+    case 'wait': if (Array.isArray(m.who)) told(m.who); break;
+    case 'ice': fastIce(m); break;
+    case 'sig': fastSig(m.from, m.d); break;
     case 'error': setMsg(m.msg || 'Error'); break;
   }
 }
 export const racerName = id => (mp.racers.find(r => r.id === id) || (mp.lobby && mp.lobby.players.find(p => p.id === id)) || { name: '?' }).name;
 
+const late = () => mp.lobby ? mp.lobby.players.filter(p => p.id !== mp.lobby.host && p.ok === false) : [];   // who has not pressed Ready
 function render() {
   if (!$('mp')) return;
   const inRoom = (mp.on || mp.reconnecting) && mp.lobby;
@@ -215,7 +254,7 @@ function render() {
   const L = mp.lobby, host = isHost();
   $('mproomcode').textContent = mp.code;
   drawQR(`${location.origin}${location.pathname}?room=${mp.code}`);
-  $('mpplayers').innerHTML = L.players.map(p => { const what = [p.id === mp.id && 'you', p.id === L.host && 'host', p.racing ? 'racing' : p.ready === false && 'loading'].filter(Boolean).join(', '); return `<li><i style="background:#${api.paintHex(p.paint)}"></i><span>${esc(p.name)}</span>${what ? `<small>${what}</small>` : ''}</li>`; }).join('');
+  $('mpplayers').innerHTML = L.players.map(p => { const what = [p.id === mp.id && 'you', p.id === L.host && 'host', p.racing ? 'racing' : p.garage ? 'in the garage' : p.id !== L.host && p.ok === false ? 'not ready' : p.ready === false && 'loading'].filter(Boolean).join(', '), set = L.phase === 'lobby' && p.ok && p.id !== L.host; return `<li${set ? ' class="set"' : ''}><i style="background:#${api.paintHex(p.paint)}"></i><span>${esc(p.name)}</span>${what ? `<small>${what}</small>` : ''}</li>`; }).join('');
   const mine = (L.players.find(p => p.id === mp.id) || {}).paint, taken = new Set(L.players.filter(p => p.id !== mp.id).map(p => p.paint));
   $('mppaint').innerHTML = '';
   for (let i = 0; i < api.paintCount; i++) {
@@ -224,12 +263,14 @@ function render() {
     b.onclick = () => { if (i !== mine) { mpSend({ t: 'paint', paint: i }); api.pick(i); } };
     $('mppaint').appendChild(b);
   }
-  $('mpgarage').style.display = L.phase === 'lobby' || !L.players.find(p => p.id === mp.id)?.racing ? '' : 'none';
+  $('mpgarage').style.display = L.starting ? 'none' : L.phase === 'lobby' || !L.players.find(p => p.id === mp.id)?.racing ? '' : 'none';
   $('mptrack').value = String(L.track); $('mptrack').disabled = !host || L.starting || L.phase === 'racing';
   $('mpstart').style.display = host && L.phase === 'lobby' ? '' : 'none';
   const back = L.phase === 'racing' && !!(L.players.find(p => p.id === mp.id) || {}).back; $('mpback').style.display = back ? '' : 'none';
-  $('mpstart').disabled = !!L.starting; $('mpend').style.display = host && L.phase === 'racing' ? '' : 'none';
-  $('mpwait').textContent = L.starting ? 'Starting as soon as everyone has loaded the track…' : L.phase === 'racing' ? (back ? 'The race you left is still running.' : host ? 'A race is running. Wait for the next one, or end it now.' : 'A race is running. You will join the next one.') : host ? (L.players.length < 2 ? 'Send the link to your friends. You can also start alone.' : '') : 'The host starts the race.';
+  $('mpready').style.display = !host && L.phase === 'lobby' ? '' : 'none'; $('mpready').classList.toggle('on', !!mp.ready); $('mpready').querySelector('span').textContent = mp.ready ? 'You are ready' : 'Ready'; $('mpready').setAttribute('aria-pressed', String(!!mp.ready)); $('mpready').disabled = !!L.starting;
+  const wait = late(), names = wait.map(p => p.id === mp.id ? 'you' : p.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  $('mpstart').classList.toggle('dim', wait.length > 0); $('mpstart').disabled = !!L.starting; $('mpend').style.display = host && L.phase === 'racing' ? '' : 'none';
+  $('mpwait').textContent = L.starting ? 'Starting as soon as everyone has loaded the track…' : L.phase === 'racing' ? (back ? 'The race you left is still running.' : host ? 'A race is running. Wait for the next one, or end it now.' : 'A race is running. You will join the next one.') : host ? (L.players.length < 2 ? 'Send the link to your friends. You can also start alone.' : waitTxt || (wait.length ? `Waiting for ${names} to press Ready.` : 'Everyone is ready. Start the race!')) : !mp.ready ? 'Press Ready when you are done here.' : wait.length ? `Waiting for ${names}.` : 'Everyone is ready. The host starts the race.';
   $('mpresults').innerHTML = L.results && L.results.length ? '<h3>Last race</h3><ol>' + L.results.map(r => `<li>${esc(r.name)}, ${fmtT(r.time)}${r.left ? ' (left)' : ''}</li>`).join('') + '</ol>' : '';
 }
 export { ord as mpOrd, fmtT as mpTime, esc as mpEsc };

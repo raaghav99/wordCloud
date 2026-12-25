@@ -5,7 +5,7 @@ function lagOf(off) {   // off: our clock minus the sender's, by the fastest rep
   const rtt = mpRtt(), d = goZero === null ? -1 : off - goZero;
   return (d > rtt / 2 - 40 && d < rtt / 2 + 500 ? Math.max(rtt / 2, Math.min(d, rtt / 2 + 200)) : Math.min(rtt, 200)) / 1000;   // (a game from before this change sends another clock: then our own way there and back is the best guess)
 }
-const NET_HZ = 10, EXTRAP_S = 0.4, SNAP_U = 15, TELEPORT_U = 150;
+const NET_HZ = 20, EXTRAP_S = 0.4, SNAP_U = 15, TELEPORT_U = 150;
 const models = [];   // loaded car models, same order as CARS
 const modelOf = i => models[i] || models[build.car] || models.find(Boolean);
 let myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
@@ -51,13 +51,15 @@ function dropRemote(id) {
   const o = remotes.get(id); if (!o) return;
   scene.remove(o.mesh); disposeCar(o.mesh); remotes.delete(id);
 }
+let netN = 0;   // every second report goes to the room (10 a second), every one to the friends on the fast line
 function sendState(force) {
   if (!force && state.mode !== 'racing' && state.mode !== 'finished') return;
   const p = player, f = (driftLit() ? 1 : 0) | (p.drifting || (p.slip > 4.5 && Math.abs(p.vf) > 14) ? 2 : 0) | (p.off ? 4 : 0) | (p.finished ? 8 : 0);
-  mpSend({ t: 'state', x: p.x, z: p.z, h: p.h, vf: p.vf, st: p.steer, pg: p.prog, lap: p.lap, n: p.nitroOn ? 1 : 0,
-    f, vl: p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), ts: Math.round(lastSimAt - (goZero || 0)) });   // the time of the frame this place belongs to, not of the sending
+  const vl = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), ts = Math.round(lastSimAt - (goZero || 0)), r = v => Math.round(v * 1000) / 1000;
+  fastSend([r(p.x), r(p.z), r(p.h), r(p.vf), r(p.steer), r(p.prog), p.lap, p.nitroOn ? 1 : 0, f, r(vl), ts]);
+  if (force || netN++ % 2 === 0) mpSend({ t: 'state', x: p.x, z: p.z, h: p.h, vf: p.vf, st: p.steer, pg: p.prog, lap: p.lap, n: p.nitroOn ? 1 : 0, f, vl, ts });   // the time of the frame this place belongs to, not of the sending
 }
-// reports go out from a timer, not from the frame loop: steady 10/s whatever the frame rate, and still going in a
+// reports go out from a timer, not from the frame loop: steady whatever the frame rate, and still going in a
 // background tab (where animation frames stop: the timer then also keeps the car simulated)
 function netStart() { clearInterval(netT); netT = setInterval(netTick, 1000 / NET_HZ); }
 function netStop() { clearInterval(netT); netT = null; }
@@ -73,7 +75,7 @@ function netTick() {
 const lerpAng = (a, b, f) => a + angDiff(b, a) * f;
 // where a remote car is now, predicted from its newest report
 function remoteTarget(o, now) {
-  const b = o.snaps, s = b[b.length - 1], p = b.length > 1 ? b[Math.max(0, b.length - 3)] : null;   // (the turn rate over two gaps: one is too noisy to look ahead with)
+  const b = o.snaps, s = b[b.length - 1], p = b.length > 1 ? b.findLast(q => s.T - q.T > 180) || b[0] : null;   // (the turn rate over 0.2 s: less is too noisy to look ahead with)
   const lag = s.grid ? 0 : Math.min(0.35, o.lag || 0), wait = Math.max(0, (now - s.T) / 1000), moving = wait <= EXTRAP_S && !o.away, e = Math.min(wait, EXTRAP_S) + lag;
   const w = p && s.T - p.T > 20 ? Math.max(-3, Math.min(3, angDiff(s.h, p.h) / ((s.T - p.T) / 1000))) : 0;
   const turn = Math.max(-1.2, Math.min(1.2, w)) * e, vel = h => [Math.cos(h) * s.vf + Math.sin(h) * s.vl, -Math.sin(h) * s.vf + Math.cos(h) * s.vl], [mx, mz] = vel(s.h + turn / 2), [vx, vz] = vel(s.h + turn);   // along the bend, not straight on
@@ -149,6 +151,10 @@ function tellReady(idx) {
 const mpApi = {
   paint: () => build.paint, look: () => lookOf(build), paintHex: i => PAINTS[i].toString(16).padStart(6, '0'),
   welcome() { readyFor = ''; },   // a new connection: the room has forgotten that this track is loaded, tell it again (it waited 15 s for nothing)
+  inGarage: () => document.body.classList.contains('garage'),
+  leaveGarage() { if (state.paused) toggleGarage(false); },
+  clock: () => performance.now() - (goZero || 0),
+  ding() { beep(880, 0.12); buzz(30); },
   joined(back) {   // in the room: park on the grid and wait
     if (back && state.paused) return;   // reconnected while in the garage: stay there
     closeMenu();   // (it stayed on top of the whole race for everyone who came in through Home → Online)
@@ -164,10 +170,10 @@ const mpApi = {
     if (state.mode === 'lobby' && trackOk(L.track) && track.idx !== L.track) { resetRace(L.track); state.mode = 'lobby'; }
   },
   start(m) {
-    if (state.paused) toggleGarage(false);
-    closeMenu(); showPanel(false); setHamb(false); loader(false);
+    if (state.paused) toggleGarage(false);   // (only after a reload or a lost connection: nobody is in the garage at a normal start)
+    UI.closeSettings(); closeMenu(); showPanel(false); setHamb(false); loader(false);
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
-    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0 }); }
+    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0 }); }
     for (const o of remotes.values()) repairCar(o.mesh);
     const t0 = performance.now();   // the room's clock started now: rebuilding a track must not make this player start late
     goZero = t0 + m.in - mpRtt() / 2; resetRace(trackOk(m.track) ? m.track : TRACKS_ON[0]); state.goAt = t0 + m.in; state.countdown = Math.max(0.001, m.in / 1000); myPos = 99;
@@ -184,24 +190,25 @@ const mpApi = {
     const old = remotes.get(r.id); if (old && old.racing) return;   // (a short drop: the car never went away)
     const o = getRemote(r); if (!o) return;
     let g = gridSlot(r.slot); if (at) { const i = ((Math.round(at.pg) % N) + N) % N, t = track.tans[i]; g = { x: at.x, z: at.z, h: Math.atan2(-t.z, t.x), prog: at.pg }; }
-    Object.assign(o, { r: null, off: null, racing: true, finished: false, away: false, prog: g.prog, lap: Math.max(0, Math.floor(g.prog / N)), touch: 0, snaps: [{ T: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }] });
+    Object.assign(o, { r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: g.prog, lap: Math.max(0, Math.floor(g.prog / N)), touch: 0, snaps: [{ T: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }] });
     flashWarn(`🏁 ${r.name} is back in the race`, 2000, false);
   },
   states(list) {
     const t = performance.now();
     for (const [id, x, z, h, vf, st, pg, lap, n, f = 0, vl = 0, ts = null] of list) {
-      if (id === mp.id) continue; const o = remotes.get(id); if (!o) continue;
+      if (id === mp.id) continue; const o = remotes.get(id); if (!o || !o.racing) continue;
+      if (Number.isFinite(ts)) { if (o.ts != null && ts <= o.ts && ts > o.ts - 3000) continue; o.ts = ts; }   // the same report came earlier, on the fast line
       let T = t;   // when the report was sent, on our clock: arrival minus (network delay - the fastest delay seen)
       if (Number.isFinite(ts)) {
         const d = t - ts;
         o.off = o.off == null || d < o.off || d > o.off + 3000 ? d : Math.min(d, o.off + 0.05 * (t - (o.lastArr || t)));   // slowly forget an old fastest
         T = ts + o.off;
       }
-      o.lastArr = t; o.away = false; if (o.off != null) o.lag = lagOf(o.off);
+      o.lastArr = t; o.away = false; if (o.off != null) { const s = fastShift(id, mp.raceId); o.lag = s === null ? lagOf(o.off) : Math.max(0, Math.min(0.35, (o.off - s) / 1000)); }   // (the fast line knows how far the two clocks are apart: then the delay is known, not guessed)
       const last = o.snaps[o.snaps.length - 1];
       if (last && last.grid) { o.snaps = []; o.r = null; }   // its first real report: draw it there at once
       else if (last && T < last.T) continue;                // older than what we have
-      o.snaps.push({ T, x, z, h, vf, st, pg, n, f: f | 0, vl: vl || 0 }); if (o.snaps.length > 8) o.snaps.shift();
+      o.snaps.push({ T, x, z, h, vf, st, pg, n, f: f | 0, vl: vl || 0 }); if (o.snaps.length > 12) o.snaps.shift();
       o.prog = pg; o.lap = lap;
     }
   },

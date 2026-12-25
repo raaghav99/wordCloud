@@ -37,7 +37,7 @@ eventContext(() => ({ drive: realDrive() ? 'real' : 'normal', flips: realDrive()
 const PF = { n: 0, ms: 0, cpu: 0, slow: 0, hitch: 0, worst: 0, top: 0, sent: 0 };
 function perfFrame(ms, cpu) { if (ms > 2000) return; PF.n++; PF.ms += ms; PF.cpu += cpu; if (ms > 33) PF.slow++; if (ms > 100) PF.hitch++; PF.worst = Math.max(PF.worst, ms); PF.top = Math.max(PF.top, Math.hypot(player.vx, player.vz) * 3.6); if (PF.ms >= 60000) perfSend(); }
 function perfSend() {
-  if (PF.ms > 5000 && PF.sent < 15) { PF.sent++; logEvent('perf', { avgFps: Math.round(1000 * PF.n / PF.ms), slowPct: +(100 * PF.slow / PF.n).toFixed(1), hitches: PF.hitch, worstMs: Math.round(PF.worst), cpuMs: +(PF.cpu / PF.n).toFixed(1), topKmh: Math.round(PF.top), secs: Math.round(PF.ms / 1000), battery: battery ? Math.round(battery.level * 100) : null, charging: battery ? battery.charging : null, gfx: GFX_LEVEL(), px: renderer.domElement.width + 'x' + renderer.domElement.height, gpu: String(GPU || '').slice(0, 80) }); }
+  if (PF.ms > 5000 && PF.sent < 15) { PF.sent++; logEvent('perf', { avgFps: Math.round(1000 * PF.n / PF.ms), slowPct: +(100 * PF.slow / PF.n).toFixed(1), hitches: PF.hitch, worstMs: Math.round(PF.worst), cpuMs: +(PF.cpu / PF.n).toFixed(1), topKmh: Math.round(PF.top), secs: Math.round(PF.ms / 1000), battery: battery ? Math.round(battery.level * 100) : null, charging: battery ? battery.charging : null, gfx: GFX_LEVEL(), cut: SM.S.tier, cuts: SM.S.steps, cpu: SM.S.cpu, ram: SM.S.ram, threads: SM.S.threads, hot: SM.S.pressure, px: renderer.domElement.width + 'x' + renderer.domElement.height, gpu: String(GPU || '').slice(0, 80) }); }
   Object.assign(PF, { n: 0, ms: 0, cpu: 0, slow: 0, hitch: 0, worst: 0, top: 0 });
 }
 const spd = []; let raceSeen = 0, coast = 0, coastV = 0;

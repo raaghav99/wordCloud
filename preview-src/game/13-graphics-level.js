@@ -15,12 +15,22 @@ function levelNext(at, top, gpu, slow, phone) {
   if (slow > 0.25 || gpu > 15.5) return at ? { at: at - 1, top: at - 1 } : { at, top };   // did not keep up: down, and do not try that level again
   return at < top && gpu > 0 && gpu * 1.35 < room && slow < 0.08 ? { at: at + 1, top } : { at, top };
 }
+// one thing less for the graphics chip; gives back how to undo it, or null when nothing is left
+function gpuDown() {
+  if (GFX_LEVEL() === 'ultra' && mobile) return null;   // (phones run Ultra well)
+  if (post && post.ao && !shed.ao) { shed.ao = true; return () => { shed.ao = false; }; }
+  if (post && (post.rays || post.blur) && !shed.fx) { shed.fx = true; return () => { shed.fx = false; }; }
+  if (!shed.shadow) { shed.shadow = true; shadowSize(sun.shadow.mapSize.x / 2); return () => { if (shed.shadow) { shed.shadow = false; shadowSize(sun.shadow.mapSize.x * 2); } }; }
+  const floor = SM.S.tier >= 3 ? PR_FLOOR() * 0.8 : PR_FLOOR(); if (pr > floor + 0.01) { const was = pr; pr = Math.max(floor, pr - 0.25); resize(); return () => { pr = Math.min(basePR, was); resize(); }; }
+  return null;
+}
 function levelPick() {
   if (LT.n >= 6 || LT.ms.length >= 12) { const m = [...LT.ms].sort((a, b) => a - b), gpu = LT.ms.length >= 12 ? m[Math.floor(m.length * 0.7)] : 0;
     if (level === LV.at) { const r = levelNext(LV.at, LV.top, gpu, LT.n ? LT.slow / LT.n : 0, mobile); if (r.at !== LV.at || r.top !== LV.top) { Object.assign(LV, r); store.set('level', { at: LV.at, top: LV.top }); } } }
   LT.ms.length = 0; LT.slow = LT.n = 0;
+  shed.ao = shed.fx = false; if (pr !== basePR) { pr = basePR; resize(); }   // every race starts clean (the first half second decides again)
   const w = wantLevel(); if (w === level) { if (shed.shadow) { shed.shadow = false; shadowSize(sun.shadow.mapSize.x * 2); } return; }
-  level = w; shed.shadow = false; pr = basePR = levelPR(); Object.assign(gov, { good: 0, raised: false, locked: false });
+  level = w; shed.shadow = false; pr = basePR = levelPR();
   setDetail(level < 2); sun.shadow.mapSize.setScalar(level === 2 ? 2048 : 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; trackStale = true; resize();
 }
 // Shadows are drawn EVERY frame. (Drawing them every second frame to save time made the shadow of every fast car jump back and forth: at 215 km/h a car moves 1 m per frame.)
@@ -32,8 +42,8 @@ function shadowLOD() {
   for (const m of [player.mesh, ..._shadowCars]) if (m && m.contact) m.contact.visible = Math.abs(m.inner.rotation.x) < 0.3 && m.inner.position.y < 0.35;   // no shadow patch under a car in the air
   for (const m of _shadowCars) {
     const dist = Math.hypot(m.position.x - camera.position.x, m.position.z - camera.position.z);
-    if (dist > LOD_FAR) bodyLod(m, true); else if (dist < LOD_NEAR) bodyLod(m, false);   // (preview 15) light body far away, with a gap so it does not flip back and forth
-    const far = dist > 80;
+    const near = SM.S.tier >= 3 ? 0 : SM.S.tier === 2 ? 0.4 : 1; if (dist > LOD_FAR * near) bodyLod(m, true); else if (dist < LOD_NEAR * near) bodyLod(m, false);   // (preview 15) light body far away, with a gap so it does not flip back and forth
+    const far = dist > 80 || SM.S.tier >= 3;   // (the soft patch under the car stays)
     if (m.userData.shFar === far) continue;
     m.userData.shFar = far; m.traverse(o => { if (o.isMesh) { if (o.userData.sc === undefined) o.userData.sc = o.castShadow; o.castShadow = far ? false : o.userData.sc; } });
   }
@@ -74,7 +84,7 @@ function carGloss() {
 }
 function renderFrame() {
   if (drawHold) return;
-  carGloss(); forestView(camera);
+  carGloss(); SM.look(camera, 0.016); forestView(camera);
   const level = GFX_LEVEL();
   shadowLOD();
   if (level !== postLevel) { try { buildPost(level); } catch (e) { console.warn('could not build the effects, using the plain render:', e); gfxFailed = true; post = null; postLevel = 'low'; renderer.toneMapping = TONE; } }

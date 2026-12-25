@@ -13,7 +13,8 @@ const lite = mobile || (liteQ != null ? liteQ === '1' : igpu);
 // While you race, the graphics chip's real time per frame is measured now and then (levelTimer); before the NEXT race the level goes up or down (levelPick), so nothing changes
 // while you drive. The result is remembered on this device. Settings > Display > Graphics, or ?detail=low|medium|high, fixes it.
 const LEVELS = ['low', 'medium', 'high'], detailQ = LEVELS.indexOf(new URLSearchParams(location.search).get('detail'));
-const LV = Object.assign({ at: lite ? 1 : 2, top: 2 }, store.get('level', null)), wantLevel = () => detailQ >= 0 ? detailQ : liteQ != null ? (lite ? 1 : 2) : LEVELS.indexOf(settings.detail) >= 0 ? LEVELS.indexOf(settings.detail) : LV.at;
+const LV = Object.assign({ at: lite ? 1 : 2, top: 2 }, store.get('level', null)), wantLevel = () => detailQ >= 0 ? detailQ : liteQ != null ? (lite ? 1 : 2) : LEVELS.indexOf(settings.detail) >= 0 ? LEVELS.indexOf(settings.detail) : Math.min(LV.at, SM.maxLevel());
+SM.probe();
 let level = wantLevel();
 const levelPR = () => Math.min(devicePixelRatio, level === 0 ? (mobile ? 1.25 : 1) : level === 1 && !mobile && lite ? 1.25 : lite && !mobile ? 1.5 : 2);
 let basePR = levelPR();

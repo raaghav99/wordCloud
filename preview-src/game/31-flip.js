@@ -8,7 +8,7 @@ function moneyShift(over) {
   player.lockT = 0.35 + 0.4 * sev;
   crash(0.35 + 0.4 * sev); buzz([80, 40, 120]);
   camera.userData.hit = Math.max(camera.userData.hit || 0, 0.4);
-  flashWarn(`💸 MONEY SHIFT! Engine ${Math.round((1 - player.damage) * 100)}%`, 2200, true);
+  flashWarn(`💸 MONEY SHIFT! Car ${carPct()}%`, 2200, true);
   const fx = Math.cos(player.h), fz = -Math.sin(player.h);
   for (let k = 0; k < 14; k++) emit(smoke, player.x + fx * 1.6, 0.9, player.z + fz * 1.6, (Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3, 1.2, 1, 3);
 }
@@ -102,6 +102,6 @@ function stepFlip(dt, held) {
     player.damage = Math.min(0.3, F.damage + 0.12); lastBack = -1e9;   // the crew patches it up: a wreck costs time, not the race
     repairCar(player.mesh);   // wheels back on
     if (!backOnTrack()) player.flip = null;
-    flashWarn(`Car wrecked! Engine ${Math.round((1 - player.damage) * 100)}%`, 2200, true);
+    flashWarn(`Car wrecked! Car ${carPct()}%`, 2200, true);
   }
 }
