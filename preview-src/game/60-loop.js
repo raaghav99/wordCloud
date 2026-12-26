@@ -65,7 +65,7 @@ function simulate(dt, now) {
       state.mode = 'racing'; state.raceClock = state.raceTime = Math.max(0, mp.inRace ? (now - state.goAt) / 1000 : state.clock - state.goClock);
       if (!store.get('seen', false)) store.set('seen', true); msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900);
       kbdHide();   // (owner) gone the moment the race starts
-    } else msg(kbdWaiting() ? '' : String(c), NOLIM && !kbdWaiting() ? 'A burning car knocks out what it hits.<br>Last one standing wins' : '');   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
+    } else msg(kbdWaiting() ? '' : String(c), NOLIM && !kbdWaiting() ? 'A burning car knocks out what it hits' : '');   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
   } else if (state.mode === 'racing' || state.mode === 'finished') {
     state.raceClock = mp.inRace ? Math.max(state.raceClock || 0, (now - state.goAt) / 1000) : (state.raceClock || 0) + dt;
     if (state.mode === 'racing') state.raceTime = state.raceClock;

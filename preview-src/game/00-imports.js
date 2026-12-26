@@ -26,4 +26,5 @@ import * as UI from './ui.js?v=@V@';
 import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=@V@';
 import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=@V@';
 import { fastSend, fastShift, fastState } from './fast.js?v=@V@';
+import { flames } from './flames.js?v=@V@';
 import * as SM from './smooth.js?v=@V@';   // leaves scenery out when the processor is weak or hot

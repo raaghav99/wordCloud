@@ -22,7 +22,7 @@ jobs:
         env: { ASKED: '${{ inputs.suites }}' }
         run: |
           S="$ASKED"; [ -n "$S" ] || S="$(cat .github/test-job.txt 2>/dev/null || true)"; N=8
-          [ -n "$S" ] && N=2 || S="$(bash preview-src/regress.sh --list | tail -1)"
+          [ -n "$S" ] && N=$(( ($(echo $S | wc -w) + 3) / 4 )) || S="$(bash preview-src/regress.sh --list | tail -1)"
           echo "$S" | grep -qE '^[a-z0-9 -]+$'; echo "groups=$(node tools/test/split.mjs $N $S)" | tee -a "$GITHUB_OUTPUT"
   test:
     needs: split

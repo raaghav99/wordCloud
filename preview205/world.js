@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=541';
-import { plant } from './scenery.js?v=541';
-import { LOOK, NOISE, grime } from './look.js?v=541';
-import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=541';
-import { flashU, stormOn } from './storm.js?v=541';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=541';
-import { cull, cullReset, cullView } from './cull.js?v=541';
-import { reach } from './smooth.js?v=541';
-import { desertOff } from './desert.js?v=541';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=541';
-import { railReady, railGone } from './rail.js?v=541';
+import { addSpectators, tickCrowd } from './spectators.js?v=542';
+import { plant } from './scenery.js?v=542';
+import { LOOK, NOISE, grime } from './look.js?v=542';
+import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=542';
+import { flashU, stormOn } from './storm.js?v=542';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=542';
+import { cull, cullReset, cullView } from './cull.js?v=542';
+import { reach } from './smooth.js?v=542';
+import { desertOff } from './desert.js?v=542';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=542';
+import { railReady, railGone } from './rail.js?v=542';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------

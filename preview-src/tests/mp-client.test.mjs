@@ -120,13 +120,13 @@ test('MP-11 a bump has the same strength whatever the jitter of the arrivals', a
   assert.ok(Math.abs(jittery - steady) <= 0.1 * steady, `the bump changed your speed by ${jittery.toFixed(1)} u/s with jittery arrivals and ${steady.toFixed(1)} u/s with steady ones`);
 });
 
-test('MP-12 ON13 both screens agree on a bump: what one car loses the other gains', async () => {
+for (const [seed, late] of [[5, 0], [1, 37], [2, 74], [10, 70]]) test(`MP-12 ON13 both screens agree on a bump: what one car loses the other gains (timing ${seed})`, async () => {
   const a = await openRoom(env, { me: 'Ann', rival: 'Ben', myId: 'a', rivalId: 'b' });
   const b = await openRoom(env, { me: 'Ben', rival: 'Ann', myId: 'b', rivalId: 'a' });
   try {
     let base = Math.max(await a.ev(() => performance.now()), await b.ev(() => performance.now()));   // (never back: a game whose clock is put back sends nothing until it has caught up)
     for (const g of [a, b]) { await g.ev((sr, t) => window.__setNow(t), base); await g.tick(2, 16); await g.ev(sr => { sr.player.ghostT = 0; for (const o of sr.remotes.values()) o.stillT = 0; }); }   // (how long loading took must not decide whether a standing car is a ghost already)
-    base += 32;
+    base += 32 + late;
     // Ann stands still on her grid slot; Ben starts 44 u behind her (so that some of his reports are there before the bump), pointed at her, and drives at 40 u/s
     const A = await a.ev(sr => ({ x: sr.player.x, z: sr.player.z, h: sr.player.h }));
     await b.ev((sr, A) => {
@@ -136,7 +136,7 @@ test('MP-12 ON13 both screens agree on a bump: what one car loses the other gain
     for (const g of [a, b]) await g.ev(() => { window.__seen = window.__fakeServer.sent().filter(s => s.m.t === 'state' || s.m.t === 'sig').length; });
     const pages = { a, b }, other = { a: 'b', b: 'a' };
     const inbox = { a: [], b: [] }, last = { a: -Infinity, b: -Infinity }, trace = { a: [], b: [] };
-    const jit = rng(5), dt = 1000 / 60;
+    const jit = rng(seed), dt = 1000 / 60;
     for (let k = 0; k < 150; k++) {
       const T = base + (k + 1) * dt;
       for (const who of ['a', 'b']) {

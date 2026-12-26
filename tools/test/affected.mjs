@@ -15,7 +15,7 @@ export const PARTS = {
   '50-online': NET, '51-net-watch': 'netslow205 events mp-client', '60-loop': `${DRIVE} race205 start205 resume205 smooth205 mp-client`, '70-garage': 'ui202 screens205 ready205 health205', '71-pause': 'resume205 race205 wild205 ui202 screens205', '72-settings-help': `${MENU} nolimit205 wild205 weather205 smooth205`, '73-menu': `${MENU} race205 wild205 resume205`, '80-boot': `boot205 health205 ${MENU} resume205 smooth205`,
 };
 export const FILES = {
-  'audio.js': 'wildsound205 places', 'binds.js': 'ui202 keylog', 'cull.js': 'smooth205 places', 'desert.js': 'places', 'events.js': 'events netslow205', 'fast.js': 'fast205 mp-client', 'keyboard.js': MENU, 'keylog.js': 'keylog', 'layouts.js': 'wild205 ui202 screens205', 'look.js': LOOK, 'mp.js': NET,
+  'audio.js': 'wildsound205 places', 'binds.js': 'ui202 keylog', 'cull.js': 'smooth205 places', 'desert.js': 'places', 'events.js': 'events netslow205', 'fast.js': 'fast205 mp-client', 'flames.js': 'ko205 screens205 start205', 'keyboard.js': MENU, 'keylog.js': 'keylog', 'layouts.js': 'wild205 ui202 screens205', 'look.js': LOOK, 'mp.js': NET,
   'paddock.js': 'places', 'people.js': 'places smooth205', 'physics.js': `${DRIVE} bump205`, 'places.js': 'places', 'rail.js': 'wild205 hunt205', 'resume.js': 'resume205 mp-client', 'scenery.js': 'places smooth205', 'smooth.js': 'smooth205', 'spectators.js': 'places smooth205', 'storm.js': 'weather205 places', 'sw.js': 'boot205', 'manifest.json': 'boot205', 'trees.js': 'places smooth205', 'ui.js': `${MENU} health205 ready205 ko205`, 'wheels.js': 'places lights205', 'world.js': `${LOOK} boot205 fps205`,
   'index.html': `${MENU} health205 ready205 ko205 boot205`, 'ui.css': `${MENU} health205 ready205 ko205`,
 };
@@ -33,7 +33,7 @@ export function suitesOf(file, full) {
 export const looksAt = (suite, file, full) => { const s = suitesOf(file, full); return !s || s.includes(suite) || (ALWAYS.includes(suite) && s.length > 0 && /^preview(205|-src\/game)\//.test(file)); };
 export const pick = (changed, full) => full.filter(s => changed.some(f => looksAt(s, f, full)));
 // every file that counts, with a short hash (line ends and the ?v= number do not count)
-export const hashOf = (p, b) => createHash('sha256').update(/\.(m?js|html|css|json|md)$/.test(p) ? b.toString().replace(/\r\n/g, '\n').replace(/\bv=\d+/g, 'v=') : b).digest('hex').slice(0, 8);
+export const hashOf = (p, b) => createHash('sha256').update(/\.(m?js|html|css|json|md)$/.test(p) ? b.toString().replace(/\r\n/g, '\n').replace(/\bv=\d+/g, 'v=').replace(/p205-\d+/g, 'p205-') : b).digest('hex').slice(0, 8);
 export function snapshot() {
   const o = {}, one = p => { o[p] = hashOf(p, readFileSync(new URL(p, root))); }, add = d => { for (const e of readdirSync(new URL(d, root), { withFileTypes: true })) if (e.isDirectory()) add(d + e.name + '/'); else one(d + e.name); };
   add('preview205/'); add('preview-src/game/'); add('preview-src/tests/'); one('server/room.js'); one('server/worker.js'); delete o['preview205/game.js']; return o;

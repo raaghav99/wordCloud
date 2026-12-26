@@ -149,7 +149,7 @@ function stepRemotes(dt, hung = false) {
     }
     // contact: you are pushed out of another car (each player resolves their own car, like with the AI cars). The other
     // car's velocity is the one it REPORTED, so the knock does not depend on network jitter, and both screens agree.
-    o.touch = Math.max(0, o.touch - dt); if (o.told) feelTold(o, now);
+    o.touch = Math.max(0, o.touch - dt); const q = o.told && feelTold(o, now) ? wallStop(remoteTarget(o, now)) : g;   // (told of a bump just now: the friend's car has its push too, or the two would hit once more right here)
     const done = o.finished || (s.f & 8);
     // a car that stands still, or whose player is not heard from (still loading, bad connection), is not solid: hitting it at
     // full speed stopped you dead for no reason you could see. It is solid again once it drives and you are clear of it.
@@ -157,7 +157,7 @@ function stepRemotes(dt, hung = false) {
     o.stillT = stillFor(o.stillT, s.vf, Math.hypot(player.x - g.x, player.z - g.z), dt);
     const ghost = s.grid || now - s.T > 1200 || o.stillT > GHOST_S || player.ghostT > GHOST_S;
     if (o.racing && !done && !ghost && !o.away && !player.finished && (state.mode === 'racing' || state.mode === 'finished')) {
-      const hit = carContact(g.x, g.z, g.vx, g.vz, 1, 1);   // against where the car really is (predicted), not the eased drawing
+      const hit = carContact(q.x, q.z, q.vx, q.vz, 1, 1);   // against where the car really is (predicted), not the eased drawing
       if (hit && newImpact(o, hit.power)) { damageCar(car, r.x + hit.nx * CAR_R, r.z + hit.nz * CAR_R, hit.power, g.vx, g.vz); damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, hit.power, player.vx, player.vz); }
       if (hit) {
         const c = Math.cos(s.h), n = Math.sin(s.h); if (hit.power > 3) (o.kicks ||= []).push({ at: now, vx: hit.dvx, vz: hit.dvz, v: Math.hypot(hit.dvx, hit.dvz), x: hit.cx, z: hit.cz, fx: c * s.vf + n * s.vl, fz: -n * s.vf + c * s.vl }); if (o.kicks && o.kicks.length > 90) o.kicks.shift();
@@ -170,18 +170,21 @@ function stepRemotes(dt, hung = false) {
 const newHit = (o, power, now) => { if (now - (o.hitAt ?? -1e9) < HIT_MS && power < (o.hitP || 0) + 6) return false; o.hitAt = now; o.hitP = power; return true; };   // one message for one bump, and one more when it gets clearly harder
 // another player's game says that we two bumped. Felt already: nothing. Not felt here, and they really are next to us: take our half of it now
 function bumped(id, a) {
-  const o = remotes.get(id); if (o && Array.isArray(a)) o.told = { at: performance.now(), a };   // felt when the two touch here too, see below
+  const o = remotes.get(id); if (o && Array.isArray(a)) { const s = o.snaps[o.snaps.length - 1], c = s ? Math.cos(s.h) : 1, n = s ? Math.sin(s.h) : 0; o.told = { at: performance.now(), a, fx: s ? c * s.vf + n * s.vl : 0, fz: s ? -n * s.vf + c * s.vl : 0 }; }   // felt when the two touch here too, see below
 }
 function feelTold(o, now) {
   const a = o.told.a; if (!o.racing || !o.snaps.length || o.away || o.finished || player.finished || state.mode !== 'racing') { o.told = null; return; }
   if (a.length !== 6 || !a.every(v => typeof v === 'number' && Number.isFinite(v)) || a[0] !== mp.raceId || o.stillT > GHOST_S + 0.6 || player.ghostT > GHOST_S + 0.6) { o.told = null; return; }   // (+ 0.6: the two games do not start counting at the same moment; whoever felt it saw a solid car)
   let [, dvx, dvz, power, nx, nz] = a; const v = Math.hypot(dvx, dvz), g = wallStop(remoteTarget(o, now)), gap = Math.hypot(player.x - g.x, player.z - g.z);
   if (gap > 2 * CAR_R + 0.3 && now - o.told.at < 120 && (player.vx - g.vx) * (player.x - g.x) + (player.vz - g.vz) * (player.z - g.z) < 0) return;   // still coming closer: not bouncing off thin air, wait for the touch (0.12 s at most)
-  o.told = null; if (gap > 2 * CAR_R + 3 + Math.hypot(player.vx - g.vx, player.vz - g.vz) * 0.35) return;   // too far away to be true
+  const told = o.told; o.told = null; if (gap > 2 * CAR_R + 3 + Math.hypot(player.vx - g.vx, player.vz - g.vz) * 0.35) return;   // too far away to be true
   if (v > 45) { dvx *= 45 / v; dvz *= 45 / v; } power = Math.max(0, Math.min(90, power)); if (!newHit(o, power, now)) return;
   player.vx += dvx; player.vz += dvz; if (power > 5 && !NOLIM) player.flowTop = 0;
+  // the friend's car got the opposite push, about one message time ago. Without this it still seemed to come at us (or to stand in the way) and the same bump was felt again, a third harder in all
+  if (power > 3) (o.kicks ||= []).push({ at: told.at - Math.min(0.35, o.lag || 0) * 1000, vx: -dvx, vz: -dvz, v: Math.hypot(dvx, dvz), x: 0, z: 0, fx: told.fx, fz: told.fz });
   if (power > 2 && player.hitT <= 0) { player.hitT = 0.3; crash(Math.min(1, 0.25 + power / 25)); camera.userData.hit = Math.min(0.5, 0.15 + power / 60); }
   if (newImpact(o, power)) { const c = o.mesh.position; damageCar(player.mesh, player.x + nx * CAR_R, player.z + nz * CAR_R, power, player.vx, player.vz); damageCar(o.mesh, c.x - nx * CAR_R, c.z - nz * CAR_R, power, g.vx, g.vz); }
+  return true;
 }
 // online: your car shows the colour the room gave you (two players never share a colour)
 function paintMine() {

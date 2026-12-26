@@ -67,6 +67,7 @@ const setNoLimit = v => { if (settings.nolimit !== v) { settings.nolimit = v; sa
 $m('mlocal').onclick = () => { setNoLimit(false); toCars(); };
 $m('mnolimit').onclick = () => { setNoLimit(true); toCars(); };
 const toCars = () => { startAudio(); menuNext = 'local'; garageFrom = 'play'; garageTab = 'cars'; $menu.style.display = 'none'; document.body.classList.remove('menu'); toggleGarage(true); };
+const FIRE = flames($m('mnolimit'), REDUCED_MOTION, $m('monline'));   // (205, owner) fire comes out of the No limit button
 $m('mgo').onclick = () => startRace(chosen);
 $m('mfast').onclick = () => { setNoLimit(false); fastPlay(); };
 $m('monline').onclick = () => playOnline();

@@ -2,7 +2,7 @@
 
 Parts of the game in `preview-src/game/`. Search a name here, then read only that part.
 
-- **00-imports.js** (29 lines): 
+- **00-imports.js** (30 lines): 
 - **01-rules-settings.js** (62 lines): LAPS LAP_CHOICES REVERSE_MAX MAX_SPEED MAX_HURT PULL carPct() maxHurt() hitCap() OFFROAD_MAX NITRO_MAX FLOW_BASE_S FLOW_GROW FLOW_GAIN AI_COUNT AI_COLORS RIVAL_V AI_PACE DIFFS diffNow() AI_NAMES TRACKS_ON ONLINE trackOk() OFFICIAL QS goOfficial() storageOk() REDUCED_MOTION rumble() buzz() WEATHER_PARAM saveSettings()
 - **02-cars-specs.js** (75 lines): GEAR_TOP GEAR_MUL PAINTS LIVERIES ACCENTS CARS DEFAULT_BUILD clamp01() lookOf() myLook() specOf() punchAt()
 - **03-topspeed-nolimit.js** (49 lines): airOf() flowStep() NOLIM bestKey() NL stepNoLimit() DRIFT_COST holdDrift() flowGain() NO_LIFT flipSpeed() torque()
@@ -30,11 +30,11 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **39-camera.js** (68 lines): CAM_SWING_SIGN updateCamera() followSun()
 - **40-hud.js** (144 lines): liveBoard() drawGauge() lapBanner() raceFeelHud() topToast() nitroPing() placeToast() setT() setSt() updateHud()
 - **41-sounds-around.js** (54 lines): soundAround() hush() keySend() PF perfFrame() perfSend()
-- **50-online.js** (299 lines): lagOf() NET_HZ EXTRAP_S ROLL_S KICK_S HIT_MS TURN_MS EASE SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() bgTimer() netStart() netStop() netTick() lerpAng() remoteTarget() wallStop() GHOST_S stillFor() stepRemotes() newHit() bumped() feelTold() paintMine() tellReady()
+- **50-online.js** (302 lines): lagOf() NET_HZ EXTRAP_S ROLL_S KICK_S HIT_MS TURN_MS EASE SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() bgTimer() netStart() netStop() netTick() lerpAng() remoteTarget() wallStop() GHOST_S stillFor() stepRemotes() newHit() bumped() feelTold() paintMine() tellReady()
 - **51-net-watch.js** (36 lines): SLOW_MS JUMP_U NW slowNet() netWatch() netJump() netReport() netReset()
 - **60-loop.js** (150 lines): DIAG diagEl() diagToggle() diagFrame() garageView() simulate() menuIdle() menuNudge() cursorHide() slowHint() capHint() STEP placeNow() stepTime() between() backToStep() frame()
 - **70-garage.js** (119 lines): GEARBOXES SLIDERS saveBuild() estimate() hex6() gEl() gBtn() pickCar() buildGarageUI() carNumbers() STATS renderStats() applyBuildVisuals()
 - **71-pause.js** (74 lines): pauseInfo() lapsFixed() lapOk() setLaps() drawLaps() pickTrack() togglePause() restartTap() GDONE_LABEL toggleGarage() openGarage()
 - **72-settings-help.js** (90 lines): applyLook() OPT_DEFAULTS resetOptions() ONOFF racingNow() opt() newKeys() controlsHint() fillHelp() helpPause() closeHelp() endHold() showHelp()
-- **73-menu.js** (113 lines): $m() buttonsOn() applyButtons() choose() menuPage() goHome() openMenu() closeMenu() applySettings() startRace() fastPlay() playOnline() leaveTitle() setNoLimit() toCars() phoneFull()
+- **73-menu.js** (114 lines): $m() buttonsOn() applyButtons() choose() menuPage() goHome() openMenu() closeMenu() applySettings() startRace() fastPlay() playOnline() leaveTitle() setNoLimit() toCars() FIRE phoneFull()
 - **80-boot.js** (112 lines): getCar() loadCar() loadLodBody() lodMaterial() LOD_FAR LOD_NEAR bodyLod() whereAmI() noteHere() comeBack() loadRest() NEED firstTrack()
