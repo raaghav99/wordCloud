@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # THE way to run game tests, for every Claude session. Read tools/TESTING.md. It picks the place itself:
-#   bash tools/test.sh run "<command>"      any small test of any project: on the laptop, never over 70 % (75 = too busy: use GitHub)
+#   bash tools/test.sh run "<command>"      any small test of any project, in the folder you are in: on the laptop, never over 70 % (75 = too busy: use GitHub)
 #   bash tools/test.sh suites ram205 ko205  some Sculta suites: laptop if it is calm, otherwise GitHub
 #   bash tools/test.sh full                 Sculta's full set: GitHub -> Claude Code on the web -> AWS (asks); stamps the game when green
 #   bash tools/test.sh github [suites]      GitHub only            bash tools/test.sh web     Claude Code on the web only
 #   bash tools/test.sh aws                  AWS only (costs about Rs 3 to 4; YES_OVER_50=1 only after the owner said yes)
 #   bash tools/test.sh status               what was used this month
+#   bash tools/test.sh selfcheck            is the test TOOL itself all right? (exit 90 or "TEST TOOL PROBLEM" = the tool, not the game)
 # In Claude Code on the web everything runs right there, at most 10 minutes.
-set -uo pipefail; cd "$(dirname "$0")/.."
+set -uo pipefail; CALLER="$(pwd -W 2>/dev/null || pwd)"; cd "$(dirname "$0")/.."
 P=/tmp/pwfull/node_modules; if [ -z "${NODE_PATH:-}" ] && [ -d $P ] && command -v cygpath >/dev/null; then export NODE_PATH="$(cygpath -w $P)"; [ -d /d/Cache/ms-playwright ] && export PLAYWRIGHT_BROWSERS_PATH='D:\Cache\ms-playwright'; fi   # the test browser of the owner's laptop
 MAX_MIN=1500                                                        # GitHub minutes a month for tests; the other 500 of 2000 stay for the owner's deploys and app builds
 MAX_RS=100; ASK_RS=50; LEDGER="${TEST_LEDGER:-/d/Cache/test-ledger.txt}"   # AWS: date place rupees
@@ -23,6 +24,7 @@ branch() {   # branch <name> [suites]: sends the working copy of the game to a b
     git commit-tree "$(git write-tree)" -p origin/main -m "Test run (not a release)"; rm -f "$GIT_INDEX_FILE")"
   [ -n "$C" ] && git push -q origin "$C:refs/heads/$1" 2>/dev/null; }
 github() { local used H0 S B C ID ST DIR ALL; used="$(minutes)"; [ "$used" -lt "$MAX_MIN" ] || { echo "GITHUB: $used of $MAX_MIN test minutes used this month: no more tests there"; return 70; }
+  node --test tools/test/share.test.mjs tools/test/hook.test.mjs tools/test/collect.test.mjs >/dev/null 2>&1 || { echo "TEST TOOL PROBLEM (not the game): bash tools/test.sh selfcheck shows it"; return 90; }
   node preview-src/build.mjs --check && node preview-src/rules.mjs || return 1; H0="$(HASH)"; S="$*"; ALL="${S:-$(LIST)}"; [ -n "$S" ] || [ "$(echo $ALL | wc -w)" -ge $FEWEST ] || { echo "the list of suites is incomplete"; return 1; }; B="test/$(date +%m%d-%H%M%S)-$H0"; git fetch -q origin || return 71
   branch "$B" "$S" || { echo "GITHUB: could not send the game"; return 71; }; echo "GITHUB: sent $B ($used of $MAX_MIN minutes used before)"
   for _ in $(seq 20); do ID="$(gh run list --workflow tests.yml --branch "$B" -L 1 --json databaseId -q '.[0].databaseId' 2>/dev/null)"; [ -n "$ID" ] && break; sleep 3; done
@@ -30,7 +32,7 @@ github() { local used H0 S B C ID ST DIR ALL; used="$(minutes)"; [ "$used" -lt "
   for _ in $(seq 100); do ST="$(gh run view "$ID" --json status -q .status 2>/dev/null)"; [ "$ST" = completed ] && break; sleep 10; done; [ "$ST" = completed ] || gh run cancel "$ID" >/dev/null 2>&1
   DIR="$( [ -d /d/Cache ] && echo /d/Cache/sculta-tests || echo /tmp/sculta-tests )/github"; rm -rf "$DIR"; mkdir -p "$DIR"; gh run download "$ID" -D "$(cygpath -m "$DIR" 2>/dev/null || echo "$DIR")" 2>&1 | tail -2; git push -q origin --delete "$B"
   gh run view "$ID" --json jobs -q '.jobs[]|"  \(.name): \(.conclusion), \(((.completed_at // .completedAt)|fromdate)-((.started_at // .startedAt)|fromdate)) s"' 2>/dev/null
-  node tools/test/collect.mjs "$(cygpath -m "$DIR" 2>/dev/null || echo "$DIR")" "$H0" $ALL || { echo "logs: $DIR"; return 1; }
+  node tools/test/collect.mjs "$(cygpath -m "$DIR" 2>/dev/null || echo "$DIR")" "$H0" $ALL || { local c=$?; echo "logs: $DIR"; return $c; }
   [ "$(gh run view "$ID" --json conclusion -q .conclusion)" = success ] || { echo "GITHUB: the run itself was not a success"; return 1; }
   [ -n "$S" ] || node preview-src/stamp.mjs write "$H0" "$(echo $ALL | wc -w)"; }
 web() {   # opens one terminal window per half of the set (claude --cloud needs a real window), so that no session needs more than 10 minutes. Only the owner answers "Trust this folder?", once.
@@ -41,10 +43,11 @@ web() {   # opens one terminal window per half of the set (claude --cloud needs 
 aws_run() { local r; r="$(rupees)"; [ $((r + 4)) -le $MAX_RS ] || { echo "AWS: Rs $r used this month, limit $MAX_RS: refused"; return 73; }; [ $((r + 4)) -le $ASK_RS ] || [ -n "${YES_OVER_50:-}" ] || { echo "AWS: Rs $r used this month. Ask the owner before going over Rs $ASK_RS, then YES_OVER_50=1"; return 73; }
   [ -f "${AWS_TESTS:=/d/Cache/sculta-204/aws/full.sh}" ] || { echo "AWS: only on the owner's laptop"; return 73; }; echo "AWS: Rs $r used so far this month"; H0="$(HASH)"; LEDGER="$LEDGER" bash "$AWS_TESTS" || return 1; [ "$(LIST | wc -w)" -ge $FEWEST ] || return 1; node tools/test/collect.mjs "$(cygpath -m "$(dirname "$AWS_TESTS")/logs")" "$H0" $(LIST) && node preview-src/stamp.mjs write "$H0" "$(LIST | wc -w)"; }
 case "$WHAT" in
-  run) [ -z "$REMOTE" ] || { timeout 600 bash -c "$*"; exit $?; }; exec node tools/test/laptop.mjs "$*";;
+  run) [ -z "$REMOTE" ] || { cd "$CALLER"; timeout 600 bash -c "$*"; exit $?; }; exec node tools/test/laptop.mjs "$*" "$CALLER";;
   suites) [ $# -gt 0 ] || { echo "which suites? $(LIST)"; exit 2; }; if [ -n "$REMOTE" ]; then here "$@"; exit $?; fi; node tools/test/laptop.mjs "bash preview-src/regress.sh $*"; c=$?; [ $c = 75 ] || exit $c; github "$@";;
-  full) if [ -n "$REMOTE" ]; then case "${1:-}" in [1-9]/[1-9]) here $(part "$1");; *) here;; esac; exit $?; fi; github; c=$?; [ $c -ge 70 ] || exit $c; echo "GitHub not possible, next: Claude Code on the web"; web; c=$?; [ $c != 0 ] || { echo "started, NOT finished: read the answers in the two cloud sessions"; exit 74; }; echo "Web not possible. Last choice is AWS, it costs money: bash tools/test.sh aws"; exit $c;;
+  full) if [ -n "$REMOTE" ]; then case "${1:-}" in [1-9]/[1-9]) here $(part "$1");; *) here;; esac; exit $?; fi; github; c=$?; [ $c -ge 70 ] && [ $c != 90 ] || exit $c; echo "GitHub not possible, next: Claude Code on the web"; web; c=$?; [ $c != 0 ] || { echo "started, NOT finished: read the answers in the two cloud sessions"; exit 74; }; echo "Web not possible. Last choice is AWS, it costs money: bash tools/test.sh aws"; exit $c;;
   github) github "$@";; web) web "$@";; aws) aws_run;;
+  selfcheck) if TEST_ON_LAPTOP=1 node --test --test-concurrency=1 --test-reporter=spec tools/test/*.test.mjs; then echo "THE TOOL IS FINE: a red test comes from the game or its test"; else echo "TEST TOOL PROBLEM: repair tools/test first, results of games do not count until then"; exit 90; fi;;
   status) echo "GitHub tests: $(minutes) of $MAX_MIN minutes this month"; echo "AWS tests: about Rs $(rupees) of $MAX_RS this month (asks at $ASK_RS)"; node -e "const os=require('os'),n=()=>os.cpus().reduce((a,c)=>[a[0]+Object.values(c.times).reduce((x,y)=>x+y),a[1]+c.times.idle],[0,0]),a=n();setTimeout(()=>{const b=n();console.log('This computer: '+Math.round(100-(b[1]-a[1])/(b[0]-a[0])*100)+' % busy')},3000)";;
-  *) sed -n '2,11p' "$0";;
+  *) sed -n '2,12p' "$0";;
 esac

@@ -6,4 +6,4 @@ The other folders (`arcade-hub`, `brawl`, `carrom`, `depth-arcade`, `isekai`, `s
 
 Live (Cloudflare) is only deployed after the owner said yes to that deploy. `preview204/` is never changed.
 
-**Tests: only through `bash tools/test.sh`** (`run "<command>"` for one small test of any project, `suites <names>`, `full`). The owner works on this laptop, so tests may never take it over 70 % of the processor. Order: laptop (small), GitHub Actions (up to 1500 minutes a month), Claude Code on the web (up to 10 minutes), AWS last (costs money). Do not build another test setup. Details: `tools/TESTING.md`.
+**Tests: only through `bash tools/test.sh`** (`run "<command>"` for one small test of any project, `suites <names>`, `full`). The owner works on this laptop, so the whole processor stays under 70 %, shared by all sessions (3 tests at once: 70 / 3 each). Exit 90 = the test tool is broken, not the game. Order: laptop (small), GitHub Actions (up to 1500 minutes a month), Claude Code on the web (up to 10 minutes), AWS last (costs money). Do not build another test setup. Details: `tools/TESTING.md`.
