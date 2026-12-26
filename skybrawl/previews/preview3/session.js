@@ -1,7 +1,7 @@
 // Online play without waiting: every player's game computes the whole match, only button presses travel. A friend's buttons that are not here yet are guessed
-// (whatever is held stays held); when they arrive and the guess was wrong, the match goes back to that moment and is computed again in the same picture.
-import { step, pack, unpack } from './sim.js?v=303'; import { think } from './bots.js?v=303';
-export const DELAY = 2, WINDOW = 24, KEEP = 256, BEAT = 4, NAMES = ['jump', 'atk', 'strong', 'dodge', 'toss', 'hold', 'power'], HELD = ~(31 << 6);
+// (whatever is held stays held, for half a second; then the friend stands still); when they arrive and the guess was wrong, the match goes back to that moment and is computed again in the same picture.
+import { step, pack, unpack } from './sim.js?v=304'; import { think } from './bots.js?v=304';
+export const DELAY = 2, WINDOW = 60, PATIENT = 30, KEEP = 256, BEAT = 4, NAMES = ['jump', 'atk', 'strong', 'dodge', 'toss', 'hold', 'power'], HELD = ~(31 << 6);
 /** buttons <-> one number: 3 bits left/right, 3 bits up/down, then one bit each */
 export const encode = i => { let c = (Math.max(-3, Math.min(3, Math.round((i.x || 0) * 3))) + 3) | (Math.max(-3, Math.min(3, Math.round((i.y || 0) * 3))) + 3) << 3; NAMES.forEach((n, k) => { if (i[n]) c |= 1 << (6 + k); }); return c; };
 export const REST = 3 | 3 << 3;
@@ -9,10 +9,10 @@ export const decode = c => { const o = { x: ((c & 7) - 3) / 3, y: ((c >> 3 & 7) 
 const LATE = new Set(['ko', 'back', 'over', 'count']);   // shown only when nothing can change them any more
 export class Session {
   /** m = the match, me = my place in it (-1: only watching), people = places of all humans, show(event) = picture and sound */
-  constructor({ m, me, people, show }) { Object.assign(this, { m, me, show, frame: 0, saved: new Array(KEEP), dirty: Infinity, specials: [], wait: [], seen: new Map(), stall: 0, rolled: 0, out: [], checks: [], base: 0 }); this.p = m.units.map(u => ({ human: people.includes(u.id), log: new Map(), known: people.includes(u.id) ? -1 : Infinity, used: new Map() })); }
+  constructor({ m, me, people, show }) { Object.assign(this, { m, me, show, frame: 0, saved: new Array(KEEP), dirty: Infinity, specials: [], wait: [], seen: new Map(), stall: 0, window: WINDOW, rolled: 0, out: [], checks: [], base: 0 }); this.p = m.units.map(u => ({ human: people.includes(u.id), log: new Map(), known: people.includes(u.id) ? -1 : Infinity, used: new Map() })); }
   /** up to which step everybody's buttons are known */
   get sure() { let k = this.frame - 1; for (const p of this.p) if (p.known < k) k = p.known; return k; }
-  guess(p, f) { if (f <= p.known) return p.log.get(f) ?? REST; const l = p.log.get(p.known); return l === undefined ? REST : l & HELD; }
+  guess(p, f) { if (f <= p.known) return p.log.get(f) ?? REST; const l = p.log.get(p.known); return l === undefined || f - p.known > PATIENT ? REST : l & HELD; }
   /** my buttons now; they count DELAY steps later, for everybody */
   local(i) { const p = this.p[this.me]; if (!p || !p.human) return; const c = encode(i), to = this.frame + DELAY; for (let f = p.known + 1; f <= to; f++) { const v = f === to || p.known < 0 ? c : p.log.get(p.known) & HELD; p.log.set(f, v); p.known = f; this.out.push(v); if (f < this.frame) this.dirty = Math.min(this.dirty, f); } }
   /** what to send, or null: at once when a button changed, otherwise a few times a second */
@@ -27,7 +27,7 @@ export class Session {
   redo() { const to = this.frame, d = this.dirty; this.dirty = Infinity; if (d >= to) return; const s = this.saved[d % KEEP]; if (!s || s.f !== d) { this.lost = true; return; } unpack(this.m, s.s); this.wait = this.wait.filter(w => w[0] < d); this.rolled = Math.max(this.rolled, to - d); for (let f = d; f < to; f++) this.one(f, true); }
   /** one step forward; false = must wait for somebody */
   advance() {
-    this.redo(); if (this.frame - this.sure > WINDOW) { this.stall++; this.froze = (this.froze || 0) + 1; return false; } this.stall = 0; this.one(this.frame, false); this.frame++; const ok = this.sure; while (this.wait.length && this.wait[0][0] <= ok) this.show(this.wait.shift()[1]);
+    this.redo(); if (this.frame - this.sure > this.window) { this.stall++; this.froze = (this.froze || 0) + 1; return false; } this.stall = 0; this.one(this.frame, false); this.frame++; const ok = this.sure; while (this.wait.length && this.wait[0][0] <= ok) this.show(this.wait.shift()[1]);
     if (this.frame % 120 === 0) for (const p of this.p) for (const M of [p.log, p.used]) for (const k of M.keys()) if (k < this.frame - KEEP && k < p.known - 1) M.delete(k); return true;
   }
   /** the newest presses of place id, up to k of them */

@@ -1,7 +1,7 @@
 // Online play without waiting: every player's game computes the whole match, only button presses travel. A friend's buttons that are not here yet are guessed
-// (whatever is held stays held); when they arrive and the guess was wrong, the match goes back to that moment and is computed again in the same picture.
-import { step, minion } from './sim.js?v=406'; import { think } from './bots.js?v=406'; import { readMap } from './maps.js?v=406';
-export const DELAY = 2, WINDOW = 24, KEEP = 256, BEAT = 4, FIRE = 1 << 10, SUP = 1 << 11, REST = 15 | 15 << 5;
+// (whatever is held stays held, for half a second; then the friend stands still); when they arrive and the guess was wrong, the match goes back to that moment and is computed again in the same picture.
+import { step, minion } from './sim.js?v=407'; import { think } from './bots.js?v=407'; import { readMap } from './maps.js?v=407';
+export const DELAY = 2, WINDOW = 60, PATIENT = 30, KEEP = 256, BEAT = 4, FIRE = 1 << 10, SUP = 1 << 11, REST = 15 | 15 << 5;
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), TURN = Math.PI * 2;
 /** buttons <-> one number: 5 bits left/right, 5 up/down, attack, super, and only with those 10 bits direction and 6 bits distance */
 export const encode = i => { let c = cl(Math.round((i.mx || 0) * 15), -15, 15) + 15 | cl(Math.round((i.mz || 0) * 15), -15, 15) + 15 << 5; if (i.fire) c |= FIRE; if (i.sup) c |= SUP; if (i.fire || i.sup) { const a = i.aim ?? 0; c |= (Math.round(a / TURN * 1024) & 1023) << 12 | cl(Math.round((i.dist ?? 25) / 0.4), 0, 63) << 22; } return c; };
@@ -26,10 +26,10 @@ export const unwire = (m, o) => { const crates = new Map(o.crates), g = readMap(
 const LATE = e => ['fall', 'back', 'over', 'count', 'hold', 'lost', 'tick'].includes(e.k) || (e.k === 'crate' && e.hp <= 0);   // shown only when nothing can change them any more
 export class Session {
   /** m = the match, me = my seat, people = seats of all humans, show(event) = picture and sound. Seat i is the unit m.heroes[i] */
-  constructor({ m, me, people, show }) { Object.assign(this, { m, me, show, frame: 0, saved: new Array(KEEP), dirty: Infinity, specials: [], wait: [], seen: new Map(), stall: 0, rolled: 0, out: [], base: 0 }); this.p = m.heroes.map((_, i) => ({ human: people.includes(i), log: new Map(), known: people.includes(i) ? -1 : Infinity, used: new Map() })); }
+  constructor({ m, me, people, show }) { Object.assign(this, { m, me, show, frame: 0, saved: new Array(KEEP), dirty: Infinity, specials: [], wait: [], seen: new Map(), stall: 0, window: WINDOW, rolled: 0, out: [], base: 0 }); this.p = m.heroes.map((_, i) => ({ human: people.includes(i), log: new Map(), known: people.includes(i) ? -1 : Infinity, used: new Map() })); }
   /** up to which step everybody's buttons are known */
   get sure() { let k = this.frame - 1; for (const p of this.p) if (p.known < k) k = p.known; return k; }
-  guess(p, f) { if (f <= p.known) return p.log.get(f) ?? REST; const l = p.log.get(p.known); return l === undefined ? REST : l & ~SUP; }
+  guess(p, f) { if (f <= p.known) return p.log.get(f) ?? REST; const l = p.log.get(p.known); return l === undefined || f - p.known > PATIENT ? REST : l & ~SUP; }
   /** my buttons now; they count DELAY steps later, for everybody */
   local(i) { const p = this.p[this.me]; if (!p || !p.human) return; const c = encode(i), to = this.frame + DELAY; for (let f = p.known + 1; f <= to; f++) { const v = f === to || p.known < 0 ? c : p.log.get(p.known) & ~SUP; p.log.set(f, v); p.known = f; this.out.push(v); if (f < this.frame) this.dirty = Math.min(this.dirty, f); } }
   /** what to send, or null: at once when a button changed, otherwise a few times a second */
@@ -44,7 +44,7 @@ export class Session {
   redo() { const to = this.frame, d = this.dirty; this.dirty = Infinity; if (d >= to) return; const s = this.saved[d % KEEP]; if (!s || s.f !== d) { this.lost = true; return; } unpack(this.m, s.s); this.wait = this.wait.filter(w => w[0] < d); this.rolled = Math.max(this.rolled, to - d); for (let f = d; f < to; f++) this.one(f, true); }
   /** one step forward; false = must wait for somebody */
   advance() {
-    this.redo(); if (this.frame - this.sure > WINDOW) { this.stall++; this.froze = (this.froze || 0) + 1; return false; } this.stall = 0; this.one(this.frame, false); this.frame++; const ok = this.sure; while (this.wait.length && this.wait[0][0] <= ok) this.show(this.wait.shift()[1]);
+    this.redo(); if (this.frame - this.sure > this.window) { this.stall++; this.froze = (this.froze || 0) + 1; return false; } this.stall = 0; this.one(this.frame, false); this.frame++; const ok = this.sure; while (this.wait.length && this.wait[0][0] <= ok) this.show(this.wait.shift()[1]);
     if (this.frame % 120 === 0) { for (const p of this.p) for (const M of [p.log, p.used]) for (const k of M.keys()) if (k < this.frame - KEEP && k < p.known - 1) M.delete(k); for (const [k, f] of this.seen) if (f < this.frame - 60) this.seen.delete(k); for (const id of this.m.pool.keys()) if (id < this.m.ids - 400) this.m.pool.delete(id); } return true;
   }
   /** the newest presses of place id, up to k of them */

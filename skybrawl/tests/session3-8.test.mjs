@@ -1,6 +1,6 @@
 // Online play without a network for a full room (8 people, 0 bots). A file of its own, so that it runs next to session3.test.mjs.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { createMatch } from '../previews/preview3/sim.js?v=303'; import { Session } from '../previews/preview3/session.js?v=303'; import { think } from '../previews/preview3/bots.js?v=303'; import { KIT_IDS } from '../previews/preview3/fighters.js?v=303';
+import { createMatch } from '../previews/preview3/sim.js?v=304'; import { Session } from '../previews/preview3/session.js?v=304'; import { think } from '../previews/preview3/bots.js?v=304'; import { KIT_IDS } from '../previews/preview3/fighters.js?v=304';
 const rng = s => () => (s = (s * 48271) % 2147483647) / 2147483647, STAGES = ['meadow', 'castle', 'canyon', 'ruins'];
 const setup = (n, bots, seed) => ({ stage: STAGES[seed % 4], seed, players: Array.from({ length: n + bots }, (_, i) => ({ kit: KIT_IDS[(seed * 5 + i * 3) % 16], name: 'P' + i, bot: i < n ? null : 0.7 })) });
 /** n people and some bots; every parcel takes min..max steps. Buttons come from a second set of bots looking at that player's own picture */

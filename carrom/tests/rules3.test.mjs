@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { newState, settle, coinsLeft, homeStriker, DRY_END } from '../previews/preview3/rules.js?v=303';
+import { newState, settle, coinsLeft, homeStriker, DRY_END } from '../previews/preview3/rules.js?v=304';
 const all = (st, k) => st.ps.filter(p => p.kind === k), off = (...c) => c.map(p => { p.inPlay = false; return p; });
 test('you win with all coins when the opponent covered the queen', () => { const st = newState(); st.queenCovered[1] = true; off(...all(st, 'q')); const w = off(...all(st, 'w')); const r = settle(st, [w[0]]); assert.ok(r.over); assert.equal(r.winner, 0); });
 test('the last coin before the queen comes back, for either colour', () => { for (const k of ['w', 'b']) { const st = newState(), c = off(...all(st, k)), r = settle(st, [c[0]]); assert.equal(coinsLeft(st, k === 'w' ? 0 : 1), 1); assert.ok(!r.over); assert.equal(st.turn, 1); } });

@@ -1,5 +1,5 @@
 // The rules, without any picture: moving, hits, flying, weapons, lives. step(m, inputs) moves the match on by DT and returns what happened.
-import { readStage } from './stages.js?v=303'; import { KITS, THROW, THROWN, GADGET } from './fighters.js?v=303';
+import { readStage } from './stages.js?v=304'; import { KITS, THROW, THROWN, GADGET } from './fighters.js?v=304';
 export const DT = 1 / 60, HW = 0.5, HH = 2.2, G = 44, MAXFALL = 19, FAST = 31, BUF = 0.13, SUDDEN = 180, HOLD = 0.55;
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), to = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d), RAD = Math.PI / 180, NONE = { x: 0, y: 0 }, sg = Math.sign;
 /** mode 'fight' or 'practice' (nobody is ever out). players: [{ kit, name, bot: skill 0..1 or null }] */

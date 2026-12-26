@@ -1,6 +1,6 @@
 // Bot matches on several cores. Used by balance2.test.mjs, and by hand: node skybrawl/tests/league3.mjs [duel|four|eight|skill] [count]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { fileURLToPath } from 'node:url';
-import { createMatch, step, DT } from '../previews/preview3/sim.js?v=303'; import { think } from '../previews/preview3/bots.js?v=303'; import { KIT_IDS } from '../previews/preview3/fighters.js?v=303'; import { STAGE_IDS } from '../previews/preview3/stages.js?v=303';
+import { createMatch, step, DT } from '../previews/preview3/sim.js?v=304'; import { think } from '../previews/preview3/bots.js?v=304'; import { KIT_IDS } from '../previews/preview3/fighters.js?v=304'; import { STAGE_IDS } from '../previews/preview3/stages.js?v=304';
 const PAIRS = KIT_IDS.flatMap((a, i) => KIT_IDS.slice(i + 1).map(b => [a, b]));
 export function playMatch(o) {
   const m = createMatch(o), moves = {}, kos = []; let still = 0, slow = 0, edges = 0, wj = 0; const last = new Map(); while (!m.over && m.t < 420) { const t = performance.now(), ev = step(m, new Map(m.units.map(u => [u.id, think(m, u)]))); slow = Math.max(slow, performance.now() - t);

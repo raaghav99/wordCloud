@@ -1,6 +1,6 @@
 // The rules of Brawl Arena and nothing else: no screen, no sound, no clock. The same start and the same inputs always give the same match.
-import { TILE, W, H, readMap, cx, cz, col, row } from './maps.js?v=406';
-import { KITS, MINION } from './kits.js?v=406'; import { sin, cos, atan2, hypot, exp } from './exact.js?v=406';
+import { TILE, W, H, readMap, cx, cz, col, row } from './maps.js?v=407';
+import { KITS, MINION } from './kits.js?v=407'; import { sin, cos, atan2, hypot, exp } from './exact.js?v=407';
 export const DT = 1 / 60, R = 0.72, GEMS = { need: 10, hold: 15, every: 6, max: 8, time: 210, respawn: 4 }, LAST = { calm: 18, end: 105, rest: 3.5 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = hypot, turn = a => atan2(sin(a), cos(a)), COUNTDOWN = 3;
 export const HX = W * TILE / 2, HZ = H * TILE / 2;

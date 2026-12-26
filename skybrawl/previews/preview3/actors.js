@@ -1,8 +1,8 @@
 // People on screen: one mesh each (body, hair, weapon) with cartoon shading and an ink outline. The rules say what somebody does; here it becomes a pose.
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/loaders/GLTFLoader.js'; import { clone } from './lib/utils/SkeletonUtils.js';
-import { LOOKS, armsOf, hairOf } from './looks.js?v=303';
-const V = '?v=303', loader = new GLTFLoader(), files = new Map(), bases = new Map(), clips = {}, WORN = /Hat|Cape|Hood|Helmet|Cloak/; let arms = null;
+import { LOOKS, armsOf, hairOf } from './looks.js?v=304';
+const V = '?v=304', loader = new GLTFLoader(), files = new Map(), bases = new Map(), clips = {}, WORN = /Hat|Cape|Hood|Helmet|Cloak/; let arms = null;
 const file = n => { if (!files.has(n)) files.set(n, loader.loadAsync(`chars/${n}.glb${V}`)); return files.get(n); };
 export async function loadMoves() { if (arms) return; const g = await file('moves'); arms = true; for (const c of g.animations) clips[c.name] = c; }
 /** the finished figure for a look, with empty hands */

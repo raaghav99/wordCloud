@@ -1,7 +1,7 @@
 // A shot as it travels between two games: where the striker lies, how fast it leaves, and the position after everything has stopped.
 // Both sides play the same shot for the eye; the position that came with it always counts. No page and no graphics code (tests: carrom/tests/shots3.test.mjs).
-import { stepSim, anyMoving } from './physics.js?v=303';
-import { settle, placeStriker, rot, SEAT_A } from './rules.js?v=303';
+import { stepSim, anyMoving } from './physics.js?v=304';
+import { settle, placeStriker, rot, SEAT_A } from './rules.js?v=304';
 const KEEP = ['mode', 'points', 'seat', 'turn', 'score', 'queenPending', 'queenCovered', 'dry', 'streak', 'fouls', 'shots', 'over'];
 /** the game as plain data, small enough to send */
 export const pack = st => ({ ...Object.fromEntries(KEEP.map(k => [k, structuredClone(st[k])])), ps: st.ps.map(p => p.inPlay ? [p.x, p.y] : 0) });

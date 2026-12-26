@@ -1,7 +1,7 @@
 // Placing, aiming and shooting. PULL (standard): slide the striker along its line, pull back and let go. TAP: touch where to aim, set the power, press SHOOT.
 import * as THREE from 'three';
-import { P, speedOf } from './physics.js?v=303';
-import { SEAT_A, rot, placeStriker, strikerX, strikerFree } from './rules.js?v=303';
+import { P, speedOf } from './physics.js?v=304';
+import { SEAT_A, rot, placeStriker, strikerX, strikerFree } from './rules.js?v=304';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** api: { canvas, cam, G, S, myTurn(), shoot(aim, v), say(text), changed() } */

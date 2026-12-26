@@ -1,6 +1,6 @@
 // Three rooms by day. Each is a floor, a few simple things at the edge of the picture, its own sunlight and what the varnish reflects.
 import * as THREE from 'three';
-import { mergeStill } from './merge.js?v=303';
+import { mergeStill } from './merge.js?v=304';
 export const ROOMS = { veranda: 'Veranda', living: 'Living room', club: 'Club' };
 const FLOOR = -16;
 function tex(S, draw, rep) { const c = document.createElement('canvas'); c.width = c.height = S; draw(c.getContext('2d'), S); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); } return t; }

@@ -1,5 +1,5 @@
 // The computer players. think(m, u) returns the buttons for this moment: get back to the island first, then avoid, then arm, then hit, then walk.
-import { DT, HW, HH, floorAt, setOf, pick } from './sim.js?v=303';
+import { DT, HW, HH, floorAt, setOf, pick } from './sim.js?v=304';
 const sg = Math.sign, ab = Math.abs, GROUND = ['l1', 'ls', 'ld', 'sn', 'ss', 'sd'], AIR = ['an', 'as', 'ad', 'pound'], PRESS = { l1: [0, 0, 0], ls: [1, 0, 0], ld: [0, -1, 0], sn: [0, 0, 1], ss: [1, 0, 1], sd: [0, -1, 1], an: [0, 0, 0], as: [1, 0, 0], ad: [0, -1, 0], pound: [0, -1, 1] };
 const nearFloor = (m, x, from, to, dir) => { for (let d = from; d <= to; d += 0.6) if (floorAt(m, x + dir * d) !== null) return d; return null; };
 function target(m, u, b) { let best = null, bs = 1e9; for (const v of m.units) { if (v === u || !v.alive) continue; const s = ab(v.x - u.x) + ab(v.y - u.y) * 1.3 + (v.inv > 0.5 ? 9 : 0) + (floorAt(m, v.x) === null ? 5 : 0) - (v === b.t ? 2 : 0) - v.pct * 0.015; if (s < bs) { bs = s; best = v; } } return best; }
