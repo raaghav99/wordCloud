@@ -35,6 +35,26 @@ describe('the fast line alone', async () => {
     ch.onmessage({ data: JSON.stringify([1, now - 40, 2000, 7]) }); const s = F.fastShift('b', 7); assert.ok(Math.abs(s - (now - 20 - 2000)) < 6, 'shift ' + s); assert.equal(F.fastShift('b', 8), null, 'another race has another zero'); assert.ok(F.fastState().ms >= 38 && F.fastState().ms < 60); ch.onmessage({ data: JSON.stringify([0, 123]) }); assert.deepEqual(ch.out.at(-1), [1, 123, 5000, 7]);
   });
   it('ON9: refused access or no WebRTC: silence', async () => { fresh(); F.fastRoom('a', ['a', 'b']); F.fastIce({ off: 'no key' }); await tick(); F.fastSend(car); assert.equal(lines.length, 0); assert.equal(F.fastState().n, 0); const n = told.length; F.fastRoom('a', ['a', 'b']); assert.equal(told.length, n, 'does not ask again and again'); });
+  const hi = (from, p2p, ask) => F.fastSig(from, JSON.stringify({ n: 0, p2p, ...(ask ? { ask: 1 } : {}) })), said = () => told.filter(t => t.t === 'sig').map(t => [t.to, JSON.parse(t.d)]);
+  it('ON11: direct needs a yes from both; before that nothing is opened and no address is asked for', async () => {
+    fresh(); F.fastDirect(false); F.fastRoom('a', ['a', 'b', 'c']); F.fastIce({ off: 'no key' }); await hi('b', 1, true); await tick(); assert.equal(lines.length, 0, 'only they want it'); assert.deepEqual(said(), [], 'and we say nothing');
+    await F.fastSig('b', JSON.stringify({ n: 9, o: 'offer without a yes from us' })); await tick(); assert.equal(lines.length, 0);
+    F.fastDirect(true); await tick(); assert.deepEqual(said().filter(x => x[1].p2p === 1).map(x => x[0]), ['b', 'c']); assert.equal(lines.length, 1, 'b said yes, c did not'); assert.equal(lines[0].o.iceTransportPolicy, 'all'); assert.ok(lines[0].o.iceServers[0].urls.every(u => u.startsWith('stun:'))); assert.equal(said().at(-1)[1].o, 'offer');
+    await hi('c', 0); await tick(); assert.equal(lines.length, 1); F.fastDirect(false);
+  });
+  it('ON11: the other one switches it on later, or reloads the page: the line comes by itself', async () => {
+    fresh(); F.fastDirect(true); F.fastRoom('a', ['a', 'b']); await tick(); assert.deepEqual(said(), [['b', { n: 0, p2p: 1, ask: 1 }]]); assert.equal(lines.length, 0); await hi('b', 1); await tick(); assert.equal(lines.length, 1); await hi('b', 1); await tick(); assert.equal(lines.length, 1, 'one line is enough');
+    await hi('b', 1, true); await tick(); assert.equal(lines.length, 2, 'their page is new'); assert.ok(lines[0].shut); assert.deepEqual(said().at(-2), ['b', { n: 0, p2p: 1 }], 'and is told'); F.fastDirect(false);
+  });
+  it('ON11: switched off by one of the two, or by the server: closed at once', async () => {
+    for (const how of ['me', 'them', 'server']) { fresh(); F.fastDirect(true); F.fastRoom('a', ['a', 'b']); await hi('b', 1); await tick(); lines[0].ch.onopen(); assert.equal(F.fastState().n, 1);
+      if (how === 'me') { F.fastDirect(false); assert.deepEqual(said().at(-1), ['b', { n: 0, p2p: 0 }]); } else if (how === 'them') await hi('b', 0); else F.fastIce({ off: 'switched off' });
+      await tick(); assert.ok(lines[0].shut, how); assert.equal(lines.length, 1); assert.equal(F.fastState().n, 0); F.fastRoom('a', ['a', 'b']); await tick(); assert.equal(lines.length, 1, how + ': stays closed'); F.fastDirect(false); F.fastIce({ off: 'no key' }); }
+  });
+  it('ON11: the one who is called answers only after its own yes; with a relay in the room the others keep their address hidden', async () => {
+    fresh(); F.fastDirect(true); F.fastRoom('b', ['b', 'a', 'c']); F.fastIce({ servers: ways }); await hi('a', 1, true); await F.fastSig('a', JSON.stringify({ n: 5, o: 'their offer' })); await tick();
+    const by = p => lines.filter(l => l.o.iceTransportPolicy === p); assert.equal(by('all').length, 1); assert.equal(by('all')[0].remote.sdp, 'their offer'); assert.equal(by('relay').length, 1, 'c never said yes'); assert.ok(!JSON.stringify(by('relay')[0].o).includes('stun:')); F.fastDirect(false);
+  });
   it('ON9: a full line is not filled further', async () => { fresh(); F.fastRoom('a', ['a', 'b']); F.fastIce({ servers: ways }); await tick(); const ch = lines[0].ch; ch.onopen(); ch.bufferedAmount = 9000; const n = ch.out.length; F.fastSend(car); assert.equal(ch.out.length, n); ch.bufferedAmount = 0; F.fastSend(car); assert.deepEqual(ch.out.at(-1), [2, ...car]); });
 });
 
@@ -43,8 +63,8 @@ describe('two browsers in a real room', { skip: WRANGLER ? false : 'no wrangler 
   before(async () => { env = await startEnv(); const p = await port(); srv = spawn(process.execPath, [WRANGLER, 'dev', '-c', path.join(ROOT, 'server', 'rooms3', 'wrangler.jsonc'), '--ip', '127.0.0.1', '--port', String(p), '--inspector-port', '0', '--persist-to', path.join(ROOT, '.wrangler', 'fast-' + p), '--var', 'FAST:1', '--var', 'FAST_LOCAL:1'], { cwd: ROOT, stdio: 'ignore' }); rooms = `127.0.0.1:${p}`; await until(async () => { try { return (await fetch(`http://${rooms}/room/ABC?v=3`)).status === 426; } catch { return false; } }, 'the room server', 60000); });
   after(async () => { srv?.kill(); await env.close(); });
   const click = (g, id) => g.page.evaluate(id => document.getElementById(id).click(), id), here = (g, f) => g.page.evaluate(f);
-  async function pair(code, block) {
-    const open = () => openGame(env, { menu: true, size: { width: 480, height: 270 }, initScripts: [[rooms => { const W = window.WebSocket; window.__ws = []; window.WebSocket = class extends W { constructor(u) { super(u.replace(location.host, rooms)); window.__ws.push(this); this.addEventListener('message', e => { if (window.__deaf && typeof e.data === 'string' && e.data.startsWith('{"t":"s"')) { e.stopImmediatePropagation(); } }); } }; }, rooms], ...(block ? [[() => { delete window.RTCPeerConnection; }, null]] : [])] });
+  async function pair(code, block, direct) {
+    const open = () => openGame(env, { menu: true, size: { width: 480, height: 270 }, initScripts: [[rooms => { const W = window.WebSocket; window.__ws = []; window.WebSocket = class extends W { constructor(u) { super(u.replace(location.host, rooms)); window.__ws.push(this); this.addEventListener('message', e => { if (window.__noice && typeof e.data === 'string' && e.data.startsWith('{"t":"ice"')) e.stopImmediatePropagation(); if (window.__deaf && typeof e.data === 'string' && e.data.startsWith('{"t":"s"')) { e.stopImmediatePropagation(); } }); } }; }, rooms], ...(block ? [[() => { delete window.RTCPeerConnection; }, null]] : []), ...(direct ? [[() => { window.__noice = true; localStorage.setItem('sr:direct', '1'); }, null]] : [])] });
     const G = await Promise.all([open(), open()]);
     for (const [i, g] of G.entries()) { await click(g, 'title'); await click(g, 'monline'); await sleep(150); await click(g, i ? 'mpgojoin' : 'mpgocreate'); await g.page.fill('#mpname', i ? 'Ben' : 'Asha'); await g.page.fill(i ? '#mpcode' : '#mpnewcode', code); await click(g, i ? 'mpjoinbtn' : 'mpcreate'); await until(() => here(g, () => !!(window.__sr.mp.lobby)), 'the room'); }
     await click(G[1], 'mpready'); await until(() => here(G[0], () => window.__sr.mp.lobby.players.every(p => p.ok)), 'both ready'); await click(G[0], 'mpstart'); await until(async () => { await run(G, 200); return (await Promise.all(G.map(g => here(g, () => window.__sr.state.mode)))).every(m => m === 'racing'); }, 'the race', 40000); return G;
@@ -58,6 +78,21 @@ describe('two browsers in a real room', { skip: WRANGLER ? false : 'no wrangler 
       await until(() => here(G[0], async () => (await import(document.querySelector('script[type=module]').src.replace('game.js', 'fast.js'))).fastState().n === 1), 'the fast line', 15000);
       await drive(G[1]); await run(G, 1500); await here(G[0], () => { window.__deaf = true; }); await run(G, 500); const f = await moves(G, 'only the fast line'); assert.ok(f.lag < 0.05, 'one computer: the delay is known to be small: ' + f.lag);
       await here(G[0], () => { window.__deaf = false; }); await here(G[0], async () => { (await import(document.querySelector('script[type=module]').src.replace('game.js', 'fast.js'))).fastStop(); }); await run(G, 600); await moves(G, 'only the room'); assert.equal(await here(G[0], () => document.getElementById('warn').textContent), '');
+    } finally { for (const g of G) await g.close(); }
+  });
+  it('ON11: both have the switch on: the cars come straight from device to device, and the room goes on when one switches it off', async () => {
+    const G = await pair('DIR' + Date.now() % 1e4, false, true); const mod = (g, what) => g.page.evaluate(async what => { const m = await import(document.querySelector('script[type=module]').src.replace('game.js', 'fast.js')); return what === 'off' ? m.fastDirect(false) : { ...m.fastState(), ways: m.FAST.ways, p2p: m.FAST.p2p }; }, what); try {
+      await until(async () => (await mod(G[0])).n === 1, 'the direct line', 15000); const s = await mod(G[0]); assert.equal(s.ways, null, 'no help from the server'); assert.equal(s.p2p, true);
+      await drive(G[1]); await run(G, 1500); await here(G[0], () => { window.__deaf = true; }); await run(G, 500); await moves(G, 'only the direct line');
+      await here(G[0], () => { window.__deaf = false; }); await mod(G[1], 'off'); await until(async () => (await mod(G[0])).n === 0, 'closed at the other end', 8000); await run(G, 600); await moves(G, 'only the room'); assert.equal(await here(G[0], () => document.getElementById('warn').textContent), ''); assert.deepEqual(G.flatMap(g => g.errors || []), []);
+    } finally { for (const g of G) await g.close(); }
+  });
+  it('ON11: the switch in the room: hidden while alone, off at first, says who is missing', async () => {
+    const open = () => openGame(env, { menu: true, size: { width: 480, height: 270 }, initScripts: [[rooms => { const W = window.WebSocket; window.WebSocket = class extends W { constructor(u) { super(u.replace(location.host, rooms)); } }; }, rooms]] }), G = [await open(), await open()], code = 'SW' + Date.now() % 1e4;
+    const box = g => here(g, () => ({ hidden: document.getElementById('mpdirectbox').hidden, on: document.getElementById('mpdirect').checked, text: document.getElementById('mpdirectmore').textContent })); try {
+      for (const [i, g] of G.entries()) { await click(g, 'title'); await click(g, 'monline'); await sleep(150); await click(g, i ? 'mpgojoin' : 'mpgocreate'); await g.page.fill('#mpname', i ? 'Ben' : 'Asha'); await g.page.fill(i ? '#mpcode' : '#mpnewcode', code); await click(g, i ? 'mpjoinbtn' : 'mpcreate'); await until(() => here(g, () => !!(window.__sr.mp.lobby)), 'the room'); if (!i) { await sleep(1300); assert.equal((await box(g)).hidden, true, 'nobody to talk to yet'); } }
+      await until(async () => !(await box(G[0])).hidden, 'the switch'); const b = await box(G[0]); assert.equal(b.on, false); assert.match(b.text, /can see your internet address/);
+      await click(G[0], 'mpdirect'); assert.match((await box(G[0])).text, /have to switch it on too/); await click(G[1], 'mpdirect'); await until(async () => /^On with 1 of 1 friend\.$/.test((await box(G[0])).text), 'both on', 15000); assert.equal(await here(G[0], () => localStorage.getItem('sr:direct')), '1');
     } finally { for (const g of G) await g.close(); }
   });
   it('ON9: WebRTC blocked, as in an office: the same race through the room, no word about it', async () => {

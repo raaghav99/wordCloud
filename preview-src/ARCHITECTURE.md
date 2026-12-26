@@ -47,7 +47,8 @@ Only the driver's keys turn the car. The feel of a normal race does not change w
 
 ## Online, from v537 on
 
-- **The room is the judge and always carries everything.** The fast line (`fast.js`, WebRTC through Cloudflare's relay) only brings the same car reports earlier; `50-online.js` drops the second copy by its time stamp. Line blocked or no key: silence, the room does it all. `?fast=0` switches it off to compare.
+- **The room is the judge and always carries everything.** The fast line (`fast.js`, WebRTC) only brings the same car reports earlier; `50-online.js` drops the second copy by its time stamp. Line blocked or no key: silence, the room does it all. `?fast=0` switches it off to compare.
+- **Direct (from v538):** device to device with STUN only, no key, no cost, no change on the server: the two players find each other with `sig` notes through the room. Only for a pair that both switched on "Faster connection with friends" (`p2p: 1` notes), because it shows them each other's internet address. The relay (TURN) needs a payment card at Cloudflare; the owner declined it on 2026-12-26, so do not ask for it again.
 - **Two doors to one room** (`DOORS` in `mp.js`): Delhi first, `workers.dev` when that is shut.
 - **Ready:** `room.js` starts only when all are ready (`notReady()`), and asks each missing player at most once a minute (`nudge()`).
 - **Smooth mode:** steps 1 to 4 in `smooth.js`; `gpuDown()` (13) for the graphics chip. `?smooth=0` switches it off; the tests do that, except smooth205.

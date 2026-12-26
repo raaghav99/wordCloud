@@ -1,6 +1,6 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-import { FAST, fastInit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=537';
+import { FAST, fastInit, fastDirect, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=538';
 export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0, ready: false };
 let lastRx = 0, checkT = null, busy = false;
 // how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count
@@ -72,6 +72,8 @@ export function initMP(callbacks) {
   $('mpnyes').onclick = () => { nudge(null); if (api.inGarage()) api.leaveGarage(); setReady(true); };   // (out of the garage: the chosen car is kept)
   $('mpnno').onclick = () => nudge(null);
   fastInit({ send: mpSend, state: (id, car) => { if (mp.inRace) api.states([[id, ...car]]); }, clock: () => api.clock(), race: () => mp.inRace ? mp.raceId : 0 });
+  const sw = $('mpdirect'); try { sw.checked = localStorage.getItem('sr:direct') === '1'; } catch { /* blocked storage */ } fastDirect(sw.checked);
+  sw.onchange = () => { fastDirect(sw.checked); try { localStorage.setItem('sr:direct', sw.checked ? '1' : '0'); } catch { /* blocked storage */ } netLine(); };
   setInterval(netLine, 1000);
   $('mpstart').onclick = () => { wantStart = Date.now(); mpSend({ t: 'start', track: +$('mptrack').value }); check(); };   // (check: is the connection really alive? if not, reconnect and press Start again, see 'lobby')
   $('mptrack').onchange = () => mpSend({ t: 'track', track: +$('mptrack').value });
@@ -121,7 +123,8 @@ function told(who) {   // to the host: who is not ready, and whether they were a
   waitTxt = a.filter(Boolean).join(' '); clearTimeout(waitT); waitT = setTimeout(() => { waitTxt = ''; render(); }, 12000); render();
 }
 let waitTxt = '', waitT = null;
-const netLine = () => { const e = $('mpnet'); if (!e || !mp.lobby || !mp.on || $('mp').style.display === 'none') return; const f = fastState(), t = `Connection ${Math.round(mpRtt())} ms` + (f.n ? `, fast line ${f.ms} ms` : ''); if (e.textContent !== t) e.textContent = t; };
+const netLine = () => { const e = $('mpnet'); if (!e || !mp.lobby || !mp.on || $('mp').style.display === 'none') return; const f = fastState(), t = `Connection ${Math.round(mpRtt())} ms` + (f.n ? `, ${f.direct ? 'direct' : 'fast line'} ${f.ms} ms` : ''); if (e.textContent !== t) e.textContent = t;
+  $('mpdirectbox').hidden = !FAST.on || FAST.shut || !f.of; const s = !FAST.p2p ? 'Your devices talk straight to each other. Friends who use it can see your internet address, and you theirs.' : f.direct ? `On with ${f.direct} of ${f.of} ${f.of > 1 ? 'friends' : 'friend'}.` : f.yes ? 'On. Until it connects, the normal connection does the job.' : 'On. Your friends have to switch it on too.'; if ($('mpdirectmore').textContent !== s) $('mpdirectmore').textContent = s; };
 async function join(code, resume = null, create = false, doorsLeft = DOORS.length - 1) {
   const name = $('mpname').value.trim().slice(0, 16) || (resume && resume.name) || '';
   if (!name) { setMsg('Type your name first'); $('mpname').focus(); return; }

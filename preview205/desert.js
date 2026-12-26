@@ -1,6 +1,6 @@
 // (205) RED MESA: a desert of red sandstone made in code. Table mountains and needles all around, a rock arch over the road, saguaro cacti, boulders, telegraph poles.
 import * as THREE from 'three';
-import { NOISE } from './look.js?v=537';
+import { NOISE } from './look.js?v=538';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), TAU = Math.PI * 2;
 const wave = (a, s) => 0.5 * Math.sin(a * 3 + s) + 0.3 * Math.sin(a * 7 + s * 2.3) + 0.2 * Math.sin(a * 13 + s * 4.1);
 
