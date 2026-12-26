@@ -22,7 +22,7 @@ All parts share one scope (they are one file in the browser), so a name must be 
 ## How to change something
 1. Rule in `ACCEPTANCE.md`, then a test that fails on the old version, then the code.
 2. Edit the part, never `game.js`. `node preview-src/build.mjs`.
-3. Tests for what you touched: `PREVIEW=preview205 bash preview-src/run-tests.sh tests/ko205.test.mjs`. Before publishing: `bash preview-src/regress.sh`.
+3. Tests for what you touched: `bash tools/test.sh suites ko205`. Before publishing: `bash tools/test.sh full`. Never start `regress.sh` or `node --test` directly on the laptop: `tools/TESTING.md`.
 4. For anything you can see: take a picture and look at it.
 5. `node preview-src/build.mjs --bump` before each publish, or browsers keep the old files.
 6. GitHub Pages (preview) needs no question. **Live (Cloudflare) needs the owner's OK every time.**
@@ -48,7 +48,10 @@ Only the driver's keys turn the car. The feel of a normal race does not change w
 ## Online, from v537 on
 
 - **The room is the judge and always carries everything.** The fast line (`fast.js`, WebRTC) only brings the same car reports earlier; `50-online.js` drops the second copy by its time stamp. Line blocked or no key: silence, the room does it all. `?fast=0` switches it off to compare.
-- **Direct (from v538):** device to device with STUN only, no key, no cost, no change on the server: the two players find each other with `sig` notes through the room. Only for a pair that both switched on "Faster connection with friends" (`p2p: 1` notes), because it shows them each other's internet address. The relay (TURN) needs a payment card at Cloudflare; the owner declined it on 2026-12-26, so do not ask for it again.
+- **Direct (from v538):** device to device with STUN only, no key, no cost, no change on the server: the two players find each other with `sig` notes through the room. Automatic since v539 (the owner wanted no switch); both games first exchange `p2p: 1` notes. It shows the players of a room each other's internet address; the help says so. The relay (TURN) needs a payment card at Cloudflare; the owner declined it on 2026-12-26, so do not ask for it again.
+- **Dead reckoning** (`remoteTarget()` in 50): full speed for 0.4 s without news, then an even roll-out until 2 s (`EXTRAP_S`, `ROLL_S`). It once stopped dead at 0.4 s: that was the stop and go on mobile data. `dead205` tests it in a second, without a browser.
+- **Bumps between two players** (`50-online.js`): the player who feels the bump tells the other (`mpHit` → `bumped()` → `feelTold()`), so both feel it, once. Our push stays on the friend's predicted car until their report shows it (`o.kicks`); a predicted car never goes through the guard rail (`wallStop`). `bump205`, `edge205` and `edge-kit.mjs` test this on bad networks.
+- **Slow network** (`51-net-watch.js`): over 200 ms or gaps for 3 seconds shows a note and logs `net_slow`; `net_race` is one line per race, `car_jump` says why a car jumped (network, friend's device, own device, game). No names, no room codes. Logs exist only on live.
 - **Two doors to one room** (`DOORS` in `mp.js`): Delhi first, `workers.dev` when that is shut.
 - **Ready:** `room.js` starts only when all are ready (`notReady()`), and asks each missing player at most once a minute (`nudge()`).
 - **Smooth mode:** steps 1 to 4 in `smooth.js`; `gpuDown()` (13) for the graphics chip. `?smooth=0` switches it off; the tests do that, except smooth205.

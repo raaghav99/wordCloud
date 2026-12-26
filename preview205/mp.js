@@ -1,11 +1,14 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-import { FAST, fastInit, fastDirect, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=538';
+import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=539';
 export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0, ready: false };
 let lastRx = 0, checkT = null, busy = false;
 // how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count
 let pings = [], rtts = [], rttT = null;
 export const mpRtt = () => rtts.length ? Math.min(...rtts) : 0;
+/** the usual ping of the last ten seconds, and how long an answer is overdue (ms) */
+export const mpPing = () => { const l = rtts.slice(-5).sort((a, b) => a - b); return l.length ? l[l.length >> 1] : 0; };
+export const mpWaits = () => mp.on && pings.length ? performance.now() - pings[0] : 0;
 const ping = ws => { if (ws.readyState === 1) { pings.push(performance.now()); ws.send('ping'); } };
 const pong = () => { const t = pings.shift(); if (t !== undefined) { rtts.push(performance.now() - t); if (rtts.length > 10) rtts.shift(); } };
 let api = null, pingT = null, wantOpen = false, retryT = null, retryN = 0;
@@ -71,10 +74,8 @@ export function initMP(callbacks) {
   $('mpready').onclick = () => setReady(!mp.ready);
   $('mpnyes').onclick = () => { nudge(null); if (api.inGarage()) api.leaveGarage(); setReady(true); };   // (out of the garage: the chosen car is kept)
   $('mpnno').onclick = () => nudge(null);
-  fastInit({ send: mpSend, state: (id, car) => { if (mp.inRace) api.states([[id, ...car]]); }, clock: () => api.clock(), race: () => mp.inRace ? mp.raceId : 0 });
-  const sw = $('mpdirect'); try { sw.checked = localStorage.getItem('sr:direct') === '1'; } catch { /* blocked storage */ } fastDirect(sw.checked);
-  sw.onchange = () => { fastDirect(sw.checked); try { localStorage.setItem('sr:direct', sw.checked ? '1' : '0'); } catch { /* blocked storage */ } netLine(); };
-  setInterval(netLine, 1000);
+  fastInit({ send: mpSend, hit: (id, a) => { if (mp.inRace) api.hit(id, a); }, state: (id, car) => { if (mp.inRace) api.states([[id, ...car]]); }, clock: () => api.clock(), race: () => mp.inRace ? mp.raceId : 0 });
+  setInterval(netLine, 500);
   $('mpstart').onclick = () => { wantStart = Date.now(); mpSend({ t: 'start', track: +$('mptrack').value }); check(); };   // (check: is the connection really alive? if not, reconnect and press Start again, see 'lobby')
   $('mptrack').onchange = () => mpSend({ t: 'track', track: +$('mptrack').value });
   $('mpback').onclick = () => { mp.quitRace = 0; mpSend({ t: 'rejoin' }); };
@@ -122,9 +123,16 @@ function told(who) {   // to the host: who is not ready, and whether they were a
   const a = [now.length && `${names(now)} ${is(now)} not ready yet. We asked ${now.length > 1 ? 'them' : now[0].name} to press Ready.`, old.length && `${names(old)} already ${old.length > 1 ? 'know' : 'knows'} that you are waiting. You can ask again in ${Math.max(...old.map(w => w.in))} s.`];
   waitTxt = a.filter(Boolean).join(' '); clearTimeout(waitT); waitT = setTimeout(() => { waitTxt = ''; render(); }, 12000); render();
 }
+/** tell one player that our two cars bumped: through the room, and on the fast line if there is one */
+export const mpHit = (id, a) => { fastHit(id, a); mpSend({ t: 'sig', to: id, d: JSON.stringify({ n: 0, hit: a }) }); };
 let waitTxt = '', waitT = null;
-const netLine = () => { const e = $('mpnet'); if (!e || !mp.lobby || !mp.on || $('mp').style.display === 'none') return; const f = fastState(), t = `Connection ${Math.round(mpRtt())} ms` + (f.n ? `, ${f.direct ? 'direct' : 'fast line'} ${f.ms} ms` : ''); if (e.textContent !== t) e.textContent = t;
-  $('mpdirectbox').hidden = !FAST.on || FAST.shut || !f.of; const s = !FAST.p2p ? 'Your devices talk straight to each other. Friends who use it can see your internet address, and you theirs.' : f.direct ? `On with ${f.direct} of ${f.of} ${f.of > 1 ? 'friends' : 'friend'}.` : f.yes ? 'On. Until it connects, the normal connection does the job.' : 'On. Your friends have to switch it on too.'; if ($('mpdirectmore').textContent !== s) $('mpdirectmore').textContent = s; };
+// the small line under the players: which way the game found to the friends. It looks by itself while everybody gets ready, and nobody waits for it: the race can start at any time
+const netLine = () => {
+  const e = $('mpnet'); if (!e || !mp.lobby || !mp.on || $('mp').style.display === 'none') return; const f = fastState(), room = Math.round(mpRtt()), friends = mp.lobby.players.length - 1;
+  const t = friends < 1 ? `Connection ${room} ms` : f.checking ? 'Checking for the best connection…' : f.n === friends ? `Best connection: ${f.direct ? 'direct' : 'fast line'}, ${f.ms} ms` : f.n ? `Best connection: direct with ${f.n} of ${friends} friends, server for the rest, ${room} ms` : `Best connection: server, ${room} ms`;
+  const slow = mpPing() > 200 && !(f.n === friends && friends > 0 && !f.checking) ? Math.round(mpPing()) : 0, T = slow ? `📶 Slow network detected: ${slow} ms. Your friends' cars may jump` : t;
+  if (e.textContent !== T) e.textContent = T; e.classList.toggle('busy', !slow && friends > 0 && f.checking); e.classList.toggle('slow', !!slow);
+};
 async function join(code, resume = null, create = false, doorsLeft = DOORS.length - 1) {
   const name = $('mpname').value.trim().slice(0, 16) || (resume && resume.name) || '';
   if (!name) { setMsg('Type your name first'); $('mpname').focus(); return; }
@@ -241,7 +249,7 @@ function onMsg(m) {
     case 'nudge': nudge(m); break;
     case 'wait': if (Array.isArray(m.who)) told(m.who); break;
     case 'ice': fastIce(m); break;
-    case 'sig': fastSig(m.from, m.d); break;
+    case 'sig': { let h = null; try { h = JSON.parse(m.d).hit; } catch { /* not a note of ours */ } if (h) { if (mp.inRace) api.hit(m.from, h); } else fastSig(m.from, m.d); break; }
     case 'error': setMsg(m.msg || 'Error'); break;
   }
 }

@@ -41,10 +41,10 @@ test('MP-02 snapshots that arrive in a burst do not make the opponent jump', () 
 test('MP-03 client: a car that stops reporting does not keep spinning its wheels', () => withRoom(env, async g => {
   const f = await opponentFrame(g), base = await g.ev(() => performance.now());
   const events = snapshots(f, base, 1, { latency: () => 40 });   // one report at full speed, then silence
-  const trace = await runFrames(g, { frames: 150, events });      // 2.5 s without a word from the opponent
-  const from = trace.find(s => s.now >= base + 1000), last = trace[trace.length - 1];
+  const trace = await runFrames(g, { frames: 240, events });      // 4 s without a word from the opponent: it rolls to a stop in 2 s (ON12, dead205)
+  const from = trace.find(s => s.now >= base + 2300), last = trace[trace.length - 1];
   const turned = last.op.spin - from.op.spin;
-  assert.ok(!last.op.vis || Math.abs(turned) < 1, `the silent opponent's wheels turned ${turned.toFixed(0)} rad in 1.5 s (want none, or the car hidden)`);
+  assert.ok(!last.op.vis || Math.abs(turned) < 1, `the silent opponent's wheels turned ${turned.toFixed(0)} rad after it stood (want none, or the car hidden)`);
 }));
 
 test('MP-04 the car reports its state 10 times a second, even when frame times jitter', () => withRoom(env, async g => {
@@ -95,13 +95,13 @@ test('MP-08 the state report says when the car is braking or drifting', () => wi
   assert.ok(extra.length > 0, `the report has only ${Object.keys(report).join(', ')}: nothing says the car is braking`);
 }));
 
-test('MP-10 the countdown and the race clock follow real time when frames are slow', async () => {
+test('MP-10 the race clock follows real time when frames are slow', async () => {
   const g = await openGame(env, { track: 1 });   // a local race: the countdown starts
   try {
-    const ms = await g.ev(() => { let t = 0; while (window.__sr.state.mode === 'countdown' && t < 10000) { window.__tick(1, 1000 / 15); t += 1000 / 15; } return t; });
-    assert.ok(Math.abs(ms - 3000) <= 100, `the countdown took ${ms.toFixed(0)} ms at 15 fps (want 3000)`);
+    for (let k = 0; k < 600 && await g.ev(() => { window.__tick(3, 1000 / 60); return window.__sr.state.mode !== 'racing'; }); k++) await new Promise(r => setTimeout(r, 30));   // (the loading screen runs on the real clock; the countdown itself: start205)
+    const c0 = await g.ev(() => window.__sr.state.raceTime);
     const clock = await g.ev(() => { for (let k = 0; k < 45; k++) window.__tick(1, 1000 / 15); return window.__sr.state.raceTime; });
-    assert.ok(Math.abs(clock - 3) <= 0.1, `the race clock shows ${clock.toFixed(2)} s after 3.00 s of real time at 15 fps`);
+    assert.ok(Math.abs(clock - c0 - 3) <= 0.1, `the race clock went on ${(clock - c0).toFixed(2)} s after 3.00 s of real time at 15 fps`);
   } finally { await g.close(); }
 });
 
@@ -120,19 +120,20 @@ test('MP-11 a bump has the same strength whatever the jitter of the arrivals', a
   assert.ok(Math.abs(jittery - steady) <= 0.1 * steady, `the bump changed your speed by ${jittery.toFixed(1)} u/s with jittery arrivals and ${steady.toFixed(1)} u/s with steady ones`);
 });
 
-test('MP-12 both screens agree on a bump: what one car loses the other gains', async () => {
+test('MP-12 ON13 both screens agree on a bump: what one car loses the other gains', async () => {
   const a = await openRoom(env, { me: 'Ann', rival: 'Ben', myId: 'a', rivalId: 'b' });
   const b = await openRoom(env, { me: 'Ben', rival: 'Ann', myId: 'b', rivalId: 'a' });
   try {
-    const base = await a.ev(() => performance.now());
-    await b.ev((sr, t) => window.__setNow(t), base);
-    // Ann stands still on her grid slot; Ben starts 14 u behind her, pointed at her, and drives at 40 u/s
+    let base = Math.max(await a.ev(() => performance.now()), await b.ev(() => performance.now()));   // (never back: a game whose clock is put back sends nothing until it has caught up)
+    for (const g of [a, b]) { await g.ev((sr, t) => window.__setNow(t), base); await g.tick(2, 16); await g.ev(sr => { sr.player.ghostT = 0; for (const o of sr.remotes.values()) o.stillT = 0; }); }   // (how long loading took must not decide whether a standing car is a ghost already)
+    base += 32;
+    // Ann stands still on her grid slot; Ben starts 44 u behind her (so that some of his reports are there before the bump), pointed at her, and drives at 40 u/s
     const A = await a.ev(sr => ({ x: sr.player.x, z: sr.player.z, h: sr.player.h }));
     await b.ev((sr, A) => {
       const p = sr.player, fx = Math.cos(A.h), fz = -Math.sin(A.h);
-      p.x = A.x - fx * 14; p.z = A.z - fz * 14; p.h = A.h; p.vf = 40; p.vx = fx * 40; p.vz = fz * 40;
+      p.x = A.x - fx * 44; p.z = A.z - fz * 44; p.h = A.h; p.vf = 40; p.vx = fx * 40; p.vz = fz * 40;
     }, A);
-    for (const g of [a, b]) await g.ev(() => { window.__seen = window.__fakeServer.sent('state').length; });
+    for (const g of [a, b]) await g.ev(() => { window.__seen = window.__fakeServer.sent().filter(s => s.m.t === 'state' || s.m.t === 'sig').length; });
     const pages = { a, b }, other = { a: 'b', b: 'a' };
     const inbox = { a: [], b: [] }, last = { a: -Infinity, b: -Infinity }, trace = { a: [], b: [] };
     const jit = rng(5), dt = 1000 / 60;
@@ -146,7 +147,7 @@ test('MP-12 both screens agree on a bump: what one car loses the other gains', a
           for (const e of arg.due) { window.__setNow(Math.max(t0, e.at)); window.__fakeServer.deliver(e.msg); }
           window.__setNow(t0);
           window.__tick(1, arg.dt);
-          const all = window.__fakeServer.sent('state');
+          const all = window.__fakeServer.sent().filter(s => s.m.t === 'state' || s.m.t === 'sig');
           const sent = all.slice(window.__seen).map(s => ({ at: s.at, m: s.m }));
           window.__seen = all.length;
           const p = sr.player, rem = sr.remotes.get(arg.watch);
@@ -156,8 +157,8 @@ test('MP-12 both screens agree on a bump: what one car loses the other gains', a
         for (const s of r.sent) {   // this car's report reaches the other screen: Ben's late and jittery, Ann's steady
           const at = Math.max(last[other[who]] + 1, s.at + (who === 'b' ? 20 + 100 * jit() : 40));
           last[other[who]] = at;
-          const m = s.m;
-          inbox[other[who]].push({ at, msg: { t: 's', s: [[who, m.x, m.z, m.h, m.vf, m.st, m.pg, m.lap, m.n ? 1 : 0]] } });
+          const m = s.m; if (m.t === 'sig') { inbox[other[who]].push({ at, msg: { t: 'sig', from: who, d: m.d } }); continue; }
+          inbox[other[who]].push({ at, msg: { t: 's', s: [[who, m.x, m.z, m.h, m.vf, m.st, m.pg, m.lap, m.n ? 1 : 0, m.f, m.vl, m.ts]] } });
         }
       }
     }
@@ -200,9 +201,9 @@ test('MP-16 a dropped connection rejoins the room instead of ending your race', 
 test('MP-17 an opponent who leaves frees the GPU memory of its car', () => withRoom(env, async g => {
   const r = await g.ev(() => {
     const car = window.__sr.remotes.get('op').mesh, made = new Set();
-    car.traverse(o => { if (o.material) made.add(o.material); });
+    car.traverse(o => { if (o.material) made.add(o.material); }); window.__sr.player.mesh.traverse(o => { if (o.material) made.delete(o.material); });   // (some are shared by every car)
     window.__disposed = 0;
-    for (const m of made) m.addEventListener('dispose', () => { window.__disposed++; });
+    for (const m of made) { const f = () => { m.removeEventListener('dispose', f); window.__disposed++; }; m.addEventListener('dispose', f); }   // each counts once
     window.__fakeServer.deliver({ t: 'left', id: 'op' });
     return { made: made.size, freed: window.__disposed };
   });

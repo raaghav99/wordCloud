@@ -1,0 +1,22 @@
+// ON14: a slow network is said, once, with the right name, and the log tells what the jumps came from
+import { test, before, after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import vm from 'node:vm'; import { startEnv } from './helpers.mjs'; import { openRoom } from './mp-helpers.mjs';
+const src = fs.readFileSync(new URL('../game.js', import.meta.url), 'utf8').replace(/\r/g, ''), i = src.indexOf('function slowNet('), slowNet = vm.runInNewContext('(' + src.slice(i, src.indexOf('\nfunction netWatch', i)) + ')', { Math, SLOW_MS: 200 }), who = o => { const r = slowNet({ ping: 80, waits: 0, far: [], direct: false, ...o }); return r && r.who; };
+test('ON14: whose network it is', () => {
+  assert.equal(who({}), null); assert.equal(who({ ping: 199 }), null); assert.equal(who({ ping: 240 }), 'me'); assert.equal(who({ ping: 240, direct: true }), null, 'all friends on a good direct line'); assert.equal(who({ waits: 1500 }), 'me', 'no answer any more');
+  assert.equal(who({ far: [{ id: 'b', lag: 0.06, quiet: 90 }] }), null); assert.equal(who({ far: [{ id: 'b', lag: 0.06, quiet: 90 }, { id: 'c', lag: 0.26, quiet: 90 }] }), 'c'); assert.equal(who({ far: [{ id: 'b', lag: 0.05, quiet: 2000 }] }), 'b'); assert.equal(who({ ping: 260, far: [{ id: 'b', lag: 0.3, quiet: 90 }] }), 'me', 'slow here: not the friend\'s fault');
+});
+let env; before(async () => { env = await startEnv(); }); after(() => env && env.close());
+const slow = (g, ms) => g.ev((s, ms) => { const w = window.__sockets.at(-1); w.real ||= w.send.bind(w); w.send = d => { if (d !== 'ping') return w.real(d); w.sent.push({ at: performance.now(), data: d }); setTimeout(() => w.onmessage && w.onmessage({ data: 'pong' }), ms); }; }, ms);
+const run = async (g, sec) => { const seen = new Set(); for (let t = 0; t < sec; t++) { await g.ev(() => { for (let k = 0; k < 10; k++) { window.__tick(1, 50); window.__timers(50); } window.__sr.netWatch(); }); /* its own clock was started with the page: the made-up one does not turn it */ const x = await g.ev(() => { const e = document.getElementById('warn'); return e && e.style.opacity !== '0' ? e.textContent : ''; }); if (/network/i.test(x)) seen.add(x); } return [...seen]; };
+test('ON14: in the race: nothing on a good network, a note on a slow one, once; the log has it, without names', async () => {
+  const g = await openRoom(env, { me: 'Ann', rival: 'Ben', query: 'events=1' }); try {
+    await g.ev(() => { window.__log = []; navigator.sendBeacon = (u, b) => { window.__log.push(JSON.parse(b)); return true; }; });
+    await slow(g, 90); assert.deepEqual((await run(g, 24)).filter(x => !/Ben/.test(x)), [], 'good: nothing about my network');
+    await slow(g, 260); const got = await run(g, 60), mine = got.filter(x => /Slow network detected: 2\d\d ms/.test(x)); assert.ok(mine.length >= 1, 'said: ' + JSON.stringify(got));
+    await g.ev(() => window.__fakeServer.deliver({ t: 'results', list: [{ id: 'me', time: 60, dnf: false }, { id: 'op', time: 61, dnf: false }], results: [{ id: 'me', time: 60, dnf: false }, { id: 'op', time: 61, dnf: false }] })); await run(g, 2);
+    const log = await g.ev(() => window.__log), s = log.filter(e => e.ev === 'net_slow' && e.who === 'me'); assert.ok(s.length >= 1 && s.length <= 2 && s[0].ping > 200, JSON.stringify(log.map(e => e.ev))); assert.ok(!/Ann|Ben/.test(JSON.stringify(log)), 'no names');
+    const r = log.filter(e => e.ev === 'net_race'); assert.equal(r.length, 1, 'one line for the race: ' + JSON.stringify(log.map(e => e.ev))); assert.ok(r[0].pingMax > 200 && 'game' in r[0] && r[0].why, JSON.stringify(r[0]));
+  } finally { await g.close(); } });
+test('ON14: in the room the line says it too, and goes back when it is good again', async () => {
+  const g = await openRoom(env, {}); try { await g.ev(() => { window.__sr.mp.inRace = false; document.getElementById('mp').style.display = 'block'; }); const line = () => g.ev(() => [document.getElementById('mpnet').textContent, document.getElementById('mpnet').className]), shows = async f => { let t; for (let i = 0; i < 12 && !f(t = (await line()).join()); i++) { await run(g, 2); await new Promise(r => setTimeout(r, 300)); } return t; };   // (the line is written twice a second of real time)
+    await slow(g, 300); await run(g, 24); assert.match(await shows(t => /Slow/.test(t)), /Slow network detected: 3\d\d ms.*slow/); await slow(g, 60); await run(g, 24); assert.doesNotMatch(await shows(t => !/[Ss]low/.test(t)), /[Ss]low/); } finally { await g.close(); } });

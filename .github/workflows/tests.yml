@@ -1,0 +1,45 @@
+# The game tests, free on GitHub. Started by tools/test.sh (it pushes a branch test/…), never by a normal push. See tools/TESTING.md.
+name: tests
+on:
+  push:
+    branches: ['test/**']
+  workflow_dispatch:
+    inputs:
+      suites: { description: 'names of the suites, empty = the full set', default: '' }
+permissions: { contents: read }
+concurrency: { group: 'tests-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs: { groups: '${{ steps.s.outputs.groups }}' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: "preview-src\npreview205\ntools/test\n.github" }
+      - id: s
+        env: { ASKED: '${{ inputs.suites }}' }
+        run: |
+          S="$ASKED"; [ -n "$S" ] || S="$(cat .github/test-job.txt 2>/dev/null || true)"; N=8
+          [ -n "$S" ] && N=2 || S="$(bash preview-src/regress.sh --list | tail -1)"
+          echo "$S" | grep -qE '^[a-z0-9 -]+$'; echo "groups=$(node tools/test/split.mjs $N $S)" | tee -a "$GITHUB_OUTPUT"
+  test:
+    needs: split
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix: { g: '${{ fromJSON(needs.split.outputs.groups) }}' }
+    name: 'group ${{ matrix.g.n }}'
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: "preview-src\npreview205\npreview202\nserver\nassets\nvendor\ntools/test" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.13.1 }
+      - uses: actions/cache@v6
+        with: { path: "~/.cache/ms-playwright\n/tmp/test-tools", key: tools-pw1.66.1-w4.176.2 }
+      - run: bash tools/test/setup-linux.sh
+      - env: { SUITES: '${{ matrix.g.suites }}' }
+        run: bash tools/test/run-linux.sh $SUITES
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'results-${{ matrix.g.n }}', path: "/tmp/sculta-tests/last-logs\n/tmp/sculta-tests/times.json\n/tmp/sculta-tests/hash.txt", retention-days: 3 }

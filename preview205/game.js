@@ -1,32 +1,32 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=538';
-import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=538';
-import * as PH from './physics.js?v=538';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=538';
-import { openCockpit, seatDriver } from './scenery.js?v=538';
+import { stormStep, strike } from './storm.js?v=539';
+import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=539';
+import * as PH from './physics.js?v=539';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=539';
+import { openCockpit, seatDriver } from './scenery.js?v=539';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=538';
-import { startLamps } from './paddock.js?v=538';
-import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=538';
-import { desertStep, desertState, putWeed } from './desert.js?v=538';
-import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=538';
-import { logEvent, eventContext, markRace } from './events.js?v=538';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=538';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=538';
-import { LAYOUTS, place } from './layouts.js?v=538';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=538';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=538';
-import * as UI from './ui.js?v=538';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=538';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage } from './mp.js?v=538';
-import { fastSend, fastShift } from './fast.js?v=538';
-import * as SM from './smooth.js?v=538';   // leaves scenery out when the processor is weak or hot
+import { standSpots } from './spectators.js?v=539';
+import { startLamps } from './paddock.js?v=539';
+import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=539';
+import { desertStep, desertState, putWeed } from './desert.js?v=539';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=539';
+import { logEvent, eventContext, markRace } from './events.js?v=539';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=539';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=539';
+import { LAYOUTS, place } from './layouts.js?v=539';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=539';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=539';
+import * as UI from './ui.js?v=539';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=539';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=539';
+import { fastSend, fastShift, fastState } from './fast.js?v=539';
+import * as SM from './smooth.js?v=539';   // leaves scenery out when the processor is weak or hot
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -2448,7 +2448,7 @@ function lagOf(off) {   // off: our clock minus the sender's, by the fastest rep
   const rtt = mpRtt(), d = goZero === null ? -1 : off - goZero;
   return (d > rtt / 2 - 40 && d < rtt / 2 + 500 ? Math.max(rtt / 2, Math.min(d, rtt / 2 + 200)) : Math.min(rtt, 200)) / 1000;   // (a game from before this change sends another clock: then our own way there and back is the best guess)
 }
-const NET_HZ = 20, EXTRAP_S = 0.4, SNAP_U = 15, TELEPORT_U = 150;
+const NET_HZ = 20, EXTRAP_S = 0.4, ROLL_S = 1.6, KICK_S = 0.6, HIT_MS = 700, TURN_MS = 85, EASE = 9, SNAP_U = 15, TELEPORT_U = 150;
 const models = [];   // loaded car models, same order as CARS
 const modelOf = i => models[i] || models[build.car] || models.find(Boolean);
 let myPos = 99, netT = null, garageFrom = null, leaveArmed = 0, endArmed = 0;
@@ -2498,14 +2498,21 @@ let netN = 0;   // every second report goes to the room (10 a second), every one
 function sendState(force) {
   if (!force && state.mode !== 'racing' && state.mode !== 'finished') return;
   const p = player, f = (driftLit() ? 1 : 0) | (p.drifting || (p.slip > 4.5 && Math.abs(p.vf) > 14) ? 2 : 0) | (p.off ? 4 : 0) | (p.finished ? 8 : 0);
-  const vl = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), ts = Math.round(lastSimAt - (goZero || 0)), r = v => Math.round(v * 1000) / 1000;
+  const vl = p.vx * Math.sin(p.h) + p.vz * Math.cos(p.h), ts = Math.round(lastSimAt - (STEP.fast ? STEP.left * 1000 : 0) - (goZero || 0)), r = v => Math.round(v * 1000) / 1000;
   fastSend([r(p.x), r(p.z), r(p.h), r(p.vf), r(p.steer), r(p.prog), p.lap, p.nitroOn ? 1 : 0, f, r(vl), ts]);
   if (force || netN++ % 2 === 0) mpSend({ t: 'state', x: p.x, z: p.z, h: p.h, vf: p.vf, st: p.steer, pg: p.prog, lap: p.lap, n: p.nitroOn ? 1 : 0, f, vl, ts });   // the time of the frame this place belongs to, not of the sending
 }
 // reports go out from a timer, not from the frame loop: steady whatever the frame rate, and still going in a
 // background tab (where animation frames stop: the timer then also keeps the car simulated)
-function netStart() { clearInterval(netT); netT = setInterval(netTick, 1000 / NET_HZ); }
-function netStop() { clearInterval(netT); netT = null; }
+// (the browser lets a hidden page's timers run once a second only; a worker's timer goes on as before)
+let bgT = null;
+function bgTimer() {
+  const on = document.hidden && netT !== null; if (!on) { if (bgT) bgT.terminate(); bgT = null; return; }
+  if (!bgT) try { const u = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${1000 / NET_HZ})`], { type: 'text/javascript' })); bgT = new Worker(u); URL.revokeObjectURL(u); let last = 0; bgT.onmessage = () => { const t = performance.now(); if (t - last > 30) { last = t; netTick(); } }; } catch { bgT = null; }
+}
+document.addEventListener('visibilitychange', bgTimer);
+function netStart() { clearInterval(netT); netT = setInterval(netTick, 1000 / NET_HZ); bgTimer(); }
+function netStop() { clearInterval(netT); netT = null; bgTimer(); }
 function netTick() {
   if (!mp.inRace) return;
   const now = performance.now();
@@ -2518,31 +2525,49 @@ function netTick() {
 const lerpAng = (a, b, f) => a + angDiff(b, a) * f;
 // where a remote car is now, predicted from its newest report
 function remoteTarget(o, now) {
-  const b = o.snaps, s = b[b.length - 1], p = b.length > 1 ? b.findLast(q => s.T - q.T > 180) || b[0] : null;   // (the turn rate over 0.2 s: less is too noisy to look ahead with)
-  const lag = s.grid ? 0 : Math.min(0.35, o.lag || 0), wait = Math.max(0, (now - s.T) / 1000), moving = wait <= EXTRAP_S && !o.away, e = Math.min(wait, EXTRAP_S) + lag;
+  const b = o.snaps, s = b[b.length - 1], p = b.length > 1 ? b.findLast(q => s.T - q.T > TURN_MS) || b[0] : null;
+  const lag = s.grid ? 0 : Math.min(0.35, o.lag || 0), wait = Math.max(0, (now - s.T) / 1000), over = Math.min(ROLL_S, Math.max(0, wait - EXTRAP_S)), roll = 1 - over / ROLL_S, moving = roll > 0.2 && !o.away, e = Math.min(wait, EXTRAP_S) + over * (1 + roll) / 2 + lag;   // nothing heard for 0.4 s: it rolls on and stands after 2 s (it stopped dead at once and jumped when the next report came: stop, go, stop, go on mobile data)
   const w = p && s.T - p.T > 20 ? Math.max(-3, Math.min(3, angDiff(s.h, p.h) / ((s.T - p.T) / 1000))) : 0;
-  const turn = Math.max(-1.2, Math.min(1.2, w)) * e, vel = h => [Math.cos(h) * s.vf + Math.sin(h) * s.vl, -Math.sin(h) * s.vf + Math.cos(h) * s.vl], [mx, mz] = vel(s.h + turn / 2), [vx, vz] = vel(s.h + turn);   // along the bend, not straight on
-  return { x: s.x + mx * e, z: s.z + mz * e, h: s.h + w * e, e, vx: moving ? vx : 0, vz: moving ? vz : 0, vf: moving ? s.vf : 0, moving, s };
+  let ac = p && s.T - p.T > 20 && s.T - p.T < 400 ? (s.vf - p.vf) / ((s.T - p.T) / 1000) : 0; ac = Math.abs(ac) > 32 ? 0 : Math.max(-25, Math.min(15, ac)) * Math.min(e, 0.25);   // speeding up or braking goes on for a moment too (more than a car can do was a crash: that does not go on)
+  const turn = Math.max(-1.2, Math.min(1.2, w)) * e, vel = (h, a = 0) => [Math.cos(h) * (s.vf + a) + Math.sin(h) * s.vl, -Math.sin(h) * (s.vf + a) + Math.cos(h) * s.vl], [mx, mz] = vel(s.h + turn / 2, ac / 2), [vx, vz] = vel(s.h + turn, ac);   // along the bend, not straight on
+  // bumped by us a moment ago: each push counts here at once, until a report that was sent after it (and so has it in it already) arrives. Before this the car stood in the way like a wall for the time of a round trip:
+  // the same bump was felt again in every picture, almost twice as hard in all, and its drawing stopped and jumped back
+  let kx = 0, kz = 0, px = 0, pz = 0;
+  if (o.kicks && o.kicks.length) {
+    // (does its report show the push already? A small one: both games feel it at the same moment. A big one: only when its speed has changed that way, for its game may have to be told first)
+    const sent = s.T - lag * 1000, [ax, az] = vel(s.h);
+    o.kicks = o.kicks.filter(k => now - k.at < KICK_S * 1000 && (sent < k.at || k.v > 3 && sent < k.at + lag * 1000 + 100 && (ax - k.fx) * k.vx + (az - k.fz) * k.vz < 0.4 * k.v * k.v));
+    for (const k of o.kicks) { const t = (now - k.at) / 1000; kx += k.vx; kz += k.vz; px += k.x + k.vx * t; pz += k.z + k.vz * t; }
+  }
+  return { x: s.x + mx * e + px, z: s.z + mz * e + pz, h: s.h + w * e, e, vx: vx * roll + kx, vz: vz * roll + kz, vf: s.vf * roll, moving, s };
+}
+// looking ahead never goes through the guard rail (a friend who hit the wall was drawn 4 m inside it until the next report)
+function wallStop(g) {
+  const { pts, nors } = track, i0 = ((Math.round(g.s.pg ?? 0) % N) + N) % N, [i] = nearestIdx(g.x, g.z, i0), n = nors[i], off = (g.x - pts[i].x) * n.x + (g.z - pts[i].z) * n.z, a = Math.abs(Math.cos(g.h) * n.x - Math.sin(g.h) * n.z), lim = BARRIER - 0.3 - PH.HALF_LEN * a - PH.HALF_WID * Math.sqrt(Math.max(0, 1 - a * a));
+  if (Math.abs(off) <= lim || Math.abs(off) > BARRIER + 12) return g;
+  const d = Math.sign(off), over = Math.abs(off) - lim, v = (g.vx * n.x + g.vz * n.z) * d; g.x -= n.x * d * over; g.z -= n.z * d * over; if (v > 0) { g.vx -= n.x * d * v; g.vz -= n.z * d * v; }
+  return g;
 }
 // how long a car has been standing (counted from GO); a car that stood long enough to be a ghost turns solid again only when it drives AND is clear of the other
 const GHOST_S = 1.5;
 const stillFor = (t = 0, v, gap, dt) => state.mode !== 'racing' && state.mode !== 'finished' ? 0 : Math.abs(v) < 4 ? t + dt : t > GHOST_S && gap < 2.5 * CAR_R ? t : 0;
-function stepRemotes(dt) {
+function stepRemotes(dt, hung = false) {
   { let gap = 1e9; for (const o of remotes.values()) if (o.racing && o.r) gap = Math.min(gap, Math.hypot(player.x - o.r.x, player.z - o.r.z)); player.ghostT = stillFor(player.ghostT, player.vf, gap, dt); }
+  if (hung) NW.hungAt = performance.now();
   const now = performance.now(), night = track.theme.night, dim = night || track.weather === 'rain' || track.weather === 'sunset';
   for (const o of remotes.values()) {
     if (!o.snaps.length) { o.mesh.visible = false; continue; }
-    const g = remoteTarget(o, now), s = g.s, car = o.mesh;
+    const g = wallStop(remoteTarget(o, now)), s = g.s, car = o.mesh;
     if (s.pg !== undefined) o.prog = s.pg + Math.max(0, s.vf) * g.e / track.spacing;   // who leads: compared at the same moment
     let r = o.r;
-    if (!r) r = o.r = { x: g.x, z: g.z, h: g.h };
+    if (!r || o.cut || hung) { o.cut = false; r = o.r = { x: g.x, z: g.z, h: g.h }; }   // (put back on the track, or this device hung: there at once, no gliding across the road)
     else {   // move with the predicted velocity, and ease out the difference to the prediction (snap only when far off)
       r.x += g.vx * dt; r.z += g.vz * dt;
       const ex = g.x - r.x, ez = g.z - r.z;
-      const er = Math.hypot(ex, ez);
+      const er = Math.hypot(ex, ez); netJump(o, er, now);
       if (er > TELEPORT_U) { r.x = g.x; r.z = g.z; r.h = g.h; }   // a real teleport / respawn far away: jump
       else if (er > SNAP_U) { const c = Math.min(er, 90 * dt) / er; r.x += ex * c; r.z += ez * c; r.h = lerpAng(r.h, g.h, Math.min(1, 10 * dt)); }   // far behind after a dead patch: catch up fast but visibly (no 30 m jump)
-      else { const k = Math.min(1, 5 * dt); r.x += ex * k; r.z += ez * k; r.h = lerpAng(r.h, g.h, Math.min(1, 10 * dt)); }
+      else { const k = 1 - Math.exp(-EASE * dt); r.x += ex * k; r.z += ez * k; r.h = lerpAng(r.h, g.h, 1 - Math.exp(-12 * dt)); }
     }
     car.visible = o.racing; car.position.set(r.x, 0, r.z); car.rotation.y = r.h;
     spinCar(car, g.vf, s.st, dt);
@@ -2567,7 +2592,7 @@ function stepRemotes(dt) {
     }
     // contact: you are pushed out of another car (each player resolves their own car, like with the AI cars). The other
     // car's velocity is the one it REPORTED, so the knock does not depend on network jitter, and both screens agree.
-    o.touch = Math.max(0, o.touch - dt);
+    o.touch = Math.max(0, o.touch - dt); if (o.told) feelTold(o, now);
     const done = o.finished || (s.f & 8);
     // a car that stands still, or whose player is not heard from (still loading, bad connection), is not solid: hitting it at
     // full speed stopped you dead for no reason you could see. It is solid again once it drives and you are clear of it.
@@ -2577,8 +2602,29 @@ function stepRemotes(dt) {
     if (o.racing && !done && !ghost && !o.away && !player.finished && (state.mode === 'racing' || state.mode === 'finished')) {
       const hit = carContact(g.x, g.z, g.vx, g.vz, 1, 1);   // against where the car really is (predicted), not the eased drawing
       if (hit && newImpact(o, hit.power)) { damageCar(car, r.x + hit.nx * CAR_R, r.z + hit.nz * CAR_R, hit.power, g.vx, g.vz); damageCar(player.mesh, player.x - hit.nx * CAR_R, player.z - hit.nz * CAR_R, hit.power, player.vx, player.vz); }
+      if (hit) {
+        const c = Math.cos(s.h), n = Math.sin(s.h); if (hit.power > 3) (o.kicks ||= []).push({ at: now, vx: hit.dvx, vz: hit.dvz, v: Math.hypot(hit.dvx, hit.dvz), x: hit.cx, z: hit.cz, fx: c * s.vf + n * s.vl, fz: -n * s.vf + c * s.vl }); if (o.kicks && o.kicks.length > 90) o.kicks.shift();
+        // tell the other player: with a slow connection their game often sees no contact at all, and only one of the two felt the bump
+        if (hit.power > 1 && newHit(o, hit.power, now)) mpHit(o.id, [mp.raceId, hit.dvx, hit.dvz, hit.power, hit.nx, hit.nz].map(v => Math.round(v * 100) / 100));
+      }
     }
   }
+}
+const newHit = (o, power, now) => { if (now - (o.hitAt ?? -1e9) < HIT_MS && power < (o.hitP || 0) + 6) return false; o.hitAt = now; o.hitP = power; return true; };   // one message for one bump, and one more when it gets clearly harder
+// another player's game says that we two bumped. Felt already: nothing. Not felt here, and they really are next to us: take our half of it now
+function bumped(id, a) {
+  const o = remotes.get(id); if (o && Array.isArray(a)) o.told = { at: performance.now(), a };   // felt when the two touch here too, see below
+}
+function feelTold(o, now) {
+  const a = o.told.a; if (!o.racing || !o.snaps.length || o.away || o.finished || player.finished || state.mode !== 'racing') { o.told = null; return; }
+  if (a.length !== 6 || !a.every(v => typeof v === 'number' && Number.isFinite(v)) || a[0] !== mp.raceId || o.stillT > GHOST_S + 0.6 || player.ghostT > GHOST_S + 0.6) { o.told = null; return; }   // (+ 0.6: the two games do not start counting at the same moment; whoever felt it saw a solid car)
+  let [, dvx, dvz, power, nx, nz] = a; const v = Math.hypot(dvx, dvz), g = wallStop(remoteTarget(o, now)), gap = Math.hypot(player.x - g.x, player.z - g.z);
+  if (gap > 2 * CAR_R + 0.3 && now - o.told.at < 120 && (player.vx - g.vx) * (player.x - g.x) + (player.vz - g.vz) * (player.z - g.z) < 0) return;   // still coming closer: not bouncing off thin air, wait for the touch (0.12 s at most)
+  o.told = null; if (gap > 2 * CAR_R + 3 + Math.hypot(player.vx - g.vx, player.vz - g.vz) * 0.35) return;   // too far away to be true
+  if (v > 45) { dvx *= 45 / v; dvz *= 45 / v; } power = Math.max(0, Math.min(90, power)); if (!newHit(o, power, now)) return;
+  player.vx += dvx; player.vz += dvz; if (power > 5 && !NOLIM) player.flowTop = 0;
+  if (power > 2 && player.hitT <= 0) { player.hitT = 0.3; crash(Math.min(1, 0.25 + power / 25)); camera.userData.hit = Math.min(0.5, 0.15 + power / 60); }
+  if (newImpact(o, power)) { const c = o.mesh.position; damageCar(player.mesh, player.x + nx * CAR_R, player.z + nz * CAR_R, power, player.vx, player.vz); damageCar(o.mesh, c.x - nx * CAR_R, c.z - nz * CAR_R, power, g.vx, g.vz); }
 }
 // online: your car shows the colour the room gave you (two players never share a colour)
 function paintMine() {
@@ -2596,7 +2642,7 @@ const mpApi = {
   welcome() { readyFor = ''; },   // a new connection: the room has forgotten that this track is loaded, tell it again (it waited 15 s for nothing)
   inGarage: () => document.body.classList.contains('garage'),
   leaveGarage() { if (state.paused) toggleGarage(false); },
-  clock: () => performance.now() - (goZero || 0),
+  clock: () => performance.now() - (goZero || 0), hit: bumped,
   ding() { beep(880, 0.12); buzz(30); },
   joined(back) {   // in the room: park on the grid and wait
     if (back && state.paused) return;   // reconnected while in the garage: stay there
@@ -2616,7 +2662,7 @@ const mpApi = {
     if (state.paused) toggleGarage(false);   // (only after a reload or a lost connection: nobody is in the garage at a normal start)
     UI.closeSettings(); closeMenu(); showPanel(false); setHamb(false); loader(false);
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
-    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0 }); }
+    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0, kicks: null, told: null, cut: false, jumping: false, gapAt: undefined, lastArr: undefined, hitAt: undefined, stillT: 0 }); }
     for (const o of remotes.values()) repairCar(o.mesh);
     const t0 = performance.now();   // the room's clock started now: rebuilding a track must not make this player start late
     goZero = t0 + m.in - mpRtt() / 2; resetRace(trackOk(m.track) ? m.track : TRACKS_ON[0]); state.goAt = t0 + m.in; state.countdown = Math.max(0.001, m.in / 1000); myPos = 99;
@@ -2627,7 +2673,7 @@ const mpApi = {
     }
     const now = performance.now();
     for (const r of m.racers) if (r.id !== mp.id) { const g = gridSlot(r.slot), o = remotes.get(r.id); if (o) { o.snaps = [{ T: now - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }]; o.prog = g.prog; } }
-    netStart();
+    netReset(); netStart();
   },
   entered(r, at) {   // someone came back into the running race: their car waits at its last place (or on the grid) until it reports
     const old = remotes.get(r.id); if (old && old.racing) return;   // (a short drop: the car never went away)
@@ -2641,6 +2687,7 @@ const mpApi = {
     for (const [id, x, z, h, vf, st, pg, lap, n, f = 0, vl = 0, ts = null] of list) {
       if (id === mp.id) continue; const o = remotes.get(id); if (!o || !o.racing) continue;
       if (Number.isFinite(ts)) { if (o.ts != null && ts <= o.ts && ts > o.ts - 3000) continue; o.ts = ts; }   // the same report came earlier, on the fast line
+      const gap = t - (o.lastArr ?? t); if (gap > 500) o.gapAt = t; if (gap > NW.quiet) NW.quiet = gap;
       let T = t;   // when the report was sent, on our clock: arrival minus (network delay - the fastest delay seen)
       if (Number.isFinite(ts)) {
         const d = t - ts;
@@ -2651,7 +2698,8 @@ const mpApi = {
       const last = o.snaps[o.snaps.length - 1];
       if (last && last.grid) { o.snaps = []; o.r = null; }   // its first real report: draw it there at once
       else if (last && T < last.T) continue;                // older than what we have
-      o.snaps.push({ T, x, z, h, vf, st, pg, n, f: f | 0, vl: vl || 0 }); if (o.snaps.length > 12) o.snaps.shift();
+      else if (last && last.timed && Number.isFinite(ts) && T - last.T < 1500) { const d = (T - last.T) / 1000, mx = x - last.x, mz = z - last.z, c = Math.cos(last.h), n = Math.sin(last.h), on = mx * c - mz * n, side = mx * n + mz * c, top = Math.max(last.vf, vf, 0) * d; if (on > top + 5 || on < -5 || Math.abs(side) > 5 + top * 0.5) { o.cut = true; o.snaps = []; o.kicks = null; } }
+      o.snaps.push({ T, x, z, h, vf, st, pg, n, f: f | 0, vl: vl || 0, timed: Number.isFinite(ts) }); if (o.snaps.length > 12) o.snaps.shift();
       o.prog = pg; o.lap = lap;
     }
   },
@@ -2662,7 +2710,7 @@ const mpApi = {
   },
   deadline(ms) { state.endsAt = performance.now() + ms; },
   results(list) {
-    netStop(); state.endsAt = 0;
+    netReport(); netStop(); state.endsAt = 0;
     const k = list.findIndex(r => r.id === mp.id), won = k >= 0 && !list[k].dnf, paint = id => PAINTS[(mp.racers.find(r => r.id === id) || {}).paint] ?? PAINTS[1];
     const rows = list.map(r => ({ me: r.id === mp.id, name: r.id === mp.id ? 'You' : mpEsc(r.name), color: '#' + paint(r.id).toString(16).padStart(6, '0'), t: r.dnf ? null : r.time }));
     finishCard({ place: won ? k + 1 : 0, where: track.theme.name, order: rows.filter(r => r.t != null), race: 'mp' + mp.raceId, note: 'Going back to the room' });
@@ -2674,7 +2722,7 @@ const mpApi = {
     setTimeout(() => { if (mp.on && !mp.inRace) { showPanel(true); msg(''); state.mode = 'lobby'; } }, 7000);
   },
   raceLeft() {   // "Leave race": back on the grid, in the room
-    netStop(); for (const o of remotes.values()) o.racing = false;
+    netReport(); netStop(); for (const o of remotes.values()) o.racing = false;
     resetRace(track.idx); state.mode = 'lobby'; msg('');
   },
   gone(id) { dropRemote(id); },
@@ -2692,6 +2740,42 @@ const mpApi = {
   garage() { garageFrom = 'panel'; showPanel(false); toggleGarage(true); },
   paintCount: PAINTS.length,
 };
+// ---------- a slow network: say so, and keep count of what made a friend's car jump, us or the network ----------
+const SLOW_MS = 200, JUMP_U = 5;   // a ping over this is slow; a friend's car drawn further off than this is a jump one can see
+const NW = { t: 0, told: -1e9, tells: 0, race: 0, slowT: 0, pings: [], my_net: 0, friend: 0, my_device: 0, game: 0, quiet: 0, hungAt: -1e9, netAt: -1e9 };
+// whose network is slow right now: { who: 'me' or the friend's id, ms } or null. ping: there and back to the room; waits: how long an answer is overdue; far: friends with the seconds their reports take (one way)
+function slowNet({ ping, waits, far, direct }) {
+  if (waits > 1200) return { who: 'me', ms: Math.round(waits) };
+  if (ping > SLOW_MS && !direct) return { who: 'me', ms: Math.round(ping) };   // (every friend on a good line straight to us: the way to the room does not matter)
+  const f = far.filter(f => f.lag * 1000 - ping / 2 > SLOW_MS / 2 && f.lag * 1000 > SLOW_MS * 0.8 || f.quiet > 1200).sort((a, b) => b.lag - a.lag)[0];
+  return f ? { who: f.id, ms: Math.round(Math.max(f.lag * 1000, f.quiet > 1200 ? f.quiet : 0)) } : null;
+}
+function netWatch() {
+  if (!mp.on) { NW.slowT = 0; return; }
+  const now = performance.now(), ping = mpPing(), waits = mpWaits(), F = fastState(), racing = mp.inRace && state.mode === 'racing', far = [];
+  if (racing && ping) NW.pings.push(ping);
+  if (racing) for (const [id, o] of remotes) if (o.racing && !o.finished && !o.away && o.snaps.length && !o.snaps[0].grid) far.push({ id, lag: o.lag || 0, quiet: now - (o.lastArr || now) });
+  const s = document.hidden ? null : slowNet({ ping, waits, far, direct: F.of > 0 && F.direct === F.of && !far.some(f => f.lag > 0.12) });
+  if (s && s.who === 'me') NW.netAt = now;
+  NW.slowT = s ? NW.slowT + 1 : 0; if (NW.slowT < 3 || now - NW.told < 60000) return;   // three seconds in a row, once a minute
+  NW.told = now; const me = s.who === 'me';
+  if (racing && NW.tells++ < 3) flashWarn(me ? `📶 Slow network detected: ${s.ms} ms` : `📶 Slow network: ${racerName(s.who)}`, 3500, true);
+  logEvent('net_slow', { who: me ? 'me' : 'friend', ms: s.ms, ping: Math.round(ping), racing, friends: F.of, direct: F.direct }, 30000);
+}
+setInterval(netWatch, 1000);
+// a friend's car was drawn far from where it belongs: whose fault? 'game' means ours: there the log says what was going on
+function netJump(o, off, now) {
+  if (off < JUMP_U) { if (off < 2) o.jumping = false; return; } if (o.jumping || !o.racing || state.mode !== 'racing' || o.snaps[0].grid) return; o.jumping = true;
+  const why = now - NW.hungAt < 2000 ? 'my_device' : now - NW.netAt < 3000 || mpWaits() > 700 ? 'my_net' : now - (o.gapAt ?? -1e9) < 2000 || (o.lag || 0) > 0.2 ? 'friend' : 'game'; NW[why]++;
+  if (why === 'game') logEvent('car_jump', { off: Math.round(off), kmh: Math.round(Math.hypot(o.r.vx || 0, o.r.vz || 0, o.snaps.at(-1).vf) * 3.6), bump: o.touch > 0 || now - (o.hitAt ?? -1e9) < 1500, ping: Math.round(mpPing()), lag: Math.round((o.lag || 0) * 1000), direct: fastState().direct }, 10000);
+}
+// one line for each race: how the network was, and what the jumps came from
+function netReport() {
+  if (NW.race === mp.raceId || !NW.pings.length) return; NW.race = mp.raceId; const p = [...NW.pings].sort((a, b) => a - b), F = fastState(), n = { my_net: NW.my_net, friend: NW.friend, my_device: NW.my_device, game: NW.game }, top = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  logEvent('net_race', { ping: Math.round(p[p.length >> 1]), pingMax: Math.round(p.at(-1)), friends: F.of, direct: F.direct, ...n, quiet: Math.round(NW.quiet), why: top[1] ? top[0] : 'smooth' });
+}
+function netReset() { Object.assign(NW, { pings: [], my_net: 0, friend: 0, my_device: 0, game: 0, quiet: 0, tells: 0, hungAt: -1e9, race: 0 }); }
+addEventListener('pagehide', () => { if (mp.inRace) netReport(); });
 
 // ---------- main loop: fixed physics steps of at most 50 ms (several per slow frame), adaptive resolution ----------
 let lastSimAt = performance.now(), lastFrameAt = performance.now(), fpsAcc = 0, fpsN = 0;
@@ -2814,7 +2898,7 @@ function frame(now) {
   const now0 = performance.now(); requestAnimationFrame(frame); frameId++;
   if (menuIdle(now)) { idleSkipped++; if (navigator.getGamepads && [...navigator.getGamepads()].some(g => g && (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)))) lastInputAt = now; return; }   // a gamepad wakes it too
   pad = padPoll();
-  const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
+  const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; const hung = now - lastFrameAt > 300; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   setRain(track.weather === 'rain' && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // (preview 39) rain on the roof
   wetTyres(track.weather === 'rain' && state.mode === 'racing' && !state.paused && !pauseMenu && !player.off ? Math.hypot(player.vx, player.vz) : 0);
@@ -2828,7 +2912,7 @@ function frame(now) {
   }
   const tA = performance.now();
   const total = Math.min(0.25, raw), mix = stepTime(total, now);
-  if (mp.on || mp.inRace) stepRemotes(total);
+  if (mp.on || mp.inRace) stepRemotes(total, hung);
   if (mix < 1) between(mix);   // from here on only the picture: the cars stand where they are at this very moment, between the last two steps
   const tB = performance.now();
   player.mesh.position.set(player.x, 0, player.z);
@@ -3087,7 +3171,7 @@ const $help = document.createElement('div'); $help.id = 'helpbox';
 $help.style.cssText = 'position:fixed;inset:0;z-index:61;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.6);font-family:system-ui,sans-serif;color:#fff;padding:10px;box-sizing:border-box';
 const fillHelp = () => { const rows = mobile ? [['Steer', 'Left and right buttons, or tilt the phone'], ['Accelerate', 'Up button, or automatic'], ['Brake', 'Square button. Hold it to reverse'], ['Drift', 'Hold DRIFT in a bend, it fills your nitro'], ['Nitro', 'NOS button, or tap accelerate twice'], ['Stuck', 'Menu, then Back on track']]
   : [['Brake', 'Hold it to reverse'], ['Drift', 'Hold it in a bend, it fills your nitro'], ['Pause', 'P'], ['Restart', 'Hold R'], ['Gears', 'Q and E, with a manual gearbox'], ['Controller', 'Stick steers, RT and LT, A drift, RB nitro']];
-$help.innerHTML = `<div style="padding:16px 24px;max-width:${mobile ? 560 : 900}px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.45"><h2 style="margin:0 0 6px;font-size:24px;font-weight:900;font-style:italic">How to play</h2><dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 20px;margin:0">${rows.map(([k, v]) => `<dt style="font-weight:700">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl><p style="margin:10px 0 0;color:var(--mute)">Very fast cars lift off in a hard turn: steer the other way to save it. ${mobile ? 'Tap anywhere to close.' : 'Press any key to close. Settings, Keys changes them.'}</p></div>`; if (!mobile) $help.querySelector('h2').after(keyboard()); };
+$help.innerHTML = `<div style="padding:16px 24px;max-width:${mobile ? 560 : 900}px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.45"><h2 style="margin:0 0 6px;font-size:24px;font-weight:900;font-style:italic">How to play</h2><dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 20px;margin:0">${rows.map(([k, v]) => `<dt style="font-weight:700">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl><p style="margin:10px 0 0;color:var(--mute)">Very fast cars lift off in a hard turn: steer the other way to save it. Online, the devices in a room connect straight to each other when they can, so they see each other's internet address. ${mobile ? 'Tap anywhere to close.' : 'Press any key to close. Settings, Keys changes them.'}</p></div>`; if (!mobile) $help.querySelector('h2').after(keyboard()); };
 fillHelp();
 document.body.appendChild($help);
 // (preview 115 review) a race vs the AI stands still while the help card is open (before, the rivals drove on); closing the card carries on
@@ -3348,6 +3432,6 @@ let early = null;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=538'.slice(2));
+keepFiles('v=539'.slice(2));
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { SM, gpuDown, forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { SM, netWatch, NW, gpuDown, forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

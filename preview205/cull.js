@@ -1,7 +1,7 @@
 // (205) One drawing for things that stand all round the track (people, flags, their shadows): the instances are sorted into squares, and only the squares in view are put into the buffers.
 // Asked right before each picture; the buffers change only when a square comes into view or leaves it.
 import * as THREE from 'three';
-import { reach } from './smooth.js?v=538';
+import { reach } from './smooth.js?v=539';
 let views = [];
 export const cullReset = () => { views = []; };
 /** mesh: an InstancedMesh with everybody in it; cell: size of a square in metres; pad: how far the shader may move a point (metres) */

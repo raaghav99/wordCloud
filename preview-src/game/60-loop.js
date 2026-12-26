@@ -120,7 +120,7 @@ function frame(now) {
   const now0 = performance.now(); requestAnimationFrame(frame); frameId++;
   if (menuIdle(now)) { idleSkipped++; if (navigator.getGamepads && [...navigator.getGamepads()].some(g => g && (g.buttons.some(b => b.pressed) || g.axes.some(a => Math.abs(a) > 0.5)))) lastInputAt = now; return; }   // a gamepad wakes it too
   pad = padPoll();
-  const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; lastFrameAt = now;
+  const raw = Math.max(0, (now - lastSimAt) / 1000); lastSimAt = now; const hung = now - lastFrameAt > 300; lastFrameAt = now;
   setMusic(state.mode === 'menu' || state.mode === 'lobby');   // menu tune on the start menu / online lobby, never during a race
   setRain(track.weather === 'rain' && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // (preview 39) rain on the roof
   wetTyres(track.weather === 'rain' && state.mode === 'racing' && !state.paused && !pauseMenu && !player.off ? Math.hypot(player.vx, player.vz) : 0);
@@ -134,7 +134,7 @@ function frame(now) {
   }
   const tA = performance.now();
   const total = Math.min(0.25, raw), mix = stepTime(total, now);
-  if (mp.on || mp.inRace) stepRemotes(total);
+  if (mp.on || mp.inRace) stepRemotes(total, hung);
   if (mix < 1) between(mix);   // from here on only the picture: the cars stand where they are at this very moment, between the last two steps
   const tB = performance.now();
   player.mesh.position.set(player.x, 0, player.z);

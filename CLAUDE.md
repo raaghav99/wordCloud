@@ -5,3 +5,5 @@
 The other folders (`arcade-hub`, `brawl`, `carrom`, `depth-arcade`, `isekai`, `skybrawl`, `docs`, `pdf-flow` …) are separate projects, often edited by another session at the same time: leave them alone unless the task is about them, and never `git add -A`.
 
 Live (Cloudflare) is only deployed after the owner said yes to that deploy. `preview204/` is never changed.
+
+**Tests: only through `bash tools/test.sh`** (`run "<command>"` for one small test of any project, `suites <names>`, `full`). The owner works on this laptop, so tests may never take it over 70 % of the processor. Order: laptop (small), GitHub Actions (up to 1500 minutes a month), Claude Code on the web (up to 10 minutes), AWS last (costs money). Do not build another test setup. Details: `tools/TESTING.md`.

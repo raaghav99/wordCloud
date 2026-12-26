@@ -41,7 +41,7 @@ function loadPlaywright() {
 export async function startEnv() {
   const server = await startServer();
   const { chromium } = loadPlaywright();
-  const browser = await chromium.launch({ args: [...(process.env.GPU ? ['--use-angle=d3d11'] : process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({ executablePath: process.env.TEST_BROWSER || undefined, args: [...(process.env.GPU ? ['--use-angle=d3d11'] : process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   return {
     devices: loadPlaywright().devices, base: process.env.LIVE_URL ? process.env.LIVE_URL.replace(/\/$/, '') : server.base, browser,   // LIVE_URL: run the suite against a deployed copy
     async close() { await browser.close().catch(() => {}); await server.close(); },

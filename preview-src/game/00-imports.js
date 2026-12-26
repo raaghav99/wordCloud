@@ -24,6 +24,6 @@ import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.
 import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=@V@';
 import * as UI from './ui.js?v=@V@';
 import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=@V@';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage } from './mp.js?v=@V@';
-import { fastSend, fastShift } from './fast.js?v=@V@';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=@V@';
+import { fastSend, fastShift, fastState } from './fast.js?v=@V@';
 import * as SM from './smooth.js?v=@V@';   // leaves scenery out when the processor is weak or hot

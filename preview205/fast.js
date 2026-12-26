@@ -1,13 +1,14 @@
 // THE FAST LINE. Car reports go straight from player to player (WebRTC) on top of the way through the room.
 // - The room always carries everything. This line only brings a report earlier; the first copy to arrive counts. Blocked, slow or lost: nobody notices, nothing waits.
 // - One line per pair of players. The notes with which two players find each other go through the room; whoever has the smaller id calls, the other one answers.
-// - DIRECT (device to device, no server between, costs nothing): only between two players who both switched it on in the room, because they can see each other's internet address.
-//   They tell each other through the room ({ p2p: 1 }); nothing is opened before both said yes.
+// - DIRECT (device to device, no server between, costs nothing): tried by itself between every two players of a room (owner, 2026-12-26: no switch, all automatic).
+//   Both games first say through the room that they can and may ({ p2p: 1 }); nothing is opened before both said so. It shows the two devices each other's internet address.
 // - Everybody else: through a relay (TURN) that hides the address, if the room has one. Today it has none, so they use the room alone.
 // - What arrives here was not checked by the room. So it is checked here, it only moves a drawn car, and the sender is the player at the other end of the line.
 const OPEN_MS = 12000, RETRY = [4000, 20000, 90000], PING_MS = 1000, MAX_U = 105, KEEP = 15;
 const STUN = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }], QUIET_MS = 5000;   // STUN only answers "this is your address from outside"; no game data goes there
-export const FAST = { on: !/[?&]fast=0/.test(location.search) && typeof RTCPeerConnection === 'function', off: '', ways: null, direct: false, asked: 0, p2p: false, shut: false };   // p2p: this player's own switch; shut: the server switched every fast line off
+export const FAST = { on: !/[?&]fast=0/.test(location.search) && typeof RTCPeerConnection === 'function', off: '', ways: null, direct: false, asked: 0, p2p: true, shut: false };   // p2p: this game may use direct lines; shut: the server switched every fast line off
+const CHECK_MS = 8000, seen = new Map();   // how long the room says "checking" at most; when each player came
 const yes = new Set(), told = new Set();   // who said yes to direct; whom we told that we do
 const straight = id => FAST.p2p && !FAST.shut && yes.has(id);
 const peers = new Map();   // id -> { id, pc, ch, open, tries, no, wait: [], pings: [], rtt, shift, timers }
@@ -21,12 +22,13 @@ export function fastRoom(id, ids) {
   if (me !== id) { fastStop(); me = id; }
   want = ids.filter(x => x !== me).slice(0, 7);
   for (const k of [...peers.keys(), ...early.keys(), ...yes, ...told]) if (!want.includes(k)) { drop(k); early.delete(k); yes.delete(k); told.delete(k); }
+  for (const k of [...seen.keys()]) if (!want.includes(k)) seen.delete(k); for (const k of want) if (!seen.has(k)) seen.set(k, performance.now());
   if (!want.length) return;
   if (!FAST.ways || Date.now() - FAST.asked > 60 * 60e3) { if (Date.now() - FAST.asked > 60e3) { FAST.asked = Date.now(); io.send({ t: 'ice' }); } }   // access runs out after two hours: a new one in time
   if (FAST.p2p) for (const k of want) if (!told.has(k)) hello(k, true);
   for (const k of want) if (!peers.has(k) && me < k && (FAST.ways || straight(k))) call(k, 0);
 }
-/** the player's switch for direct lines */
+/** direct lines on or off (always on in the game; the tests use it) */
 export function fastDirect(on) {
   if (FAST.p2p === !!on) return; FAST.p2p = !!on; if (!me || !FAST.on) return;
   if (!on) { for (const k of told) hello(k, false); told.clear(); for (const [k, p] of [...peers]) if (p.p2p) drop(k); }
@@ -42,7 +44,7 @@ export function fastIce(m) {
   if (me) fastRoom(me, want);
   for (const [from, d] of early) { early.delete(from); fastSig(from, d); }
 }
-export function fastStop() { for (const k of [...peers.keys()]) drop(k); early.clear(); yes.clear(); told.clear(); me = null; want = []; FAST.ways = null; FAST.asked = 0; clearInterval(pingT); pingT = null; }
+export function fastStop() { for (const k of [...peers.keys()]) drop(k); early.clear(); yes.clear(); told.clear(); seen.clear(); me = null; want = []; FAST.ways = null; FAST.asked = 0; clearInterval(pingT); pingT = null; }
 
 function shut(p) { clearTimeout(p.openT); p.open = false; for (const x of [p.ch, p.pc]) if (x) { x.onclose = x.onopen = x.onmessage = x.onicecandidate = x.onconnectionstatechange = null; try { x.close(); } catch { /* closed already */ } } p.ch = p.pc = null; }
 function drop(id) { const p = peers.get(id); if (!p) return; clearTimeout(p.againT); shut(p); peers.delete(id); }
@@ -86,7 +88,7 @@ export async function fastSig(from, d) {
   } catch { if (p && peers.get(from) === p && !p.open) lost(p); }
 }
 
-function heardYes(from, m) {   // the other player's switch
+function heardYes(from, m) {   // the other game may (or may not) use direct lines
   const p = peers.get(from);
   if (!m.p2p) { yes.delete(from); if (p && p.p2p) drop(from); return fastRoom(me, want); }
   yes.add(from); if (!FAST.p2p) return;
@@ -94,11 +96,12 @@ function heardYes(from, m) {   // the other player's switch
   if (me < from && straight(from) && (m.ask || !p || !p.p2p)) call(from, 0);   // (ask: their page is new, so an older line is dead)
 }
 
-// ---------- talking: [0, my time] ping, [1, that time, my clock since GO, my race] answer, [2, car report]
+// ---------- talking: [0, my time] ping, [1, that time, my clock since GO, my race] answer, [2, car report], [3, a bump between us two]
 const put = (p, a) => { if (p.open && p.ch && p.ch.readyState === 'open' && p.ch.bufferedAmount < 4000) try { p.ch.send(JSON.stringify(a)); } catch { /* closing */ } };
 const ping = p => put(p, [0, Math.round(performance.now() * 10) / 10]);
 /** car: the numbers of one report, in the order of the room's 's' message without the id */
 export function fastSend(car) { if (peers.size) for (const p of peers.values()) put(p, [2, ...car]); }
+export function fastHit(id, a) { const p = peers.get(id); if (p) put(p, [3, ...a]); }
 const ok = v => typeof v === 'number' && Number.isFinite(v), lim = (v, m) => Math.max(-m, Math.min(m, v));
 function heard(p, raw) {
   if (typeof raw !== 'string' || raw.length > 400) return; let a; try { a = JSON.parse(raw); } catch { return; } if (!Array.isArray(a)) return;
@@ -109,11 +112,12 @@ function heard(p, raw) {
     p.pings.push({ rtt, shift: now - rtt / 2 - a[2] }); if (p.pings.length > KEEP) p.pings.shift();
     const best = p.pings.reduce((x, y) => y.rtt < x.rtt ? y : x); p.rtt = best.rtt; p.shift = best.shift; return;
   }
+  if (a[0] === 3) return io.hit(p.id, a.slice(1));   // we two bumped (the room brings the same; the game takes the first)
   if (a[0] !== 2 || a.length !== 12) return; const c = a.slice(1); if (!c.every(ok)) return;   // x, z, h, vf, st, pg, lap, nitro, flags, vl, ts
   if (Math.abs(c[0]) > 1e4 || Math.abs(c[1]) > 1e4 || Math.abs(c[3]) > MAX_U * 2 || c[6] < 0 || c[6] > 4) return;
   c[3] = lim(c[3], MAX_U); c[4] = lim(c[4], 1); c[7] = c[7] ? 1 : 0; c[8] = c[8] & 15; c[9] = lim(c[9], MAX_U); io.state(p.id, c);
 }
 /** our clock minus theirs (both count from GO), measured on the fast line in this race; null = not known */
 export const fastShift = (id, race) => { const p = peers.get(id); return p && p.shift !== null && p.race === race ? p.shift : null; };
-/** for the small line in the room: how many friends are on the fast line (and answered lately), the slowest one there and back, how many said yes to direct */
-export function fastState() { let n = 0, ms = 0, direct = 0; for (const p of peers.values()) if (p.open && performance.now() - p.last < QUIET_MS) { n++; if (p.p2p) direct++; ms = Math.max(ms, p.rtt || 0); } return { n, direct, of: want.length, yes: yes.size, ms: Math.round(ms), off: FAST.on ? FAST.off : 'not here' }; }
+/** for the small line in the room: how many friends are on the fast line (and answered lately), the slowest one there and back, how many said yes to direct, and whether the best way is still being looked for */
+export function fastState() { let n = 0, ms = 0, direct = 0; const now = performance.now(), good = p => p && p.open && now - p.last < QUIET_MS; for (const p of peers.values()) if (good(p)) { n++; if (p.p2p) direct++; ms = Math.max(ms, p.rtt || 0); } return { n, direct, of: want.length, yes: yes.size, checking: FAST.on && !FAST.shut && want.some(k => now - seen.get(k) < CHECK_MS && !(good(peers.get(k)) && peers.get(k).rtt !== null)), ms: Math.round(ms), off: FAST.on ? FAST.off : 'not here' }; }

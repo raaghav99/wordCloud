@@ -5,7 +5,7 @@ import { startEnv } from './helpers.mjs';
 let env; before(async () => { env = await startEnv(); }); after(() => env.close());
 async function visit({ detail = 'low', carDelay = 0, block = null, store = {} } = {}) {
   // a browser of its own for every visit: the software renderer of the tests can take the whole browser down when a page is closed while it still draws (the version before did the same)
-  const own = await env.browser.browserType().launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), c = await own.newContext({ viewport: { width: 480, height: 270 } }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+  const own = await env.browser.browserType().launch({ executablePath: process.env.TEST_BROWSER || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), c = await own.newContext({ viewport: { width: 480, height: 270 } }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
   try {
   if (carDelay) await p.route('**/car*.glb*', async r => { await new Promise(ok => setTimeout(ok, carDelay)); await r.continue().catch(() => {}); });
   if (block) await p.route(block, r => r.abort());

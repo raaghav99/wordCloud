@@ -89,8 +89,8 @@ export async function waitInPage(g, fn, arg = null, timeout = 10000) {
  * Opens the game on `track` (1-based), creates an online room as its host and starts a race against one scripted opponent.
  * You are `myId` and the opponent `rivalId` (defaults 'me' and 'op'). Returns the driver with the race running.
  */
-export async function openRoom(env, { track = 1, me = 'Tester', rival = 'Rival', myId = 'me', rivalId = 'op' } = {}) {
-  const g = await openGame(env, { track, initScripts: [[FAKE_SERVER, null]] });
+export async function openRoom(env, { track = 1, me = 'Tester', rival = 'Rival', myId = 'me', rivalId = 'op', query = '' } = {}) {
+  const g = await openGame(env, { track, query, initScripts: [[FAKE_SERVER, null]] });
   await g.race();   // the loading screen needs drawn frames to go away
   await g.page.evaluate(() => window.__fakeTimers());   // from here on the page's timers run on the fake clock
   if (await g.page.$('#mpgocreate')) await g.page.evaluate(async () => { window.__sr.openMenu(); document.getElementById('monline').click(); for (let i = 0; i < 20; i++) await 0; document.getElementById('mpgocreate').click(); });   // preview 202: menu, online, create a room
