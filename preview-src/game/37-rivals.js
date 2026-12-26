@@ -7,14 +7,14 @@ function stepAI(dt) {
     const i = ((Math.floor(a.prog) % N) + N) % N, j = (i + 1) % N, i2 = (i + 12) % N;
     const cur = Math.abs(Math.atan2(tans[i].x * tans[i2].z - tans[i].z * tans[i2].x, tans[i].x * tans[i2].x + tans[i].z * tans[i2].z));
     // rubber-banding keeps the race close, plus the odd mistake
-    const gap = (a.prog - player.prog) * spacing;
+    const gap = player.out ? 0 : (a.prog - player.prog) * spacing;
     const D = diffNow();   // (with Normal driving nobody loses time in the corners, so the rivals are 5% quicker too)
     let f = 1 - Math.max(-D.rubber[1], Math.min(D.rubber[0], gap / 500));
     a.mistake -= dt; if (a.mistake <= -3 && Math.random() < dt * 0.04 * D.mistakes) a.mistake = 1.1;
     if (a.mistake > 0) f *= 0.72;
     // overtake / avoid other cars: pick a clear side
     let targetLat = a.finished ? Math.sign(a.lat || a.side || 1) * (HALF_W - 2.2) : a.side * 0.9;   // finished: pull over to the edge
-    const others = a.finished ? [] : [{ prog: player.prog, lat: player.lat }, ...ais.filter(o => o !== a && !o.out)];
+    const others = a.finished ? [] : [...(player.out ? [] : [{ prog: player.prog, lat: player.lat }]), ...ais.filter(o => o !== a && !o.out)];
     for (const o of others) {
       const lon = (o.prog - a.prog) * spacing;
       if (lon > -2 && lon < 11 && Math.abs(o.lat - a.lat) < 3.6) {
@@ -66,10 +66,14 @@ function stepAI(dt) {
     for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night || track.weather === 'rain' || track.weather === 'sunset' ? 4 : 1.2;   // lights on in the rain / at dusk
     // contact with the player: two rigid boxes, an impulse at the point of touch (both cars move, turn and take damage)
     a.touch = Math.max(0, (a.touch || 0) - dt);
-    if (racing && !a.finished && !player.finished) {   // a car that has finished is out of the race: no contact
+    if (racing && !a.finished && !player.finished && !player.out) {   // a car that has finished is out of the race: no contact
       const C = carSpec(build.car), ph = player.phys || (player.phys = PH.newState()), p = { tx, tz, nx, nz };
       const A = { x: player.x, z: player.z, h: player.h, vx: player.vx, vz: player.vz, r: ph.r, m: C.m }, B = aiBody(a, p), ct = sweepContact(A, B, dt);
-      if (ct && NOLIM && !player.flip && Math.hypot(player.vx, player.vz) >= WILD) { launch(a, p); return; }
+      if (ct && NOLIM && !player.flip) {
+        const side = (a.lat - prevLat) / Math.max(dt, 1e-3) - (a.vlat || 0);   // (its steering is not in its speed: a rival that turns into you drives into you)
+        if (a.speed >= WILD && performance.now() - lastBack > 2000 && rivalHitsMe(A, B, ct, nx * side, nz * side)) { knockMe(a, p); return; }
+        if (Math.hypot(player.vx, player.vz) >= WILD) { launch(a, p); return; }
+      }
       if (ct) {
         const share = B.m / (A.m + B.m);
         player.x += ct.nx * ct.depth * share; player.z += ct.nz * ct.depth * share; aiPush(a, p, -ct.nx * ct.depth * (1 - share), -ct.nz * ct.depth * (1 - share));
@@ -95,4 +99,5 @@ function stepAI(dt) {
     const at = a => aiAxes(((Math.floor(a.prog) % N) + N) % N);
     crashPair(ais[i], ais[j], at(ais[i]), at(ais[j]));
   }
+  if (NOLIM && state.mode === 'racing' && !player.out && ais.length && ais.every(a => a.out && !a.fly)) finish(true);   // the last one standing, once the last explosion is over
 }

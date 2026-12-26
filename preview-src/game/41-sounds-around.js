@@ -31,7 +31,7 @@ addEventListener('blur', () => { gasOff = 'blur'; });
 const keySend = () => { const k = keySummary(); if (settings.keytrack && k.presses > 5) { logEvent('keys', { ...k, drive: settings.drive, steer: settings.steer || 'normal' }); const w = keyWords(); while (w.length) logEvent('key_trace', { w: w.splice(0, 22).join(' ') }); } keyReset(); keySentAt = performance.now(); };
 let keySentAt = 0;   // after each race, or when a new one starts
 eventContext(() => ({ drive: realDrive() ? 'real' : 'normal', flips: realDrive(), link: mp.on ? 'ok' : mp.reconnecting ? 'lost' : 'none', quiet: mp.on ? mpQuiet() : null, mode: state.mode, online: !!mp.inRace, track: track.idx, car: (CARS[build.car] || CARS[0]).id, kmh: Math.round(Math.hypot(player.vx, player.vz) * 3.6), eng: Math.round((1 - player.damage) * 100), wheels: player.mesh && player.mesh.wheelsOff || 0,
-  off: !!player.off, hits: player.hits || 0, hot: !!player.overheated, gear: player.gear, lap: player.lap, lat: Math.round(player.lat), touch: mobile, focus: document.hasFocus(), fps: fpsN > 10 ? Math.round(fpsN / fpsAcc) : null }));
+  off: !!player.off, kerb: !!player.onKerb, ride: +(+build.ride).toFixed(2), hits: player.hits || 0, hot: !!player.overheated, gear: player.gear, lap: player.lap, lat: Math.round(player.lat), touch: mobile, focus: document.hasFocus(), fps: fpsN > 10 ? Math.round(fpsN / fpsAcc) : null }));
 // the speed falls by a third while gas is held and the brake is not: send the reason along (the numbers above)
 // how smoothly the race runs: one 'perf' event per minute of racing (and at the end). slow = frames longer than 33 ms, worst = the longest one
 const PF = { n: 0, ms: 0, cpu: 0, slow: 0, hitch: 0, worst: 0, top: 0, sent: 0 };
@@ -45,10 +45,10 @@ setInterval(() => {
   const on = state.mode === 'racing' && !state.paused && !pauseMenu; markRace(on);
   if (on && raceSeen !== raceNo) { raceSeen = raceNo; keySend(); perfSend(); logEvent('race_start'); }
   const c = on ? inp() : {}, v = Math.hypot(player.vx, player.vz) * 3.6;
-  if (on && !c.gas && !c.brake && !c.hand && !mobile && !player.flip) {   // rolling out without gas: did the player let go, or did the key get lost?
+  if (on && !c.gas && !c.brake && !c.hand && !mobile && !player.flip && !player.out) {   // rolling out without gas: did the player let go, or did the key get lost?
     if (coast === 0) coastV = v; if (++coast === 6 && coastV > 90 && v < coastV * 0.8) logEvent('slowed_without_gas', { from: Math.round(coastV), why: gasOff }, 15000);
   } else coast = 0;
-  if (!on || !c.gas || c.brake || c.hand || player.flip) { spd.length = 0; return; }
+  if (!on || !c.gas || c.brake || c.hand || player.flip || player.out) { spd.length = 0; return; }
   spd.push({ v, hits: player.hits || 0, off: player.off }); if (spd.length > 7) spd.shift();
   const top = Math.max(...spd.map(s => s.v)); if (top > 90 && v < top * 0.67 && logEvent('slowed_with_gas', { from: Math.round(top), hit: (player.hits || 0) > spd[0].hits, wasOff: spd.some(s => s.off) }, 15000)) spd.length = 0;
 }, 500);

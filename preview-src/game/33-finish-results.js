@@ -1,10 +1,16 @@
-function finish() {
+// (no limit) you are out: no time, no best time, no win; the rivals race on behind the result
+function knockedOut() {
+  keySend(); perfSend(); logEvent('race_finish', { secs: Math.round(state.raceTime), out: true });
+  state.mode = 'finished'; player.finished = true; player.finishT = null; state.finishAt = performance.now(); showLocalResults(); stinger([392, 330, 262, 196], 0.14);
+}
+function finish(last = false) {   // last: all rivals are out (no limit). That is a win, but not a time to beat
+  player.last = last;
   keySend(); perfSend(); logEvent('race_finish', { secs: Math.round(state.raceTime) });
   state.mode = 'finished'; player.finished = true; player.finishT = state.raceTime; state.finishAt = performance.now();
   if ((mp.on || mp.reconnecting) && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap, ct: Math.round(state.raceTime * 1000) / 1000 }); msg('Finished!', `${fmt(state.raceTime)}<br>Waiting for your friends to finish`); beep(1200, 0.4); return; }
   const prev = store.get('race:' + track.idx, null); player.prevRace = prev;   // (preview 29, idea 4) shown on the results as the delta
   player.record = player.newRecord;
-  if (prev == null || state.raceTime < prev) { store.set('race:' + track.idx, state.raceTime); player.record = true; }
+  if (!last && (prev == null || state.raceTime < prev)) { store.set('race:' + track.idx, state.raceTime); player.record = true; }
   showLocalResults();
   stinger([784, 988, 1175, 1568], 0.09);   // (preview 83, idea 81)
 }
@@ -15,7 +21,7 @@ let frameId = 0, stBuilt = 0, stCache = null, stCacheId = -1;
 function standingsHud() { if (stCacheId !== frameId || !stCache) { stCache = standings(); stCacheId = frameId; } return stCache; }
 function standings() {
   stBuilt++;
-  const all = [{ me: true, name: 'You', color: '#ff3030', t: player.finished ? player.finishT : null, p: player.prog },
+  const all = [{ me: true, name: 'You', color: '#ff3030', t: player.finished ? player.finishT : null, p: player.out ? player.outAt : player.prog, out: !!player.out },
     ...ais.map((a, k) => ({ name: AI_NAMES[k], color: '#' + AI_COLORS[k].toString(16).padStart(6, '0'), t: a.finished ? a.finishT : null, p: a.prog, out: !!a.out }))];
   return all.sort((a, b) => ((a.t == null) !== (b.t == null) ? (a.t == null ? 1 : -1) : a.t != null ? a.t - b.t : b.p - a.p));
 }
@@ -37,8 +43,8 @@ function recordProfile(place) {
   if (p.races === 1) $hamb.classList.add('hint');   // (preview 113, idea 176) after the very first race the ☰ button pulses until it is opened
 }
 // the finish card, the same for a race alone and online: your place, the podium, three numbers, one sentence, what to do next
-function finishCard({ place, where, order, stats = [], note = '', buttons = [], race }) {
-  msg(place === 1 ? 'You won!' : place ? `${ord(place)} place` : 'Race over', `<p class="where">${where}</p>${podiumHtml(order, race)}${stats.length ? `<dl class="nums">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${note ? `<p class="note">${note}</p>` : ''}${buttons.length ? `<div class="btns">${buttons.map((b, i) => `<button type="button" id="${b[0]}" class="${i ? 'alt' : 'pri'}">${b[1]}</button>`).join('')}</div>` : ''}`, true);
+function finishCard({ title, pair, place, where, order, stats = [], note = '', buttons = [], race }) {
+  msg(title || (place === 1 ? 'You won!' : place ? `${ord(place)} place` : 'Race over'), `<p class="where">${where}</p>${podiumHtml(order, race)}${stats.length ? `<dl class="nums">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${note ? `<p class="note">${note}</p>` : ''}${buttons.length ? `<div class="btns${pair ? ' pair' : ''}">${buttons.map((b, i) => `<button type="button" id="${b[0]}" class="${i ? 'alt' : 'pri'}">${b[1]}</button>`).join('')}</div>` : ''}`, true);
   for (const [id, , act] of buttons) document.getElementById(id).onclick = act;
 }
 function raceNote() {   // the one thing worth saying about this race
@@ -46,11 +52,11 @@ function raceNote() {   // the one thing worth saying about this race
   return player.record || (d != null && d < 0) ? '<b>New personal best!</b>' : d == null ? 'Your first finish here. Now beat your own time.' : `${d.toFixed(2)} seconds slower than your best`;
 }
 function showLocalResults() {
-  const next = nextTrack(), again = ['retry', 'Race again', () => resetRace(track.idx)];
-  finishCard({ place: rank(), where: `${track.theme.name}, ${LAPS} ${LAPS === 1 ? 'lap' : 'laps'}`, order: standings(), race: raceNo, note: raceNote(),
-    stats: [['Your time', fmt(player.finishT)], ['Best lap', fmt(player.best)], ['Top speed', `${Math.round(player.topSpd * 3.6 * UNIT_K())} ${UNIT_NAME()}`]],
-    buttons: [...(next === track.idx ? [again] : [['again', `Next track: ${THEMES[next].name}`, () => resetRace(next)], again]), ['tomenu', 'Main menu', () => openMenu()]] });
-  $msg.classList.toggle('win', rank() <= 3);   // (preview 24) top three: the card moves right so the crown over the car stays in view
+  const next = nextTrack(), out = player.out, last = player.last, again = ['retry', 'Race again', () => resetRace(track.idx)];
+  finishCard({ title: out ? 'Knocked out' : last ? 'Last one standing' : '', pair: out, place: rank(), where: out ? `${ord(rank())} place. ${player.outBy} hit you while it was on fire` : last ? 'You won! All your rivals are out' : `${track.theme.name}, ${LAPS} ${LAPS === 1 ? 'lap' : 'laps'}`, order: standings(), race: raceNo, note: out || last ? '' : raceNote(),
+    stats: [out ? ['You lasted', fmt(player.outClock)] : ['Your time', fmt(player.finishT)], ['Best lap', fmt(player.best)], ['Top speed', `${Math.round(player.topSpd * 3.6 * UNIT_K())} ${UNIT_NAME()}`]],
+    buttons: [...(out ? [['again', again[1], again[2]]] : next === track.idx ? [again] : [['again', `Next track: ${THEMES[next].name}`, () => resetRace(next)], again]), ['tomenu', 'Main menu', () => openMenu()]] });
+  $msg.classList.toggle('win', !out && rank() <= 3);   // (preview 24) top three: the card moves right so the crown over the car stays in view
   recordProfile(rank());
-  winStart(rank());   // (preview 24) 1st gold / 2nd silver / 3rd bronze crown over the car (+ fireworks for 1st); 4th and below: only the orbit
+  if (!out) winStart(rank());   // (preview 24) 1st gold / 2nd silver / 3rd bronze crown over the car (+ fireworks for 1st); 4th and below: only the orbit
 }

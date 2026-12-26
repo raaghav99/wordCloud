@@ -36,6 +36,8 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - DR9 `[+]` The rear lights are on while braking and while drifting, off again within half a second; friends see it too. *(lights205)*
 - DR10 `[+]` The same keys give the same drive on every computer and screen, 20 to 144 pictures a second, also along and into a wall. *(fps205)*
 - DR11 `[-]` Fast screens never see the car or a rival jump or stutter: from picture to picture everything moves evenly. *(fps205)*
+- DR12 `[-]` The gas never goes off while its key is held: not after a short loss of the keyboard (another window, a Windows question) and a tap on the brake later, not after a pause. `[~]` Keyboard gone for more than 3 s: the gas goes off and the game says so. Key let go while the keyboard was away: a tap on the brake in the first 5 s ends the gas. *(game202)*
+- DR13 `[-]` The kerb never brakes the car, however low it is set in the garage: with the gas held it is at most 15 km/h slower than on the road. `[~]` On the grass a low car is slower than a high one, but not by more than a third. *(game202)*
 
 ## 2. Crashes and damage (CR)
 *As a player I want crashes that look and sound big, but that do not ruin the race.*
@@ -54,10 +56,13 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - NL4 `[+]` The engine can go down to 10 %, not lower, also after many crashes or a wrong gear. *(ko205)*
 - NL5 `[+]` Dirt and grass cost almost no speed (about 10 km/h per second at 300 km/h); the dust stays. The top does not rise there. *(ko205)* `[-]` In a normal race grass still slows the car. *(ko205)*
 - NL6 `[+]` From 400 km/h on the car is on fire. `[~]` 399: no fire. *(wild205)*
-- NL7 `[+]` **Knock-out:** touching a rival at 400 km/h or more throws it out of the stadium, burning, with parts flying off and an explosion far away. It is out for the rest of the race. *(ko205)*
+- NL7 `[+]` **Knock-out:** driving into a rival at 400 km/h or more throws it out of the stadium, burning, with parts flying off and an explosion far away. It is out for the rest of the race. *(ko205)*
 - NL8 `[+]` You lose little: 8 % engine at most and almost no speed. *(ko205)*
 - NL9 `[~]` Below 400 a hit is a normal crash. *(wild205)*
-- NL10 `[~]` A rival that is out: marked OUT in the list and the result, behind everybody who still drives; not on the small map; cannot be hit, heard or overtaken; the race and the lap choice go on; all three out: you still have to finish. After a page reload it is still out. *(ko205)*
+- NL13 `[+]` **You can be knocked out too:** a rival at 400 km/h or more that drives into you throws you out, whatever your own speed: your car flies, burns and bursts, then the result says Knocked out. Who drives into whom decides, not who is faster. `[~]` Place: behind everybody still driving, ahead of those who went out before you. No best time, no win. The next race starts whole. `[-]` Not within 2 s after "Back on track", and never by a rival below 400. *(ko205)*
+- NL14 `[+]` **Last one standing:** all rivals out: the race stops after the last explosion and you have won. `[~]` It counts as a win, but its time is not a best time. A rival that has already finished: the race goes on to the line. *(ko205)*
+- NL15 `[+]` No limit looks dangerous before you start it: warning tape and a warning sign on its button and on its track screen, and the countdown says the rule in one line. `[-]` None of it in a normal race. *(ko205)*
+- NL10 `[~]` A rival that is out: marked OUT in the list and the result, behind everybody who still drives; not on the small map; cannot be hit, heard or overtaken; the race and the lap choice go on until all are out (NL14). Who goes out later is placed higher. After a page reload it is still out. *(ko205)*
 - NL11 `[-]` None of this in a normal race or online. *(ko205)*
 
 ## 4. A race (RA)
@@ -100,6 +105,6 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - UI3 `[-]` No screen without a way back. *(wild205, monkey205)*
 
 ## Regression set before a release
-One command: `bash tools/test.sh full` (it runs on GitHub, never on the laptop; `tools/TESTING.md`). It must end with "stamped"; then `tools/publish205.sh "what is new"` publishes preview 205 (it refuses anything that is not stamped).
+Preview: `bash tools/test.sh changed` (only the suites that look at what was changed; `tools/TESTING.md`). Live: once `bash tools/test.sh full` as well. When `node preview-src/stamp.mjs check` says "tested", `tools/publish205.sh "what is new"` publishes preview 205 (it refuses anything else).
 
 Driving: `hunt205 fps205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places health205 smooth205`. Online: `mp-room2 mp-room3 mp-client dead205 ready205 fast205`, then `tools/mp-matrix.cjs … race,reload` on the published page.

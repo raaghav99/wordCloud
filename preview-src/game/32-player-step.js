@@ -1,4 +1,5 @@
 function stepPlayer(dt) {
+  if (player.fly) return stepFly(player, dt); if (player.out) { if (state.mode === 'racing' && (player.outT -= dt) <= 0) knockedOut(); return; }   // knocked out (no limit)
   const c = state.mode === 'racing' || state.mode === 'finished' ? inp() : {};
   const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale); if (NOLIM) GT[6] = Math.max(GT[6], player.flowTop * 1.15);   // sixth gear grows with you
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
@@ -106,8 +107,9 @@ function stepPlayer(dt) {
   const drift = (!!c.hand || player.lockT > 0) && sp > 14 && !player.off;
   // downforce grows with speed squared; very low ride at speed makes it flutter (porpoising)
   const real = realDrive(), porp = real ? S.porp * clamp01((sp - 40) / 16) : 0, ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
-  const scrape = (player.off || player.onKerb) ? S.porp : 0;   // low car bottoms out on the kerb / grass
-  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * 3.5 * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
+  const scrape = (player.off || player.onKerb) ? S.porp : 0;   // a low car bottoms out on the kerb / grass: sparks, and a little speed. (It was 3.5 for both: a slammed car on the kerb fell from 289 to 49 km/h
+  // in half a second with the gas held, no crash and no word about it. To the owner it felt as if the up arrow had died: live log of 2026-12-26.)
+  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * (player.off ? 0.4 : 0.06) * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
   // DRIFT BLEND: the slide does not switch on and off. It builds over ~0.12 s when the rear lets go and fades over ~0.4 s when you stop (grip comes back
   // gradually, so there is no snap), and every number below is a blend between "gripping" and "sliding" by driftAmt (0..1).
   player.driftAmt = (player.driftAmt || 0) + ((drift ? 1 : 0) - (player.driftAmt || 0)) * Math.min(1, (drift ? 16 : 2.6) * dt);

@@ -206,3 +206,11 @@ body.bighud #carhp { top: 212px; right: 14px; width: 188px; height: 48px; }
 #mpnudge { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; background: rgba(5,10,26,.55); font-family: system-ui, sans-serif; color: var(--ink); }
 #mpnudge > div { width: min(360px, 86vw); box-sizing: border-box; padding: 20px 22px 14px; border-radius: 8px; background: var(--bg); text-align: center; } #mpnudge b { font-size: 21px; } #mpnudge p { margin: 6px 0 14px; font-size: 15px; color: var(--mute); }
 #mpnudge button { display: block; width: 100%; min-height: 50px; border: 0; border-radius: var(--r); font: 800 18px system-ui, sans-serif; color: var(--priink); background: #1f9d55; cursor: pointer; } #mpnudge #mpnno { min-height: 44px; margin-top: 4px; background: none; color: var(--mute); font-size: 15px; font-weight: 700; } #mpnudge button:focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; }
+
+/* (205, owner) No limit looks dangerous: warning tape on its button and along the top of its track screen */
+#menu #mhome .go.danger { background: repeating-linear-gradient(-45deg, #ffc400 0 12px, #14110a 12px 24px) bottom / 100% 8px no-repeat, #3a1008; }
+@media (min-height: 461px) { #menu #mhome .go.danger { padding-bottom: 14px; } }
+@media (max-height: 460px) { #menu #mhome .go.danger { background-size: 100% 4px, auto; } #mtracks.danger::before { height: 4px; margin-bottom: 2px; } } .go.danger .ic { color: #ffc400; }
+#mtracks.danger::before { content: ''; display: block; height: 8px; margin-bottom: 8px; background: repeating-linear-gradient(-45deg, #ffc400 0 12px, #14110a 12px 24px); }
+#msg .card .btns.pair .pri { grid-column: auto; } #msg .card .btns.pair { position: sticky; bottom: 0; background: var(--bg); }   /* a font that needs more room (Linux, Android) may make the card scroll, never hide the two buttons */
+@media (max-height: 620px) { #msg .card:has(.btns.pair) .podium { margin-top: 8px; } #msg .card:has(.btns.pair) .podium .p1 .blk { height: 40px; } #msg .card:has(.btns.pair) .podium .p2 .blk { height: 28px; } #msg .card:has(.btns.pair) .podium .p3 .blk { height: 20px; } #msg .card:has(.btns.pair) .podium .blk { font-size: 15px; padding-top: 0; } #msg .card:has(.btns.pair) .nums { padding: 8px 0; margin-bottom: 4px; } }

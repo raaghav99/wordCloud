@@ -9,7 +9,7 @@ function hambPauseSync(open) {
   if (open) {
     if (hambPaused || mp.on || state.paused || pauseMenu || (state.mode !== 'countdown' && state.mode !== 'racing')) return;
     hambPaused = true; $hambNote.classList.add('on'); pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false;
-  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
+  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') { pauseMenu = false; heldAgain(); } }
 }
 // (preview 115 review) buttons that do nothing online (tracks, weather, pause; Online during an online race) are hidden there
 const setHamb = open => { hambPauseSync(open); if (open) { $hamb.classList.remove('hint'); document.body.classList.toggle('mpon', !!mp.on); menuBtn.lastChild.textContent = mp.inRace ? 'Leave race' : mp.on ? 'Leave room' : 'Main menu'; onlineBtn.style.display = mp.on && mp.inRace ? 'none' : ''; hRaceBtn.style.display = !mp.on && (state.mode === 'racing' || state.mode === 'countdown') ? '' : 'none'; hBackBtn.style.display = state.mode === 'racing' && player.started && !player.finished ? '' : 'none'; syncTogs(); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top

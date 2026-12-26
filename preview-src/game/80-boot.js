@@ -51,7 +51,7 @@ function whereAmI() {
   if (mp.on || mp.inRace) return null;   // (an online seat has its own way back)
   const b = document.body.classList;
   if (b.contains('garage')) return { page: 'garage', from: garageFrom, tab: garageTab };
-  if ((state.mode === 'racing' || state.mode === 'countdown') && !(b.contains('menu') && !picking)) return { page: 'race', race: { track: track.idx, laps: LAPS, car: build.car, rivals: ais.map(a => a.car), mode: state.mode, clock: state.raceClock || 0, me: { ...plainOf(player), flip: null, lockT: 0 }, them: ais.map(plainOf) } };
+  if ((state.mode === 'racing' || state.mode === 'countdown') && !player.out && !(b.contains('menu') && !picking)) return { page: 'race', race: { track: track.idx, laps: LAPS, car: build.car, rivals: ais.map(a => a.car), mode: state.mode, clock: state.raceClock || 0, me: { ...plainOf(player), flip: null, lockT: 0 }, them: ais.map(plainOf) } };
   if (state.mode === 'menu') return $m('mtracks').style.display !== 'none' ? { page: 'tracks', chosen } : { page: 'home' };
   return { page: 'tracks', chosen: track.idx };   // the race is over
 }

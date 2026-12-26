@@ -18,7 +18,7 @@ function cornerAlert(i, sp) {
   lastCorner = performance.now(); beep(520, 0.07); flashWarn('⚠ Corner ahead', 900, false); return true;
 }
 function backOnTrack() {
-  if (state.mode !== 'racing' || !player.started || state.paused || performance.now() - lastBack < 2000) return false;
+  if (state.mode !== 'racing' || !player.started || player.out || state.paused || performance.now() - lastBack < 2000) return false;
   lastBack = performance.now(); resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;   // (preview 115 review) the phone's ↺ Reset button goes away at once
   const { pts, tans } = track, i = player.idx, t = tans[i];
   Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, keyV: 0, phys: PH.newState(), loose: 0, flip: null, tip: null, wobble: 0, air: 0, light: 0, nitroOn: false });
@@ -79,7 +79,7 @@ function drawMini() {
   };
   if (mp.on) { for (const r of remotes.values()) if (r.mesh.visible) dot(r.mesh.position.x, r.mesh.position.z, '#' + (PAINTS[r.paint] ?? PAINTS[1]).toString(16).padStart(6, '0'), 7, 1 + (r.paint % 3)); }
   else ais.forEach((a, k) => { if (a.out) return; dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7, 1 + (k % 3)); if (a.finished) { mctx.lineWidth = 2; mctx.strokeStyle = '#fff'; mctx.beginPath(); mctx.arc(X(a.x), Y(a.z), 9, 0, 7); mctx.stroke(); } });
-  dot(player.x, player.z, '#ff3030', 9);
+  if (!player.out) dot(player.x, player.z, '#ff3030', 9);
 }
 
 // ---------- gameplay ----------

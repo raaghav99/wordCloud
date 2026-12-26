@@ -5,6 +5,7 @@ let punch = 0, punchWas = false;
 let finOrbit = 0, camSwing = 0, camYaw = null, camYawV = 0, camRoll = 0; const CAM_SWING_SIGN = 1;
 const _camWant = new THREE.Vector3();   // (preview 60, idea 49) reused every frame instead of a new Vector3
 function updateCamera(dt) {
+  if (player.out && koCam) return koCamera(dt);
   // (preview 20) the chase camera follows where the car is GOING, part-way between its nose and its direction of travel, so in a drift
   // you see the car sideways in front of you (before, the camera stayed glued behind the nose and the whole world spun round)
   const slip = slipAngle(player), dA = player.driftAmt || 0, yawWant = player.h + Math.max(-0.75, Math.min(0.75, slip)) * (0.35 + 0.4 * dA);

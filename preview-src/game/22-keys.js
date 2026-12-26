@@ -54,15 +54,23 @@ const fingers = new Set();   // driving buttons with a finger really on them now
 const clearInput = () => { for (const k in keys) keys[k] = false; for (const k in touch) if (!fingers.has(k)) touch[k] = false; document.querySelectorAll('#touch button.on').forEach(b => { if (!fingers.has(b.dataset.k)) b.classList.remove('on'); }); };
 // The window loses the keyboard for a moment (a notification, the Windows "Sticky Keys" question after tapping Shift five times): no more key events
 // arrive, so a held gas key looked released and the car rolled out with the finger still on it. Gas stays on for a short loss; after a long one, say so.
-let blurAt = 0, blurT = null;
+let blurAt = 0, blurT = null;   // blurAt: the gas is still on from before the loss and nothing has confirmed yet that the key is down
+// Confirmed: back within a second, the key repeats, or the driver goes on with the gas for 5 s. (Before, the note stayed for ever: a tap on the brake minutes later took the gas away with the key
+// still down, and a keyboard only repeats the last key pressed, so it did not come back by itself.)
+addEventListener('focus', () => { if (blurAt && performance.now() - blurAt < 1000) blurAt = 0; else if (blurAt) blurAt = performance.now(); });
+// the keys that are really down, also while a menu has the keyboard: after a pause a held key works at once
+const fingersOn = new Set();
+addEventListener('keydown', e => { const c = plain(e.code); fingersOn.add(c); if (actionOf(c) === 'gas') blurAt = 0; }, true);
+addEventListener('keyup', e => { fingersOn.delete(plain(e.code)); }, true);
+const heldAgain = () => { for (const a of ['gas', 'brake', 'left', 'right']) for (const k of binds[a]) if (k && fingersOn.has(k)) keys[k] = true; };
 addEventListener('blur', () => {
   const gas = binds.gas.filter(k => keys[k]), racing = state.mode === 'racing' && !player.finished;
-  clearInput(); blurAt = 0; if (!gas.length || !racing || document.hidden) return;
+  clearInput(); fingersOn.clear(); blurAt = 0; if (!gas.length || !racing || document.hidden) return;
   for (const k of gas) keys[k] = true;
   blurAt = performance.now(); logEvent('focus_lost', {}, 5000); clearTimeout(blurT);
-  blurT = setTimeout(() => { if (document.hasFocus()) return; for (const k of gas) keys[k] = false; if (state.mode === 'racing') flashWarn('⌨ Keyboard lost: click the game, then press gas again', 6000, true); }, 3000);
+  blurT = setTimeout(() => { if (document.hasFocus()) return; blurAt = 0; for (const k of gas) keys[k] = false; if (state.mode === 'racing') flashWarn('⌨ Keyboard lost: click the game, then press gas again', 6000, true); }, 3000);
 });
-addEventListener('keydown', e => { if (blurAt && actionOf(e.code) === 'brake') { blurAt = 0; for (const k of binds.gas) keys[k] = false; } }, true);   // (if gas was let go meanwhile, the brake key ends it)
+addEventListener('keydown', e => { if (blurAt && actionOf(e.code) === 'brake') { const now = performance.now(); if (now - blurAt < 5000) for (const k of binds.gas) keys[k] = false; blurAt = 0; } }, true);   // (if gas was let go meanwhile, the brake key ends it)
 // (preview 66, idea 64) leaving the page in the middle of a single-player race asks first (the race would be lost)
 // (preview 68, idea 63) keep the screen awake while racing (phones dim and lock mid-race otherwise); released in the menu / results / hidden tab
 let wakeLock = null, wakeTries = 0, wakePending = false;
@@ -79,4 +87,4 @@ let clicks = 0;
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.closest('#touch') && !b.disabled) { clicks++; beep(760, 0.035); } }, true);
 const leaveGuard = () => !mp.on && !mp.inRace && state.mode === 'racing' && player.started;
 addEventListener('beforeunload', e => { if (leaveGuard()) { e.preventDefault(); e.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { fingers.clear(); clearInput(); if (!mp.on && (state.mode === 'racing' || state.mode === 'countdown')) { pauseNote = 'You switched away, so the race was paused'; if (!togglePause(true)) pauseNote = ''; } } pauseAudio(document.hidden); });   // (preview 63, idea 61) a single-player race pauses when you switch app / tab   // the frame loop stops in a hidden tab, so the engine would drone on
+document.addEventListener('visibilitychange', () => { if (document.hidden) { fingers.clear(); fingersOn.clear(); clearInput(); if (!mp.on && (state.mode === 'racing' || state.mode === 'countdown')) { pauseNote = 'You switched away, so the race was paused'; if (!togglePause(true)) pauseNote = ''; } } pauseAudio(document.hidden); });   // (preview 63, idea 61) a single-player race pauses when you switch app / tab   // the frame loop stops in a hidden tab, so the engine would drone on

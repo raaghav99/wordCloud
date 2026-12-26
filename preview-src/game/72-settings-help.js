@@ -61,7 +61,7 @@ const helpPause = () => {
   pauseMenu = true; helpPaused = true; for (const k of Object.keys(keys)) keys[k] = false;
 };
 const closeHelp = () => { $help.style.display = 'none'; endHold(); };
-const endHold = () => { if (helpPaused) { helpPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; } };
+const endHold = () => { if (helpPaused) { helpPaused = false; if (pauseMenu && $pause.style.display === 'none') { pauseMenu = false; heldAgain(); } } };
 $help.addEventListener('pointerdown', e => { e.stopPropagation(); closeHelp(); });
 addEventListener('keydown', e => { if ($help.style.display === 'flex') { closeHelp(); e.stopImmediatePropagation(); } }, true);
 const showHelp = () => { helpPause(); $help.style.display = 'flex'; };

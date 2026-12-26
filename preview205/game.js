@@ -1,32 +1,32 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=540';
-import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=540';
-import * as PH from './physics.js?v=540';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=540';
-import { openCockpit, seatDriver } from './scenery.js?v=540';
+import { stormStep, strike } from './storm.js?v=541';
+import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=541';
+import * as PH from './physics.js?v=541';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=541';
+import { openCockpit, seatDriver } from './scenery.js?v=541';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=540';
-import { startLamps } from './paddock.js?v=540';
-import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=540';
-import { desertStep, desertState, putWeed } from './desert.js?v=540';
-import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=540';
-import { logEvent, eventContext, markRace } from './events.js?v=540';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=540';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=540';
-import { LAYOUTS, place } from './layouts.js?v=540';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=540';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=540';
-import * as UI from './ui.js?v=540';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=540';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=540';
-import { fastSend, fastShift, fastState } from './fast.js?v=540';
-import * as SM from './smooth.js?v=540';   // leaves scenery out when the processor is weak or hot
+import { standSpots } from './spectators.js?v=541';
+import { startLamps } from './paddock.js?v=541';
+import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=541';
+import { desertStep, desertState, putWeed } from './desert.js?v=541';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=541';
+import { logEvent, eventContext, markRace } from './events.js?v=541';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=541';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=541';
+import { LAYOUTS, place } from './layouts.js?v=541';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=541';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=541';
+import * as UI from './ui.js?v=541';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=541';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=541';
+import { fastSend, fastShift, fastState } from './fast.js?v=541';
+import * as SM from './smooth.js?v=541';   // leaves scenery out when the processor is weak or hot
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -1010,14 +1010,14 @@ function resetRace(idx = track.idx) {
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
     nitro: 1, nitroOn: false, drifting: false, driftScore: 0, driftTotal: 0, topSpd: 0, dist: 0, bestDrift: 0, offT: 0, hits: 0, passes: 0, laps: [], dirty: false, driftCombo: 1, driftIdle: 0, vf: 0, slip: 0, accel: 0, newRecord: false, braking: false, throttle: 0,
-    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, nosBase: 0, flowT: 0, flowN: 0, flip: null, air: 0, light: 0 });
-  ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0, out: false }); });
+    hitT: 0, onKerb: false, draft: 0, heat: 0, overheated: false, burstT: 0, burstGap: 0, gear: 1, shiftT: 0, rpm: 0.16, spool: 0, damage: 0, deadWarned: false, driftAmt: 0, lockT: 0, flowTop: 0, nosBase: 0, flowT: 0, flowN: 0, flip: null, air: 0, light: 0, fly: null, out: false, outBy: '' });
+  koCam = null; ais.forEach((a, k) => { const g = gridSlot(k); Object.assign(a, { prog: g.prog, side: g.side, lat: g.side * 0.9, speed: 0, mistake: 0, vlat: 0, stun: 0, spin: 0, yaw: 0, finished: false, finishT: null, touch: 0, out: false }); });
   if (!mp.on) castRivals();
   repairCar(player.mesh); for (const a of ais) { a.fly = null; repairCar(a.mesh); } railWhole(); player.burning = false; clearDebris(); player.kick = 0; player.phys = PH.newState(); player.loose = 0; player.keyV = 0; for (const c of [player, ...ais]) if (c.mesh) c.mesh.susp = null; applyBuildVisuals();
   for (const o of remotes.values()) o.touch = 0;
   skids.count = 0; skidHead = 0; skidLast.clear(); VTX.pts = [[], []]; skids.instanceMatrix.needsUpdate = true; shiftReq = 0;
   pauseMenu = false; hambPaused = false; helpPaused = false; $hambNote.classList.remove('on'); $pause.style.display = 'none'; resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;
-  lastCorner = -1e9; lastPlace = 0; lastNitro = 1; topToasted = false; topRec = NOLIM ? 0 : (store.get('profile', null) || {}).top || 0; state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false;
+  lastCorner = -1e9; lastPlace = 0; lastNitro = 1; topToasted = false; topRec = NOLIM ? 0 : (store.get('profile', null) || {}).top || 0; state.mode = 'countdown'; state.countdown = 3; state.raceTime = 0; state.paused = false; document.body.classList.remove('garage'); state.goClock = state.clock + 3; state.goAt = performance.now() + 3000; state.endsAt = 0; state.raceClock = 0; player.finishT = null; player.record = false; player.last = false;
   for (const a of ais) if (a.mesh) a.mesh.visible = !mp.on;
   msg('');
   if ($tracks.classList.contains('open')) hambPauseSync(true);   // (preview 115 review) restarted with the ☰ still open (R / 1-4 keys): the new race waits too
@@ -1034,7 +1034,7 @@ function hambPauseSync(open) {
   if (open) {
     if (hambPaused || mp.on || state.paused || pauseMenu || (state.mode !== 'countdown' && state.mode !== 'racing')) return;
     hambPaused = true; $hambNote.classList.add('on'); pauseMenu = true; for (const k of Object.keys(keys)) keys[k] = false;
-  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; }
+  } else { hambPaused = false; if (pauseMenu && $pause.style.display === 'none') { pauseMenu = false; heldAgain(); } }
 }
 // (preview 115 review) buttons that do nothing online (tracks, weather, pause; Online during an online race) are hidden there
 const setHamb = open => { hambPauseSync(open); if (open) { $hamb.classList.remove('hint'); document.body.classList.toggle('mpon', !!mp.on); menuBtn.lastChild.textContent = mp.inRace ? 'Leave race' : mp.on ? 'Leave room' : 'Main menu'; onlineBtn.style.display = mp.on && mp.inRace ? 'none' : ''; hRaceBtn.style.display = !mp.on && (state.mode === 'racing' || state.mode === 'countdown') ? '' : 'none'; hBackBtn.style.display = state.mode === 'racing' && player.started && !player.finished ? '' : 'none'; syncTogs(); } $tracks.classList.toggle('open', open); $hamb.classList.toggle('on', open); if (open) $tracks.scrollTop = 0; };   // (preview 79, idea 98) always opens at the top
@@ -1108,15 +1108,23 @@ const fingers = new Set();   // driving buttons with a finger really on them now
 const clearInput = () => { for (const k in keys) keys[k] = false; for (const k in touch) if (!fingers.has(k)) touch[k] = false; document.querySelectorAll('#touch button.on').forEach(b => { if (!fingers.has(b.dataset.k)) b.classList.remove('on'); }); };
 // The window loses the keyboard for a moment (a notification, the Windows "Sticky Keys" question after tapping Shift five times): no more key events
 // arrive, so a held gas key looked released and the car rolled out with the finger still on it. Gas stays on for a short loss; after a long one, say so.
-let blurAt = 0, blurT = null;
+let blurAt = 0, blurT = null;   // blurAt: the gas is still on from before the loss and nothing has confirmed yet that the key is down
+// Confirmed: back within a second, the key repeats, or the driver goes on with the gas for 5 s. (Before, the note stayed for ever: a tap on the brake minutes later took the gas away with the key
+// still down, and a keyboard only repeats the last key pressed, so it did not come back by itself.)
+addEventListener('focus', () => { if (blurAt && performance.now() - blurAt < 1000) blurAt = 0; else if (blurAt) blurAt = performance.now(); });
+// the keys that are really down, also while a menu has the keyboard: after a pause a held key works at once
+const fingersOn = new Set();
+addEventListener('keydown', e => { const c = plain(e.code); fingersOn.add(c); if (actionOf(c) === 'gas') blurAt = 0; }, true);
+addEventListener('keyup', e => { fingersOn.delete(plain(e.code)); }, true);
+const heldAgain = () => { for (const a of ['gas', 'brake', 'left', 'right']) for (const k of binds[a]) if (k && fingersOn.has(k)) keys[k] = true; };
 addEventListener('blur', () => {
   const gas = binds.gas.filter(k => keys[k]), racing = state.mode === 'racing' && !player.finished;
-  clearInput(); blurAt = 0; if (!gas.length || !racing || document.hidden) return;
+  clearInput(); fingersOn.clear(); blurAt = 0; if (!gas.length || !racing || document.hidden) return;
   for (const k of gas) keys[k] = true;
   blurAt = performance.now(); logEvent('focus_lost', {}, 5000); clearTimeout(blurT);
-  blurT = setTimeout(() => { if (document.hasFocus()) return; for (const k of gas) keys[k] = false; if (state.mode === 'racing') flashWarn('⌨ Keyboard lost: click the game, then press gas again', 6000, true); }, 3000);
+  blurT = setTimeout(() => { if (document.hasFocus()) return; blurAt = 0; for (const k of gas) keys[k] = false; if (state.mode === 'racing') flashWarn('⌨ Keyboard lost: click the game, then press gas again', 6000, true); }, 3000);
 });
-addEventListener('keydown', e => { if (blurAt && actionOf(e.code) === 'brake') { blurAt = 0; for (const k of binds.gas) keys[k] = false; } }, true);   // (if gas was let go meanwhile, the brake key ends it)
+addEventListener('keydown', e => { if (blurAt && actionOf(e.code) === 'brake') { const now = performance.now(); if (now - blurAt < 5000) for (const k of binds.gas) keys[k] = false; blurAt = 0; } }, true);   // (if gas was let go meanwhile, the brake key ends it)
 // (preview 66, idea 64) leaving the page in the middle of a single-player race asks first (the race would be lost)
 // (preview 68, idea 63) keep the screen awake while racing (phones dim and lock mid-race otherwise); released in the menu / results / hidden tab
 let wakeLock = null, wakeTries = 0, wakePending = false;
@@ -1133,7 +1141,7 @@ let clicks = 0;
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.closest('#touch') && !b.disabled) { clicks++; beep(760, 0.035); } }, true);
 const leaveGuard = () => !mp.on && !mp.inRace && state.mode === 'racing' && player.started;
 addEventListener('beforeunload', e => { if (leaveGuard()) { e.preventDefault(); e.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { fingers.clear(); clearInput(); if (!mp.on && (state.mode === 'racing' || state.mode === 'countdown')) { pauseNote = 'You switched away, so the race was paused'; if (!togglePause(true)) pauseNote = ''; } } pauseAudio(document.hidden); });   // (preview 63, idea 61) a single-player race pauses when you switch app / tab   // the frame loop stops in a hidden tab, so the engine would drone on
+document.addEventListener('visibilitychange', () => { if (document.hidden) { fingers.clear(); fingersOn.clear(); clearInput(); if (!mp.on && (state.mode === 'racing' || state.mode === 'countdown')) { pauseNote = 'You switched away, so the race was paused'; if (!togglePause(true)) pauseNote = ''; } } pauseAudio(document.hidden); });   // (preview 63, idea 61) a single-player race pauses when you switch app / tab   // the frame loop stops in a hidden tab, so the engine would drone on
 const touch = {};
 document.querySelectorAll('#touch button[data-k]').forEach(b => {
   const k = b.dataset.k;
@@ -1252,7 +1260,7 @@ function cornerAlert(i, sp) {
   lastCorner = performance.now(); beep(520, 0.07); flashWarn('⚠ Corner ahead', 900, false); return true;
 }
 function backOnTrack() {
-  if (state.mode !== 'racing' || !player.started || state.paused || performance.now() - lastBack < 2000) return false;
+  if (state.mode !== 'racing' || !player.started || player.out || state.paused || performance.now() - lastBack < 2000) return false;
   lastBack = performance.now(); resetNeedUntil = 0; offRun = 0; noProgT = 0; progMark = player.prog;   // (preview 115 review) the phone's ↺ Reset button goes away at once
   const { pts, tans } = track, i = player.idx, t = tans[i];
   Object.assign(player, { x: pts[i].x, z: pts[i].z, h: Math.atan2(-t.z, t.x), vx: t.x * 7, vz: t.z * 7, vf: 7, steer: 0, slip: 0, driftScore: 0, drifting: false, driftCombo: 1, wrongT: 0, off: false, lockT: 0, keyV: 0, phys: PH.newState(), loose: 0, flip: null, tip: null, wobble: 0, air: 0, light: 0, nitroOn: false });
@@ -1313,7 +1321,7 @@ function drawMini() {
   };
   if (mp.on) { for (const r of remotes.values()) if (r.mesh.visible) dot(r.mesh.position.x, r.mesh.position.z, '#' + (PAINTS[r.paint] ?? PAINTS[1]).toString(16).padStart(6, '0'), 7, 1 + (r.paint % 3)); }
   else ais.forEach((a, k) => { if (a.out) return; dot(a.x, a.z, '#' + AI_COLORS[k].toString(16).padStart(6, '0'), 7, 1 + (k % 3)); if (a.finished) { mctx.lineWidth = 2; mctx.strokeStyle = '#fff'; mctx.beginPath(); mctx.arc(X(a.x), Y(a.z), 9, 0, 7); mctx.stroke(); } });
-  dot(player.x, player.z, '#ff3030', 9);
+  if (!player.out) dot(player.x, player.z, '#ff3030', 9);
 }
 
 // ---------- gameplay ----------
@@ -1431,6 +1439,7 @@ function stepFlip(dt, held) {
   }
 }
 function stepPlayer(dt) {
+  if (player.fly) return stepFly(player, dt); if (player.out) { if (state.mode === 'racing' && (player.outT -= dt) <= 0) knockedOut(); return; }   // knocked out (no limit)
   const c = state.mode === 'racing' || state.mode === 'finished' ? inp() : {};
   const S = specOf(build), GT = GEAR_TOP.map(x => x * S.gearScale); if (NOLIM) GT[6] = Math.max(GT[6], player.flowTop * 1.15);   // sixth gear grows with you
   const fx = Math.cos(player.h), fz = -Math.sin(player.h), sx = Math.sin(player.h), sz = Math.cos(player.h);
@@ -1538,8 +1547,9 @@ function stepPlayer(dt) {
   const drift = (!!c.hand || player.lockT > 0) && sp > 14 && !player.off;
   // downforce grows with speed squared; very low ride at speed makes it flutter (porpoising)
   const real = realDrive(), porp = real ? S.porp * clamp01((sp - 40) / 16) : 0, ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
-  const scrape = (player.off || player.onKerb) ? S.porp : 0;   // low car bottoms out on the kerb / grass
-  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * 3.5 * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
+  const scrape = (player.off || player.onKerb) ? S.porp : 0;   // a low car bottoms out on the kerb / grass: sparks, and a little speed. (It was 3.5 for both: a slammed car on the kerb fell from 289 to 49 km/h
+  // in half a second with the gas held, no crash and no word about it. To the owner it felt as if the up arrow had died: live log of 2026-12-26.)
+  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * (player.off ? 0.4 : 0.06) * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
   // DRIFT BLEND: the slide does not switch on and off. It builds over ~0.12 s when the rear lets go and fades over ~0.4 s when you stop (grip comes back
   // gradually, so there is no snap), and every number below is a blend between "gripping" and "sliding" by driftAmt (0..1).
   player.driftAmt = (player.driftAmt || 0) + ((drift ? 1 : 0) - (player.driftAmt || 0)) * Math.min(1, (drift ? 16 : 2.6) * dt);
@@ -1680,13 +1690,19 @@ function pullOver(x, z, h, idx, lat) {
   const tx = pts[k].x + nors[k].x * side, tz = pts[k].z + nors[k].z * side;
   return Math.max(-1, Math.min(1, angDiff(Math.atan2(-(tz - z), tx - x), h) * 2.5));
 }
-function finish() {
+// (no limit) you are out: no time, no best time, no win; the rivals race on behind the result
+function knockedOut() {
+  keySend(); perfSend(); logEvent('race_finish', { secs: Math.round(state.raceTime), out: true });
+  state.mode = 'finished'; player.finished = true; player.finishT = null; state.finishAt = performance.now(); showLocalResults(); stinger([392, 330, 262, 196], 0.14);
+}
+function finish(last = false) {   // last: all rivals are out (no limit). That is a win, but not a time to beat
+  player.last = last;
   keySend(); perfSend(); logEvent('race_finish', { secs: Math.round(state.raceTime) });
   state.mode = 'finished'; player.finished = true; player.finishT = state.raceTime; state.finishAt = performance.now();
   if ((mp.on || mp.reconnecting) && mp.inRace) { sendState(true); mpSend({ t: 'finish', lap: player.lap, ct: Math.round(state.raceTime * 1000) / 1000 }); msg('Finished!', `${fmt(state.raceTime)}<br>Waiting for your friends to finish`); beep(1200, 0.4); return; }
   const prev = store.get('race:' + track.idx, null); player.prevRace = prev;   // (preview 29, idea 4) shown on the results as the delta
   player.record = player.newRecord;
-  if (prev == null || state.raceTime < prev) { store.set('race:' + track.idx, state.raceTime); player.record = true; }
+  if (!last && (prev == null || state.raceTime < prev)) { store.set('race:' + track.idx, state.raceTime); player.record = true; }
   showLocalResults();
   stinger([784, 988, 1175, 1568], 0.09);   // (preview 83, idea 81)
 }
@@ -1697,7 +1713,7 @@ let frameId = 0, stBuilt = 0, stCache = null, stCacheId = -1;
 function standingsHud() { if (stCacheId !== frameId || !stCache) { stCache = standings(); stCacheId = frameId; } return stCache; }
 function standings() {
   stBuilt++;
-  const all = [{ me: true, name: 'You', color: '#ff3030', t: player.finished ? player.finishT : null, p: player.prog },
+  const all = [{ me: true, name: 'You', color: '#ff3030', t: player.finished ? player.finishT : null, p: player.out ? player.outAt : player.prog, out: !!player.out },
     ...ais.map((a, k) => ({ name: AI_NAMES[k], color: '#' + AI_COLORS[k].toString(16).padStart(6, '0'), t: a.finished ? a.finishT : null, p: a.prog, out: !!a.out }))];
   return all.sort((a, b) => ((a.t == null) !== (b.t == null) ? (a.t == null ? 1 : -1) : a.t != null ? a.t - b.t : b.p - a.p));
 }
@@ -1719,8 +1735,8 @@ function recordProfile(place) {
   if (p.races === 1) $hamb.classList.add('hint');   // (preview 113, idea 176) after the very first race the ☰ button pulses until it is opened
 }
 // the finish card, the same for a race alone and online: your place, the podium, three numbers, one sentence, what to do next
-function finishCard({ place, where, order, stats = [], note = '', buttons = [], race }) {
-  msg(place === 1 ? 'You won!' : place ? `${ord(place)} place` : 'Race over', `<p class="where">${where}</p>${podiumHtml(order, race)}${stats.length ? `<dl class="nums">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${note ? `<p class="note">${note}</p>` : ''}${buttons.length ? `<div class="btns">${buttons.map((b, i) => `<button type="button" id="${b[0]}" class="${i ? 'alt' : 'pri'}">${b[1]}</button>`).join('')}</div>` : ''}`, true);
+function finishCard({ title, pair, place, where, order, stats = [], note = '', buttons = [], race }) {
+  msg(title || (place === 1 ? 'You won!' : place ? `${ord(place)} place` : 'Race over'), `<p class="where">${where}</p>${podiumHtml(order, race)}${stats.length ? `<dl class="nums">${stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}${note ? `<p class="note">${note}</p>` : ''}${buttons.length ? `<div class="btns${pair ? ' pair' : ''}">${buttons.map((b, i) => `<button type="button" id="${b[0]}" class="${i ? 'alt' : 'pri'}">${b[1]}</button>`).join('')}</div>` : ''}`, true);
   for (const [id, , act] of buttons) document.getElementById(id).onclick = act;
 }
 function raceNote() {   // the one thing worth saying about this race
@@ -1728,13 +1744,13 @@ function raceNote() {   // the one thing worth saying about this race
   return player.record || (d != null && d < 0) ? '<b>New personal best!</b>' : d == null ? 'Your first finish here. Now beat your own time.' : `${d.toFixed(2)} seconds slower than your best`;
 }
 function showLocalResults() {
-  const next = nextTrack(), again = ['retry', 'Race again', () => resetRace(track.idx)];
-  finishCard({ place: rank(), where: `${track.theme.name}, ${LAPS} ${LAPS === 1 ? 'lap' : 'laps'}`, order: standings(), race: raceNo, note: raceNote(),
-    stats: [['Your time', fmt(player.finishT)], ['Best lap', fmt(player.best)], ['Top speed', `${Math.round(player.topSpd * 3.6 * UNIT_K())} ${UNIT_NAME()}`]],
-    buttons: [...(next === track.idx ? [again] : [['again', `Next track: ${THEMES[next].name}`, () => resetRace(next)], again]), ['tomenu', 'Main menu', () => openMenu()]] });
-  $msg.classList.toggle('win', rank() <= 3);   // (preview 24) top three: the card moves right so the crown over the car stays in view
+  const next = nextTrack(), out = player.out, last = player.last, again = ['retry', 'Race again', () => resetRace(track.idx)];
+  finishCard({ title: out ? 'Knocked out' : last ? 'Last one standing' : '', pair: out, place: rank(), where: out ? `${ord(rank())} place. ${player.outBy} hit you while it was on fire` : last ? 'You won! All your rivals are out' : `${track.theme.name}, ${LAPS} ${LAPS === 1 ? 'lap' : 'laps'}`, order: standings(), race: raceNo, note: out || last ? '' : raceNote(),
+    stats: [out ? ['You lasted', fmt(player.outClock)] : ['Your time', fmt(player.finishT)], ['Best lap', fmt(player.best)], ['Top speed', `${Math.round(player.topSpd * 3.6 * UNIT_K())} ${UNIT_NAME()}`]],
+    buttons: [...(out ? [['again', again[1], again[2]]] : next === track.idx ? [again] : [['again', `Next track: ${THEMES[next].name}`, () => resetRace(next)], again]), ['tomenu', 'Main menu', () => openMenu()]] });
+  $msg.classList.toggle('win', !out && rank() <= 3);   // (preview 24) top three: the card moves right so the crown over the car stays in view
   recordProfile(rank());
-  winStart(rank());   // (preview 24) 1st gold / 2nd silver / 3rd bronze crown over the car (+ fireworks for 1st); 4th and below: only the orbit
+  if (!out) winStart(rank());   // (preview 24) 1st gold / 2nd silver / 3rd bronze crown over the car (+ fireworks for 1st); 4th and below: only the orbit
 }
 
 // ---------- crash damage: dents + scratches, parts that fly off (mirror, front lip, wing, a whole wheel) ----------
@@ -1927,26 +1943,49 @@ function aiHit(a, p, body, dv, ct, fresh) {
   a.mesh.hurt = Math.min(1, (a.mesh.hurt || 0) + PH.crashDamage(dv));
   if (dv > 1.5) a.stun = Math.max(a.stun || 0, Math.min(2.6, dv * 0.25));
 }
-// ---------- (205) NO LIMIT from 400 km/h on: the car burns, and a rival that is touched is KNOCKED OUT: over the wall, burning, losing parts, and an explosion in the sky.
+// ---------- (205) NO LIMIT from 400 km/h on: the car burns, and a car that is driven into is KNOCKED OUT (a rival by you, you by a burning rival): over the wall, burning, losing parts, and an explosion in the sky.
 // It is out for the rest of the race (a.out; a.prog far below zero = last everywhere). ----------
 const WILD = 400 / 3.6;
 const KO = { fwd: 1.2, side: 23, up: 21, t: 1.65 };   // forward (times your speed), to the side and up in m/s, seconds until it bursts: it stays in your picture all the way
 const flyUp = new THREE.Vector3();
-function launch(a, p) {
-  // it leaves to the side on which it comes down farther from the road, much faster than you, so that you see it go up and burst in front of you
-  const away = s => { let d = 1e9; const x = a.x + (player.vx * KO.fwd + p.nx * s * KO.side) * KO.t, z = a.z + (player.vz * KO.fwd + p.nz * s * KO.side) * KO.t; for (let i = 0; i < N; i += 4) d = Math.min(d, Math.hypot(track.pts[i].x - x, track.pts[i].z - z)); return d; };
+// it leaves to the side on which it comes down farther from the road, so that you see it go up and burst in front of you. (vx, vz) = its speed along the road
+function throwOff(o, vx, vz, p) {
+  const away = s => { let d = 1e9; const x = o.x + (vx + p.nx * s * KO.side) * KO.t, z = o.z + (vz + p.nz * s * KO.side) * KO.t; for (let i = 0; i < N; i += 4) d = Math.min(d, Math.hypot(track.pts[i].x - x, track.pts[i].z - z)); return d; };
   const side = away(1) > away(-1) ? 1 : -1, turn = Math.random() < 0.5 ? -1 : 1;
-  a.fly = { y: 0, vy: KO.up + Math.random() * 2, vx: player.vx * KO.fwd + p.nx * side * KO.side, vz: player.vz * KO.fwd + p.nz * side * KO.side, rx: 0, ry: a.h, rz: 0, wx: side * (7 + Math.random() * 5), wy: turn * (2 + Math.random() * 3), wz: turn * (6 + Math.random() * 5), t: 0, lost: 0 };
-  a.out = true; a.prog = -1000 - ais.filter(o => o.out).length; a.speed = 0; a.touch = 0; a.stun = 0; a.vlat = 0; a.spin = 0; a.yaw = 0; player.vx *= 0.985; player.vz *= 0.985; player.launched = (player.launched || 0) + 1;
-  damageCar(a.mesh, player.x, player.z, 24, a.fly.vx, a.fly.vz); damageCar(player.mesh, a.x, a.z, 9, player.vx, player.vz); player.damage = Math.max(player.damage, Math.min(maxHurt(), player.damage + 0.05)); crash(1); buzz([80, 40, 120]); camera.userData.hit = 0.9; player.dirty = true; player.cheerT = performance.now() + 4500;
-  flyAway(side * (Math.sin(player.h) * p.nx + Math.cos(player.h) * p.nz), 2.3);   // heard on the side it flies to
-  for (let n = 0; n < 60; n++) emit(n % 3 ? spark : flame, a.x, 0.6 + Math.random(), a.z, player.vx * 0.9 + (Math.random() - 0.5) * 26, 2 + Math.random() * 14, player.vz * 0.9 + (Math.random() - 0.5) * 26, 0.7, n % 3 ? 0.3 : 0.8, 0.2);
+  o.fly = { y: 0, vy: KO.up + Math.random() * 2, vx: vx + p.nx * side * KO.side, vz: vz + p.nz * side * KO.side, rx: 0, ry: o.h, rz: 0, wx: side * (7 + Math.random() * 5), wy: turn * (2 + Math.random() * 3), wz: turn * (6 + Math.random() * 5), t: 0, lost: 0 };
+  o.out = true; crash(1); buzz([80, 40, 120]); camera.userData.hit = 0.9; flyAway(side * (Math.sin(player.h) * p.nx + Math.cos(player.h) * p.nz), 2.3);   // heard on the side it flies to
+  for (let n = 0; n < 60; n++) emit(n % 3 ? spark : flame, o.x, 0.6 + Math.random(), o.z, vx * 0.75 + (Math.random() - 0.5) * 26, 2 + Math.random() * 14, vz * 0.75 + (Math.random() - 0.5) * 26, 0.7, n % 3 ? 0.3 : 0.8, 0.2);
+}
+const outPlace = () => -1010 + ais.filter(o => o.out).length;   // behind everybody who still drives; who goes out later is placed higher
+function launch(a, p) {   // a rival goes out
+  a.prog = outPlace(); throwOff(a, player.vx * KO.fwd, player.vz * KO.fwd, p);   // (much faster than you)
+  a.speed = 0; a.touch = 0; a.stun = 0; a.vlat = 0; a.spin = 0; a.yaw = 0; player.vx *= 0.985; player.vz *= 0.985;
+  damageCar(a.mesh, player.x, player.z, 24, a.fly.vx, a.fly.vz); damageCar(player.mesh, a.x, a.z, 9, player.vx, player.vz); player.damage = Math.max(player.damage, Math.min(maxHurt(), player.damage + 0.05)); player.dirty = true; player.cheerT = performance.now() + 4500;
   flashWarn(`💥 KNOCKOUT! ${CARS[a.car].name} is out of the race`, 2600, false);
+}
+// Two cars touch: who drives into whom? Only the speed of each TOWARDS the other counts (n points from the rival to you), so a car hit from behind is never the one that did it.
+const rivalHitsMe = (A, B, ct, slideX, slideZ) => (B.vx + slideX) * ct.nx + (B.vz + slideZ) * ct.nz > 1 - (A.vx * ct.nx + A.vz * ct.nz);
+// (owner, 2026-12-26) a burning rival that drives into you throws YOU out. The camera stays on the road and watches; after the explosion comes the result.
+let koCam = null;
+function knockMe(a, p) {
+  player.outAt = outPlace(); player.outClock = state.raceTime; koCam = { s: player.prog - 8 / track.spacing, v: Math.max(25, a.speed * 0.98), y: 2.5 }; if (player.mesh) player.mesh.visible = true;   // (hidden in the bumper view)
+  throwOff(player, p.tx * a.speed * 0.95, p.tz * a.speed * 0.95, p); damageCar(player.mesh, a.x, a.z, 24, player.fly.vx, player.fly.vz); a.speed *= 0.985;
+  player.outBy = CARS[a.car].name; Object.assign(player, { vx: 0, vz: 0, vf: 0, damage: 1, nitroOn: false, burning: false, drifting: false, slip: 0, throttle: 0, driftAmt: 0, kick: 0, flowTop: 0, draft: 0 }); fireSound(0); $fx.style.opacity = '0'; camera.userData.shake = 0;
+  flashWarn('💥 KNOCKED OUT! A burning car hit you', 2600, true);
+}
+function flyPose(o) { const F = o.fly, car = o.mesh; car.rotation.set(F.rx, F.ry, F.rz); flyUp.set(0, 0.6, 0).applyEuler(car.rotation); car.position.set(o.x - flyUp.x, F.y + 0.6 - flyUp.y, o.z - flyUp.z); }   // it turns around its middle
+// the picture while you are out: on along the middle of the road, slower and slower, with the eye on your car and then on the fire
+function koCamera(dt) {
+  const K = koCam, F = player.fly; K.s += K.v * dt / track.spacing; K.v *= Math.exp(-(F ? 0.12 : 1.6) * dt); K.y += ((F ? 4.5 : 3.2) - K.y) * Math.min(1, 1.5 * dt);
+  const i = ((Math.floor(K.s) % N) + N) % N, j = (i + 1) % N, f = K.s - Math.floor(K.s), A = track.pts[i], B = track.pts[j]; cam.lerp(_camWant.set(A.x + (B.x - A.x) * f, K.y, A.z + (B.z - A.z) * f), Math.min(1, 7 * dt));
+  camera.position.copy(cam); if (F) look.set(player.x, F.y + 0.6, player.z); else look.y += (4 - look.y) * Math.min(1, 1.2 * dt);
+  const hit = camera.userData.hit || 0; camera.userData.hit = Math.max(0, hit - dt * 2.5); if (hit && !settings.calm) { camera.position.x += (Math.random() - 0.5) * hit; camera.position.y += (Math.random() - 0.5) * hit; }
+  camera.lookAt(look); camera.fov += (54 - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix(); camInit = false; camYaw = null; followSun(cam.x, cam.z);
 }
 const partGroups = car => { const P = partsOf(car); return [...P.wheels.filter(w => !w.off).map(w => () => { w.off = true; return w.ps.map(q => q.piv); }), () => P.wing.map(x => x.o), () => P.lip.map(x => x.o), () => P.mirrors.map(x => x.o)]; };
 function stepFly(a, dt) {
   const F = a.fly, car = a.mesh; F.t += dt; F.vy -= 13 * dt; F.y = Math.max(0, F.y + F.vy * dt); a.x += F.vx * dt; a.z += F.vz * dt; F.rx += F.wx * dt; F.ry += F.wy * dt; F.rz += F.wz * dt;
-  a.h = F.ry; car.rotation.set(F.rx, F.ry, F.rz); flyUp.set(0, 0.6, 0).applyEuler(car.rotation); car.position.set(a.x - flyUp.x, F.y + 0.6 - flyUp.y, a.z - flyUp.z);   // it turns around its middle
+  a.h = F.ry; flyPose(a);
   for (let n = Math.ceil(dt * 150); n > 0; n--) { const b = Math.random() * dt; emit(n % 3 ? flame : smoke, a.x - F.vx * b + (Math.random() - 0.5) * 2, F.y + 0.8 + (Math.random() - 0.5), a.z - F.vz * b + (Math.random() - 0.5) * 2, F.vx * 0.55, 1.5, F.vz * 0.55, n % 3 ? 0.5 : 1.4, n % 3 ? 2.6 : 2.4, n % 3 ? 2 : 5); }
   if (F.t > 0.3 * (F.lost + 1)) { const g = partGroups(car), k = Math.floor(Math.random() * g.length); F.lost++; if (g[k]) flyOff(car, g[k](), F.vx * 0.8, F.vz * 0.8, 6, false); }   // it comes apart on the way
   spinCar(car, 30, 0, dt); if (F.t > KO.t) burst(a);
@@ -1961,6 +2000,7 @@ function burst(a) {
   for (let n = 0; n < 60; n++) emit(smoke, a.x + R(5), y + R(5), a.z + R(5), F.vx * 0.6 + R(16), 6 + R(12), F.vz * 0.6 + R(16), 2 + Math.random() * 1.6, 8 + Math.random() * 7, 9);
   for (let n = 0; n < 200; n++) emit(n % 2 ? spark : fwk[0], a.x, y, a.z, F.vx * 0.75 + R(48), 10 + R(40), F.vz * 0.75 + R(48), 0.9 + Math.random() * 1.1, 1.5, 0);
   crash(0.9); wallBreak(0.8); buzz([60, 30, 160]); camera.userData.hit = Math.max(camera.userData.hit || 0, 0.5); a.fly = null; a.mesh.visible = false;
+  if (a === player) { repairCar(player.mesh); player.mesh.visible = false; player.mesh.rotation.set(0, 0, 0); player.outT = 1.3; }   // (the result waits until the fire has been seen)
 }
 // flames from the wheels and the back, more the faster it goes
 function burn(x, z, h, vx, vz, dt) {
@@ -1970,7 +2010,7 @@ function burn(x, z, h, vx, vz, dt) {
   if (Math.random() < dt * 26) emit(spark, x - fx * 2, 0.4, z - fz * 2, vx * 0.7 + (Math.random() - 0.5) * 8, 2 + Math.random() * 4, vz * 0.7 + (Math.random() - 0.5) * 8, 0.5, 0.2, 0);
 }
 function burnStep(dt, sp) {
-  const hot = NOLIM && state.mode === 'racing' && !player.flip && sp >= (player.burning ? WILD - 2 : WILD);
+  const hot = NOLIM && state.mode === 'racing' && !player.flip && !player.out && sp >= (player.burning ? WILD - 2 : WILD);
   if (hot && !player.burning) { backfire(1); buzz(60); if (performance.now() - (player.burnSaid || -1e9) > 20000) { player.burnSaid = performance.now(); flashWarn('🔥 So fast that you are on fire!', 1600, false); } }
   player.burning = hot; fireSound(hot && engineOn() ? Math.max(0.15, clamp01((sp - WILD) / 60)) : 0); if (hot) burn(player.x, player.z, player.h, player.vx, player.vz, dt);
 }
@@ -1983,14 +2023,14 @@ function stepAI(dt) {
     const i = ((Math.floor(a.prog) % N) + N) % N, j = (i + 1) % N, i2 = (i + 12) % N;
     const cur = Math.abs(Math.atan2(tans[i].x * tans[i2].z - tans[i].z * tans[i2].x, tans[i].x * tans[i2].x + tans[i].z * tans[i2].z));
     // rubber-banding keeps the race close, plus the odd mistake
-    const gap = (a.prog - player.prog) * spacing;
+    const gap = player.out ? 0 : (a.prog - player.prog) * spacing;
     const D = diffNow();   // (with Normal driving nobody loses time in the corners, so the rivals are 5% quicker too)
     let f = 1 - Math.max(-D.rubber[1], Math.min(D.rubber[0], gap / 500));
     a.mistake -= dt; if (a.mistake <= -3 && Math.random() < dt * 0.04 * D.mistakes) a.mistake = 1.1;
     if (a.mistake > 0) f *= 0.72;
     // overtake / avoid other cars: pick a clear side
     let targetLat = a.finished ? Math.sign(a.lat || a.side || 1) * (HALF_W - 2.2) : a.side * 0.9;   // finished: pull over to the edge
-    const others = a.finished ? [] : [{ prog: player.prog, lat: player.lat }, ...ais.filter(o => o !== a && !o.out)];
+    const others = a.finished ? [] : [...(player.out ? [] : [{ prog: player.prog, lat: player.lat }]), ...ais.filter(o => o !== a && !o.out)];
     for (const o of others) {
       const lon = (o.prog - a.prog) * spacing;
       if (lon > -2 && lon < 11 && Math.abs(o.lat - a.lat) < 3.6) {
@@ -2042,10 +2082,14 @@ function stepAI(dt) {
     for (const m of a.mesh.heads) m.emissiveIntensity = track.theme.night || track.weather === 'rain' || track.weather === 'sunset' ? 4 : 1.2;   // lights on in the rain / at dusk
     // contact with the player: two rigid boxes, an impulse at the point of touch (both cars move, turn and take damage)
     a.touch = Math.max(0, (a.touch || 0) - dt);
-    if (racing && !a.finished && !player.finished) {   // a car that has finished is out of the race: no contact
+    if (racing && !a.finished && !player.finished && !player.out) {   // a car that has finished is out of the race: no contact
       const C = carSpec(build.car), ph = player.phys || (player.phys = PH.newState()), p = { tx, tz, nx, nz };
       const A = { x: player.x, z: player.z, h: player.h, vx: player.vx, vz: player.vz, r: ph.r, m: C.m }, B = aiBody(a, p), ct = sweepContact(A, B, dt);
-      if (ct && NOLIM && !player.flip && Math.hypot(player.vx, player.vz) >= WILD) { launch(a, p); return; }
+      if (ct && NOLIM && !player.flip) {
+        const side = (a.lat - prevLat) / Math.max(dt, 1e-3) - (a.vlat || 0);   // (its steering is not in its speed: a rival that turns into you drives into you)
+        if (a.speed >= WILD && performance.now() - lastBack > 2000 && rivalHitsMe(A, B, ct, nx * side, nz * side)) { knockMe(a, p); return; }
+        if (Math.hypot(player.vx, player.vz) >= WILD) { launch(a, p); return; }
+      }
       if (ct) {
         const share = B.m / (A.m + B.m);
         player.x += ct.nx * ct.depth * share; player.z += ct.nz * ct.depth * share; aiPush(a, p, -ct.nx * ct.depth * (1 - share), -ct.nz * ct.depth * (1 - share));
@@ -2071,6 +2115,7 @@ function stepAI(dt) {
     const at = a => aiAxes(((Math.floor(a.prog) % N) + N) % N);
     crashPair(ais[i], ais[j], at(ais[i]), at(ais[j]));
   }
+  if (NOLIM && state.mode === 'racing' && !player.out && ais.length && ais.every(a => a.out && !a.fly)) finish(true);   // the last one standing, once the last explosion is over
 }
 
 // Slipstream: close behind another car, in its wake, the air pushes less: a little more top speed and pull, building up the longer you stay there.
@@ -2183,6 +2228,7 @@ let punch = 0, punchWas = false;
 let finOrbit = 0, camSwing = 0, camYaw = null, camYawV = 0, camRoll = 0; const CAM_SWING_SIGN = 1;
 const _camWant = new THREE.Vector3();   // (preview 60, idea 49) reused every frame instead of a new Vector3
 function updateCamera(dt) {
+  if (player.out && koCam) return koCamera(dt);
   // (preview 20) the chase camera follows where the car is GOING, part-way between its nose and its direction of travel, so in a drift
   // you see the car sideways in front of you (before, the camera stayed glued behind the nose and the whole world spun round)
   const slip = slipAngle(player), dA = player.driftAmt || 0, yawWant = player.h + Math.max(-0.75, Math.min(0.75, slip)) * (0.35 + 0.4 * dA);
@@ -2420,7 +2466,7 @@ addEventListener('blur', () => { gasOff = 'blur'; });
 const keySend = () => { const k = keySummary(); if (settings.keytrack && k.presses > 5) { logEvent('keys', { ...k, drive: settings.drive, steer: settings.steer || 'normal' }); const w = keyWords(); while (w.length) logEvent('key_trace', { w: w.splice(0, 22).join(' ') }); } keyReset(); keySentAt = performance.now(); };
 let keySentAt = 0;   // after each race, or when a new one starts
 eventContext(() => ({ drive: realDrive() ? 'real' : 'normal', flips: realDrive(), link: mp.on ? 'ok' : mp.reconnecting ? 'lost' : 'none', quiet: mp.on ? mpQuiet() : null, mode: state.mode, online: !!mp.inRace, track: track.idx, car: (CARS[build.car] || CARS[0]).id, kmh: Math.round(Math.hypot(player.vx, player.vz) * 3.6), eng: Math.round((1 - player.damage) * 100), wheels: player.mesh && player.mesh.wheelsOff || 0,
-  off: !!player.off, hits: player.hits || 0, hot: !!player.overheated, gear: player.gear, lap: player.lap, lat: Math.round(player.lat), touch: mobile, focus: document.hasFocus(), fps: fpsN > 10 ? Math.round(fpsN / fpsAcc) : null }));
+  off: !!player.off, kerb: !!player.onKerb, ride: +(+build.ride).toFixed(2), hits: player.hits || 0, hot: !!player.overheated, gear: player.gear, lap: player.lap, lat: Math.round(player.lat), touch: mobile, focus: document.hasFocus(), fps: fpsN > 10 ? Math.round(fpsN / fpsAcc) : null }));
 // the speed falls by a third while gas is held and the brake is not: send the reason along (the numbers above)
 // how smoothly the race runs: one 'perf' event per minute of racing (and at the end). slow = frames longer than 33 ms, worst = the longest one
 const PF = { n: 0, ms: 0, cpu: 0, slow: 0, hitch: 0, worst: 0, top: 0, sent: 0 };
@@ -2434,10 +2480,10 @@ setInterval(() => {
   const on = state.mode === 'racing' && !state.paused && !pauseMenu; markRace(on);
   if (on && raceSeen !== raceNo) { raceSeen = raceNo; keySend(); perfSend(); logEvent('race_start'); }
   const c = on ? inp() : {}, v = Math.hypot(player.vx, player.vz) * 3.6;
-  if (on && !c.gas && !c.brake && !c.hand && !mobile && !player.flip) {   // rolling out without gas: did the player let go, or did the key get lost?
+  if (on && !c.gas && !c.brake && !c.hand && !mobile && !player.flip && !player.out) {   // rolling out without gas: did the player let go, or did the key get lost?
     if (coast === 0) coastV = v; if (++coast === 6 && coastV > 90 && v < coastV * 0.8) logEvent('slowed_without_gas', { from: Math.round(coastV), why: gasOff }, 15000);
   } else coast = 0;
-  if (!on || !c.gas || c.brake || c.hand || player.flip) { spd.length = 0; return; }
+  if (!on || !c.gas || c.brake || c.hand || player.flip || player.out) { spd.length = 0; return; }
   spd.push({ v, hits: player.hits || 0, off: player.off }); if (spd.length > 7) spd.shift();
   const top = Math.max(...spd.map(s => s.v)); if (top > 90 && v < top * 0.67 && logEvent('slowed_with_gas', { from: Math.round(top), hit: (player.hits || 0) > spd[0].hits, wasOff: spd.some(s => s.off) }, 15000)) spd.length = 0;
 }, 500);
@@ -2843,7 +2889,7 @@ function simulate(dt, now) {
       state.mode = 'racing'; state.raceClock = state.raceTime = Math.max(0, mp.inRace ? (now - state.goAt) / 1000 : state.clock - state.goClock);
       if (!store.get('seen', false)) store.set('seen', true); msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900);
       kbdHide();   // (owner) gone the moment the race starts
-    } else msg(kbdWaiting() ? '' : String(c));   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
+    } else msg(kbdWaiting() ? '' : String(c), NOLIM && !kbdWaiting() ? 'A burning car knocks out what it hits.<br>Last one standing wins' : '');   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
   } else if (state.mode === 'racing' || state.mode === 'finished') {
     state.raceClock = mp.inRace ? Math.max(state.raceClock || 0, (now - state.goAt) / 1000) : (state.raceClock || 0) + dt;
     if (state.mode === 'racing') state.raceTime = state.raceClock;
@@ -2915,9 +2961,8 @@ function frame(now) {
   if (mp.on || mp.inRace) stepRemotes(total, hung);
   if (mix < 1) between(mix);   // from here on only the picture: the cars stand where they are at this very moment, between the last two steps
   const tB = performance.now();
-  player.mesh.position.set(player.x, 0, player.z);
-  player.mesh.rotation.y = player.h;
-  animatePlayer(total);
+  if (player.fly) flyPose(player);
+  else { player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h; if (!player.out) animatePlayer(total); }
   updPool(smoke, total); updPool(spray, total); updPool(trail, total); desertStep(total, player, track.pts, track.nors, BARRIER, weedHit); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(nosBlue, total); updPool(nosRed, total); updPool(spark, total); updPool(rubber, total); winStep(total); stepDebris(total);
   updateCamera(total); stormStep(total, camera, settings.calm, thunder); keyFrame({ racing: state.mode === 'racing' && !player.finished && !state.paused, busy: !!player.flip || player.hitT > -0.5 || Math.abs(player.lat || 0) > BARRIER - 2 || (player.driftAmt || 0) > 0.02 || realDrive(), inp: inp(), steer: player.steer, h: player.h, view: camYaw ?? player.h, now, kmh: Math.hypot(player.vx, player.vz) * 3.6 }); if (state.mode === 'racing' && performance.now() - keySentAt > 30000) keySend(); updateWorld(total, camera, simT); hudT += total; if (++hudN > (SM.S.tier > 2 ? 2 : SM.S.tier > 1 ? 1 : 0)) { updateHud(hudT); drawMini(); hudT = hudN = 0; }   // (weak processor: every second or third picture is enough for the numbers)
  
@@ -3078,7 +3123,7 @@ function togglePause(on) {
   else if (!pauseMenu) return false;
   if ($tracks.classList.contains('open')) setHamb(false);   // (preview 115 review) P / gamepad Start / leaving the tab with the ☰ open: one clear state (before, P could not resume and Start resumed under the open ☰)
   pauseMenu = on; $pause.style.display = on ? 'flex' : 'none';
-  if (!on) pauseNote = '';
+  if (!on) { pauseNote = ''; heldAgain(); }
   if (on) { $pause.querySelector('#pinfo').innerHTML = pauseInfo(); drawLaps(); }
   if (on) { for (const k of Object.keys(keys)) keys[k] = false; $pause.querySelector('#presume').focus({ preventScroll: true }); }   // (preview 89, idea 119) keyboard: Resume has focus
   return true;
@@ -3183,7 +3228,7 @@ const helpPause = () => {
   pauseMenu = true; helpPaused = true; for (const k of Object.keys(keys)) keys[k] = false;
 };
 const closeHelp = () => { $help.style.display = 'none'; endHold(); };
-const endHold = () => { if (helpPaused) { helpPaused = false; if (pauseMenu && $pause.style.display === 'none') pauseMenu = false; } };
+const endHold = () => { if (helpPaused) { helpPaused = false; if (pauseMenu && $pause.style.display === 'none') { pauseMenu = false; heldAgain(); } } };
 $help.addEventListener('pointerdown', e => { e.stopPropagation(); closeHelp(); });
 addEventListener('keydown', e => { if ($help.style.display === 'flex') { closeHelp(); e.stopImmediatePropagation(); } }, true);
 const showHelp = () => { helpPause(); $help.style.display = 'flex'; };
@@ -3222,7 +3267,7 @@ function choose(k) { chosen = k; [...$m('mtrklist').children].forEach((b, i) => 
 function menuPage(p) {
   for (const [id, name] of [['mhome', 'home'], ['mtracks', 'tracks']]) $m(id).style.display = p === name ? '' : 'none';
   if (p === 'tracks') {
-    $m('mtracks').querySelector('h2').textContent = settings.nolimit ? 'No limit: choose your track' : 'Choose your track';
+    $m('mtracks').classList.toggle('danger', !!settings.nolimit); $m('mtracks').querySelector('h2').textContent = settings.nolimit ? 'No limit: choose your track' : 'Choose your track';
     $m('mtrklist').replaceChildren(...TRACKS_ON.map(k => {
       const best = store.get((settings.nolimit ? 'bestx:' : 'best:') + k, null), b = gBtn('trk', '', false, () => choose(k)), t = gEl('span', '', THEMES[k].name);
       b.innerHTML = UI.outline(THEMES[k].ctrl); t.appendChild(gEl('small', '', best != null ? 'Best lap ' + fmt(best) : THEMES[k].near ? `Inspired by ${THEMES[k].near}` : 'Sculta original')); b.append(t); return b;
@@ -3376,7 +3421,7 @@ function whereAmI() {
   if (mp.on || mp.inRace) return null;   // (an online seat has its own way back)
   const b = document.body.classList;
   if (b.contains('garage')) return { page: 'garage', from: garageFrom, tab: garageTab };
-  if ((state.mode === 'racing' || state.mode === 'countdown') && !(b.contains('menu') && !picking)) return { page: 'race', race: { track: track.idx, laps: LAPS, car: build.car, rivals: ais.map(a => a.car), mode: state.mode, clock: state.raceClock || 0, me: { ...plainOf(player), flip: null, lockT: 0 }, them: ais.map(plainOf) } };
+  if ((state.mode === 'racing' || state.mode === 'countdown') && !player.out && !(b.contains('menu') && !picking)) return { page: 'race', race: { track: track.idx, laps: LAPS, car: build.car, rivals: ais.map(a => a.car), mode: state.mode, clock: state.raceClock || 0, me: { ...plainOf(player), flip: null, lockT: 0 }, them: ais.map(plainOf) } };
   if (state.mode === 'menu') return $m('mtracks').style.display !== 'none' ? { page: 'tracks', chosen } : { page: 'home' };
   return { page: 'tracks', chosen: track.idx };   // the race is over
 }
@@ -3432,6 +3477,6 @@ let early = null;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=540'.slice(2));
+keepFiles('v=541'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { SM, netWatch, NW, gpuDown, forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

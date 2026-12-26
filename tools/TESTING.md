@@ -5,8 +5,9 @@ The owner's laptop must stay usable while Claude works: **never over 70 % of the
 | You want | Command | Where it runs |
 |---|---|---|
 | one small test, any project here | `bash tools/test.sh run "node --test carrom/tests/rules3.test.mjs"` | laptop |
+| **Sculta after a change (the normal way, also before publishing the preview)** | `bash tools/test.sh changed` (`changed why` = which and why) | up to about 4 minutes of tests: laptop; more: GitHub |
 | some Sculta suites | `bash tools/test.sh suites ram205 ko205` | laptop if calm, otherwise GitHub |
-| Sculta's full set (before publishing) | `bash tools/test.sh full` | GitHub, then Claude Code on the web, then AWS |
+| Sculta's full set (once, before a live deploy) | `bash tools/test.sh full` | GitHub, then Claude Code on the web, then AWS |
 | what was used this month | `bash tools/test.sh status` | |
 | is the tool itself all right? | `bash tools/test.sh selfcheck` | laptop, about 1 minute |
 
@@ -22,7 +23,9 @@ Exit codes: **75** = the laptop is busy, or the test was stopped: use GitHub, do
 ## Good to know
 
 - `full` sends the working copy to a branch `test/…` and deletes that branch afterwards. The repository is public: no secrets in it, ever. Live and preview do not change.
-- The "tested" stamp (`preview-src/TESTED.json`) comes only when all suites passed on exactly the game that is here now. `tools/publish205.sh` refuses a game without it.
+- **Only what is related (owner, 2026-12-26: "do not run tests that have nothing to do with the change").** `tools/test/affected.mjs` has the map: part of the game → suites that look at it. `preview-src/TESTED.json` remembers for every suite the game it last passed on. A suite runs again only when something it looks at has changed; after a red run only the red ones and those that look at the repair. `game202` and `monkey205` run after every change of the game.
+- A new part or file: add it to the map (a test refuses to go on without it; an unknown file means every suite). A failure in a suite that the map had left out: add that connection to the map.
+- `tools/publish205.sh` refuses a game with a suite still open (`node preview-src/stamp.mjs check`). A live deploy needs the full set in one run on exactly that game (`node preview-src/stamp.mjs check full`), because the map is written by hand and real players are there.
 - Commit your test files; do not install anything new on the laptop for tests.
 - Another project that wants GitHub too: add its command to `.github/workflows/tests.yml` and to `tools/test.sh`, not a second workflow.
 - Parts, each with its own test: `tools/test/laptop.mjs` and `share.mjs` (the 70 % rule), `split.mjs` (equal groups by `times.json`), `run-linux.sh`, `collect.mjs` (checks the results), `hook.mjs`.

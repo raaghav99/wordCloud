@@ -10,7 +10,7 @@ function choose(k) { chosen = k; [...$m('mtrklist').children].forEach((b, i) => 
 function menuPage(p) {
   for (const [id, name] of [['mhome', 'home'], ['mtracks', 'tracks']]) $m(id).style.display = p === name ? '' : 'none';
   if (p === 'tracks') {
-    $m('mtracks').querySelector('h2').textContent = settings.nolimit ? 'No limit: choose your track' : 'Choose your track';
+    $m('mtracks').classList.toggle('danger', !!settings.nolimit); $m('mtracks').querySelector('h2').textContent = settings.nolimit ? 'No limit: choose your track' : 'Choose your track';
     $m('mtrklist').replaceChildren(...TRACKS_ON.map(k => {
       const best = store.get((settings.nolimit ? 'bestx:' : 'best:') + k, null), b = gBtn('trk', '', false, () => choose(k)), t = gEl('span', '', THEMES[k].name);
       b.innerHTML = UI.outline(THEMES[k].ctrl); t.appendChild(gEl('small', '', best != null ? 'Best lap ' + fmt(best) : THEMES[k].near ? `Inspired by ${THEMES[k].near}` : 'Sculta original')); b.append(t); return b;

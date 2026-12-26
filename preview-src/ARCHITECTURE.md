@@ -22,7 +22,7 @@ All parts share one scope (they are one file in the browser), so a name must be 
 ## How to change something
 1. Rule in `ACCEPTANCE.md`, then a test that fails on the old version, then the code.
 2. Edit the part, never `game.js`. `node preview-src/build.mjs`.
-3. Tests for what you touched: `bash tools/test.sh suites ko205`. Before publishing: `bash tools/test.sh full`. Never start `regress.sh` or `node --test` directly on the laptop: `tools/TESTING.md`.
+3. Tests for what you touched: `bash tools/test.sh changed` picks them itself (one by name: `suites ko205`). The full set (`full`) only before a live deploy. A new part of the game goes into the map in `tools/test/affected.mjs`. Never start `regress.sh` or `node --test` directly on the laptop: `tools/TESTING.md`.
 4. For anything you can see: take a picture and look at it.
 5. `node preview-src/build.mjs --bump` before each publish, or browsers keep the old files.
 6. GitHub Pages (preview) needs no question. **Live (Cloudflare) needs the owner's OK every time.**

@@ -65,7 +65,7 @@ function simulate(dt, now) {
       state.mode = 'racing'; state.raceClock = state.raceTime = Math.max(0, mp.inRace ? (now - state.goAt) / 1000 : state.clock - state.goClock);
       if (!store.get('seen', false)) store.set('seen', true); msg('GO!'); setTimeout(() => state.mode === 'racing' && msg(''), 900);
       kbdHide();   // (owner) gone the moment the race starts
-    } else msg(kbdWaiting() ? '' : String(c));   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
+    } else msg(kbdWaiting() ? '' : String(c), NOLIM && !kbdWaiting() ? 'A burning car knocks out what it hits.<br>Last one standing wins' : '');   // (205) the keys: a picture of the keyboard before the first three races (keyboard.js)
   } else if (state.mode === 'racing' || state.mode === 'finished') {
     state.raceClock = mp.inRace ? Math.max(state.raceClock || 0, (now - state.goAt) / 1000) : (state.raceClock || 0) + dt;
     if (state.mode === 'racing') state.raceTime = state.raceClock;
@@ -137,9 +137,8 @@ function frame(now) {
   if (mp.on || mp.inRace) stepRemotes(total, hung);
   if (mix < 1) between(mix);   // from here on only the picture: the cars stand where they are at this very moment, between the last two steps
   const tB = performance.now();
-  player.mesh.position.set(player.x, 0, player.z);
-  player.mesh.rotation.y = player.h;
-  animatePlayer(total);
+  if (player.fly) flyPose(player);
+  else { player.mesh.position.set(player.x, 0, player.z); player.mesh.rotation.y = player.h; if (!player.out) animatePlayer(total); }
   updPool(smoke, total); updPool(spray, total); updPool(trail, total); desertStep(total, player, track.pts, track.nors, BARRIER, weedHit); updPool(dust, total); updPool(flame, total); updPool(flameCore, total); updPool(nosBlue, total); updPool(nosRed, total); updPool(spark, total); updPool(rubber, total); winStep(total); stepDebris(total);
   updateCamera(total); stormStep(total, camera, settings.calm, thunder); keyFrame({ racing: state.mode === 'racing' && !player.finished && !state.paused, busy: !!player.flip || player.hitT > -0.5 || Math.abs(player.lat || 0) > BARRIER - 2 || (player.driftAmt || 0) > 0.02 || realDrive(), inp: inp(), steer: player.steer, h: player.h, view: camYaw ?? player.h, now, kmh: Math.hypot(player.vx, player.vz) * 3.6 }); if (state.mode === 'racing' && performance.now() - keySentAt > 30000) keySend(); updateWorld(total, camera, simT); hudT += total; if (++hudN > (SM.S.tier > 2 ? 2 : SM.S.tier > 1 ? 1 : 0)) { updateHud(hudT); drawMini(); hudT = hudN = 0; }   // (weak processor: every second or third picture is enough for the numbers)
  

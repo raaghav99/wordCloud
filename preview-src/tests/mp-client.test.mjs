@@ -163,9 +163,11 @@ test('MP-12 ON13 both screens agree on a bump: what one car loses the other gain
       }
     }
     const touched = t => Math.min(...t.filter(s => s.op).map(s => Math.hypot(s.op.x - s.own.x, s.op.z - s.own.z)));
-    assert.ok(touched(trace.a) < 4 && touched(trace.b) < 4, `control failed: the cars did not touch on both screens (closest ${touched(trace.a).toFixed(1)} and ${touched(trace.b).toFixed(1)} u)`);
+    // (one screen is enough: with some timings the message about the bump is there a moment before the cars are drawn touching, 5.9 u; both must have felt it, the next lines measure that)
+    assert.ok(Math.min(touched(trace.a), touched(trace.b)) < 4, `control failed: the cars did not touch on any screen (closest ${touched(trace.a).toFixed(1)} and ${touched(trace.b).toFixed(1)} u)`);
     const ka = firstKick(trace.a), kb = firstKick(trace.b);
     const mismatch = Math.hypot(ka.x + kb.x, ka.z + kb.z), size = Math.max(Math.hypot(ka.x, ka.z), Math.hypot(kb.x, kb.z));
+    assert.ok(Math.min(Math.hypot(ka.x, ka.z), Math.hypot(kb.x, kb.z)) > 5, 'one of the two felt nothing');
     assert.ok(mismatch <= 0.1 * size + 0.2, `Ann's car changed by (${ka.x.toFixed(1)}, ${ka.z.toFixed(1)}) on her screen and Ben's by (${kb.x.toFixed(1)}, ${kb.z.toFixed(1)}) on his: the screens disagree`);
   } finally { await a.close(); await b.close(); }
 });

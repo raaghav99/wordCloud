@@ -30,7 +30,7 @@ function togglePause(on) {
   else if (!pauseMenu) return false;
   if ($tracks.classList.contains('open')) setHamb(false);   // (preview 115 review) P / gamepad Start / leaving the tab with the ☰ open: one clear state (before, P could not resume and Start resumed under the open ☰)
   pauseMenu = on; $pause.style.display = on ? 'flex' : 'none';
-  if (!on) pauseNote = '';
+  if (!on) { pauseNote = ''; heldAgain(); }
   if (on) { $pause.querySelector('#pinfo').innerHTML = pauseInfo(); drawLaps(); }
   if (on) { for (const k of Object.keys(keys)) keys[k] = false; $pause.querySelector('#presume').focus({ preventScroll: true }); }   // (preview 89, idea 119) keyboard: Resume has focus
   return true;
