@@ -1,6 +1,6 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=543';
+import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=544';
 export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0, ready: false };
 let lastRx = 0, checkT = null, busy = false;
 // how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count
@@ -252,7 +252,7 @@ function onMsg(m) {
     case 'nudge': nudge(m); break;
     case 'wait': if (Array.isArray(m.who)) told(m.who); break;
     case 'ice': fastIce(m); break;
-    case 'sig': { let h = null; try { h = JSON.parse(m.d).hit; } catch { /* not a note of ours */ } if (h) { if (mp.inRace) api.hit(m.from, h); } else fastSig(m.from, m.d); break; }
+    case 'sig': { let h = null; try { h = JSON.parse(m.d); } catch { /* not a note of ours */ } if (h && h.hit) { if (mp.inRace) api.hit(m.from, h.hit); } else if (h && Number.isFinite(h.late)) { if (mp.inRace) api.late(m.from, h); } else fastSig(m.from, m.d); break; }
     case 'error': setMsg(m.msg || 'Error'); break;
   }
 }

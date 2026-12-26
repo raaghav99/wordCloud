@@ -31,6 +31,7 @@ const INPAGE = () => {
 export const CASES = {   // a and b: { at, off, v, who, ... }
   'straight': { secs: 5, a: { at: 40, off: -3, v: 40, who: 'road' }, b: { at: 60, off: 3, v: 45, who: 'road' } },
   'bends': { secs: 12, a: { at: 0, off: -3, v: 40, who: 'road' }, b: { at: 30, off: 2, v: 48, who: 'road' } },
+  'the start reached the friend 0.15 s late': { secs: 9, a: { at: 0, off: -3, v: 40, who: 'road' }, b: { at: 30, off: 2, v: 48, who: 'road', late: 150 } },
   'left right left right': { secs: 8, a: { at: 20, off: 0, v: 40, who: 'road' }, b: { at: 60, off: 0, v: 42, who: 'weave' } },
   'nitro on, off': { secs: 7, a: { at: 20, off: -3, v: 40, who: 'road' }, b: { at: 50, off: 3, v: 90, who: 'road', keys: [[1500, 'KeyZ', 1], [3500, 'KeyZ', 0], [4500, 'KeyZ', 1], [5000, 'KeyZ', 0]] } },
   'hard braking to a stop, then off again': { secs: 9, a: { at: 0, off: -4, v: 15, who: 'road' }, b: { at: 50, off: 3, v: 50, who: 'road', plan: [[1500, 'hands', {}]], keys: [[1500, 'ArrowDown', 1], [3300, 'ArrowDown', 0], [4500, 'ArrowUp', 1]] } },
@@ -75,7 +76,7 @@ export async function twoGames() {
   let T = Math.max(await G.a.ev(() => performance.now()), await G.b.ev(() => performance.now())) + 10, race = 0; const P = [{ id: 'a', name: 'Ann', paint: 0, slot: 0 }, { id: 'b', name: 'Ben', paint: 1, slot: 1 }];
   for (const w of ['a', 'b']) await G[w].ev((s, [w, P, T]) => { __setNow(T); const S = __fakeServer; S.deliver({ t: 'welcome', id: w, slot: 0, max: 8 }); S.deliver({ t: 'lobby', phase: 'lobby', track: 0, host: 'a', raceId: 0, results: [], players: P }); }, [w, P, T]);
   const play = async (name, net = 'good') => { const c = CASES[name]; race++; const r = rng(7), delay = c.net || NETS[net], other = { a: 'b', b: 'a' }; let mail = { a: [], b: [] }; const last = { a: 0, b: 0 }, F = { a: [], b: [] };
-    for (const w of ['a', 'b']) await G[w].ev((s, [P, race, T, c]) => { __setNow(T); __fakeServer.deliver({ t: 'start', track: 0, raceId: race, in: 100, racers: P }); for (let i = 0; i < 12; i++) __tick(1, 10); for (const k of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ']) __setK(k, 0); __place(c.at, c.off || 0, c.v, c.back); s.player.ghostT = 0; }, [P, race, T, c[w]]);
+    for (const w of ['a', 'b']) await G[w].ev((s, [P, race, T, c]) => { __setNow(T); __fakeServer.deliver({ t: 'start', track: 0, raceId: race, in: 100 + (c.late || 0), racers: P }); for (let i = 0; i < 12 + (c.late || 0) / 10; i++) __tick(1, 10); for (const k of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyZ']) __setK(k, 0); __place(c.at, c.off || 0, c.v, c.back); s.player.ghostT = 0; }, [P, race, T, c[w]]);
     T = Math.max(await G.a.ev(() => performance.now()), await G.b.ev(() => performance.now())); const T0 = T, step = net === 'direct' ? 1 : 2; let first = true;
     for (const w of ['a', 'b']) await G[w].ev((s, T) => { __setNow(T); window.__seen = __fakeServer.sent().filter(q => q.m.t === 'state' || q.m.t === 'sig').length; }, T);
     while (T < T0 + c.secs * 1000 + 1200) { T += step * 1000 / 60; const R = await Promise.all(['a', 'b'].map(w => G[w].ev((s, a) => window.__run(a), { T, go: first ? c[w] : null, mail: mail[w].sort((x, y) => x.at - y.at) }))); first = false;

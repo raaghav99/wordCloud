@@ -30,7 +30,7 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **39-camera.js** (68 lines): CAM_SWING_SIGN updateCamera() followSun()
 - **40-hud.js** (146 lines): liveBoard() drawGauge() lapBanner() raceFeelHud() topToast() nitroPing() placeToast() setT() setSt() updateHud()
 - **41-sounds-around.js** (54 lines): soundAround() hush() keySend() PF perfFrame() perfSend()
-- **50-online.js** (302 lines): lagOf() NET_HZ EXTRAP_S ROLL_S KICK_S HIT_MS TURN_MS EASE SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() bgTimer() netStart() netStop() netTick() lerpAng() remoteTarget() wallStop() GHOST_S stillFor() stepRemotes() newHit() bumped() feelTold() paintMine() tellReady()
+- **50-online.js** (312 lines): tellLate() lagOf() NET_HZ EXTRAP_S ROLL_S KICK_S HIT_MS TURN_MS EASE SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() bgTimer() netStart() netStop() netTick() lerpAng() remoteTarget() wallStop() GHOST_S stillFor() stepRemotes() newHit() bumped() feelTold() paintMine() tellReady()
 - **51-net-watch.js** (36 lines): SLOW_MS JUMP_U NW slowNet() netWatch() netJump() netReport() netReset()
 - **60-loop.js** (150 lines): DIAG diagEl() diagToggle() diagFrame() garageView() simulate() menuIdle() menuNudge() cursorHide() slowHint() capHint() STEP placeNow() stepTime() between() backToStep() frame()
 - **70-garage.js** (119 lines): GEARBOXES SLIDERS saveBuild() estimate() hex6() gEl() gBtn() pickCar() buildGarageUI() carNumbers() STATS renderStats() applyBuildVisuals()

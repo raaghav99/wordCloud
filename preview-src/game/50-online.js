@@ -1,8 +1,17 @@
 // A report reaches the others 0.1 - 0.3 s after it was sent (player, server, friend): without counting that, every car is drawn metres behind its real place,
 // both players believe they lead, and a bump is felt by one of them only. All games of a race share one zero: the moment of GO on the room's clock.
 let goZero = null;
-function lagOf(off) {   // off: our clock minus the sender's, by the fastest report. Seconds the fastest report was on its way
+// The moment of GO reaches every game in one message. If that one was slow, this game's zero is late for the whole race: the others then draw this car too far ahead
+// (7 m at 0.15 s), and it draws them too far behind. So both games tell each other how late the other's reports seem to be: one number is too big by exactly
+// what the other is too small, half their sum is the real delay. (A game from before this change drops the note unread.)
+function tellLate(id, o, t) {
+  if (goZero === null || t < (o.lateAt || 0)) return; const d = Math.round(o.off - goZero), n = o.lateN | 0;
+  o.lateAt = t + (n < 3 ? 400 : 3000); if (n > 5 && Math.abs(d - o.lateSaid) < 6) return;
+  o.lateN = n + 1; o.lateSaid = d; mpSend({ t: 'sig', to: id, d: JSON.stringify({ late: d, race: mp.raceId }) });
+}
+function lagOf(off, late) {   // off: our clock minus the sender's, by the fastest report. Seconds the fastest report was on its way
   const rtt = mpRtt(), d = goZero === null ? -1 : off - goZero;
+  if (Number.isFinite(late) && goZero !== null) return Math.max(0, Math.min(0.35, (d + late) / 2000));
   return (d > rtt / 2 - 40 && d < rtt / 2 + 500 ? Math.max(rtt / 2, Math.min(d, rtt / 2 + 200)) : Math.min(rtt, 200)) / 1000;   // (a game from before this change sends another clock: then our own way there and back is the best guess)
 }
 const NET_HZ = 20, EXTRAP_S = 0.4, ROLL_S = 1.6, KICK_S = 0.6, HIT_MS = 700, TURN_MS = 85, EASE = 9, SNAP_U = 15, TELEPORT_U = 150;
@@ -203,6 +212,7 @@ const mpApi = {
   inGarage: () => document.body.classList.contains('garage'),
   leaveGarage() { if (state.paused) toggleGarage(false); },
   clock: () => performance.now() - (goZero || 0), hit: bumped,
+  late(id, m) { const o = remotes.get(id); if (o && m.race === mp.raceId && Math.abs(m.late) < 5000) o.late = m.late; },
   ding() { beep(880, 0.12); buzz(30); },
   joined(back) {   // in the room: park on the grid and wait
     if (back && state.paused) return;   // reconnected while in the garage: stay there
@@ -222,7 +232,7 @@ const mpApi = {
     if (state.paused) toggleGarage(false);   // (only after a reload or a lost connection: nobody is in the garage at a normal start)
     UI.closeSettings(); closeMenu(); showPanel(false); setHamb(false); loader(false);
     for (const id of [...remotes.keys()]) if (!m.racers.some(r => r.id === id)) dropRemote(id);
-    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0, kicks: null, told: null, cut: false, jumping: false, gapAt: undefined, lastArr: undefined, hitAt: undefined, stillT: 0 }); }
+    for (const r of m.racers) if (r.id !== mp.id) { const o = getRemote(r); if (o) Object.assign(o, { snaps: [], r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: 0, lap: 0, touch: 0, kicks: null, told: null, late: null, lateAt: 0, lateN: 0, cut: false, jumping: false, gapAt: undefined, lastArr: undefined, hitAt: undefined, stillT: 0 }); }
     for (const o of remotes.values()) repairCar(o.mesh);
     const t0 = performance.now();   // the room's clock started now: rebuilding a track must not make this player start late
     goZero = t0 + m.in - mpRtt() / 2; resetRace(trackOk(m.track) ? m.track : TRACKS_ON[0]); state.goAt = t0 + m.in; state.countdown = Math.max(0.001, m.in / 1000); myPos = 99;
@@ -239,7 +249,7 @@ const mpApi = {
     const old = remotes.get(r.id); if (old && old.racing) return;   // (a short drop: the car never went away)
     const o = getRemote(r); if (!o) return;
     let g = gridSlot(r.slot); if (at) { const i = ((Math.round(at.pg) % N) + N) % N, t = track.tans[i]; g = { x: at.x, z: at.z, h: Math.atan2(-t.z, t.x), prog: at.pg }; }
-    Object.assign(o, { r: null, off: null, ts: null, racing: true, finished: false, away: false, prog: g.prog, lap: Math.max(0, Math.floor(g.prog / N)), touch: 0, snaps: [{ T: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }] });
+    Object.assign(o, { r: null, off: null, ts: null, late: null, lateAt: 0, lateN: 0, racing: true, finished: false, away: false, prog: g.prog, lap: Math.max(0, Math.floor(g.prog / N)), touch: 0, snaps: [{ T: performance.now() - 500, x: g.x, z: g.z, h: g.h, vf: 0, vl: 0, st: 0, n: 0, f: 0, grid: true }] });
     flashWarn(`🏁 ${r.name} is back in the race`, 2000, false);
   },
   states(list) {
@@ -254,7 +264,7 @@ const mpApi = {
         o.off = o.off == null || d < o.off || d > o.off + 3000 ? d : Math.min(d, o.off + 0.05 * (t - (o.lastArr || t)));   // slowly forget an old fastest
         T = ts + o.off;
       }
-      o.lastArr = t; o.away = false; if (o.off != null) { const s = fastShift(id, mp.raceId); o.lag = s === null ? lagOf(o.off) : Math.max(0, Math.min(0.35, (o.off - s) / 1000)); }   // (the fast line knows how far the two clocks are apart: then the delay is known, not guessed)
+      o.lastArr = t; o.away = false; if (o.off != null) { const s = fastShift(id, mp.raceId); if (s === null) tellLate(id, o, t); o.lag = s === null ? lagOf(o.off, o.late) : Math.max(0, Math.min(0.35, (o.off - s) / 1000)); }   // (the fast line knows how far the two clocks are apart: then the delay is known, not guessed)
       const last = o.snaps[o.snaps.length - 1];
       if (last && last.grid) { o.snaps = []; o.r = null; }   // its first real report: draw it there at once
       else if (last && T < last.T) continue;                // older than what we have

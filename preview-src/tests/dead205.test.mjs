@@ -7,7 +7,7 @@ const SRC = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url
 const grab = (a, b) => { const i = SRC.indexOf(a), j = SRC.indexOf(b, i); assert.ok(i >= 0 && j > i, 'not found in game.js: ' + a); return SRC.slice(i, j); };
 const DT = 1000 / 60;
 function game() {
-  const ctx = vm.createContext({ Math, Number, Infinity, angDiff: (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), mpRtt: () => 100, performance: { now: () => ctx.now }, now: 0, fastShift: () => null, mp: { id: 'me', raceId: 1 }, remotes: new Map(), OUT: {} });
+  const ctx = vm.createContext({ Math, Number, Infinity, angDiff: (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)), mpRtt: () => 100, performance: { now: () => ctx.now }, now: 0, fastShift: () => null, tellLate: () => {}, mp: { id: 'me', raceId: 1 }, remotes: new Map(), OUT: {} });
   vm.runInContext(`let goZero = 0; const NW = { quiet: 0 }, netJump = () => {}; ${grab('function lagOf', 'const NET_HZ')} ${grab('const NET_HZ', 'const models')} ${grab('const lerpAng', '// how long a car has been')}
     OUT.recv = list => { const t = performance.now(); ${grab('    for (const [id, x, z, h, vf', '  },\n  finished(m)')} };
     OUT.step = (o, dt, hung = false) => { const g = remoteTarget(o, performance.now()); let r = o.r; ${grab('    if (!r || o.cut || hung)', '    car.visible = o.racing')} return { x: o.r.x, z: o.r.z, h: o.r.h, vf: g.vf, moving: g.moving }; };`, ctx);
