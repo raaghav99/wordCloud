@@ -37,7 +37,8 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - DR10 `[+]` The same keys give the same drive on every computer and screen, 20 to 144 pictures a second, also along and into a wall. *(fps205)*
 - DR11 `[-]` Fast screens never see the car or a rival jump or stutter: from picture to picture everything moves evenly. *(fps205)*
 - DR12 `[-]` The gas never goes off while its key is held: not after a short loss of the keyboard (another window, a Windows question) and a tap on the brake later, not after a pause. `[~]` Keyboard gone for more than 3 s: the gas goes off and the game says so. Key let go while the keyboard was away: a tap on the brake in the first 5 s ends the gas. *(game202)*
-- DR13 `[-]` The kerb never brakes the car, however low it is set in the garage: with the gas held it is at most 15 km/h slower than on the road. `[~]` On the grass a low car is slower than a high one, but not by more than a third. *(game202)*
+- DR13 `[-]` The kerb never brakes the car, however low it is set in the garage: with the gas held it is at most 15 km/h slower than on the road. `[~]` On the grass in Realistic a low car is slower than a high one, but not by more than a third. *(game202)*
+- DR14 `[+]` Grass in a normal race with Normal driving costs 13 % of the speed every second with the gas held: 200, 174, 151, 132 km/h, and never less than 120 (speed left over from nitro fades on top of that, as on the road); from standing the car gets to 120. The earned top speed goes down by the same share, so a short slip costs little. `[-]` It is always slower than the road, also with nitro, and the brake still brakes. The rivals lose the same. `[~]` The same on slow and fast computers and for low cars. Realistic and No limit are as before. *(offroad205)*
 
 ## 2. Crashes and damage (CR)
 *As a player I want crashes that look and sound big, but that do not ruin the race.*
@@ -102,6 +103,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - UI5 `[+]` Phone buttons: left and right under the left thumb, drift, nitro, brake and gas under the right one, also with automatic gas. Other places only when the player chooses them. `[-]` A miss beside a button never steers. *(wild205)*
 - UI6 `[+]` **Car health** is seen at a glance: a car and a bar, large enough on a phone, green, yellow, red; it jumps when you are hit. `[~]` Whole car: full and quiet; the weakest an engine can get in this mode: almost empty. *(health205)*
 - UI7 `[+]` The loading screens say what is loading ("Cars are loading", "Tracks are loading"), no counting. *(health205)*
+- UI9 `[+]` The phone's driving buttons are told apart by picture and word, not only by colour, and can be read on any ground (sand, snow, night): the picture has at least 3:1 and the word 4.5:1 contrast. The ring round Nitro is the tank. A pressed button is filled with its colour. `[-]` The look never moves or shrinks a button. `[~]` Tank empty: the nitro button is dim, but still there. *(buttons205)*
 - UI3 `[-]` No screen without a way back. *(wild205, monkey205)*
 
 ## Regression set before a release

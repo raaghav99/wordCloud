@@ -9,7 +9,8 @@ const PULL = 1.3;            // how hard every car accelerates (1 = as in previe
 // the car's health as the player sees it: 100 = whole, 5 = as weak as a car can get in this mode (it still drives)
 const carPct = () => player.damage > 0 ? Math.max(5, Math.min(99, Math.round((1 - player.damage / maxHurt()) * 100))) : 100;
 const maxHurt = () => NOLIM ? 0.9 : MAX_HURT, hitCap = () => NOLIM ? 0.3 : 0.15;   // no limit: down to 10%, up to 30% in one hit
-const OFFROAD_MAX = 26;
+const OFFROAD_MAX = 26;   // grass in Realistic
+const GRASS = { keep: 0.87, floor: 120 / 3.6 };   // grass in Normal (owner, 2026-12-27): 13 % of the speed gone every second, down to 120 km/h, and the earned top speed goes down by the same share
 const NITRO_MAX = 82;
 // top speed: about 175 km/h on its own (preview 18; it was 159); clean flat-out driving then earns +1 km/h at a time (FLOW). No limit, but each
 // next km/h takes FLOW_GROW times longer than the last (1.6 s, 1.8 s, 2.0 s, ... about 26 s for +10, 108 s for +20).

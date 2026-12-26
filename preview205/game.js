@@ -1,33 +1,33 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=542';
-import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=542';
-import * as PH from './physics.js?v=542';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=542';
-import { openCockpit, seatDriver } from './scenery.js?v=542';
+import { stormStep, strike } from './storm.js?v=543';
+import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=543';
+import * as PH from './physics.js?v=543';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=543';
+import { openCockpit, seatDriver } from './scenery.js?v=543';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=542';
-import { startLamps } from './paddock.js?v=542';
-import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=542';
-import { desertStep, desertState, putWeed } from './desert.js?v=542';
-import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=542';
-import { logEvent, eventContext, markRace } from './events.js?v=542';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=542';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=542';
-import { LAYOUTS, place } from './layouts.js?v=542';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=542';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=542';
-import * as UI from './ui.js?v=542';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=542';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=542';
-import { fastSend, fastShift, fastState } from './fast.js?v=542';
-import { flames } from './flames.js?v=542';
-import * as SM from './smooth.js?v=542';   // leaves scenery out when the processor is weak or hot
+import { standSpots } from './spectators.js?v=543';
+import { startLamps } from './paddock.js?v=543';
+import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=543';
+import { desertStep, desertState, putWeed } from './desert.js?v=543';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=543';
+import { logEvent, eventContext, markRace } from './events.js?v=543';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=543';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=543';
+import { LAYOUTS, place } from './layouts.js?v=543';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=543';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=543';
+import * as UI from './ui.js?v=543';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=543';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=543';
+import { fastSend, fastShift, fastState } from './fast.js?v=543';
+import { flames } from './flames.js?v=543';
+import * as SM from './smooth.js?v=543';   // leaves scenery out when the processor is weak or hot
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -39,7 +39,8 @@ const PULL = 1.3;            // how hard every car accelerates (1 = as in previe
 // the car's health as the player sees it: 100 = whole, 5 = as weak as a car can get in this mode (it still drives)
 const carPct = () => player.damage > 0 ? Math.max(5, Math.min(99, Math.round((1 - player.damage / maxHurt()) * 100))) : 100;
 const maxHurt = () => NOLIM ? 0.9 : MAX_HURT, hitCap = () => NOLIM ? 0.3 : 0.15;   // no limit: down to 10%, up to 30% in one hit
-const OFFROAD_MAX = 26;
+const OFFROAD_MAX = 26;   // grass in Realistic
+const GRASS = { keep: 0.87, floor: 120 / 3.6 };   // grass in Normal (owner, 2026-12-27): 13 % of the speed gone every second, down to 120 km/h, and the earned top speed goes down by the same share
 const NITRO_MAX = 82;
 // top speed: about 175 km/h on its own (preview 18; it was 159); clean flat-out driving then earns +1 km/h at a time (FLOW). No limit, but each
 // next km/h takes FLOW_GROW times longer than the last (1.6 s, 1.8 s, 2.0 s, ... about 26 s for +10, 108 s for +20).
@@ -1503,7 +1504,7 @@ function stepPlayer(dt) {
 
   updateDraft(dt);
   const dr = 1 + 0.07 * player.draft;   // slipstream: less air resistance right behind another car (local races only)
-  const maxV = dr * (player.off && !NOLIM ? OFFROAD_MAX * (realDrive() ? 1 : 1.5) : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - (NOLIM ? 0 : 0.8) * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.95 : 1);
+  const maxV = dr * (player.off && !NOLIM && realDrive() ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - (NOLIM ? 0 : 0.8) * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.95 : 1);
   const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (NOLIM ? 1 : 1 - 0.35 * player.damage - 0.6 * player.damage ** 4);   // engine 0% = dead: the car crawls to a stop (damage^4 keeps small damage gentle)
   if (thr && !(c.brake && vf >= 0)) vf += accel * PULL * punchAt(S, vf, maxV) * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // MOTION: arcade handling, on purpose (the tyre model tried in 202 made the car slow in corners and hard to turn). Real physics takes over for
@@ -1518,7 +1519,7 @@ function stepPlayer(dt) {
   // above what the car can hold (after a nitro boost): the extra speed bleeds off like air drag would, over a few seconds
   // (no limit: at 700 km/h that was three times as strong as the brake, just from letting go of the gas)
   if (vf > maxV) vf -= Math.min(NOLIM && !c.brake ? NL.lift * dt : 1e9, (vf - maxV) * Math.min(1, (wantNos ? 1 : 0.7) * dt));
-  if (player.off) vf -= NOLIM ? Math.sign(vf) * Math.min(Math.abs(vf), NL.dirt * dt) : vf * (realDrive() ? 0.8 : 0.35) * dt;   // (Normal forgives a mistake instead of steering for you)
+  if (player.off && (NOLIM || realDrive())) vf -= NOLIM ? Math.sign(vf) * Math.min(Math.abs(vf), NL.dirt * dt) : vf * 0.8 * dt;
   // FLOW: flat out, on the road, no brake, no drift, no nitro, holding the top speed the car has now (not pulling any more):
   // the held top speed rises by FLOW_GAIN, each step slower than the last. It survives corners; a crash or going off the
   // road loses it. Nitro goes above it, and the extra then fades back to it (nitro speed is not earned speed).
@@ -1533,7 +1534,14 @@ function stepPlayer(dt) {
     const need = flowStep(S, player.flowN);
     if (player.flowT >= need) { player.flowT -= need; player.flowTop = (player.flowTop > 0 ? player.flowTop : vf) + FLOW_GAIN; player.flowN++; }
   } else if (!flat) player.flowT = 0;
-  if (player.off && !NOLIM) player.flowTop = 0;
+  if (player.off && !NOLIM) {
+    if (realDrive()) player.flowTop = 0;
+    else {   // Normal: grass costs a share of the speed per second, the same on every computer; a short slip costs little
+      const k = GRASS.keep ** dt, low = player.flowTop * k, road = player.flowTop > 0 ? Math.max(vf, Math.min(prevVf, player.flowTop)) : vf;   // (road: what the same moment on the road would leave; speed left over from nitro fades there too)
+      if (prevVf > GRASS.floor) vf = thr && !c.brake && racing ? Math.max(GRASS.floor, Math.min(road, prevVf) * k) : Math.min(vf, prevVf * k); else if (vf > GRASS.floor) vf = GRASS.floor;
+      if (player.flowTop) { player.flowN = Math.max(0, player.flowN - (player.flowTop - low) / FLOW_GAIN); player.flowTop = low > MAX_SPEED * S.top * 0.72 ? low : 0; }
+    }
+  }
   if (player.damage > 0.95) { player.flowTop = 0; player.deadT = (player.deadT || 0) + dt; if (player.deadT > 1.4 && !player.deadWarned) { player.deadWarned = true; flashWarn(mobile ? '🔧 ENGINE DEAD: 0% · ☰ to restart' : '🔧 ENGINE DEAD: 0% · hold R to restart', 3500, true); } } else player.deadT = 0;
   if (!player.flowTop) player.flowN = 0;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
@@ -1550,7 +1558,7 @@ function stepPlayer(dt) {
   const real = realDrive(), porp = real ? S.porp * clamp01((sp - 40) / 16) : 0, ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
   const scrape = (player.off || player.onKerb) ? S.porp : 0;   // a low car bottoms out on the kerb / grass: sparks, and a little speed. (It was 3.5 for both: a slammed car on the kerb fell from 289 to 49 km/h
   // in half a second with the gas held, no crash and no word about it. To the owner it felt as if the up arrow had died: live log of 2026-12-26.)
-  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * (player.off ? 0.4 : 0.06) * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
+  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * (!player.off ? 0.06 : realDrive() ? 0.4 : 0) * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
   // DRIFT BLEND: the slide does not switch on and off. It builds over ~0.12 s when the rear lets go and fades over ~0.4 s when you stop (grip comes back
   // gradually, so there is no snap), and every number below is a blend between "gripping" and "sliding" by driftAmt (0..1).
   player.driftAmt = (player.driftAmt || 0) + ((drift ? 1 : 0) - (player.driftAmt || 0)) * Math.min(1, (drift ? 16 : 2.6) * dt);
@@ -2054,8 +2062,10 @@ function stepAI(dt) {
     if (a.stun > 0) want *= 0.55;
     if (a.mesh.hurt) { want *= 1 - 0.3 * a.mesh.hurt; if (a.mesh.hurt > 0.2 && Math.random() < a.mesh.hurt * dt * 14) emit(smoke, a.x + Math.cos(a.h) * 1.6, 0.9, a.z - Math.sin(a.h) * 1.6, Math.random() - 0.5, 1.8, Math.random() - 0.5, 0.9, 0.8, 2.2); }
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
-    if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
-    { const tune = (CARS[a.car] || CARS[0]).tune; a.speed += (want * (1 + (tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * tune.accel) * dt); }
+    const soft = offRoad && !NOLIM && !realDrive() && a.speed > GRASS.floor;   // Normal: the grass costs a rival the same 13 % a second as you
+    if (offRoad) want = Math.min(want, NOLIM || realDrive() ? OFFROAD_MAX * 0.8 : GRASS.floor);
+    if (soft) a.speed = Math.max(GRASS.floor, a.speed * GRASS.keep ** dt);
+    else { const tune = (CARS[a.car] || CARS[0]).tune; a.speed += (want * (1 + (tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * tune.accel) * dt); }
     if (a.finished && a.speed < 0.3) a.speed = 0;
     a.prog += a.speed * dt / spacing;
     if (!a.finished && racing && a.prog >= LAPS * N) {   // crossed the line after its 3rd lap: done, slow down at the side
@@ -2304,6 +2314,7 @@ function liveBoard() {
 // Cheap on phones: the fixed parts (disc, ticks, numbers, rings) are drawn ONCE into an off-screen canvas; each update only copies that picture and draws the
 // arc and the needle (no blur / shadow effects: the glow is a wider, fainter line under the real one). At most ~30 updates a second, and only when the needle moved.
 let gaugeKey = '', gaugeStatic = null, gaugeT = 0, gaugeGrad = null;
+const $ring = document.querySelector('#touch .ring');
 function drawGauge(rpmK, nitro) {
   if (!$gauge) return;
   const v = Math.max(0, Math.min(7.5, rpmK)), key = Math.round(v * 30) + (nitro ? 'n' : '');
@@ -2414,6 +2425,7 @@ function updateHud(dt) {
   setT($warn, wt); setSt($warn, 'opacity', wt ? '1' : '0'); $warn.classList.toggle('bad', wbad);
   setSt($nitro.firstElementChild, 'transform', `scaleX(${player.nitro.toFixed(2)})`);   // moved by the graphics card: a changing width redrew the text beside it, 0.7 s the first time
   $nitro.classList.toggle('low', player.nitro < 0.15);
+  if (mobile) { setSt($ring, '--n', (Math.ceil(player.nitro * 25) / 25).toFixed(2)); $ring.parentNode.classList.toggle('empty', player.nitro < 0.04); }   // the ring round the nitro button is the tank, in 25 steps
   { const c = carPct(); if (c !== hpWas) { if (c < hpWas) { $hp.classList.remove('hit'); void $hp.offsetWidth; $hp.classList.add('hit'); } hpWas = c; $hp.lastElementChild.textContent = c + '%'; $hpbar.style.transform = `scaleX(${c / 100})`; $hp.dataset.is = c > 60 ? 'good' : c > 30 ? 'worn' : 'bad'; $hp.setAttribute('aria-label', `Car health ${c}%`); } }
   if (player.drifting && player.driftScore > 20) { $drift.style.opacity = 1; $drift.innerHTML = `DRIFT ${Math.round(player.driftScore)}<small>x${player.driftCombo.toFixed(1)} combo</small>`; }
   else $drift.style.opacity = 0;
@@ -3218,7 +3230,7 @@ applyLook();
 // (preview 43, idea 26) HOW TO PLAY: the controls for phone and keyboard, any time from the ☰ panel (tap / any key closes it)
 const $help = document.createElement('div'); $help.id = 'helpbox';
 $help.style.cssText = 'position:fixed;inset:0;z-index:61;display:none;align-items:center;justify-content:center;background:rgba(8,14,28,.6);font-family:system-ui,sans-serif;color:#fff;padding:10px;box-sizing:border-box';
-const fillHelp = () => { const rows = mobile ? [['Steer', 'Left and right buttons, or tilt the phone'], ['Accelerate', 'Up button, or automatic'], ['Brake', 'Square button. Hold it to reverse'], ['Drift', 'Hold DRIFT in a bend, it fills your nitro'], ['Nitro', 'NOS button, or tap accelerate twice'], ['Stuck', 'Menu, then Back on track']]
+const fillHelp = () => { const rows = mobile ? [['Steer', 'Left and right buttons, or tilt the phone'], ['Accelerate', 'Gas pedal, or automatic'], ['Brake', 'Brake pedal. Hold it to reverse'], ['Drift', 'Hold DRIFT in a bend, it fills your nitro'], ['Nitro', 'NITRO button, or tap the gas twice. Its ring shows how much is left'], ['Stuck', 'Menu, then Back on track']]
   : [['Brake', 'Hold it to reverse'], ['Drift', 'Hold it in a bend, it fills your nitro'], ['Pause', 'P'], ['Restart', 'Hold R'], ['Gears', 'Q and E, with a manual gearbox'], ['Controller', 'Stick steers, RT and LT, A drift, RB nitro']];
 $help.innerHTML = `<div style="padding:16px 24px;max-width:${mobile ? 560 : 900}px;max-height:92vh;overflow:auto;font-size:15px;line-height:1.45"><h2 style="margin:0 0 6px;font-size:24px;font-weight:900;font-style:italic">How to play</h2><dl style="display:grid;grid-template-columns:auto 1fr;gap:3px 20px;margin:0">${rows.map(([k, v]) => `<dt style="font-weight:700">${k}</dt><dd style="margin:0">${v}</dd>`).join('')}</dl><p style="margin:10px 0 0;color:var(--mute)">Very fast cars lift off in a hard turn: steer the other way to save it. Online, the devices in a room connect straight to each other when they can, so they see each other's internet address. ${mobile ? 'Tap anywhere to close.' : 'Press any key to close. Settings, Keys changes them.'}</p></div>`; if (!mobile) $help.querySelector('h2').after(keyboard()); };
 fillHelp();
@@ -3482,6 +3494,6 @@ let early = null;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=542'.slice(2));
+keepFiles('v=543'.slice(2));
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.__sr = { FIRE, SM, netWatch, NW, gpuDown, forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

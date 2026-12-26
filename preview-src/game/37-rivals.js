@@ -37,8 +37,10 @@ function stepAI(dt) {
     if (a.stun > 0) want *= 0.55;
     if (a.mesh.hurt) { want *= 1 - 0.3 * a.mesh.hurt; if (a.mesh.hurt > 0.2 && Math.random() < a.mesh.hurt * dt * 14) emit(smoke, a.x + Math.cos(a.h) * 1.6, 0.9, a.z - Math.sin(a.h) * 1.6, Math.random() - 0.5, 1.8, Math.random() - 0.5, 0.9, 0.8, 2.2); }
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
-    if (offRoad) want = Math.min(want, OFFROAD_MAX * 0.8);
-    { const tune = (CARS[a.car] || CARS[0]).tune; a.speed += (want * (1 + (tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * tune.accel) * dt); }
+    const soft = offRoad && !NOLIM && !realDrive() && a.speed > GRASS.floor;   // Normal: the grass costs a rival the same 13 % a second as you
+    if (offRoad) want = Math.min(want, NOLIM || realDrive() ? OFFROAD_MAX * 0.8 : GRASS.floor);
+    if (soft) a.speed = Math.max(GRASS.floor, a.speed * GRASS.keep ** dt);
+    else { const tune = (CARS[a.car] || CARS[0]).tune; a.speed += (want * (1 + (tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * tune.accel) * dt); }
     if (a.finished && a.speed < 0.3) a.speed = 0;
     a.prog += a.speed * dt / spacing;
     if (!a.finished && racing && a.prog >= LAPS * N) {   // crossed the line after its 3rd lap: done, slow down at the side

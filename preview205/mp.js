@@ -1,6 +1,6 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=542';
+import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=543';
 export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0, ready: false };
 let lastRx = 0, checkT = null, busy = false;
 // how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count

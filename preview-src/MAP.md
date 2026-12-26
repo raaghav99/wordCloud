@@ -3,7 +3,7 @@
 Parts of the game in `preview-src/game/`. Search a name here, then read only that part.
 
 - **00-imports.js** (30 lines): 
-- **01-rules-settings.js** (62 lines): LAPS LAP_CHOICES REVERSE_MAX MAX_SPEED MAX_HURT PULL carPct() maxHurt() hitCap() OFFROAD_MAX NITRO_MAX FLOW_BASE_S FLOW_GROW FLOW_GAIN AI_COUNT AI_COLORS RIVAL_V AI_PACE DIFFS diffNow() AI_NAMES TRACKS_ON ONLINE trackOk() OFFICIAL QS goOfficial() storageOk() REDUCED_MOTION rumble() buzz() WEATHER_PARAM saveSettings()
+- **01-rules-settings.js** (63 lines): LAPS LAP_CHOICES REVERSE_MAX MAX_SPEED MAX_HURT PULL carPct() maxHurt() hitCap() OFFROAD_MAX GRASS NITRO_MAX FLOW_BASE_S FLOW_GROW FLOW_GAIN AI_COUNT AI_COLORS RIVAL_V AI_PACE DIFFS diffNow() AI_NAMES TRACKS_ON ONLINE trackOk() OFFICIAL QS goOfficial() storageOk() REDUCED_MOTION rumble() buzz() WEATHER_PARAM saveSettings()
 - **02-cars-specs.js** (75 lines): GEAR_TOP GEAR_MUL PAINTS LIVERIES ACCENTS CARS DEFAULT_BUILD clamp01() lookOf() myLook() specOf() punchAt()
 - **03-topspeed-nolimit.js** (49 lines): airOf() flowStep() NOLIM bestKey() NL stepNoLimit() DRIFT_COST holdDrift() flowGain() NO_LIFT flipSpeed() torque()
 - **10-renderer.js** (67 lines): GPU LEVELS LV wantLevel() levelPR() PR_FLOOR() poolNow() resize() fullscreenNote()
@@ -20,15 +20,15 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **24-tilt.js** (32 lines): onOrient() setTilt() engineOn()
 - **30-hud-basics.js** (91 lines): cornerAlert() backOnTrack() flashWarn() msg() VOLS STEER_K realDrive() keySteer() UNIT_K() UNIT_NAME() fmt() ord() drawMini() rank() rankHud() angDiff()
 - **31-flip.js** (107 lines): moneyShift() TIP startFlip() stepRoll() bigCrash() flipImpact() stepFlip()
-- **32-player-step.js** (252 lines): stepPlayer() pullOver()
+- **32-player-step.js** (259 lines): stepPlayer() pullOver()
 - **33-finish-results.js** (62 lines): knockedOut() finish() standingsHud() standings() podiumHtml() recordProfile() finishCard() raceNote() showLocalResults()
 - **34-damage.js** (105 lines): partsOf() flyOff() dent() scuff() damageCar() repairCar() stepDebris() clearDebris()
 - **35-car-contact.js** (86 lines): CAR_R BUMP_E PLAYER_MASS carContact() TOUCH_S newImpact() carSpec() jolt() springStep() sweepContact() crashPair() aiAxes() aiBody() aiPush() aiHit()
 - **36-knockout.js** (71 lines): WILD KO throwOff() outPlace() launch() rivalHitsMe() knockMe() flyPose() koCamera() partGroups() stepFly() burst() burn() burnStep()
-- **37-rivals.js** (103 lines): stepAI()
+- **37-rivals.js** (105 lines): stepAI()
 - **38-player-look.js** (104 lines): updateDraft() slipAngle() spinCar() BF backfireStep() animatePlayer()
 - **39-camera.js** (68 lines): CAM_SWING_SIGN updateCamera() followSun()
-- **40-hud.js** (144 lines): liveBoard() drawGauge() lapBanner() raceFeelHud() topToast() nitroPing() placeToast() setT() setSt() updateHud()
+- **40-hud.js** (146 lines): liveBoard() drawGauge() lapBanner() raceFeelHud() topToast() nitroPing() placeToast() setT() setSt() updateHud()
 - **41-sounds-around.js** (54 lines): soundAround() hush() keySend() PF perfFrame() perfSend()
 - **50-online.js** (302 lines): lagOf() NET_HZ EXTRAP_S ROLL_S KICK_S HIT_MS TURN_MS EASE SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() bgTimer() netStart() netStop() netTick() lerpAng() remoteTarget() wallStop() GHOST_S stillFor() stepRemotes() newHit() bumped() feelTold() paintMine() tellReady()
 - **51-net-watch.js** (36 lines): SLOW_MS JUMP_U NW slowNet() netWatch() netJump() netReport() netReset()

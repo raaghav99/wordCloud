@@ -12,6 +12,7 @@ function liveBoard() {
 // Cheap on phones: the fixed parts (disc, ticks, numbers, rings) are drawn ONCE into an off-screen canvas; each update only copies that picture and draws the
 // arc and the needle (no blur / shadow effects: the glow is a wider, fainter line under the real one). At most ~30 updates a second, and only when the needle moved.
 let gaugeKey = '', gaugeStatic = null, gaugeT = 0, gaugeGrad = null;
+const $ring = document.querySelector('#touch .ring');
 function drawGauge(rpmK, nitro) {
   if (!$gauge) return;
   const v = Math.max(0, Math.min(7.5, rpmK)), key = Math.round(v * 30) + (nitro ? 'n' : '');
@@ -122,6 +123,7 @@ function updateHud(dt) {
   setT($warn, wt); setSt($warn, 'opacity', wt ? '1' : '0'); $warn.classList.toggle('bad', wbad);
   setSt($nitro.firstElementChild, 'transform', `scaleX(${player.nitro.toFixed(2)})`);   // moved by the graphics card: a changing width redrew the text beside it, 0.7 s the first time
   $nitro.classList.toggle('low', player.nitro < 0.15);
+  if (mobile) { setSt($ring, '--n', (Math.ceil(player.nitro * 25) / 25).toFixed(2)); $ring.parentNode.classList.toggle('empty', player.nitro < 0.04); }   // the ring round the nitro button is the tank, in 25 steps
   { const c = carPct(); if (c !== hpWas) { if (c < hpWas) { $hp.classList.remove('hit'); void $hp.offsetWidth; $hp.classList.add('hit'); } hpWas = c; $hp.lastElementChild.textContent = c + '%'; $hpbar.style.transform = `scaleX(${c / 100})`; $hp.dataset.is = c > 60 ? 'good' : c > 30 ? 'worn' : 'bad'; $hp.setAttribute('aria-label', `Car health ${c}%`); } }
   if (player.drifting && player.driftScore > 20) { $drift.style.opacity = 1; $drift.innerHTML = `DRIFT ${Math.round(player.driftScore)}<small>x${player.driftCombo.toFixed(1)} combo</small>`; }
   else $drift.style.opacity = 0;

@@ -62,7 +62,7 @@ function stepPlayer(dt) {
 
   updateDraft(dt);
   const dr = 1 + 0.07 * player.draft;   // slipstream: less air resistance right behind another car (local races only)
-  const maxV = dr * (player.off && !NOLIM ? OFFROAD_MAX * (realDrive() ? 1 : 1.5) : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - (NOLIM ? 0 : 0.8) * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.95 : 1);
+  const maxV = dr * (player.off && !NOLIM && realDrive() ? OFFROAD_MAX : (wantNos ? NITRO_MAX : MAX_SPEED)) * S.top * (player.overheated ? 0.88 : 1) * (1 - 0.1 * player.damage - (NOLIM ? 0 : 0.8) * player.damage ** 4) * (player.mesh && player.mesh.wheelsOff ? 0.95 : 1);
   const accel = (1 + 0.25 * player.draft) * (wantNos ? 62 : 30) * gf * S.accel * (1 + 0.45 * S.boost * player.spool) * (player.overheated ? 0.75 : 1) * (NOLIM ? 1 : 1 - 0.35 * player.damage - 0.6 * player.damage ** 4);   // engine 0% = dead: the car crawls to a stop (damage^4 keeps small damage gentle)
   if (thr && !(c.brake && vf >= 0)) vf += accel * PULL * punchAt(S, vf, maxV) * Math.max(0, 1 - vf / maxV) * dt * (vf < maxV ? 1 : 0);
   // MOTION: arcade handling, on purpose (the tyre model tried in 202 made the car slow in corners and hard to turn). Real physics takes over for
@@ -77,7 +77,7 @@ function stepPlayer(dt) {
   // above what the car can hold (after a nitro boost): the extra speed bleeds off like air drag would, over a few seconds
   // (no limit: at 700 km/h that was three times as strong as the brake, just from letting go of the gas)
   if (vf > maxV) vf -= Math.min(NOLIM && !c.brake ? NL.lift * dt : 1e9, (vf - maxV) * Math.min(1, (wantNos ? 1 : 0.7) * dt));
-  if (player.off) vf -= NOLIM ? Math.sign(vf) * Math.min(Math.abs(vf), NL.dirt * dt) : vf * (realDrive() ? 0.8 : 0.35) * dt;   // (Normal forgives a mistake instead of steering for you)
+  if (player.off && (NOLIM || realDrive())) vf -= NOLIM ? Math.sign(vf) * Math.min(Math.abs(vf), NL.dirt * dt) : vf * 0.8 * dt;
   // FLOW: flat out, on the road, no brake, no drift, no nitro, holding the top speed the car has now (not pulling any more):
   // the held top speed rises by FLOW_GAIN, each step slower than the last. It survives corners; a crash or going off the
   // road loses it. Nitro goes above it, and the extra then fades back to it (nitro speed is not earned speed).
@@ -92,7 +92,14 @@ function stepPlayer(dt) {
     const need = flowStep(S, player.flowN);
     if (player.flowT >= need) { player.flowT -= need; player.flowTop = (player.flowTop > 0 ? player.flowTop : vf) + FLOW_GAIN; player.flowN++; }
   } else if (!flat) player.flowT = 0;
-  if (player.off && !NOLIM) player.flowTop = 0;
+  if (player.off && !NOLIM) {
+    if (realDrive()) player.flowTop = 0;
+    else {   // Normal: grass costs a share of the speed per second, the same on every computer; a short slip costs little
+      const k = GRASS.keep ** dt, low = player.flowTop * k, road = player.flowTop > 0 ? Math.max(vf, Math.min(prevVf, player.flowTop)) : vf;   // (road: what the same moment on the road would leave; speed left over from nitro fades there too)
+      if (prevVf > GRASS.floor) vf = thr && !c.brake && racing ? Math.max(GRASS.floor, Math.min(road, prevVf) * k) : Math.min(vf, prevVf * k); else if (vf > GRASS.floor) vf = GRASS.floor;
+      if (player.flowTop) { player.flowN = Math.max(0, player.flowN - (player.flowTop - low) / FLOW_GAIN); player.flowTop = low > MAX_SPEED * S.top * 0.72 ? low : 0; }
+    }
+  }
   if (player.damage > 0.95) { player.flowTop = 0; player.deadT = (player.deadT || 0) + dt; if (player.deadT > 1.4 && !player.deadWarned) { player.deadWarned = true; flashWarn(mobile ? '🔧 ENGINE DEAD: 0% · ☰ to restart' : '🔧 ENGINE DEAD: 0% · hold R to restart', 3500, true); } } else player.deadT = 0;
   if (!player.flowTop) player.flowN = 0;
   player.braking = !!c.brake && vf > 1; player.throttle = thr;
@@ -109,7 +116,7 @@ function stepPlayer(dt) {
   const real = realDrive(), porp = real ? S.porp * clamp01((sp - 40) / 16) : 0, ClEff = S.Cl * (1 + 0.35 * porp * Math.sin(simT * 21));
   const scrape = (player.off || player.onKerb) ? S.porp : 0;   // a low car bottoms out on the kerb / grass: sparks, and a little speed. (It was 3.5 for both: a slammed car on the kerb fell from 289 to 49 km/h
   // in half a second with the gas held, no crash and no word about it. To the owner it felt as if the up arrow had died: live log of 2026-12-26.)
-  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * (player.off ? 0.4 : 0.06) * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
+  if (scrape > 0 && sp > 6) { if (!NOLIM) vf -= vf * (!player.off ? 0.06 : realDrive() ? 0.4 : 0) * scrape * dt; if (Math.random() < 0.5) emit(flame, player.x - fx * 0.5, 0.15, player.z - fz * 0.5, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 0.25, 0.35, 0.1); }
   // DRIFT BLEND: the slide does not switch on and off. It builds over ~0.12 s when the rear lets go and fades over ~0.4 s when you stop (grip comes back
   // gradually, so there is no snap), and every number below is a blend between "gripping" and "sliding" by driftAmt (0..1).
   player.driftAmt = (player.driftAmt || 0) + ((drift ? 1 : 0) - (player.driftAmt || 0)) * Math.min(1, (drift ? 16 : 2.6) * dt);
