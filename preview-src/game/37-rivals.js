@@ -27,20 +27,23 @@ function stepAI(dt) {
     // after a hit: slide sideways (tyres scrub the sideways speed off), spin, and only steer back once the driver recovers
     a.stun = Math.max(0, (a.stun || 0) - dt);
     a.vlat = (a.vlat || 0) * Math.exp(-(a.stun > 0 ? 0.6 : 2) * dt); a.lat += a.vlat * dt;   // a stunned car slides (its tyres have let go)
-    a.spin = (a.spin || 0) * Math.exp(-2.5 * dt); a.yaw = (a.yaw || 0) + a.spin * dt; if (a.stun <= 0) a.yaw *= Math.exp(-3 * dt);
-    if (a.stun <= 0) a.lat += (targetLat - a.lat) * Math.min(1, 1.8 * dt);
+    // (CR6) lost: 1 = no control at all, then falling to 0 while the driver catches the car: it steers late, swings, has little grip to accelerate, and a car that stands across the road loses speed
+    if (a.stun <= 0) a.daze = Math.max(0, (a.daze || 0) - dt); const lost = !(a.daze > 0) ? 0 : a.stun > 0 ? 1 : a.daze / a.dazeOf;
+    a.spin = (a.spin || 0) * Math.exp(-2.5 * dt); a.yaw = (a.yaw || 0) + a.spin * dt; if (a.stun <= 0) a.yaw = Math.atan2(Math.sin(a.yaw), Math.cos(a.yaw)) * Math.exp(-(3 - 1.6 * lost) * dt) + Math.sin(simT * 5.5 + k * 2) * 0.9 * lost * Math.min(1, a.speed / 20) * dt;
+    if (a.stun <= 0) a.lat += (targetLat - a.lat) * Math.min(1, (1.8 - 1.2 * lost) * dt);
+    if (lost > 0) { f = Math.min(f, 1); a.speed *= Math.exp(-0.9 * Math.abs(Math.sin(a.yaw)) * dt); }
     const lim = BARRIER - 1.3;   // guard rail
     if (Math.abs(a.lat) > lim) { a.lat = Math.sign(a.lat) * lim; if (a.vlat * a.lat > 0) a.vlat *= -0.3; a.speed *= Math.exp(-1.5 * dt); }
     const offRoad = Math.abs(a.lat) > HALF_W + 1.4;
     let want = racing && !a.finished ? AI_PACE[k] * D.pace * (realDrive() ? 1 : 1.05) * RIVAL_V * f * (1 - Math.min(realDrive() ? 0.35 : 0.14, cur * D.corner)) : 0;
     if (NOLIM && want) want += Math.max(0, player.flowTop - MAX_SPEED) * D.pace * 0.9 * Math.max(0, 1 - cur * 2.5);   // (205) no limit is for everybody: on the straights the rivals grow with you
-    if (a.stun > 0) want *= 0.55;
+    if (a.stun > 0) want *= lost ? 0.42 : 0.55; else want *= 1 - 0.45 * lost;
     if (a.mesh.hurt) { want *= 1 - 0.3 * a.mesh.hurt; if (a.mesh.hurt > 0.2 && Math.random() < a.mesh.hurt * dt * 14) emit(smoke, a.x + Math.cos(a.h) * 1.6, 0.9, a.z - Math.sin(a.h) * 1.6, Math.random() - 0.5, 1.8, Math.random() - 0.5, 0.9, 0.8, 2.2); }
     if (a.mesh.wheelsOff) want *= Math.pow(0.78, a.mesh.wheelsOff);   // limping on a missing wheel
     const soft = offRoad && !NOLIM && !realDrive() && a.speed > GRASS.floor;   // Normal: the grass costs a rival the same 13 % a second as you
     if (offRoad) want = Math.min(want, NOLIM || realDrive() ? OFFROAD_MAX * 0.8 : GRASS.floor);
     if (soft) a.speed = Math.max(GRASS.floor, a.speed * GRASS.keep ** dt);
-    else { const tune = (CARS[a.car] || CARS[0]).tune; a.speed += (want * (1 + (tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * tune.accel) * dt); }
+    else { const tune = (CARS[a.car] || CARS[0]).tune; a.speed += (want * (1 + (tune.top - 1) * 0.5) - a.speed) * Math.min(1, (a.stun > 0 || offRoad ? 0.8 : a.finished ? 0.9 : 1.5 * tune.accel * (1 - 0.6 * lost)) * dt); }
     if (a.finished && a.speed < 0.3) a.speed = 0;
     a.prog += a.speed * dt / spacing;
     if (!a.finished && racing && a.prog >= LAPS * N) {   // crossed the line after its 3rd lap: done, slow down at the side
@@ -59,6 +62,12 @@ function stepAI(dt) {
     { const v = a.speed, turn = Math.atan2(Math.sin(a.h - (a.hPrev ?? a.h)), Math.cos(a.h - (a.hPrev ?? a.h))) / Math.max(dt, 1e-3), su = springStep(a.mesh, carSpec(a.car), (v - (a.vPrev ?? v)) / Math.max(dt, 1e-3), a.stun > 0 ? 0 : v * turn, dt);
       a.hPrev = a.h; a.vPrev = v; a.mesh.inner.rotation.x = su.roll; a.mesh.inner.rotation.z = su.pitch; a.mesh.inner.position.y = Math.max(0, su.hop * 0.25); }
     spinCar(a.mesh, a.speed, 0, dt);
+    // (SM6) a rival that slides smokes and leaves marks, as you do
+    { const slide = Math.abs(a.vlat) + Math.abs(Math.sin(a.yaw)) * a.speed; if (slide > 4 && a.speed > 6 && Math.hypot(a.x - player.x, a.z - player.z) < 110) {
+      const amt = Math.min(1, slide / 12), ex = Math.cos(a.h), ez = -Math.sin(a.h); a.smokeAcc = (a.smokeAcc || 0) + (offRoad ? 60 : 90) * amt * dt; const n = Math.min(4, Math.floor(a.smokeAcc)); a.smokeAcc -= n; smokeOf = 2 + k;
+      for (const w of [-1, 1]) { const qx = a.x - ex * 1.3 - ez * w * 0.95, qz = a.z - ez * 1.3 + ex * w * 0.95; if (!offRoad) addSkid(qx, qz, a.h, 'ai' + k + w);
+        for (let q = 0; q < n; q++) emit(offRoad ? dust : smoke, qx + (Math.random() - 0.5) * 0.5, 0.2 + Math.random() * 0.25, qz + (Math.random() - 0.5) * 0.5, tx * a.speed * 0.18 + (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.2, tz * a.speed * 0.18 + (Math.random() - 0.5) * 2.4, 1.2 + 0.5 * amt + Math.random() * 0.6, 1.3 + Math.random() * 0.8, offRoad ? 3.4 : 4.6 + amt); }
+      smokeOf = 0; } }
     const braking = a.speed > want + 2;
     if (NOLIM && a.speed > WILD && Math.hypot(a.x - player.x, a.z - player.z) < 120) burn(a.x, a.z, a.h, tx * a.speed, tz * a.speed, dt);
     for (const m of a.mesh.tails) m.emissiveIntensity = 1 + (braking ? 3 : 0);
@@ -84,7 +93,7 @@ function stepAI(dt) {
           const jx = A.vx - player.vx, jz = A.vz - player.vz;
           player.vx = A.vx; player.vz = A.vz; ph.r = realDrive() ? Math.max(-6, Math.min(6, A.r)) : 0;
           const fresh = newImpact(a, res.speed);   // one contact = one hit of damage, not one per frame of pushing
-          aiHit(a, p, B, res.dvB, ct, fresh);
+          aiHit(a, p, B, res.dvB, ct, fresh, true);
           if (fresh) {
             jolt(player.mesh, jx, jz, player.h); player.loose = Math.min(1.2, res.dvA * 0.12);
             damageCar(player.mesh, ct.px, ct.pz, res.dvA * 2.6, player.vx, player.vz);

@@ -1,5 +1,6 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { width, percent, mask, mayStart, MAX, AT_ONCE } from './share.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { width, percent, mask, mayStart, memoryForOneMore, narrow, MAX, AT_ONCE } from './share.mjs';
 test('70 % shared: n tests get at most 70 / n each, never more than a quarter', () => { for (const N of [4, 8, 12, 16, 24, 32]) for (let n = 1; n <= AT_ONCE; n++) { const p = percent(N, n); assert.ok(p <= 25.01, `${N} threads, ${n} tests: ${p}`); if (N >= 8) assert.ok(p * n <= MAX, `${N} threads, ${n} tests: ${p * n} % together`); assert.ok(width(N, n) >= 1); } });
 test('this laptop (16 threads): 4, 4, 3', () => assert.deepEqual([1, 2, 3].map(n => width(16, n)), [4, 4, 3]));
 test('no two places share a thread, also while the sizes change', () => { for (const N of [8, 16, 32]) for (let a = 0; a < AT_ONCE; a++) for (let b = a + 1; b < AT_ONCE; b++) assert.equal(BigInt(mask(N, a, width(N, 1))) & BigInt(mask(N, b, width(N, 1))), 0n); });
 test('starts only when the whole computer stays under 70 %', () => { assert.ok(mayStart(16, 1, 45)); assert.ok(!mayStart(16, 1, 46)); assert.ok(mayStart(16, 2, 30)); assert.ok(mayStart(16, 3, 50)); assert.ok(!mayStart(16, 3, 55)); });
+test('memory: a test starts only when 1.5 GB stay free with it; half the threads is never none', () => { assert.ok(memoryForOneMore(2.5)); assert.ok(!memoryForOneMore(2.4)); assert.deepEqual([4, 3, 2, 1].map(narrow), [2, 2, 1, 1]); });

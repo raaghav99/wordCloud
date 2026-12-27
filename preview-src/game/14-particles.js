@@ -19,7 +19,7 @@ function makePool(n, color, additive, atlas, fixedTile = -1) {
       : 'uniform vec3 uColor; varying float vA; varying float vS; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); } void main(){ vec2 q=gl_PointCoord-0.5; float c=cos(vS*6.28), s=sin(vS*6.28); q=mat2(c,-s,s,c)*q; float d=length(q)*2.0; float t=n(q*5.0+vS*20.0)*0.6+n(q*11.0+vS*7.0)*0.4; float a=smoothstep(1.0,0.15,d+ (t-0.5)*0.9)*vA*1.15; if(a<0.01) discard; vec3 col=uColor*(0.78+0.3*t); gl_FragColor=vec4(col,a); }'
   });
   const obj = new THREE.Points(geo, mat); obj.frustumCulled = false; scene.add(obj);
-  return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), head: 0, grav: 0, obj, live: 0 };
+  return { n, pos, size, alpha, seed, geo, mat, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), grow: new Float32Array(n), base: new Float32Array(n), by: new Uint8Array(n), head: 0, grav: 0, obj, live: 0 };
 }
 const spray = makePool(700, 0xc3ccd6, false, 'smoke'); spray.fade = 0.2;   // (205) rain: water off the tyres, a thin veil and not white balls
 function wheelSpray(x, z, fx, fz, sp, back) {   // from both rear wheels, at speed
@@ -38,10 +38,35 @@ const smoke = makePool(900, 0xe8e8e8, false, 'smoke'), dust = makePool(700, 0xb8
 spark.grav = -17;   // sparks fly out and fall in an arc
 // (preview 20, owner's idea) tyre rubber: tiny dark crumbs thrown off the rear tyres in a slide; they fall, bounce on the road and roll to a stop
 const rubber = makePool(320, 0x1a1a1a, false, null); rubber.grav = -14; rubber.bounce = true;
+let smokeOf = 0;   // whose tyres make the smoke right now: 1 = you, 2 and up = the rivals, 32 and up = friends
 function emit(P, x, y, z, vx, vy, vz, life, size, grow) {
   const i = P.head; P.head = (P.head + 1) % P.n;
   P.pos[i*3] = x; P.pos[i*3+1] = y; P.pos[i*3+2] = z; P.vel[i*3] = vx; P.vel[i*3+1] = vy; P.vel[i*3+2] = vz;
-  P.life[i] = P.max[i] = life; P.base[i] = size; P.grow[i] = grow; P.seed[i] = Math.random(); P.seedDirty = true; P.live = 2;
+  P.life[i] = P.max[i] = life; P.base[i] = size; P.grow[i] = grow; P.seed[i] = Math.random(); P.by[i] = smokeOf; P.seedDirty = true; P.live = 2;
+}
+// SMOKE GOES AROUND CARS (SM6). A puff only knew its own way, so the car behind drove right through it and it came out of the bodywork. Now a car parts the smoke like the air does:
+// from 4 m before the nose a puff in the middle rises over the bonnet and the roof, one at the side is pushed past the doors. Never the smoke of the car's own tyres.
+const inSmoke = Array.from({ length: 24 }, () => ({ x: 0, z: 0, fx: 1, fz: 0, id: 0 })); let inSmokeN = 0;
+function carsInSmoke() {
+  inSmokeN = 0; if (!smoke.live && !dust.live) return;
+  const add = (x, z, h, id) => { if (inSmokeN >= inSmoke.length || Math.hypot(x - player.x, z - player.z) > 90) return; const c = inSmoke[inSmokeN++]; c.x = x; c.z = z; c.fx = Math.cos(h); c.fz = -Math.sin(h); c.id = id; };
+  if (!player.fly && !player.flip && !player.out) add(player.x, player.z, player.h, 1);
+  if (mp.on || mp.inRace) { let k = 0; for (const o of remotes.values()) { if (o.mesh.visible) add(o.mesh.position.x, o.mesh.position.z, o.mesh.rotation.y, 32 + k); k++; } }
+  else ais.forEach((a, k) => { if (!a.out && !a.fly && a.mesh && a.mesh.visible) add(a.x, a.z, a.h, 2 + k); });
+}
+const ease = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
+function smokeOver(P) {
+  if (P.live && inSmokeN) for (let i = 0; i < P.n; i++) {
+    if (P.life[i] <= 0 || P.pos[i*3+1] > 2.6) continue;
+    for (let q = 0; q < inSmokeN; q++) {
+      const c = inSmoke[q]; if (c.id === P.by[i]) continue;
+      const dx = P.pos[i*3] - c.x, dz = P.pos[i*3+2] - c.z; if (dx * dx + dz * dz > 42) continue;
+      const f = dx * c.fx + dz * c.fz, s = dz * c.fx - dx * c.fz, w = Math.abs(s), r = Math.min(1.3, P.size[i] * 0.22); if (f < -2.6 || f > 6.3 || w > 1.05 + r * 0.8) continue;
+      const near = ease((6.3 - f) / 3.8);
+      if (w > 0.6) { const to = (s < 0 ? -1 : 1) * (w + (1.05 + r * 0.8 - w) * near) - s; P.pos[i*3] -= c.fz * to; P.pos[i*3+2] += c.fx * to; }
+      else { const top = near * (0.8 + 0.5 * ease(2 - f) + r * 0.7); if (P.pos[i*3+1] < top) { P.pos[i*3+1] = top; if (P.vel[i*3+1] < 0.4) P.vel[i*3+1] = 0.4; } }
+    }
+  }
 }
 // NITRO FLAME: lights up red, burns blue with a violet-red edge once the oxygen-rich mix is going, and turns red again as it dies.
 const nosBlue = makePool(400, 0x3f6bff, true, 'fire'), nosRed = makePool(400, 0xff2f2a, true, 'fire');

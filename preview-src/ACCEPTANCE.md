@@ -47,6 +47,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - CR3 `[+]` A new race starts with whole cars, a whole wall and all rivals. *(wild205, ko205)*
 - CR4 `[-]` A damaged car is never faster than a whole one. *(hunt205)*
 - CR5 `[+]` Driving into a rival from behind is a crash at every speed, also a little to the side and also on a slow computer (20 pictures a second). `[-]` It never slips through or past. *(ram205)*
+- CR6 `[+]` **A rival you hit is in trouble for a while:** it slides, smokes, swings left and right, is slower and gets its speed back little by little. A hard hit (50 km/h faster) costs it 4 to 10 seconds, a light touch less than 3. Then it races as before. `[-]` Rivals that touch each other do not get this: the race stays as fast as it was. *(hit205)*
 
 ## 3. No limit (NL)
 *As a player I want a mode without a top speed, where everything is over the top.* Alone only, never online. A normal race must not change because of it.
@@ -97,6 +98,7 @@ Read this before you change the game. It says what the owner wants, in rules tha
 - SM2 `[-]` Shadows never flicker: they are drawn in every picture. *(race205)*
 - SM3 `[-]` Nothing piles up: shapes, pictures, sounds, also after 50 track changes. *(places, weather205, wildsound205)*
 - SM5 `[-]` Nothing piles up while driving in real time: memory, sounds, page elements. *(tools/leak.cjs by hand; tests run faster than sound, there it does pile up)*
+- SM6 `[+]` **Tyre smoke goes over and around cars:** a car that drives into the smoke of another one parts it: over the bonnet and the roof, or past the sides. `[-]` No puff stands inside a car. `[+]` A rival that slides makes smoke and skid marks too, so you see it from behind. *(hit205)*
 - SM4 `[+]` The first start freezes less than 3 s on a normal computer. *(boot205; time by hand)*
 
 ## 7. Screens and controls (UI)
@@ -115,4 +117,4 @@ Read this before you change the game. It says what the owner wants, in rules tha
 ## Regression set before a release
 Preview: `bash tools/test.sh changed` (only the suites that look at what was changed; `tools/TESTING.md`). Live: once `bash tools/test.sh full` as well. When `node preview-src/stamp.mjs check` says "tested", `tools/publish205.sh "what is new"` publishes preview 205 (it refuses anything else).
 
-Driving: `hunt205 fps205 ram205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places health205 smooth205`. Notes and reports: `who205 desk205`. Online: `mp-room2 mp-room3 mp-client dead205 ready205 fast205 remove205 forget`, then `tools/mp-matrix.cjs … race,reload` on the published page.
+Driving: `hunt205 fps205 ram205 hit205 nolimit205 nos205 ko205 game202 wild205`. Race: `start205 race205 resume205 monkey205`. Looks: `lights205 weather205 places health205 smooth205`. Notes and reports: `who205 desk205`. Online: `mp-room2 mp-room3 mp-client dead205 ready205 fast205 remove205 forget`, then `tools/mp-matrix.cjs … race,reload` on the published page.

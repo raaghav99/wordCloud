@@ -76,11 +76,12 @@ function crashPair(a, b, pa, pb) {   // two AI cars
 const aiAxes = i => { const { tans, nors } = track; return { tx: tans[i].x, tz: tans[i].z, nx: nors[i].x, nz: nors[i].z }; };
 const aiBody = (a, p) => ({ x: a.x, z: a.z, h: a.h, vx: p.tx * a.speed + p.nx * (a.vlat || 0), vz: p.tz * a.speed + p.nz * (a.vlat || 0), r: a.spin || 0, m: carSpec(a.car).m });
 function aiPush(a, p, dx, dz) { a.x += dx; a.z += dz; a.lat += dx * p.nx + dz * p.nz; a.prog += (dx * p.tx + dz * p.tz) / track.spacing; }
-function aiHit(a, p, body, dv, ct, fresh) {
+function aiHit(a, p, body, dv, ct, fresh, mine = false) {   // mine: you hit it (CR6), not another rival
   jolt(a.mesh, body.vx - (p.tx * a.speed + p.nx * (a.vlat || 0)), body.vz - (p.tz * a.speed + p.nz * (a.vlat || 0)), a.h);
   a.speed = Math.max(-5, body.vx * p.tx + body.vz * p.tz); a.vlat = body.vx * p.nx + body.vz * p.nz; a.spin = Math.max(-6, Math.min(6, body.r));
   if (!fresh) return;
   damageCar(a.mesh, ct.px, ct.pz, dv * 2.6, p.tx * a.speed, p.tz * a.speed);
   a.mesh.hurt = Math.min(1, (a.mesh.hurt || 0) + PH.crashDamage(dv));
-  if (dv > 1.5) a.stun = Math.max(a.stun || 0, Math.min(2.6, dv * 0.25));
+  if (dv > 1.5) a.stun = Math.max(a.stun || 0, Math.min(mine ? 3 : 2.6, dv * (mine ? 0.3 : 0.25)));
+  if (mine && dv > 1.5) a.daze = a.dazeOf = Math.max(a.daze || 0, Math.min(5, 0.4 + dv * 0.38));   // the time after that in which the driver fights for control
 }

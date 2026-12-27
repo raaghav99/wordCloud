@@ -151,11 +151,12 @@ function stepRemotes(dt, hung = false) {
     for (const m of car.heads) m.emissiveIntensity = dim ? 4 : 1.2;
     const fx = Math.cos(r.h), fz = -Math.sin(r.h), sx = Math.sin(r.h), sz = Math.cos(r.h);
     { const b = nosPhase(r, !!(g.moving && s.n), dt); if (b >= 0 && car.visible && Math.random() < 0.7) nitroFlame(r.x, r.z, fx, fz, Math.sin(r.h), Math.cos(r.h), b); }
+    smokeOf = 32 + [...remotes.keys()].indexOf(o.id);
     if (car.visible && (drift || (off && sp > 8))) for (const wx of [-1, 1]) {
       const px = r.x - fx * 1.3 + sx * wx * 0.95, pz = r.z - fz * 1.3 + sz * wx * 0.95;
       for (let k = 0; k < 2; k++) if (Math.random() < 0.8) emit(off ? dust : smoke, px + (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * 0.3, pz + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 3 - fx * 2.5, 0.8 + Math.random() * 1.6, (Math.random() - 0.5) * 3 - fz * 2.5, 1.0 + Math.random() * 0.6, 1.5 + Math.random() * 0.8, off ? 3.4 : 5.2);
       if (drift && !off) addSkid(px, pz, r.h, o.id + ':' + wx);
-    }
+    } smokeOf = 0;
     // contact: you are pushed out of another car (each player resolves their own car, like with the AI cars). The other
     // car's velocity is the one it REPORTED, so the knock does not depend on network jitter, and both screens agree.
     o.touch = Math.max(0, o.touch - dt); const q = o.told && feelTold(o, now) ? wallStop(remoteTarget(o, now)) : g;   // (told of a bump just now: the friend's car has its push too, or the two would hit once more right here)
