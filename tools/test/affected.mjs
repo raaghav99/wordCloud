@@ -5,7 +5,7 @@
 import { readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { pathToFileURL } from 'node:url';
 const root = new URL('../../', import.meta.url);
 export const ALWAYS = ['game202', 'monkey205'];   // the game starts, whole laps can be driven, random keys break nothing
-const DRIVE = 'offroad205 hunt205 fps205 nolimit205 nos205 ram205 ko205 wild205', NET = 'mp-client dead205 edge205 bump205 netslow205 ready205 fast205', MENU = 'ui202 screens205 start205', LOOK = 'places lights205 weather205 smooth205';
+const DRIVE = 'offroad205 hunt205 fps205 nolimit205 nos205 ram205 ko205 wild205', NET = 'mp-client dead205 edge205 bump205 netslow205 ready205 fast205 remove205', MENU = 'ui202 screens205 start205', LOOK = 'places lights205 weather205 smooth205';
 export const PARTS = {
   '00-imports': 'boot205', '01-rules-settings': `${MENU} race205 nolimit205 resume205`, '02-cars-specs': `${DRIVE} ui202`, '03-topspeed-nolimit': `${DRIVE} start205 resume205`,
   '10-renderer': `${LOOK} boot205`, '11-picture-effects': LOOK, '12-air-effects': 'places smooth205', '13-graphics-level': `${LOOK} race205`, '14-particles': 'places wild205 smooth205', '15-winner-fireworks': 'ko205 race205', '16-car-model': `${LOOK} boot205`,
@@ -15,9 +15,9 @@ export const PARTS = {
   '50-online': NET, '51-net-watch': 'netslow205 events mp-client', '60-loop': `${DRIVE} race205 start205 resume205 smooth205 mp-client`, '70-garage': 'ui202 screens205 ready205 health205', '71-pause': 'resume205 race205 wild205 ui202 screens205', '72-settings-help': `${MENU} nolimit205 wild205 weather205 smooth205`, '73-menu': `${MENU} race205 wild205 resume205`, '80-boot': `boot205 health205 ${MENU} resume205 smooth205`,
 };
 export const FILES = {
-  'audio.js': 'wildsound205 places', 'binds.js': 'ui202 keylog', 'cull.js': 'smooth205 places', 'desert.js': 'places', 'events.js': 'events netslow205', 'fast.js': 'fast205 mp-client', 'flames.js': 'ko205 screens205 start205', 'keyboard.js': MENU, 'keylog.js': 'keylog', 'layouts.js': 'wild205 ui202 screens205', 'look.js': LOOK, 'mp.js': NET,
+  'audio.js': 'wildsound205 places', 'binds.js': 'ui202 keylog', 'cull.js': 'smooth205 places', 'desert.js': 'places', 'events.js': 'events netslow205 who205 desk205', 'desk.js': `desk205 screens205`, 'fast.js': 'fast205 mp-client', 'flames.js': 'ko205 screens205 start205', 'keyboard.js': MENU, 'keylog.js': 'keylog', 'layouts.js': 'wild205 ui202 screens205', 'look.js': LOOK, 'mp.js': NET,
   'paddock.js': 'places', 'people.js': 'places smooth205', 'physics.js': `${DRIVE} bump205`, 'places.js': 'places', 'rail.js': 'wild205 hunt205', 'resume.js': 'resume205 mp-client', 'scenery.js': 'places smooth205', 'smooth.js': 'smooth205', 'spectators.js': 'places smooth205', 'storm.js': 'weather205 places', 'sw.js': 'boot205', 'manifest.json': 'boot205', 'trees.js': 'places smooth205', 'ui.js': `${MENU} health205 ready205 ko205`, 'wheels.js': 'places lights205', 'world.js': `${LOOK} boot205 fps205`,
-  'index.html': `${MENU} buttons205 health205 ready205 ko205 boot205`, 'ui.css': `${MENU} buttons205 health205 ready205 ko205`,
+  'index.html': `${MENU} buttons205 livehead health205 ready205 ko205 boot205`, 'ui.css': `${MENU} buttons205 health205 ready205 ko205`,
 };
 const SERVER = 'mp-room2 mp-room3 fast205 ready205', NOTHING = [/^preview205\/(game\.js|buttons\.(html|js|css|jpg))$/, /\.md$/];   // game.js is only the parts put together; buttons.html is a page of its own
 // what one changed file needs: a list of suites, or null = the full set

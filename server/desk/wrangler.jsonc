@@ -1,0 +1,11 @@
+{
+  // The desk for bugs and ideas, on its own: the game and the race rooms do not depend on it. Secret (never in this file): DESK_KEY (npx wrangler secret put DESK_KEY -c server/desk/wrangler.jsonc)
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "sculta-desk",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "DESK", "class_name": "Desk" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Desk"] }],
+  "vars": { "OPEN": "1" }   // "0" = no new reports, at once; answers can still be read
+}

@@ -27,10 +27,10 @@ it('ON1: an invite link asks for the name only', async () => {
   await g.page.waitForFunction(() => getComputedStyle(document.getElementById('mp')).display !== 'none');
   assert.deepEqual(await visible(g, '#mp input, #mp .go'), ['mpname', 'mpjoinbtn']); assert.equal(await g.ev(() => document.getElementById('mpinvcode').textContent), 'OFFICE'); assert.deepEqual(await outside(g, '#mp button, #mp input'), []); await g.close();
 });
-it('settings: four groups, every row works, kept after a reload, Esc closes, a race waits behind them', async () => {
+it('settings: six groups, every row works, kept after a reload, Esc closes, a race waits behind them', async () => {
   const g = await openGame(env, { size: { width: 1280, height: 720 } }); await g.race();
   await g.ev(() => { document.getElementById('hamb').click(); document.getElementById('hsettings').click(); });
-  assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#stabs button')].map(b => b.textContent)), ['Controls', 'Keys', 'Race', 'Sound', 'Display']);
+  assert.deepEqual(await g.ev(() => [...document.querySelectorAll('#stabs button')].map(b => b.textContent)), ['Controls', 'Keys', 'Race', 'Sound', 'Display', 'Bug or idea']);
   const t0 = await g.ev(sr => sr.state.raceTime); await g.sim(1); assert.equal(await g.ev(sr => sr.state.raceTime), t0, 'the race waits');
   const bad = await g.ev(async sr => { const bad = []; for (const t of document.querySelectorAll('#stabs button')) { t.click(); for (const id of [...document.querySelectorAll('#srows .srow')].map(r => r.dataset.set)) { if (id === 'reset' || /^key(_|reset)/.test(id)) continue; const n = document.querySelectorAll(`#srows [data-set=${id}] button`).length; for (let k = n - 1; k >= 0; k--) { const b = document.querySelectorAll(`#srows [data-set=${id}] button`)[k]; if (b.disabled) continue; b.click(); await 0; await 0; if (!b.classList.contains('on')) bad.push(id + ':' + b.dataset.v); } } } return bad; });
   assert.deepEqual(bad, []);

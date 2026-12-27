@@ -73,14 +73,17 @@ for (const [track, limit] of [[0, 90], [3, 180]]) it(`playable: a person who onl
 });
 // the players the owner watched: 0.35 s late, and the attention wanders. In Normal they must stay on the road and still have to steer
 for (const track of [0, 3]) it(`Normal driving: a slow, clumsy player keeps the car on the road at full speed (track ${track + 1})`, async t => {
-  await g.ev((sr, k) => { sr.settings.laps = 5; sr.resetRace(k); }, track); await race();
-  const r = await g.ev(sr => { const { player: p, track: T, N } = sr, held = {}, q = []; let lh = p.h, off = 0, last = 0, doze = 0;
+  // five races and the middle one counts, the rivals drive differently each time. Rail: at most 8 touches a minute (it was 6 with the hard grass up to v542, where 3 of 24 races failed by chance).
+  // The grass of v543 (13 % a second, the owner's choice) leaves more speed for the next bend: 8 touches instead of 5 on track 4, at the same average speed (144 and 142 km/h) and the same damage (12 to 24 races each, 2026-12-27)
+  const R = []; for (let k = 0; k < 5; k++) { await g.ev((sr, k) => { sr.settings.laps = 5; sr.resetRace(k); }, track); await race();
+  R.push(await g.ev(sr => { const { player: p, track: T, N } = sr, held = {}, q = []; let lh = p.h, off = 0, last = 0, doze = 0;
     const key = (code, on) => { if (!!held[code] !== on) { held[code] = on; dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: code })); } }, h0 = p.hits || 0; key('ArrowUp', true);
     for (let n = 0; n < 1200; n++) { const v = Math.hypot(p.vx, p.vz), a = T.pts[(p.idx + Math.round((6 + v * 0.5) / T.spacing)) % N]; let e = Math.atan2(-(a.z - p.z), a.x - p.x) - p.h; e = Math.atan2(Math.sin(e), Math.cos(e)) - Math.atan2(Math.sin(p.h - lh), Math.cos(p.h - lh)) * 3; lh = p.h;
       if (n % 97 === 50) doze = 6; doze--; q.push(doze > 0 ? last : e > 0.07 ? 1 : e < -0.07 ? -1 : 0); const k = q.length > 7 ? q.shift() : 0; if (k) last = k; key('ArrowLeft', k > 0); key('ArrowRight', k < 0); window.__tick(1, 50); if (p.off) off++; }
-    for (const c of Object.keys(held)) key(c, false); return { off: off / 1200, hits: (p.hits || 0) - h0, kmh: Math.round(p.dist / 60 * 3.6), place: 1 + sr.ais.filter(a => a.prog > p.prog).length }; });
+    for (const c of Object.keys(held)) key(c, false); return { off: off / 1200, hits: (p.hits || 0) - h0, kmh: Math.round(p.dist / 60 * 3.6), place: 1 + sr.ais.filter(a => a.prog > p.prog).length }; })); }
+  const r = Object.fromEntries(['off', 'hits', 'kmh'].map(k => [k, R.map(x => x[k]).sort((a, b) => a - b)[2]]));
   // (looser since v322: no steering help any more, the player asked for plain, predictable keys)
-  t.diagnostic(JSON.stringify(r)); assert.ok(r.off < 0.12 && r.hits <= 6 && r.kmh > 130, JSON.stringify(r));
+  t.diagnostic(JSON.stringify(R)); assert.ok(r.off < 0.12 && r.hits <= 8 && r.kmh > 130, JSON.stringify(R));
 });
 it('DR1: Normal driving: only the key turns the car: nothing after letting go, never against the key, at 100 and 350 km/h all round both tracks', async t => {
   for (const track of [0, 3]) { await g.ev((sr, k) => { sr.settings.laps = 5; sr.resetRace(k); }, track); await race();

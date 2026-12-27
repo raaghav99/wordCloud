@@ -1,6 +1,6 @@
 // Online multiplayer: lobby UI + WebSocket client. The game (game.js) gives callbacks in initMP(); this module never touches
 // the 3D scene. Server: server/room.js (one Cloudflare Durable Object per room code, reached at /room/<CODE>).
-import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=544';
+import { fastInit, fastHit, fastRoom, fastIce, fastSig, fastStop, fastState } from './fast.js?v=545';
 export const mp = { wantRoom: false, on: false, ws: null, id: null, key: null, slot: 0, code: '', lobby: null, inRace: false, raceId: 0, racers: [], error: '', reconnecting: false, quitRace: 0, ready: false };
 let lastRx = 0, checkT = null, busy = false;
 // how long a message takes to the server and back (ms): the best of the last ten answers, so a busy moment does not count
@@ -18,6 +18,7 @@ let api = null, pingT = null, wantOpen = false, retryT = null, retryN = 0;
 const RETRY_MS = [500, 1000, 2000, 3000, 4000, 5000, 5000, 5000];   // about 25 s of reconnect attempts after a drop
 const seatKey = code => 'sr:seat:' + code;
 const $ = id => document.getElementById(id);
+const out = { id: null, till: 0 };   // the player whose Remove was tapped once
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmtT = t => (t == null ? 'DNF' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`);
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
@@ -39,6 +40,8 @@ function loadSeat(code) {
   for (const st of ['sessionStorage', 'localStorage']) try { const s = JSON.parse(window[st].getItem(seatKey(code)) || 'null'); if (s && s.id && s.key && !(Date.now() - s.at > 6e5)) return s; } catch { /* blocked storage */ }
   return null;
 }
+// a mark for this device that is different in every room: a room can keep out a removed player, and nothing can be followed from one room to the next
+const mark = code => { let k = window.SCULTA_DEV; try { if (!k) { k = localStorage.getItem('sr:dev'); if (!k) localStorage.setItem('sr:dev', k = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12)); } } catch { return undefined; } let a = 7, b = 11; for (const c of k + code) { a = Math.imul(a ^ c.charCodeAt(0), 0x01000193) >>> 0; b = Math.imul(b + c.charCodeAt(0), 0x85ebca6b) >>> 0; b ^= b >>> 13; } return a.toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0'); };
 function saveSeat(code, s) { for (const st of ['sessionStorage', 'localStorage']) try { if (s) window[st].setItem(seatKey(code), JSON.stringify({ ...s, at: Date.now() })); else window[st].removeItem(seatKey(code)); } catch { /* blocked storage */ } }
 
 export function mpSend(o) {
@@ -159,7 +162,7 @@ async function join(code, resume = null, create = false, doorsLeft = DOORS.lengt
     opened = true; clearTimeout(openT); lastRx = performance.now();
     if (mp.ws !== ws) return;
     mp.on = true; if (!mp.reconnecting) setMsg('');
-    ws.send(JSON.stringify({ t: 'join', v: 3, maps: 10, create, name, paint: api.paint(), look: api.look(), ...(resume && resume.id ? { resume: { id: resume.id, key: resume.key } } : {}) }));
+    ws.send(JSON.stringify({ t: 'join', v: 3, dev: mark(code), maps: 10, create, name, paint: api.paint(), look: api.look(), ...(resume && resume.id ? { resume: { id: resume.id, key: resume.key } } : {}) }));
     history.replaceState(null, '', `${location.pathname}?room=${code}${location.hash}`);
     pings = []; rtts = []; fair = []; beatAt = performance.now(); clearInterval(beatT); beatT = setInterval(() => { if (mp.ws === ws) beat(); else clearInterval(beatT); }, 100); clearInterval(rttT); for (const t of [100, 400, 700, 1000]) setTimeout(() => { if (mp.ws === ws) ping(ws); }, t); rttT = setInterval(() => { if (mp.ws === ws) ping(ws); else clearInterval(rttT); }, 2000);
     clearInterval(pingT); pingT = setInterval(() => { check(); if (mp.id && mp.key) saveSeat(code, { id: mp.id, key: mp.key }); }, 8000);   // (the saved seat stays fresh: it ran out 10 minutes after joining, and a reload then made you a new player)
@@ -172,6 +175,7 @@ async function join(code, resume = null, create = false, doorsLeft = DOORS.lengt
     if (mp.ws !== ws) return;
     const was = mp.on || mp.reconnecting; mp.on = false; mp.ws = null; clearInterval(pingT);
     if (!was) return;
+    if (ev && ev.code === 4003) return giveUp(mp.error || 'The host removed you from this room.');
     if (ev && ev.code === 4001) return giveUp('This seat was opened in another tab or window, so it closed here.');
     if (!mp.reconnecting) { lostAt = Date.now(); if (api.event) api.event('connection_lost', { code: ev && ev.code }); }
     // in a race: drive on and keep trying for 3 minutes (giving up after 25 s threw you out of the race at full speed)
@@ -268,7 +272,8 @@ function render() {
   const L = mp.lobby, host = isHost();
   $('mproomcode').textContent = mp.code;
   drawQR(`${location.origin}${location.pathname}?room=${mp.code}`);
-  $('mpplayers').innerHTML = L.players.map(p => { const what = [p.id === mp.id && 'you', p.id === L.host && 'host', p.racing ? 'racing' : p.garage ? 'in the garage' : p.id !== L.host && p.ok === false ? 'not ready' : p.ready === false && 'loading'].filter(Boolean).join(', '), set = L.phase === 'lobby' && p.ok && p.id !== L.host; return `<li${set ? ' class="set"' : ''}><i style="background:#${api.paintHex(p.paint)}"></i><span>${esc(p.name)}</span>${what ? `<small>${what}</small>` : ''}</li>`; }).join('');
+  $('mpplayers').innerHTML = L.players.map(p => { const what = [p.id === mp.id && 'you', p.id === L.host && 'host', p.racing ? 'racing' : p.garage ? 'in the garage' : p.id !== L.host && p.ok === false ? 'not ready' : p.ready === false && 'loading'].filter(Boolean).join(', '), set = L.phase === 'lobby' && p.ok && p.id !== L.host; return `<li${set ? ' class="set"' : ''}><i style="background:#${api.paintHex(p.paint)}"></i><span>${esc(p.name)}</span>${what ? `<small>${what}</small>` : ''}${host && L.kick && p.id !== mp.id ? `<button type="button" class="out" data-id="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${out.id === p.id && Date.now() < out.till ? 'Remove?' : '✕'}</button>` : ''}</li>`; }).join('');
+  for (const b of $('mpplayers').querySelectorAll('.out')) b.onclick = () => { if (out.id === b.dataset.id && Date.now() < out.till) { out.id = null; mpSend({ t: 'kick', id: b.dataset.id }); } else { out.id = b.dataset.id; out.till = Date.now() + 4000; setTimeout(() => { if (mp.lobby && !mp.inRace) render(); }, 4100); } render(); };   // (two taps: never by accident)
   const mine = (L.players.find(p => p.id === mp.id) || {}).paint, taken = new Set(L.players.filter(p => p.id !== mp.id).map(p => p.paint));
   $('mppaint').innerHTML = '';
   for (let i = 0; i < api.paintCount; i++) {
