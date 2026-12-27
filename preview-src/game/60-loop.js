@@ -44,7 +44,7 @@ if (DIAG.on) diagToggle(true);
 let garageAng = 0.6, garageHold = 0; const _gf = new THREE.Vector3(), _gr = new THREE.Vector3(), _gt = new THREE.Vector3();
 function garageView(dt) {
   if (player.mesh) player.mesh.visible = true;   // (the bumper camera hides it while racing)
-  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.3;   // slow turn, paused while you drag
+  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.3 * (garageFrom === 'app' ? clamp01((REST - (performance.now() - lastInputAt)) / 4000) : 1);   // slow turn, paused while you drag
   const cx = player.x, cz = player.z, vf = 34, th = Math.tan(vf * Math.PI / 360), aspect = innerWidth / innerHeight;
   const dock = document.querySelector('#garage .gdock'), f = Math.min(0.62, (dock ? dock.offsetHeight : 0) / innerHeight);
   const R = Math.max(8, 6.4 / (2 * th * aspect) * 1.2, 2.3 / (2 * th * (1 - f)) * 1.3);   // the whole car fits the free part, on wide and tall screens
@@ -77,7 +77,8 @@ function simulate(dt, now) {
 // (preview 62, idea 47) IDLE MENU: after 60 s without any touch / key / mouse on the start menu the 3D backdrop stops drawing (battery, heat); any input wakes it.
 let lastInputAt = performance.now(), idleSkipped = 0;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'resize', 'orientationchange']) addEventListener(ev, () => { lastInputAt = performance.now(); }, { passive: true });
-const menuIdle = now => state.mode === 'menu' && !state.paused && now - lastInputAt > 60000;   // (preview 115 review) not while the garage is open from the settings page: the car on the turntable froze after a minute
+const REST = 20000, menuIdle = now => state.mode === 'menu' && (garageFrom === 'app' ? now - lastInputAt > REST : !state.paused && now - lastInputAt > 60000);   // (SM9) 'app' = the home screen of the Android app: the garage view, so it never rested and kept the phone warm
+//   // (preview 115 review) not while the garage is open from the settings page: the car on the turntable froze after a minute
 // (preview 105, idea 135) after 20 s without input on the start menu the Local race button gently pulses (Calm mode: CSS turns it off)
 function menuNudge(now = performance.now()) { const b = document.getElementById('mlocal'); if (!b) return false; const on = state.mode === 'menu' && now - lastInputAt > 20000; b.classList.toggle('nudge', on); return on; }
 // (preview 111, idea 175) desktop: the mouse cursor hides during a race after ~2-4 s without mouse movement (keys do not count) and returns on the first move
@@ -126,11 +127,12 @@ function frame(now) {
   wetTyres(track.weather === 'rain' && state.mode === 'racing' && !state.paused && !pauseMenu && !player.off ? Math.hypot(player.vx, player.vz) : 0);
   setRaceMusic(settings.music !== false && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing. Decided HERE only: off again further down meant a new start on every paused frame (800 sounds and 20 MB a second)
   if (pauseMenu && !state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); renderFrame(); return; }   // (preview 37) pause menu: the world stands still
+  showSharp(state.paused && state.mode === 'menu');
   if (state.mode === 'loading' || state.paused) { if (state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     slowHint(avg); capHint(avg); if (state.mode === 'racing') { LT.n++; if (avg > 0.0225 && !(avg > 0.032 && avg < 0.0345)) LT.slow++; }   // (exactly 30 fps = a battery saver, not a slow chip)
-    if (state.mode === 'racing' && (SM.S.tier > 1 || SM.S.steps)) store.set('smooth', { tier: SM.S.tier, at: Date.now() });
+    if (state.mode === 'racing' && (SM.S.tier > 1 || SM.S.steps)) store.set('smooth', { tier: SM.S.tier, gpu: SM.S.gpu, at: Date.now() });
   }
   const tA = performance.now();
   const total = Math.min(0.25, raw), mix = stepTime(total, now);

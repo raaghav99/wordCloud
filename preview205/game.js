@@ -1,33 +1,33 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { stormStep, strike } from './storm.js?v=546';
-import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=546';
-import * as PH from './physics.js?v=546';
-import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=546';
-import { openCockpit, seatDriver } from './scenery.js?v=546';
+import { stormStep, strike } from './storm.js?v=547';
+import { forestView, forestSpots, track, weather, THEMES, N, HALF_W, BARRIER, initWorld, setDetail, whenSceneLoaded, skyReady, worldGroup, build as buildWorld, update as updateWorld } from './world.js?v=547';
+import * as PH from './physics.js?v=547';
+import { TONE, LOOK, contactShadow, rearLights, rearStep, rearFree } from './look.js?v=547';
+import { openCockpit, seatDriver } from './scenery.js?v=547';
 import { EffectComposer } from '../preview202/vendor/postprocessing/EffectComposer.js';
 import { RenderPass } from '../preview202/vendor/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../preview202/vendor/postprocessing/UnrealBloomPass.js';
 import { GTAOPass } from '../preview202/vendor/postprocessing/GTAOPass.js';
 import { OutputPass } from '../preview202/vendor/postprocessing/OutputPass.js';
 import { ShaderPass } from '../preview202/vendor/postprocessing/ShaderPass.js';
-import { standSpots } from './spectators.js?v=546';
-import { startLamps } from './paddock.js?v=546';
-import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=546';
-import { desertStep, desertState, putWeed } from './desert.js?v=546';
-import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=546';
-import { logEvent, eventContext, markRace } from './events.js?v=546';
-import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=546';
-import { railHit, railWhole, railChunk, railState } from './rail.js?v=546';
-import { LAYOUTS, place } from './layouts.js?v=546';
-import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=546';
-import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=546';
-import * as UI from './ui.js?v=546';
-import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=546';
-import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=546';
-import { fastSend, fastShift, fastState } from './fast.js?v=546';
-import { flames } from './flames.js?v=546';
-import * as SM from './smooth.js?v=546';   // leaves scenery out when the processor is weak or hot
+import { standSpots } from './spectators.js?v=547';
+import { startLamps } from './paddock.js?v=547';
+import { wheelGeometry, wheelMaterial, setBlur, isRimPicture } from './wheels.js?v=547';
+import { desertStep, desertState, putWeed } from './desert.js?v=547';
+import { twigs, fireSound, flyAway, wallBreak, startAudio, setEngine, updatePlace, updateRoad, updateRivals, beep, stinger, stingerCount, crash, updateAudio, pauseAudio, setMusic, setRaceMusic, wetTyres, thunder, setRain, setVolume, setMuted, backfire } from './audio.js?v=547';
+import { logEvent, eventContext, markRace } from './events.js?v=547';
+import { HERE, saveHere, plainOf, putBack, keepFiles } from './resume.js?v=547';
+import { railHit, railWhole, railChunk, railState } from './rail.js?v=547';
+import { LAYOUTS, place } from './layouts.js?v=547';
+import { keyboard, kbdStart, kbdHide, kbdWaiting, kbdLoading } from './keyboard.js?v=547';
+import { keyFrame, keySummary, keyLog, keyReset, keyShow, keyWords } from './keylog.js?v=547';
+import * as UI from './ui.js?v=547';
+import { ACTIONS, binds, plain, keyName, actionOf, isDefault, loadBinds, setBind, keysLine, keysOf } from './binds.js?v=547';
+import { mpQuiet, mp, initMP, mpSend, showPanel, mpLeave, mpLeaveRace, mpAbort, isHost, racerName, mpOrd, mpTime, mpEsc, mpRtt, mpGarage, mpHit, mpPing, mpWaits } from './mp.js?v=547';
+import { fastSend, fastShift, fastState } from './fast.js?v=547';
+import { flames } from './flames.js?v=547';
+import * as SM from './smooth.js?v=547';   // leaves scenery out when the processor is weak or hot
 
 // ---------- constants ----------
 let LAPS = 3;   // picked on the track screen or in Settings (online races are always 3: the server counts on it)
@@ -610,7 +610,11 @@ function gpuDown() {
   const floor = SM.S.tier >= 3 ? PR_FLOOR() * 0.8 : PR_FLOOR(); if (pr > floor + 0.01) { const was = pr; pr = Math.max(floor, pr - 0.25); resize(); return () => { pr = Math.min(basePR, was); resize(); }; }
   return null;
 }
+// (SM11) the garage and the app's home screen: one car that turns slowly, looked at from close by. Full sharpness there; the race gets its own back
+let racePR = null;
+function showSharp(on) { if (on ? pr >= basePR - 0.01 || racePR != null : racePR == null) return; if (on) { racePR = pr; pr = basePR; } else { pr = racePR; racePR = null; } resize(); }
 function levelPick() {
+  racePR = null;
   if (LT.n >= 6 || LT.ms.length >= 12) { const m = [...LT.ms].sort((a, b) => a - b), gpu = LT.ms.length >= 12 ? m[Math.floor(m.length * 0.7)] : 0;
     if (level === LV.at) { const r = levelNext(LV.at, LV.top, gpu, LT.n ? LT.slow / LT.n : 0, mobile); if (r.at !== LV.at || r.top !== LV.top) { Object.assign(LV, r); store.set('level', { at: LV.at, top: LV.top }); } } }
   LT.ms.length = 0; LT.slow = LT.n = 0;
@@ -653,6 +657,23 @@ async function warmUp(draw = true) {   // draw = false: only prepare. While the 
     scene.traverse(o => { if ((o.isMesh || o.isPoints) && o.frustumCulled) { o.frustumCulled = false; off.push(o); } });
     try { for (const far of [true, false]) { for (const m of cars) bodyLod(m, far); if (post) post.composer.render(); else renderer.render(scene, camera); } } finally { for (const o of off) o.frustumCulled = true; for (const c of crowns) c.visible = false; for (const o of idle) o.visible = o.count > 0; }
   } catch (e) { console.warn('could not prepare the shaders:', e.message); } finally { drawHold--; }
+}
+// (SM8) A NEW DEVICE: how long does the graphics chip take for one picture of the race? Asked once, behind the loading bar, so that the first race does not stutter until the game has found out by itself.
+// readPixels waits until the picture is really finished (far too slow for a race, right for this). Returns how many things less this chip needs; what was taken off is put back, resetRace() does it for good.
+function shotTime() { const gl = renderer.getContext(), one = new Uint8Array(4), t = performance.now(); if (post) post.composer.render(); else renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); return performance.now() - t; }
+const S8 = { ms: [] };   // what the last timing saw, for tests
+function chipNeeds(time = shotTime, clock = () => performance.now()) {
+  const undo = [], t0 = clock(), look = n => { let a = []; for (let k = 0; k < n; k++) a.push(time()); return a.sort((x, y) => x - y)[n >> 1]; };
+  look(4); const seen = S8.ms = [];   // (the chip wakes up first: the first pictures are always slow)
+  // 11.5 ms, not 16: in a race smoke, rivals and the processor's own work come on top. Far too slow = two things at once, or the time was over before the end was found (vivo, 2026-12-27: stopped at 3, needed 5)
+  for (let ms; (ms = look(3)) > 11.5 && clock() - t0 < 1100;) { seen.push(Math.round(ms)); let u = null; for (let k = ms > 19 ? 2 : 1; k > 0 && (u = gpuDown()); k--) undo.push(u); if (!u) break; time(); }
+  const n = undo.length; while (undo.length) undo.pop()(); return n;
+}
+function firstLook() {
+  if (!SM.S.on || !lite || store.get('smooth', null)) return;
+  const at = camera.position.clone(), q = camera.quaternion.clone(), fx = Math.cos(player.h), fz = -Math.sin(player.h);
+  camera.position.set(player.x - fx * 7, 2.6, player.z - fz * 7); camera.lookAt(player.x + fx * 20, 1, player.z + fz * 20); camera.updateMatrixWorld();
+  try { store.set('smooth', { tier: 1, gpu: chipNeeds(), at: Date.now() }); } catch { /* it finds out while racing */ } finally { camera.position.copy(at); camera.quaternion.copy(q); }
 }
 let primeT = null;
 const primeSoon = () => { clearTimeout(primeT); primeT = setTimeout(() => { if (!mp.inRace && state.mode === 'lobby') warmUp(); }, 250); };   // a friend's car came into the room
@@ -1032,7 +1053,7 @@ function resetRace(idx = track.idx) {
   const newTrack = idx !== track.idx && !!track.pts.length;
   if (!mp.on && trackOk(idx)) store.set('lastTrack', idx);   // (preview 31, idea 16) the next visit starts on the track you last raced
   raceNo++; LAPS = wantLaps(); NOLIM = !!settings.nolimit && !mp.on && !mp.inRace; savedBestStale = true;
-  winStop(); SM.probe(); levelPick(); { const o = store.get('smooth', null); SM.restart(SM.firstTier(o && Date.now() - o.at < 20 * 60e3 ? o.tier - 1 : 0)); }   // (a device that was hot a moment ago still is)
+  winStop(); SM.probe(); levelPick(); { const o = store.get('smooth', null); const soon = o && Date.now() - o.at < 20 * 60e3; SM.restart(SM.firstTier(soon ? o.tier - 1 : 0), o ? Math.max(0, (o.gpu | 0) - (soon ? 0 : 1)) : 0, gpuDown); }   // (a device that was hot a moment ago still is)
   if (idx !== track.idx || trackStale || !track.pts.length) { trackStale = false; loadTrack(idx); }
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,
@@ -2520,7 +2541,7 @@ eventContext(() => ({ drive: realDrive() ? 'real' : 'normal', flips: realDrive()
 const PF = { n: 0, ms: 0, cpu: 0, slow: 0, hitch: 0, worst: 0, top: 0, sent: 0 };
 function perfFrame(ms, cpu) { if (ms > 2000) return; PF.n++; PF.ms += ms; PF.cpu += cpu; if (ms > 33) PF.slow++; if (ms > 100) PF.hitch++; PF.worst = Math.max(PF.worst, ms); PF.top = Math.max(PF.top, Math.hypot(player.vx, player.vz) * 3.6); if (PF.ms >= 60000) perfSend(); }
 function perfSend() {
-  if (PF.ms > 5000 && PF.sent < 15) { PF.sent++; logEvent('perf', { avgFps: Math.round(1000 * PF.n / PF.ms), slowPct: +(100 * PF.slow / PF.n).toFixed(1), hitches: PF.hitch, worstMs: Math.round(PF.worst), cpuMs: +(PF.cpu / PF.n).toFixed(1), topKmh: Math.round(PF.top), secs: Math.round(PF.ms / 1000), battery: battery ? Math.round(battery.level * 100) : null, charging: battery ? battery.charging : null, gfx: GFX_LEVEL(), cut: SM.S.tier, cuts: SM.S.steps, cpu: SM.S.cpu, ram: SM.S.ram, threads: SM.S.threads, hot: SM.S.pressure, px: renderer.domElement.width + 'x' + renderer.domElement.height, gpu: String(GPU || '').slice(0, 80) }); }
+  if (PF.ms > 5000 && PF.sent < 40) { PF.sent++; logEvent('perf', { avgFps: Math.round(1000 * PF.n / PF.ms), slowPct: +(100 * PF.slow / PF.n).toFixed(1), hitches: PF.hitch, worstMs: Math.round(PF.worst), cpuMs: +(PF.cpu / PF.n).toFixed(1), topKmh: Math.round(PF.top), secs: Math.round(PF.ms / 1000), battery: battery ? Math.round(battery.level * 100) : null, charging: battery ? battery.charging : null, gfx: GFX_LEVEL(), cut: SM.S.tier, cuts: SM.S.steps, cpu: SM.S.cpu, ram: SM.S.ram, threads: SM.S.threads, hot: SM.S.pressure, px: renderer.domElement.width + 'x' + renderer.domElement.height, gpu: String(GPU || '').slice(0, 80) }); }
   Object.assign(PF, { n: 0, ms: 0, cpu: 0, slow: 0, hitch: 0, worst: 0, top: 0 });
 }
 const spd = []; let raceSeen = 0, coast = 0, coastV = 0;
@@ -2930,7 +2951,7 @@ if (DIAG.on) diagToggle(true);
 let garageAng = 0.6, garageHold = 0; const _gf = new THREE.Vector3(), _gr = new THREE.Vector3(), _gt = new THREE.Vector3();
 function garageView(dt) {
   if (player.mesh) player.mesh.visible = true;   // (the bumper camera hides it while racing)
-  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.3;   // slow turn, paused while you drag
+  if (garageHold > 0) garageHold -= dt; else garageAng += dt * 0.3 * (garageFrom === 'app' ? clamp01((REST - (performance.now() - lastInputAt)) / 4000) : 1);   // slow turn, paused while you drag
   const cx = player.x, cz = player.z, vf = 34, th = Math.tan(vf * Math.PI / 360), aspect = innerWidth / innerHeight;
   const dock = document.querySelector('#garage .gdock'), f = Math.min(0.62, (dock ? dock.offsetHeight : 0) / innerHeight);
   const R = Math.max(8, 6.4 / (2 * th * aspect) * 1.2, 2.3 / (2 * th * (1 - f)) * 1.3);   // the whole car fits the free part, on wide and tall screens
@@ -2963,7 +2984,8 @@ function simulate(dt, now) {
 // (preview 62, idea 47) IDLE MENU: after 60 s without any touch / key / mouse on the start menu the 3D backdrop stops drawing (battery, heat); any input wakes it.
 let lastInputAt = performance.now(), idleSkipped = 0;
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'resize', 'orientationchange']) addEventListener(ev, () => { lastInputAt = performance.now(); }, { passive: true });
-const menuIdle = now => state.mode === 'menu' && !state.paused && now - lastInputAt > 60000;   // (preview 115 review) not while the garage is open from the settings page: the car on the turntable froze after a minute
+const REST = 20000, menuIdle = now => state.mode === 'menu' && (garageFrom === 'app' ? now - lastInputAt > REST : !state.paused && now - lastInputAt > 60000);   // (SM9) 'app' = the home screen of the Android app: the garage view, so it never rested and kept the phone warm
+//   // (preview 115 review) not while the garage is open from the settings page: the car on the turntable froze after a minute
 // (preview 105, idea 135) after 20 s without input on the start menu the Local race button gently pulses (Calm mode: CSS turns it off)
 function menuNudge(now = performance.now()) { const b = document.getElementById('mlocal'); if (!b) return false; const on = state.mode === 'menu' && now - lastInputAt > 20000; b.classList.toggle('nudge', on); return on; }
 // (preview 111, idea 175) desktop: the mouse cursor hides during a race after ~2-4 s without mouse movement (keys do not count) and returns on the first move
@@ -3012,11 +3034,12 @@ function frame(now) {
   wetTyres(track.weather === 'rain' && state.mode === 'racing' && !state.paused && !pauseMenu && !player.off ? Math.hypot(player.vx, player.vz) : 0);
   setRaceMusic(settings.music !== false && !state.paused && !pauseMenu && (state.mode === 'countdown' || state.mode === 'racing' || state.mode === 'finished'));   // soft music while racing. Decided HERE only: off again further down meant a new start on every paused frame (800 sounds and 20 MB a second)
   if (pauseMenu && !state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); renderFrame(); return; }   // (preview 37) pause menu: the world stands still
+  showSharp(state.paused && state.mode === 'menu');
   if (state.mode === 'loading' || state.paused) { if (state.paused) { hush(); updateAudio(0.14, 0, 0, false, false, raw, 0); garageView(raw); } renderFrame(); return; }
   fpsAcc += raw; if (++fpsN >= 90) {
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
     slowHint(avg); capHint(avg); if (state.mode === 'racing') { LT.n++; if (avg > 0.0225 && !(avg > 0.032 && avg < 0.0345)) LT.slow++; }   // (exactly 30 fps = a battery saver, not a slow chip)
-    if (state.mode === 'racing' && (SM.S.tier > 1 || SM.S.steps)) store.set('smooth', { tier: SM.S.tier, at: Date.now() });
+    if (state.mode === 'racing' && (SM.S.tier > 1 || SM.S.steps)) store.set('smooth', { tier: SM.S.tier, gpu: SM.S.gpu, at: Date.now() });
   }
   const tA = performance.now();
   const total = Math.min(0.25, raw), mix = stepTime(total, now);
@@ -3530,7 +3553,7 @@ let early = null;
   const hudDone = primeHud();
   const carsToo = warmUp(false);   // the shaders known so far compile while the pictures still download
   await whenSceneLoaded(20000, sceneBar('title', 0.7));   // sky, hills, grass, trees: the game starts only once they are all here
-  UI.progress('title', 1, 'Almost ready'); await early; await carsToo; await warmUp(); await hudDone; drawHold--; await painted();
+  UI.progress('title', 1, 'Almost ready'); await early; await carsToo; await warmUp(); firstLook(); await hudDone; drawHold--; await painted();
   state.mode = 'menu'; msg('');
   $m('mlocal').disabled = $m('mnolimit').disabled = $m('mfast').disabled = $m('monline').disabled = false; applyButtons(); setMuted(settings.sound === false); document.getElementById('title').classList.add('ready'); document.querySelector('#title p').textContent = mobile ? 'Tap to play' : 'Click or press any key to play'; loadRest();
   initMP(mpApi);
@@ -3540,6 +3563,6 @@ let early = null;
   else if (HERE) comeBack(HERE);
   else menuPage('home');   // (201) title screen first, then home; a ?room= invite link goes straight to the online panel
 }).catch(err => { bootDone = true; console.warn('boot failed', err); const t = document.querySelector('#title p'); t.textContent = 'The game could not load. Check your internet, then tap to try again'; document.getElementById('title').onclick = () => location.reload(); });
-keepFiles('v=546'.slice(2));
+keepFiles('v=547'.slice(2));
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__sr = { FIRE, SM, netWatch, NW, gpuDown, forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };
+if (location.hash === '#debug') window.__sr = { FIRE, SM, chipNeeds, S8, showSharp, menuIdle, get idleAt() { return lastInputAt; }, set idleAt(v) { lastInputAt = v; }, set garageFrom(v) { garageFrom = v; }, netWatch, NW, gpuDown, forestSpots, forestView, desertState, putWeed, trail, dust, railState, railHit, launch, layButtons, PAD, goHome, WILD, stormStep, strike, noteHere, setWeather, levelNext, levelPick, LV, LT, NL, get NOLIM() { return NOLIM; }, get level() { return level; }, get shed() { return shed; }, sun, setBind, get binds() { return binds; }, keyWords, keySummary, keyLog, keyReset, nosRed, nosBlue, flowGain, stepPlayer, startFlip, flipSpeed, specOf, pickCar, OPT_DEFAULTS, helpPausedNow: () => helpPaused, resetNeed: () => backBtn.classList.contains('need'), restartTap, cursorHide, resultsWith: (h, o) => { player.hits = h; player.offT = o; if (player.finishT == null) player.finishT = 60; showLocalResults(); }, menuNudge, pauseNoteOf: () => pauseNote, fullscreenNote, padResults, topToast, setTopRec: v => { topRec = v; topToasted = false; }, nitroPing, fsCalls: () => fsCalls, stingerCount: () => stingerCount, placeToast, slowHint, resetOptions, clickCount: () => clicks, syncWake, wakeInfo: () => ({ held: !!wakeLock, tries: wakeTries }), rumble, leaveGuard, storageOk, menuIdle, idleSkipped: () => idleSkipped, pauseInfo, cornerAlert, VOLS, padState, STEER_K, recordProfile, settings, setHudCache: v => { hudCache = v; miniCache = v; lastIkey = null; }, updateHud, drawMini, RESTART_HOLD_MS, togglePause, isPaused: () => pauseMenu, stBuilt: () => stBuilt, backOnTrack, WIN, fwk, winStart, VTX, rubber, airDims, skids, lite, GPU, fpsWin: () => fpsN, DIAG, diagToggle, cycleCam, updateCamera, showLocalResults, lodBodies, UI, mpApi, getCar, carsLeft: () => CARS.length - models.filter(Boolean).length - carFailed.size, bodyLod, LOD_FAR, disposeCar, buzz, lapBanner, rank, renderStats, drawGauge, flameCore, spark, dust, updateDraft, getPost: () => post, emit, smoke, flame, CARS, models, camera, renderer, scene, setLook, LIVERIES, ACCENTS, sun, player, state, track, THEMES, ais, resetRace, buildWorld, store, N, build, toggleGarage, tryBurst, estimate, specOf, mp, remotes, settings, openMenu, tilt, PAINTS, engineOn, debris, partsOf, damageCar, HALF_W, BARRIER };

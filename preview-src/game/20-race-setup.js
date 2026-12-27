@@ -73,7 +73,7 @@ function resetRace(idx = track.idx) {
   const newTrack = idx !== track.idx && !!track.pts.length;
   if (!mp.on && trackOk(idx)) store.set('lastTrack', idx);   // (preview 31, idea 16) the next visit starts on the track you last raced
   raceNo++; LAPS = wantLaps(); NOLIM = !!settings.nolimit && !mp.on && !mp.inRace; savedBestStale = true;
-  winStop(); SM.probe(); levelPick(); { const o = store.get('smooth', null); SM.restart(SM.firstTier(o && Date.now() - o.at < 20 * 60e3 ? o.tier - 1 : 0)); }   // (a device that was hot a moment ago still is)
+  winStop(); SM.probe(); levelPick(); { const o = store.get('smooth', null); const soon = o && Date.now() - o.at < 20 * 60e3; SM.restart(SM.firstTier(soon ? o.tier - 1 : 0), o ? Math.max(0, (o.gpu | 0) - (soon ? 0 : 1)) : 0, gpuDown); }   // (a device that was hot a moment ago still is)
   if (idx !== track.idx || trackStale || !track.pts.length) { trackStale = false; loadTrack(idx); }
   const s = gridSlot(mp.on ? mp.slot : AI_COUNT);   // online: your grid slot comes from the room
   Object.assign(player, { stillT: 0, wrongT: 0, x: s.x, z: s.z, h: s.h, vx: 0, vz: 0, steer: 0, idx: s.i, prog: s.prog, lap: 0, lapStart: 0, started: false, best: null, finished: false, off: false,

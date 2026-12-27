@@ -66,10 +66,11 @@ const person = secs => g.ev((sr, secs) => {
   return { finished: p.finished, seconds: +t.toFixed(1), offShare: +(off / n).toFixed(3), rail: (p.hits || 0) - h0, damage: +p.damage.toFixed(2), place: 1 + sr.ais.filter(a => a.finished && a.finishT < p.finishT).length, ai: sr.ais.map(a => +(a.finishT || a.prog / N).toFixed(1)) };
 }, secs);
 for (const [track, limit] of [[0, 90], [3, 180]]) it(`playable: a person who only holds gas and steers stays on the road (track ${track + 1})`, async t => {
-  // three races and the middle one counts: the rivals drive differently each time, and about one race in fifteen has a third touch of the rail (30 races each with v540 and v541, 2026-12-26)
-  const R = []; for (let k = 0; k < 3; k++) { await g.ev((sr, k) => { sr.settings.laps = 1; sr.resetRace(k); }, track); await race(); R.push(await person(limit)); }
-  const mid = k => R.map(r => r[k]).sort((a, b) => a - b)[1], s = JSON.stringify(R); t.diagnostic(s);
-  assert.ok(R.every(r => r.finished), s); assert.ok(mid('offShare') < 0.08 && mid('rail') <= 2 && mid('damage') < 0.3, s);
+  // five races, the rivals drive differently each time. Rail on track 4, measured on 2026-12-27: 1.4 touches a race in v542 (40 races), 1.9 since the grass of v543 (168 races with v546, v547 and v547 without the rivals' trouble: all the same),
+  // 3 or more in one race of five. The middle of three races failed by chance one time in ten; the average of five stays under 2.8 (0.85 from race to race) unless the driving really got worse.
+  const R = []; for (let k = 0; k < 5; k++) { await g.ev((sr, k) => { sr.settings.laps = 1; sr.resetRace(k); }, track); await race(); R.push(await person(limit)); }
+  const mid = k => R.map(r => r[k]).sort((a, b) => a - b)[2], rail = R.reduce((a, r) => a + r.rail, 0) / R.length, s = JSON.stringify(R); t.diagnostic(s);
+  assert.ok(R.every(r => r.finished), s); assert.ok(mid('offShare') < 0.08 && rail <= 2.8 && mid('damage') < 0.3, s);
 });
 // the players the owner watched: 0.35 s late, and the attention wanders. In Normal they must stay on the road and still have to steer
 for (const track of [0, 3]) it(`Normal driving: a slow, clumsy player keeps the car on the road at full speed (track ${track + 1})`, async t => {

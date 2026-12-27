@@ -1,6 +1,6 @@
 // Menu building blocks: icons, setting rows (one definition, shown wherever it is useful), the settings panel, track outlines, the loading screen.
 // game.js owns the settings themselves; every row says how to read and write its own value.
-import { deskPage } from './desk.js?v=546';
+import { deskPage } from './desk.js?v=547';
 const SVG = {
   flag: '<path d="M5 21V4m0 1c5-3 9 3 14 0v9c-5 3-9-3-14 0"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-4 3-6 6.500-6s5.900 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3.200 2.700 3.500 5.500"/>',
   gauge: '<path d="M4.200 18a9 9 0 1 1 15.600 0M12 14l4.500-5.500"/><circle cx="12" cy="14" r="1.600"/>', bolt: '<path d="M13 2 5 13.500h6L10 22l9-12h-6.500z"/>', gear: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3m0 13v3M2.500 12h3m13 0h3M5.300 5.300l2.100 2.100m9.200 9.200 2.100 2.100m0-13.400-2.100 2.100m-9.200 9.200-2.100 2.100"/>',

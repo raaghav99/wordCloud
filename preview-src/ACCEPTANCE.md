@@ -95,6 +95,11 @@ Read this before you change the game. It says what the owner wants, in rules tha
 
 ## 6. Smooth and good looking (SM)
 - SM1 `[+]` Weak or hot processor: the game leaves scenery out within seconds and brings it back later. Car, road, rails and rivals always stay. *(smooth205)* `[-]` It never happens on a computer that keeps up, and it never flips back and forth.
+- SM7 `[+]` **A phone that is a little too slow, or gets hot:** also a light stutter (55 instead of 60 pictures a second, or one picture in ten late) makes the picture a little less sharp within about 5 seconds, until it runs evenly. The next race starts with what worked in the last one, so it does not stutter at the start; with room to spare it gets sharper again. `[-]` Nothing changes on a device that keeps up, and a screen that simply shows 50 pictures a second is left as it is. *(smooth205)*
+- SM8 `[+]` **The very first race on a device is smooth too:** while the loading bar is still there the game draws some pictures, times the graphics chip and begins with the sharpness it can hold. `[-]` Only when nothing is known about the device yet, never longer than about a second, and a chip that keeps up starts with everything. *(smooth205)*
+- SM9 `[+]` **App:** the car on the home screen turns more and more slowly and stands still 20 seconds after the last touch; then nothing is drawn. Any touch wakes it at once. *(smooth205; on the phone by hand)*
+- SM10 `[-]` The distance boards never show mirrored numbers: from behind they are plain. *(smooth205)*
+- SM11 `[-]` The car in the garage and on the app's home screen is never blurry: there it is always drawn at full sharpness, whatever the races on this device need. *(smooth205)*
 - SM2 `[-]` Shadows never flicker: they are drawn in every picture. *(race205)*
 - SM3 `[-]` Nothing piles up: shapes, pictures, sounds, also after 50 track changes. *(places, weather205, wildsound205)*
 - SM5 `[-]` Nothing piles up while driving in real time: memory, sounds, page elements. *(tools/leak.cjs by hand; tests run faster than sound, there it does pile up)*

@@ -9,7 +9,7 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **10-renderer.js** (67 lines): GPU LEVELS LV wantLevel() levelPR() PR_FLOOR() poolNow() resize() fullscreenNote()
 - **11-picture-effects.js** (63 lines): AUTO_GFX GFX_PARAM GFX_LEVEL() GRADE GODRAYS MOTION buildPost() MOTE_N
 - **12-air-effects.js** (239 lines): AIR airDims() tipsOf() airNew() airInit() airAt() airStep() VTX vortexInit() vortexStep() SUNFX sunFxStep() SL speedLinesInit() EXTRA_LINES speedLinesStep() updatePostFrame()
-- **13-graphics-level.js** (98 lines): LT levelTimer() levelNext() gpuDown() levelPick() shadowSize() shadowLOD() warmUp() primeSoon() glossOf() carGloss() renderFrame()
+- **13-graphics-level.js** (119 lines): LT levelTimer() levelNext() gpuDown() showSharp() levelPick() shadowSize() shadowLOD() warmUp() shotTime() S8 chipNeeds() firstLook() primeSoon() glossOf() carGloss() renderFrame()
 - **14-particles.js** (104 lines): fxAtlas() makePool() wheelSpray() sandTrail() weedHit() emit() carsInSmoke() ease() smokeOver() NOS_IN NOS_OUT nosPhase() nitroFlame() updPool()
 - **15-winner-fireworks.js** (68 lines): WIN CROWN makeCrown() winStart() winStop() firework() winStep()
 - **16-car-model.js** (103 lines): SKID_N addSkid() nearestIdx() prepWheels() liveryMaterial() setLook() makeCar()
@@ -32,7 +32,7 @@ Parts of the game in `preview-src/game/`. Search a name here, then read only tha
 - **41-sounds-around.js** (54 lines): soundAround() hush() keySend() PF perfFrame() perfSend()
 - **50-online.js** (313 lines): tellLate() lagOf() NET_HZ EXTRAP_S ROLL_S KICK_S HIT_MS TURN_MS EASE SNAP_U TELEPORT_U modelOf() nameTag() getRemote() disposeCar() dropRemote() sendState() bgTimer() netStart() netStop() netTick() lerpAng() remoteTarget() wallStop() GHOST_S stillFor() stepRemotes() newHit() bumped() feelTold() paintMine() tellReady()
 - **51-net-watch.js** (36 lines): SLOW_MS JUMP_U NW slowNet() netWatch() netJump() netReport() netReset()
-- **60-loop.js** (150 lines): DIAG diagEl() diagToggle() diagFrame() garageView() simulate() menuIdle() menuNudge() cursorHide() slowHint() capHint() STEP placeNow() stepTime() between() backToStep() frame()
+- **60-loop.js** (152 lines): DIAG diagEl() diagToggle() diagFrame() garageView() simulate() REST menuIdle() menuNudge() cursorHide() slowHint() capHint() STEP placeNow() stepTime() between() backToStep() frame()
 - **70-garage.js** (119 lines): GEARBOXES SLIDERS saveBuild() estimate() hex6() gEl() gBtn() pickCar() buildGarageUI() carNumbers() STATS renderStats() applyBuildVisuals()
 - **71-pause.js** (74 lines): pauseInfo() lapsFixed() lapOk() setLaps() drawLaps() pickTrack() togglePause() restartTap() GDONE_LABEL toggleGarage() openGarage()
 - **72-settings-help.js** (90 lines): applyLook() OPT_DEFAULTS resetOptions() ONOFF racingNow() opt() newKeys() controlsHint() fillHelp() helpPause() closeHelp() endHold() showHelp()

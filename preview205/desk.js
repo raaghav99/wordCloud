@@ -1,5 +1,5 @@
 // "Bug or idea": one text box in the settings, and our answer in the same place. Works with the small server in server/desk; without it the game only says that it could not be sent.
-import { gameFacts } from './events.js?v=546';
+import { gameFacts } from './events.js?v=547';
 const HOST = /[?&]desk=(http:\/\/(?:localhost|127\.0\.0\.1):\d+)/.exec(location.search)?.[1] || 'https://sculta-desk.temp66081.workers.dev', KEY = 'sr:desk';
 export const PROMISE = 'We read every report within 24 hours and answer here. Bugs come first; good ideas go into a next update.';
 const WORDS = { new: 'Sent, not read yet', looking: 'We are looking into it', fixed: 'Fixed', planned: 'Planned', 'not a bug': 'Not a bug', no: 'Not planned' };

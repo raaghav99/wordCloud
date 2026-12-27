@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../preview202/vendor/loaders/GLTFLoader.js';
-import { addSpectators, tickCrowd } from './spectators.js?v=546';
-import { plant } from './scenery.js?v=546';
-import { LOOK, NOISE, grime } from './look.js?v=546';
-import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=546';
-import { flashU, stormOn } from './storm.js?v=546';
-import { dressPlace, inSea, tickPlaces } from './places.js?v=546';
-import { cull, cullReset, cullView } from './cull.js?v=546';
-import { reach } from './smooth.js?v=546';
-import { desertOff } from './desert.js?v=546';
-import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=546';
-import { railReady, railGone } from './rail.js?v=546';
+import { addSpectators, tickCrowd } from './spectators.js?v=547';
+import { plant } from './scenery.js?v=547';
+import { LOOK, NOISE, grime } from './look.js?v=547';
+import { makeTrees, makeFern, woodMap, treeShadows, farTreeShadows, makeGrass, grassU, GRASS_FAR } from './trees.js?v=547';
+import { flashU, stormOn } from './storm.js?v=547';
+import { dressPlace, inSea, tickPlaces } from './places.js?v=547';
+import { cull, cullReset, cullView } from './cull.js?v=547';
+import { reach } from './smooth.js?v=547';
+import { desertOff } from './desert.js?v=547';
+import { gridPaint, gantry, clearPit, onApron } from './paddock.js?v=547';
+import { railReady, railGone } from './rail.js?v=547';
 const NEW_TREES = LOOK && new URLSearchParams(location.search).get('trees') !== 'old';   // (204) ?trees=old: the owner's tree models
 
 // ---------- shared track data ----------
@@ -613,9 +613,11 @@ export function build(idx) {
     const panelG = new THREE.PlaneGeometry(2.6, 1.6).translate(0, 2.2, 0), postG = new THREE.BoxGeometry(0.16, 1.5, 0.16).translate(0, 0.75, 0), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     ['150', '100', '50'].forEach((txt, k) => { if (!boards[k].length) return;
       const tex = canvasTex(128, 80, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d32020'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#111'; c.font = 'bold 46px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 2); });
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: th.night ? 0.35 : 0.05, side: THREE.DoubleSide });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: th.night ? 0.35 : 0.05 });
       const im = new THREE.InstancedMesh(panelG, mat, boards[k].length); im.name = 'brakeboard' + txt;
       boards[k].forEach(([x, z, r], j) => { m4.compose(new THREE.Vector3(x, 0, z), qq.setFromAxisAngle(up, r), one); im.setMatrixAt(j, m4); }); group.add(im); });
+    if (posts.length) { const back = new THREE.InstancedMesh(panelG.clone().rotateY(Math.PI), new THREE.MeshStandardMaterial({ color: 0x6a7078, roughness: 0.8 }), posts.length); back.name = 'brakeback';   // (SM10) a plain back: the numbers were seen mirrored from behind
+      posts.forEach(([x, z, r], j) => { m4.compose(new THREE.Vector3(x, 0, z), qq.setFromAxisAngle(up, r), one); back.setMatrixAt(j, m4); }); group.add(back); }
     if (posts.length) { const pm = new THREE.InstancedMesh(postG, new THREE.MeshStandardMaterial({ color: 0x8a9099, roughness: 0.6, metalness: 0.3 }), posts.length); pm.name = 'brakeposts';
       posts.forEach(([x, z, r], j) => { m4.compose(new THREE.Vector3(x, 0, z), qq.setFromAxisAngle(up, r), one); pm.setMatrixAt(j, m4); }); pm.castShadow = !mobile; group.add(pm); }
     track.brakeBoards = posts.length; }
