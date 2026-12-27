@@ -16,6 +16,12 @@ describe('the desk', () => {
     assert.equal((await ask(env, '/desk', { id: a.id, state: 'fixed', reply: 'In version 546' }, KEY)).ok, true); const m = (await ask(env, '/mine?ids=' + a.id)).list; assert.equal(m[0].state, 'fixed'); assert.equal(m[0].reply, 'In version 546'); assert.equal('facts' in m[0], false);
     assert.deepEqual((await ask(env, '/mine?ids=' + 'x'.repeat(20) + ',%27%20OR%201=1')).list, []); assert.equal((await ask(env, '/desk?open=1', undefined, KEY)).list.length, 0, 'answered: no longer open');
   });
+  it('UI11: a report is deleted for good when its player asks, only with the key', async () => {
+    const { env } = makeDesk(), [a, b] = [await ask(env, '/new', { kind: 'bug', text: 'please delete this one' }), await ask(env, '/new', { kind: 'idea', text: 'this one stays here' })];
+    assert.equal((await ask(env, '/desk', { id: a.id, remove: true })).status, 401); assert.equal((await ask(env, '/desk', { id: "x' OR 1=1", remove: true }, KEY)).status, 400);
+    assert.equal((await ask(env, '/desk', { id: a.id, remove: true }, KEY)).ok, true); assert.equal((await ask(env, '/desk', { id: a.id, remove: true }, KEY)).ok, false, 'already gone');
+    assert.deepEqual((await ask(env, '/desk', undefined, KEY)).list.map(r => r.id), [b.id]); assert.deepEqual((await ask(env, '/mine?ids=' + a.id)).list, []);
+  });
   it('UI11: strangers cannot read or answer; other sites, long, short and strange texts are refused', async () => {
     const { env } = makeDesk(), ok = { kind: 'bug', text: 'long enough text' };
     assert.equal((await ask(env, '/desk')).status, 401); assert.equal((await ask(env, '/desk', undefined, { Authorization: 'Bearer x' })).status, 401); assert.equal((await ask({ ...env, DESK_KEY: undefined }, '/desk', undefined, { Authorization: 'Bearer undefined' })).status, 401);

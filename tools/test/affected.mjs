@@ -19,7 +19,7 @@ export const FILES = {
   'paddock.js': 'places', 'people.js': 'places smooth205', 'physics.js': `${DRIVE} bump205`, 'places.js': 'places', 'rail.js': 'wild205 hunt205', 'resume.js': 'resume205 mp-client', 'scenery.js': 'places smooth205', 'smooth.js': 'smooth205', 'spectators.js': 'places smooth205', 'storm.js': 'weather205 places', 'sw.js': 'boot205', 'manifest.json': 'boot205', 'trees.js': 'places smooth205', 'ui.js': `${MENU} health205 ready205 ko205`, 'wheels.js': 'places lights205', 'world.js': `${LOOK} boot205 fps205`,
   'index.html': `${MENU} buttons205 livehead health205 ready205 ko205 boot205`, 'ui.css': `${MENU} buttons205 health205 ready205 ko205`,
 };
-const SERVER = 'mp-room2 mp-room3 fast205 ready205', NOTHING = [/^preview205\/(game\.js|buttons\.(html|js|css|jpg))$/, /\.md$/];   // game.js is only the parts put together; buttons.html is a page of its own
+const SERVER = 'mp-room2 mp-room3 forget remove205 fast205 ready205', NOTHING = [/^preview205\/(game\.js|buttons\.(html|js|css|jpg))$/, /\.md$/];   // game.js is only the parts put together; buttons.html is a page of its own
 // what one changed file needs: a list of suites, or null = the full set
 export function suitesOf(file, full) {
   if (NOTHING.some(r => r.test(file))) return []; let m;

@@ -29,6 +29,7 @@ export default {
       if (!env.DESK_KEY || !(await same(q.headers.get('Authorization') || '', 'Bearer ' + env.DESK_KEY))) return say({ error: 'key' }, 401);
       if (q.method === 'GET') return say({ list: await desk().all(u.searchParams.get('open') === '1') });
       let m; try { m = await q.json(); } catch { return say({ error: 'text' }, 400); }
+      if (m && m.remove === true && ID.test(m.id)) return say({ ok: await desk().remove(m.id) });   // the player asked for it
       if (!STATES.includes(m.state) || !ID.test(m.id)) return say({ error: 'text' }, 400);
       return say({ ok: await desk().answer(m.id, m.state, clean(m.reply).slice(0, 300)) });
     }
@@ -47,5 +48,6 @@ export class Desk extends DurableObject {
   }
   mine(ids) { return ids.map(id => this.db.exec('SELECT id, at, kind, text, state, reply FROM r WHERE id = ?', id).toArray()[0]).filter(Boolean); }
   all(open) { return this.db.exec(`SELECT * FROM r ${open ? "WHERE state IN ('new', 'looking')" : ''} ORDER BY at DESC LIMIT 500`).toArray(); }
+  remove(id) { return this.db.exec('DELETE FROM r WHERE id = ?', id).rowsWritten > 0; }
   answer(id, state, reply) { return this.db.exec('UPDATE r SET state = ?, reply = ?, answered = ? WHERE id = ?', state, reply, Date.now(), id).rowsWritten > 0; }
 }
